@@ -41,18 +41,15 @@ test('bad time values run nothing', () => {
   expect(l.advance(1000)).toBe(1);
 });
 
-test('submitted orders apply before the next step; rejected ones are reported', () => {
+test('submitted orders apply at once, also while paused; rejected ones are reported and returned', () => {
   const rejected: string[] = [];
   const g = createGame({ seed: 1, nations: 6 });
   const l = new GameLoop(g, { onRejected: (_o, r) => rejected.push(r) });
-  l.speed = 600;
   const mine = g.armies.find((a) => a.owner === 0)!;
   const target = g.provinces[mine.at].neighbors[0].to;
-  l.submit({ type: 'move', nation: 0, army: mine.id, to: target });
-  l.submit({ type: 'move', nation: 0, army: 999, to: target });
-  expect(mine.path.length).toBe(0);
-  l.advance(1000);
-  expect(mine.path.length).toBeGreaterThan(0);
+  expect(l.submit({ type: 'move', nation: 0, army: mine.id, to: target })).toEqual({ ok: true });
+  expect(mine.path).toEqual([target]);
+  expect(l.submit({ type: 'move', nation: 0, army: 999, to: target }).ok).toBe(false);
   expect(rejected.length).toBe(1);
 });
 

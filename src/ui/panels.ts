@@ -1,0 +1,268 @@
+import { SPEEDS, type Speed } from '../app/loop';
+import {
+  SPEED_M_PER_STEP, STEPS_PER_DAY, STEPS_PER_HOUR,
+  type ArmyId, type ArmyView, type GameEvent, type NationView,
+} from '../sim';
+import { TERRAIN_NAME, type Selection } from './mapView';
+
+export interface PanelCallbacks {
+  speed(s: Speed): void;
+  newGame(): void;
+  selectArmy(army: ArmyId): void;
+  split(army: ArmyId, units: number): void;
+  merge(army: ArmyId, into: ArmyId): void;
+  halt(army: ArmyId): void;
+}
+
+export interface Panels {
+  render(view: NationView, sel: Selection, speed: Speed): void;
+  /** Show a short message above the log for three seconds. */
+  notice(text: string): void;
+}
+
+const SPEED_LABEL: Record<Speed, string> = { 0: 'Paus', 1: '1×', 10: '10×', 60: '60×', 600: '600×', 3600: '3600×' };
+const LOG_LINES = 30;
+
+export function formatDate(tick: number): string {
+  const day = Math.floor(tick / STEPS_PER_DAY) + 1;
+  const minutes = (tick % STEPS_PER_DAY) * 10;
+  const hh = String(Math.floor(minutes / 60)).padStart(2, '0');
+  const mm = String(minutes % 60).padStart(2, '0');
+  return `Dag ${day}, ${hh}:${mm}`;
+}
+
+function h<K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text = ''): HTMLElementTagNameMap[K] {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text) node.textContent = text;
+  return node;
+}
+
+/** Hours of marching left for an army on its planned route. */
+export function hoursLeft(view: NationView, army: ArmyView): number {
+  let metres = -army.progressM;
+  let from = army.at;
+  for (const to of army.path) {
+    const road = view.provinces[from].neighbors.find((e) => e.to === to);
+    metres += (road ? road.km : 0) * 1000;
+    from = to;
+  }
+  return Math.max(1, Math.ceil(metres / SPEED_M_PER_STEP.infantry / STEPS_PER_HOUR));
+}
+
+export function describeEvent(view: NationView, e: GameEvent): string | null {
+  const nation = (id: number) => (id === view.me ? 'du' : (view.nations[id]?.name ?? 'okänd nation'));
+  const province = (id: number) => view.provinces[id]?.name ?? 'okänd provins';
+  const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+  switch (e.type) {
+    case 'arrived':
+      return e.nation === view.me ? `Din armé kom fram till ${province(e.province)}.` : null;
+    case 'battle':
+      return `Strid i ${province(e.province)} mellan ${e.nations.map(nation).join(' och ')}.`;
+    case 'armyDestroyed':
+      return e.nation === view.me
+        ? `Din armé förintades vid ${province(e.province)}.`
+        : `En armé från ${nation(e.nation)} förintades vid ${province(e.province)}.`;
+    case 'conquered':
+      return `${cap(nation(e.nation))} erövrade ${province(e.province)} från ${e.from === view.me ? 'dig' : nation(e.from)}.`;
+    case 'eliminated':
+      return e.nation === view.me ? 'Du är utslagen.' : `${cap(nation(e.nation))} är utslaget.`;
+    case 'victory':
+      return e.nation === view.me ? 'Du har vunnit!' : `${cap(nation(e.nation))} har vunnit.`;
+  }
+}
+
+export function createPanels(root: HTMLElement, on: PanelCallbacks): Panels {
+  // ---- top bar ---------------------------------------------------------------
+  const top = h('header', 'topbar');
+  top.appendChild(h('strong', 'brand', 'Frontlinje'));
+  const date = h('span', 'date');
+  top.appendChild(date);
+  const speeds = h('div', 'speeds');
+  const speedButtons = new Map<Speed, HTMLButtonElement>();
+  for (const s of SPEEDS) {
+    const b = h('button', '', SPEED_LABEL[s]);
+    b.type = 'button';
+    b.title = s === 0 ? 'Pausa (mellanslag)' : `Speltiden går ${s} gånger snabbare än verklig tid`;
+    b.addEventListener('click', () => on.speed(s));
+    speeds.appendChild(b);
+    speedButtons.set(s, b);
+  }
+  top.appendChild(speeds);
+  const status = h('span', 'status');
+  top.appendChild(status);
+  const score = h('span', 'score');
+  top.appendChild(score);
+  const fresh = h('button', 'new-game', 'Nytt spel');
+  fresh.type = 'button';
+  fresh.addEventListener('click', () => on.newGame());
+  top.appendChild(fresh);
+
+  // ---- side panel, notice and log ----------------------------------------------
+  const side = h('aside', 'side');
+  const notice = h('div', 'notice');
+  const log = h('ol', 'log');
+  root.append(top, side, notice, log);
+
+  let noticeTimer: ReturnType<typeof setTimeout> | undefined;
+  let sideKey = '';
+  let logKey = '\u0000';
+
+  function button(text: string, onClick: () => void): HTMLButtonElement {
+    const b = h('button', '', text);
+    b.type = 'button';
+    b.addEventListener('click', onClick);
+    return b;
+  }
+
+  function row(label: string, value: string): HTMLElement {
+    const r = h('div', 'row');
+    r.append(h('span', 'label', label), h('span', 'value', value));
+    return r;
+  }
+
+  function armyState(view: NationView, army: ArmyView): string {
+    const here = view.provinces[army.at].name;
+    if (army.inBattle) return `I strid vid ${here}`;
+    if (!army.path.length) return `Står i ${here}`;
+    const goal = view.provinces[army.path[army.path.length - 1]].name;
+    return army.owner === view.me ? `På väg till ${goal}, framme om ${hoursLeft(view, army)} h` : `På marsch från ${here}`;
+  }
+
+  function renderSide(view: NationView, sel: Selection): void {
+    side.replaceChildren();
+    const me = view.nations[view.me];
+    const army = sel.army === null ? undefined : view.armies.find((a) => a.id === sel.army);
+    const province = sel.province === null ? undefined : view.provinces[sel.province];
+
+    if (army) {
+      side.appendChild(h('h2', '', army.owner === view.me ? 'Din armé' : 'Fientlig armé'));
+      side.appendChild(row('Enheter', `${army.units} infanteri`));
+      side.appendChild(row('Läge', armyState(view, army)));
+      if (army.owner === view.me && me?.alive && view.winner === null) {
+        if (army.inBattle) side.appendChild(h('p', 'hint', 'En armé i strid kan inte ta emot order.'));
+        else {
+          side.appendChild(h('p', 'hint', 'Klicka på en provins på kartan för att marschera dit.'));
+          const actions = h('div', 'actions');
+          if (army.path.length) actions.appendChild(button('Stanna', () => on.halt(army.id)));
+          else {
+            if (army.units > 1) {
+              const count = h('input');
+              count.type = 'number';
+              count.min = '1';
+              count.max = String(army.units - 1);
+              count.value = String(Math.floor(army.units / 2));
+              count.setAttribute('aria-label', 'Antal enheter att dela av');
+              const wrap = h('div', 'split');
+              wrap.append(count, button('Dela av', () => on.split(army.id, Number(count.value))));
+              actions.appendChild(wrap);
+            }
+            const others = view.armies.filter(
+              (a) => a.owner === view.me && a.id !== army.id && a.at === army.at && !a.path.length && !a.inBattle,
+            );
+            for (const other of others)
+              actions.appendChild(button(`Slå ihop med armé på ${other.units}`, () => on.merge(army.id, other.id)));
+          }
+          side.appendChild(actions);
+        }
+      }
+    } else if (province) {
+      const owner = view.nations[province.owner];
+      side.appendChild(h('h2', '', province.name));
+      side.appendChild(row('Ägare', province.owner === view.me ? 'Du' : (owner?.name ?? 'Ingen')));
+      side.appendChild(row('Terräng', TERRAIN_NAME[province.terrain]));
+      side.appendChild(row('Moral', province.morale === null ? 'okänd' : String(province.morale)));
+      if (view.nations.some((n) => n.alive && n.capital === province.id)) side.appendChild(row('Huvudstad', 'Ja'));
+      const here = view.armies.filter((a) => a.at === province.id && !a.path.length);
+      if (here.length) {
+        side.appendChild(h('h3', '', 'Arméer här'));
+        for (const a of here) {
+          const line = h('div', 'army-line');
+          const mine = a.owner === view.me;
+          line.appendChild(h('span', '', `${mine ? 'Din' : (view.nations[a.owner]?.name ?? '?')}: ${a.units} enheter`));
+          if (mine) line.appendChild(button('Välj', () => on.selectArmy(a.id)));
+          side.appendChild(line);
+        }
+      } else if (!province.visible) side.appendChild(h('p', 'hint', 'Provinsen ligger utom synhåll. Arméer här syns inte.'));
+    } else {
+      side.appendChild(h('h2', '', 'Så spelar du'));
+      const list = h('ul', 'help');
+      for (const line of [
+        'Klicka på en av dina arméer (brickan med vit ring) för att välja den.',
+        'Klicka sedan på en provins för att marschera dit.',
+        'En armé som står ensam i en fientlig provins erövrar den.',
+        'Din huvudstad (★) ger en ny enhet varje dygn.',
+        'Den som äger 60 % av provinserna vinner.',
+        'Zooma med mushjulet, dra för att flytta kartan.',
+      ])
+        list.appendChild(h('li', '', line));
+      side.appendChild(list);
+    }
+
+    // legend: always at the bottom of the side panel
+    const legend = h('div', 'legend');
+    legend.appendChild(h('h3', '', 'Teckenförklaring'));
+    const item = (symbolClass: string, symbol: string, text: string) => {
+      const li = h('div', 'legend-item');
+      const sym = h('span', 'symbol ' + symbolClass, symbol);
+      if (symbolClass === 'swatch' && me) sym.style.background = me.color;
+      li.append(sym, h('span', '', text));
+      legend.appendChild(li);
+    };
+    item('swatch', '', 'Ditt land (gul gräns)');
+    item('', '★', 'Huvudstad');
+    item('badge mine', '5', 'Din armé, antal enheter');
+    item('badge enemy', '5', 'Annan nations armé');
+    item('badge battle', '5', 'Armé i strid');
+    item('', '- - -', 'Planerad marsch');
+    item('', '♣ ▲ ≈', 'Skog, berg, kust');
+    item('fog', '', 'Utom synhåll (streckat)');
+    side.appendChild(legend);
+  }
+
+  function render(view: NationView, sel: Selection, speed: Speed): void {
+    date.textContent = formatDate(view.tick);
+    for (const [s, b] of speedButtons) b.classList.toggle('active', s === speed);
+
+    const me = view.nations[view.me];
+    const total = view.provinces.length;
+    status.textContent = me && !me.alive ? 'Du är utslagen' : '';
+    score.textContent = me && me.alive ? `Dina provinser: ${me.provinces} av ${total} (seger vid ${Math.ceil(total * 0.6)})` : '';
+
+    const army = sel.army === null ? undefined : view.armies.find((a) => a.id === sel.army);
+    const province = sel.province === null ? undefined : view.provinces[sel.province];
+    const key = JSON.stringify([
+      sel, army, province && [province.owner, province.morale, province.visible],
+      province && view.armies.filter((a) => a.at === province.id).map((a) => [a.id, a.units, a.path.length]),
+      army && view.armies.filter((a) => a.at === army.at && a.owner === view.me).map((a) => [a.id, a.units, a.path.length, a.inBattle]),
+      me?.alive, view.winner,
+    ]);
+    // while the player is typing in the split box, leave the panel alone
+    const typing = document.activeElement instanceof HTMLInputElement && side.contains(document.activeElement);
+    if (key !== sideKey && !typing) {
+      sideKey = key;
+      renderSide(view, sel);
+    }
+
+    const lines: string[] = [];
+    for (let i = view.events.length - 1; i >= 0 && lines.length < LOG_LINES; i--) {
+      const text = describeEvent(view, view.events[i]);
+      if (text) lines.push(`${formatDate(view.events[i].tick)}  ${text}`);
+    }
+    const newKey = lines.join('\n');
+    if (newKey !== logKey) {
+      logKey = newKey;
+      log.replaceChildren(...(lines.length ? lines : ['Inget har hänt ännu. Välj en fart uppe till vänster för att starta klockan.']).map((t) => h('li', '', t)));
+    }
+  }
+
+  return {
+    render,
+    notice(text: string) {
+      notice.textContent = text;
+      notice.classList.add('show');
+      clearTimeout(noticeTimer);
+      noticeTimer = setTimeout(() => notice.classList.remove('show'), 3000);
+    },
+  };
+}

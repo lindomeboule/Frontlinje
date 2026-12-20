@@ -1,5 +1,5 @@
 import { decideOrders } from '../ai/simpleAi';
-import { applyOrder, step, STEPS_PER_DAY, viewFor, type GameState, type Order } from '../sim';
+import { applyOrder, step, STEPS_PER_DAY, viewFor, type GameState, type Order, type OrderResult } from '../sim';
 
 /** Game time relative to real time. 0 is pause; 600 is one step (10 game minutes) per real second. */
 export const SPEEDS = [0, 1, 10, 60, 600, 3600] as const;
@@ -16,12 +16,11 @@ export interface LoopOptions {
   onDay?: (state: GameState) => void;
 }
 
-/** Drives the clock: turns real time into steps, applies queued orders and lets the AI nations play. */
+/** Drives the clock: turns real time into steps, takes orders and lets the AI nations play. */
 export class GameLoop {
   readonly state: GameState;
   speed: Speed = 0;
   private owed = 0;
-  private queue: Order[] = [];
   private readonly opts: LoopOptions;
 
   constructor(state: GameState, opts: LoopOptions = {}) {
@@ -29,9 +28,11 @@ export class GameLoop {
     this.opts = opts;
   }
 
-  /** Queue an order; it is checked and applied just before the next step. */
-  submit(order: Order): void {
-    this.queue.push(order);
+  /** Give an order. It is checked and applied at once, between steps; a refusal is reported and returned. */
+  submit(order: Order): OrderResult {
+    const result = applyOrder(this.state, order);
+    if (!result.ok) this.opts.onRejected?.(order, result.reason);
+    return result;
   }
 
   /** Tell the loop how much real time has passed. Returns the number of steps it ran. */
@@ -56,12 +57,6 @@ export class GameLoop {
 
   private runStep(): void {
     const state = this.state;
-    const queued = this.queue;
-    this.queue = [];
-    for (const order of queued) {
-      const result = applyOrder(state, order);
-      if (!result.ok) this.opts.onRejected?.(order, result.reason);
-    }
     for (const nation of state.nations) {
       if (!nation.alive || nation.isHuman || (state.tick + nation.id) % AI_INTERVAL_STEPS !== 0) continue;
       for (const order of decideOrders(viewFor(state, nation.id))) applyOrder(state, order);
