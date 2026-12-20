@@ -55,7 +55,7 @@ describe('marching and borders', () => {
   test('an army may not march into the land of a nation it is only at peace with', () => {
     const g = at('peace');
     const r = applyOrder(g, { type: 'move', nation: 0, army: 0, to: 2 });
-    expect(r).toEqual({ ok: false, reason: expect.stringContaining('tillträde') });
+    expect(r).toEqual({ ok: false, reason: expect.stringContaining('access') });
     expect(g.armies[0].path).toEqual([]);
   });
 
@@ -449,7 +449,7 @@ describe('the ally cap', () => {
   test('a nation with three allies cannot propose a fourth', () => {
     const g = five(SCORE_RULES, 3);
     snap(g);
-    expect(propose(g, 0, 4, 'alliance')).toEqual({ ok: false, reason: 'Ni kan ha högst 3 allierade.' });
+    expect(propose(g, 0, 4, 'alliance')).toEqual({ ok: false, reason: 'You may have at most 3 allies.' });
     expect(JSON.stringify(g)).toBe(before);
   });
 
@@ -458,7 +458,7 @@ describe('the ally cap', () => {
     expect(propose(g, 4, 0, 'alliance').ok).toBe(true); // 4 has room, 0 has two allies
     setRelation(g, 0, 3, 'alliance'); // 0 now has three
     snap(g);
-    expect(respond(g, 0, g.proposals[0].id, true)).toEqual({ ok: false, reason: 'Någon av er har redan 3 allierade.' });
+    expect(respond(g, 0, g.proposals[0].id, true)).toEqual({ ok: false, reason: 'One of you already has 3 allies.' });
     expect(JSON.stringify(g)).toBe(before);
   });
 

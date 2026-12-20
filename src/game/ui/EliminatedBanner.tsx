@@ -3,6 +3,11 @@
 import { useState } from 'react';
 import type { NationId } from '../../sim/types';
 
+const ELIMINATED = 'Your nation has been eliminated';
+const NEW_NATION = 'New nation';
+const TAKE_OVER = 'Take over';
+const NONE_FREE = 'No free nations right now.';
+
 export function EliminatedBanner({
   text,
   choices,
@@ -29,12 +34,12 @@ export function EliminatedBanner({
   };
 
   return (
-    <section role="status" aria-label="Ditt land är utslaget" className="absolute left-1/2 top-3 z-30 w-[min(92vw,420px)] -translate-x-1/2 rounded-sm border border-amber-500/50 bg-wood/95 p-3 font-body text-[15px] text-amber-50 shadow-lg">
+    <section role="status" aria-label={ELIMINATED} className="absolute left-1/2 top-3 z-30 w-[min(92vw,420px)] -translate-x-1/2 rounded-sm border border-amber-500/50 bg-wood/95 p-3 font-body text-[15px] text-amber-50 shadow-lg">
       <p>{text}</p>
       {choices && choices.length > 0 && (
         <div className="mt-2 flex gap-2">
           <select
-            aria-label="Nytt land"
+            aria-label={NEW_NATION}
             value={choice ?? ''}
             onChange={(e) => setPicked(Number(e.target.value))}
             className="h-11 min-w-0 flex-1 rounded-sm border border-amber-500/50 bg-parchment-light px-2 text-[16px] text-ink"
@@ -51,11 +56,11 @@ export function EliminatedBanner({
             disabled={busy}
             className="h-11 shrink-0 rounded-sm bg-[#7a231d] px-3 font-display text-[14px] font-semibold text-amber-50 hover:bg-[#8e2a22] disabled:opacity-60"
           >
-            Ta över
+            {TAKE_OVER}
           </button>
         </div>
       )}
-      {choices && choices.length === 0 && <p className="mt-1 italic text-amber-100/80">Inga lediga länder just nu.</p>}
+      {choices && choices.length === 0 && <p className="mt-1 italic text-amber-100/80">{NONE_FREE}</p>}
       {error && <p className="mt-2 text-amber-300">{error}</p>}
     </section>
   );

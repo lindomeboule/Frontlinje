@@ -16,6 +16,10 @@ import { MobileShell } from './mobile/MobileShell';
 import { useIsPhone } from './mobile/useIsPhone';
 import { StartScreen } from './StartScreen';
 import { armyPoint, calendarDate, stateContext, TERRAIN_NAME } from './text';
+import {
+  armyTitle, CLICK_TO_MARCH, END_LABEL, endBody, endTitle, GAME_BROKE, HINT_DESKTOP, HINT_PHONE, LOOK_AT_MAP, MENU, NEW_GAME, PAUSED, provinceHint, provincesToChoose, relationText, YOU_LEAD,
+} from './screenText';
+import { theNation } from '../sim/names';
 import { ViewThrottle } from './refresh';
 import { ArmyCard } from './ui/ArmyCard';
 import { CountryPanel, type CountryInfo } from './ui/CountryPanel';
@@ -24,7 +28,7 @@ import { TopBar, type GameSpeed } from './ui/TopBar';
 import { WorldMap, type ArmyMarker, type WorldMapProps } from './WorldMap';
 import { STOCK_NAME } from './words';
 
-const SWEDEN = Math.max(0, WORLD.nations.findIndex((n) => n.name === 'Sverige'));
+const SWEDEN = Math.max(0, WORLD.nations.findIndex((n) => n.name === 'Sweden'));
 /** the screen is redrawn at most this often while time runs; orders and clicks redraw at once */
 const VIEW_EVERY_MS = 150;
 const NONE: Selection = { army: null, province: null };
@@ -118,7 +122,7 @@ export function App({ onPlayWithFriends }: { onPlayWithFriends?(): void } = {}) 
         loopRef.current = null;
         clearSave();
         setSaved(null);
-        setMessage('Spelet råkade ut för ett fel och kunde inte fortsätta. Starta ett nytt.');
+        setMessage(GAME_BROKE);
         setPhase('start');
         return;
       }
@@ -193,7 +197,7 @@ export function App({ onPlayWithFriends }: { onPlayWithFriends?(): void } = {}) 
         stance: armyStance(view, a.owner),
         inBattle: a.inBattle,
         route,
-        title: `${a.owner === view.me ? 'Din armé' : (owner?.name ?? 'Okänd')}: ${a.units} enheter`,
+        title: armyTitle(a.owner === view.me, owner?.name, a.units),
       };
     });
   }, [view, selection.army]);
@@ -218,11 +222,10 @@ export function App({ onPlayWithFriends }: { onPlayWithFriends?(): void } = {}) 
 
   const describe = (p: number): string | undefined => {
     if (!view) return undefined;
-    if (selectedArmy && selectedArmy.owner === view.me && canOrder && !selectedArmy.inBattle) return 'Klicka för att marschera hit.';
+    if (selectedArmy && selectedArmy.owner === view.me && canOrder && !selectedArmy.inBattle) return CLICK_TO_MARCH;
     const pv = view.provinces[p];
     const owner = view.nations[pv.owner];
-    const rel = pv.owner === view.me ? 'Ditt rike' : owner?.relation === 'war' ? 'I krig med dig' : owner?.relation === 'alliance' ? 'Allierad' : null;
-    return [rel, TERRAIN_NAME[pv.terrain], STOCK_NAME[pv.resource]].filter(Boolean).join(' · ');
+    return provinceHint(relationText(pv.owner === view.me, owner?.relation), TERRAIN_NAME[pv.terrain], STOCK_NAME[pv.resource]);
   };
 
   // ---- the country panel ----
@@ -241,7 +244,7 @@ export function App({ onPlayWithFriends }: { onPlayWithFriends?(): void } = {}) 
     const savedNation = saved ? saved.nations[humanOf(saved)] : null;
     return (
       <div className="flex h-full flex-col">
-        <main className="relative min-h-0 flex-1">
+        <main className="relative min-h-0 flex-1 overflow-hidden">
           <WorldMap
             world={WORLD}
             owners={WORLD.provinces.map((p) => p.nation)}
@@ -256,7 +259,7 @@ export function App({ onPlayWithFriends }: { onPlayWithFriends?(): void } = {}) 
             }}
             focusPlayer={startFocus}
             touch={phone}
-            describe={(p) => `${WORLD.nations[WORLD.provinces[p].nation].provinces.length} provinser · klicka för att välja`}
+            describe={(p) => provincesToChoose(WORLD.nations[WORLD.provinces[p].nation].provinces.length)}
           />
           <StartScreen
             names={WORLD.nations.map((n) => n.name)}
@@ -321,23 +324,23 @@ export function App({ onPlayWithFriends }: { onPlayWithFriends?(): void } = {}) 
   };
   const ribbon = gear === 0 && !over && (
     <div className="pointer-events-none absolute left-1/2 top-3 z-20 -translate-x-1/2" role="status">
-      <div className="pause-ribbon px-10 py-1 font-display text-[17px] font-semibold tracking-[0.2em] text-amber-50">PAUSAT</div>
+      <div className="pause-ribbon px-10 py-1 font-display text-[17px] font-semibold tracking-[0.2em] text-amber-50">{PAUSED}</div>
     </div>
   );
   const firstHint = gear === 0 && view.tick === 0 && selection.province === null && selection.army === null;
   const endDialog = over && !endSeen && (
     <div className="pointer-events-auto absolute inset-0 z-40 flex items-center justify-center bg-black/45 p-4">
-      <section role="dialog" aria-label="Spelet är slut" className="wood-frame max-h-full w-[min(92vw,420px)] overflow-y-auto rounded-sm border border-amber-500/50 p-1.5 shadow-2xl">
+      <section role="dialog" aria-label={END_LABEL} className="wood-frame max-h-full w-[min(92vw,420px)] overflow-y-auto rounded-sm border border-amber-500/50 p-1.5 shadow-2xl">
         <div className="parchment rounded-[2px] p-5 text-center text-ink">
           <h2 className="font-display text-[28px] font-bold">
-            {view.winner === null ? 'Du är utslagen' : view.winner === view.me || me?.alliedWith.includes(view.winner) ? 'Seger!' : `${view.nations[view.winner].name} har vunnit`}
+            {endTitle(view.winner === null ? 'out' : view.winner === view.me || me?.alliedWith.includes(view.winner) ? 'won' : 'lost', view.winner === null ? '' : view.nations[view.winner].name)}
           </h2>
           <p className="mt-2 font-body text-[16px]">
-            {view.winner === null ? 'Ditt rike finns inte längre.' : `${view.nations[view.winner].name} äger ${view.nations[view.winner].provinces} av ${view.provinces.length} provinser.`}
+            {endBody(view.winner === null ? null : view.nations[view.winner], view.provinces.length)}
           </p>
           <div className="mt-4 flex gap-2">
             <button type="button" onClick={() => setEndSeen(true)} className="h-11 flex-1 rounded-sm border border-ink/40 font-display text-[14px] font-semibold hover:bg-ink/10">
-              Titta på kartan
+              {LOOK_AT_MAP}
             </button>
             <button
               type="button"
@@ -349,7 +352,7 @@ export function App({ onPlayWithFriends }: { onPlayWithFriends?(): void } = {}) 
               }}
               className="h-11 flex-1 rounded-sm bg-[#7a231d] font-display text-[14px] font-semibold text-amber-50 hover:bg-[#8e2a22]"
             >
-              Nytt spel
+              {NEW_GAME}
             </button>
           </div>
         </div>
@@ -389,7 +392,7 @@ export function App({ onPlayWithFriends }: { onPlayWithFriends?(): void } = {}) 
             <div className="absolute inset-x-0 top-14 z-20 flex flex-col items-center gap-2 px-3">
               {firstHint && (
                 <div className="parchment w-full group-data-[sheet=full]:hidden max-w-[480px] rounded-sm border border-amber-600/50 px-4 py-3 font-body text-[15px] text-ink shadow-xl">
-                  Du styr <b>{me?.name}</b>. Tryck på din armé och på Välj mål för att marschera. Tryck på ett land för att öppna dess akt. Starta tiden med ▶.
+                  {YOU_LEAD} <b>{me ? theNation(me.name) : ''}</b>. {HINT_PHONE}
                 </div>
               )}
               {note && (
@@ -421,12 +424,12 @@ export function App({ onPlayWithFriends }: { onPlayWithFriends?(): void } = {}) 
         onSpeed={onSpeed}
         onFocusHome={onFocusHome}
         right={
-          <button type="button" onClick={toMenu} aria-label="Meny" title="Meny" className="flex h-11 w-11 items-center justify-center rounded-sm text-amber-100/90 hover:bg-wood-light">
+          <button type="button" onClick={toMenu} aria-label={MENU} title={MENU} className="flex h-11 w-11 items-center justify-center rounded-sm text-amber-100/90 hover:bg-wood-light">
             <Menu className="h-5 w-5" aria-hidden />
           </button>
         }
       />
-      <main className="relative min-h-0 flex-1">
+      <main className="relative min-h-0 flex-1 overflow-hidden">
         <WorldMap {...mapProps} />
         <Inbox view={view} onRespond={(proposal, accept) => order({ type: 'respond', nation: view.me, proposal, accept })} />
         <CountryPanel
@@ -454,7 +457,7 @@ export function App({ onPlayWithFriends }: { onPlayWithFriends?(): void } = {}) 
         {ribbon}
         {firstHint && (
           <div className="parchment absolute bottom-6 left-1/2 z-20 w-[min(92vw,480px)] -translate-x-1/2 rounded-sm border border-amber-600/50 px-4 py-3 font-body text-[15px] text-ink shadow-xl">
-            Du styr <b>{me?.name}</b>. Klicka på din armé och sedan på en provins för att marschera. Klicka på ett land för att öppna dess akt. Starta tiden med ▶ eller mellanslag.
+            {YOU_LEAD} <b>{me ? theNation(me.name) : ''}</b>. {HINT_DESKTOP}
           </div>
         )}
         {note && (

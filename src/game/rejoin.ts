@@ -3,8 +3,8 @@ import { joinOpen } from '../match/joinWindow';
 import type { MatchInfo } from '../match/protocol';
 import type { NationId } from '../sim/types';
 
-const CAN_CHOOSE = 'Ditt land är utslaget. Välj ett nytt land som styrs av datorn.';
-const WATCH = 'Ditt land är utslaget. Du kan följa matchen till slutet.';
+const CAN_CHOOSE = 'Your nation has been eliminated. Pick a new nation, run by the computer.';
+const WATCH = 'Your nation has been eliminated. You can follow the match to the end.';
 
 /** the banner text, and whether a new nation may be chosen (the server's join rule) */
 export function eliminatedText(status: MatchInfo['status'], tick: number): { text: string; canChoose: boolean } {
@@ -21,5 +21,5 @@ export function rejoinChoices(
   return nations
     .filter((n) => n.alive && !n.isHuman && !has.has(n.id))
     .map((n) => ({ id: n.id, name: n.name }))
-    .sort((a, b) => a.name.localeCompare(b.name, 'sv'));
+    .sort((a, b) => a.name.localeCompare(b.name, 'en'));
 }

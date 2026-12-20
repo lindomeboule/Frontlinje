@@ -10,9 +10,9 @@ export interface LobbyInfo extends MatchInfo {
   day: number;
 }
 
-const NO_SERVER = 'Ingen kontakt med servern. Försök igen.';
+const NO_SERVER = "Can't reach the server. Try again.";
 
-/** a refusal or failure, with the server's Swedish text */
+/** a refusal or failure, with the server's text */
 export class ApiError extends Error {
   constructor(message: string, readonly status: number) {
     super(message);

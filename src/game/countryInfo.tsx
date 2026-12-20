@@ -29,7 +29,7 @@ export function countryInfo(view: NationView, province: number, canOrder: boolea
         : n.atWarWith.includes(o) ? 'war' : n.alliedWith.includes(o) ? 'alliance' : 'peace';
     return { nation: o, name: other.name, color: other.color, relation, neighbour: land, opinion: isPlayer ? other.opinionOfMe : undefined };
   });
-  rows.sort((a, b) => a.name.localeCompare(b.name, 'sv'));
+  rows.sort((a, b) => a.name.localeCompare(b.name, 'en'));
   const theirs = view.armies.filter((a) => a.owner === n.id);
   return {
     id: n.id,

@@ -1,0 +1,27 @@
+// The words of the phone shell: tabs, sheet titles, the target buttons and the top bar. No React.
+export const TAB_LABEL = { map: 'Map', armies: 'Armies', realm: 'Realm', paper: 'Paper', post: 'Post' } as const;
+export const TABS_LABEL = 'Tabs';
+
+export const SHEET = {
+  chooseTarget: 'Choose target',
+  march: 'March',
+  cancel: 'Cancel',
+  close: 'Close',
+  myCountry: 'My country',
+  target: 'Target',
+  army: 'Army',
+  noProposals: 'No proposals are waiting for an answer.',
+  money: 'Money',
+  stability: 'Stability',
+  influence: 'Influence',
+  menu: 'Menu',
+  matchClock: "The match's clock",
+  gameSpeed: 'Game speed',
+  startTime: 'Start time',
+  pause: 'Pause',
+} as const;
+
+/** the badge on the Post tab, read aloud */
+export const postBadgeLabel = (n: number): string => `${n} waiting`;
+
+export const speedLabel = (speed: number): string => `Speed ${speed}×, tap to change`;

@@ -42,7 +42,7 @@ self.addEventListener('push', function (event) {
   } catch (e) {
     data = {};
   }
-  var text = typeof data.text === 'string' ? data.text : 'Något har hänt i din match.';
+  var text = typeof data.text === 'string' ? data.text : 'Something has happened in your match.';
   event.waitUntil(
     self.registration.showNotification('Frontlinje', {
       body: text,

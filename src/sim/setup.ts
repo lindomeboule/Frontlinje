@@ -12,7 +12,7 @@ export interface NewGameOptions {
   rules?: MatchRules;
 }
 
-const TITLES = ['Kungariket', 'Republiken', 'Hertigdömet', 'Furstendömet', 'Förbundet', 'Kejsardömet'];
+const TITLES = ['Kingdom of', 'Republic of', 'Duchy of', 'Principality of', 'Union of', 'Empire of'];
 
 function dist2(a: Province, b: Province): number {
   const dx = a.center[0] - b.center[0], dy = a.center[1] - b.center[1];

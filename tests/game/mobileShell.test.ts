@@ -10,9 +10,9 @@ const OFF: TargetMode = { kind: 'off' };
 test('army status words', () => {
   const v = mine();
   const a = v.armies.find((x) => x.id === 0)!;
-  expect(armyStatus(a)).toBe('Står still');
-  expect(armyStatus({ ...a, path: [1] })).toBe('Marscherar');
-  expect(armyStatus({ ...a, path: [1], inBattle: true })).toBe('I strid');
+  expect(armyStatus(a)).toBe('Standing still');
+  expect(armyStatus({ ...a, path: [1] })).toBe('Marching');
+  expect(armyStatus({ ...a, path: [1], inBattle: true })).toBe('In battle');
 });
 
 test('armyRows lists only own armies with place and status', () => {
@@ -20,9 +20,9 @@ test('armyRows lists only own armies with place and status', () => {
   g.armies.push({ id: 2, owner: 0, hp: { infantry: 20, cavalry: 0, artillery: 0, armored: 0 }, at: 1, path: [], progressM: 0, inBattle: true });
   const rows = armyRows(viewFor(g, 0));
   expect(rows.map((r) => r.id)).toEqual([0, 2]);
-  expect(rows[0]).toMatchObject({ id: 0, place: 'P0', status: 'Står still' });
+  expect(rows[0]).toMatchObject({ id: 0, place: 'P0', status: 'Standing still' });
   expect(rows[0].units).toBeGreaterThan(0);
-  expect(rows[1]).toMatchObject({ id: 2, place: 'P1', status: 'I strid' });
+  expect(rows[1]).toMatchObject({ id: 2, place: 'P1', status: 'In battle' });
 });
 
 test('homeProvince is the capital while it is held', () => {
@@ -57,16 +57,27 @@ test('a sea tap with target mode off lets go and closes the sheet', () => {
   expect(r).toEqual({ mode: OFF, select: { army: null, province: null }, sheet: 'closed' });
 });
 test('while choosing, a sea tap is refused through targetStep', () => {
-  const choosing: TargetMode = { kind: 'choosing', army: 0, hint: 'Tryck på provinsen armén ska gå till' };
+  const choosing: TargetMode = { kind: 'choosing', army: 0, hint: 'Tap the province the army should go to' };
   const r = routeTap(choosing, { kind: 'sea' }, mine());
-  expect(r.mode).toEqual({ kind: 'choosing', army: 0, hint: 'Dit kan armén inte gå' });
+  expect(r.mode).toEqual({ kind: 'choosing', army: 0, hint: "The army can't go there" });
   expect(r.select).toBeUndefined();
   expect(r.sheet).toBeUndefined();
 });
 test('while choosing, a province tap asks to confirm and keeps the selection', () => {
-  const choosing: TargetMode = { kind: 'choosing', army: 0, hint: 'Tryck på provinsen armén ska gå till' };
+  const choosing: TargetMode = { kind: 'choosing', army: 0, hint: 'Tap the province the army should go to' };
   const r = routeTap(choosing, { kind: 'province', province: 2 }, mine());
   expect(r.mode).toEqual({ kind: 'confirm', army: 0, to: 2 });
   expect(r.select).toBeUndefined();
   expect(r.order).toBeUndefined();
+});
+
+test('the army list highlights a battle by the shared status constant and counts units', async () => {
+  const { ARMY_STATUS } = await import('../../src/game/mobile/shell');
+  const { unitsText } = await import('../../src/game/words');
+  expect(ARMY_STATUS.battle).toBe('In battle');
+  expect(unitsText(1)).toBe('1 unit');
+  expect(unitsText(3)).toBe('3 units');
+  const src = (await import('node:fs')).readFileSync('src/game/mobile/ArmyList.tsx', 'utf8');
+  expect(src).toContain('ARMY_STATUS.battle');
+  expect(src).toContain('unitsText(r.units)');
 });

@@ -4,13 +4,15 @@ import type { Selection } from '../input';
 import type { SheetStop } from './sheet';
 import { targetStep, type TargetMode } from './rules';
 
-export type ArmyStatus = 'Marscherar' | 'I strid' | 'Står still';
+/** The words for what an army is doing; the army list compares against these, so use the constants. */
+export const ARMY_STATUS = { marching: 'Marching', battle: 'In battle', still: 'Standing still' } as const;
+export type ArmyStatus = (typeof ARMY_STATUS)[keyof typeof ARMY_STATUS];
 
-export const armyStatus = (a: ArmyView): ArmyStatus => (a.inBattle ? 'I strid' : a.path.length ? 'Marscherar' : 'Står still');
+export const armyStatus = (a: ArmyView): ArmyStatus => (a.inBattle ? ARMY_STATUS.battle : a.path.length ? ARMY_STATUS.marching : ARMY_STATUS.still);
 
 export interface ArmyRow { id: ArmyId; units: number; color: string; place: string; status: ArmyStatus }
 
-/** The player's own armies, in id order, as the Arméer tab lists them. */
+/** The player's own armies, in id order, as the Armies tab lists them. */
 export function armyRows(view: NationView): ArmyRow[] {
   return view.armies
     .filter((a) => a.owner === view.me)
@@ -24,7 +26,7 @@ export function armyRows(view: NationView): ArmyRow[] {
     }));
 }
 
-/** The province the Rike tab opens: the capital while it is held, otherwise the first own province. */
+/** The province the Realm tab opens: the capital while it is held, otherwise the first own province. */
 export function homeProvince(view: NationView): ProvinceId {
   const capital = view.nations[view.me]?.capital ?? 0;
   if (view.provinces[capital]?.owner === view.me) return capital;
@@ -32,7 +34,7 @@ export function homeProvince(view: NationView): ProvinceId {
   return first ? first.id : capital;
 }
 
-/** 'Välj mål' is offered only for an own army that is not in battle, while orders are allowed. */
+/** 'Choose target' is offered only for an own army that is not in battle, while orders are allowed. */
 export const mayChooseTarget = (view: NationView, army: ArmyView, canOrder: boolean): boolean =>
   canOrder && army.owner === view.me && !army.inBattle;
 

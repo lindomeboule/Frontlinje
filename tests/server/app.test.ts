@@ -98,7 +98,7 @@ class Client {
 
 /** creates a match with Anna on nation 0 and Bo on nation 1, started */
 async function twoPlayers(base: string): Promise<{ code: string; anna: string; bo: string }> {
-  const created = await api(base, 'POST', '/api/matches', { name: 'Testvärlden', playerName: 'Anna', nation: 0 });
+  const created = await api(base, 'POST', '/api/matches', { name: 'Testworld', playerName: 'Anna', nation: 0 });
   expect(created.status).toBe(200);
   const { code, key: anna } = created.json as { code: string; key: string };
   const joined = await api(base, 'POST', `/api/matches/${code}/join`, { playerName: 'Bo', nation: 1 });
@@ -123,7 +123,7 @@ async function hello(base: string, key: string): Promise<Client> {
 
 test('create, join, start and receive views', async () => {
   const { base } = await serve();
-  const created = await api(base, 'POST', '/api/matches', { name: 'Testvärlden', playerName: 'Anna', nation: 0 });
+  const created = await api(base, 'POST', '/api/matches', { name: 'Testworld', playerName: 'Anna', nation: 0 });
   expect(created.status).toBe(200);
   const { code, key: anna } = created.json;
   expect(code).toMatch(/^[A-Z2-9]{6}$/);
@@ -132,11 +132,11 @@ test('create, join, start and receive views', async () => {
   const joined = await api(base, 'POST', `/api/matches/${code}/join`, { playerName: 'Bo', nation: 1 });
   expect(joined.status).toBe(200);
   const bo = joined.json.key;
-  expect((await api(base, 'POST', `/api/matches/${code}/join`, { playerName: 'Cecilia', nation: 1 })).json).toEqual({ error: 'Landet är redan taget.' });
+  expect((await api(base, 'POST', `/api/matches/${code}/join`, { playerName: 'Cecilia', nation: 1 })).json).toEqual({ error: 'That country is already taken.' });
 
   const info = await api(base, 'GET', `/api/matches/${code}`);
   expect(info.status).toBe(200);
-  expect(info.json).toMatchObject({ code, name: 'Testvärlden', status: 'waiting', creator: false, taken: [0, 1], day: 0 });
+  expect(info.json).toMatchObject({ code, name: 'Testworld', status: 'waiting', creator: false, taken: [0, 1], day: 0 });
   expect(JSON.stringify(info.json)).not.toContain(anna);
   expect((await api(base, 'GET', `/api/matches/${code}`, undefined, anna)).json.creator).toBe(true);
   expect((await api(base, 'GET', '/api/matches/NOPE22')).status).toBe(404);
@@ -197,7 +197,7 @@ test('junk messages and a missing hello do not crash the server', async () => {
   const junk = await Client.open(base);
   for (const m of ['nonsense', '{}', '[]', 'null', '{"t":"order","id":1,"order":{"type":"halt"}}', '{"t":"hello","key":42}']) junk.send(m);
   junk.send({ t: 'hello', key: 'AAAAAAAAAAAAAAAAAAAAAA' });
-  expect((await junk.next('error')).message).toBe('Okänd nyckel.');
+  expect((await junk.next('error')).message).toBe('Unknown key.');
   await junk.closed;
 
   // a message over the size limit closes only that socket
@@ -218,7 +218,7 @@ test('junk messages and a missing hello do not crash the server', async () => {
   // HTTP junk
   expect((await api(base, 'POST', '/api/matches', 'not json')).status).toBe(400);
   expect((await api(base, 'POST', '/api/matches', { name: 'x'.repeat(20 * 1024), playerName: 'A', nation: 0 })).status).toBe(413);
-  expect((await api(base, 'POST', '/api/matches', { name: '', playerName: 'A', nation: 0 })).json).toEqual({ error: 'Skriv ett namn på matchen.' });
+  expect((await api(base, 'POST', '/api/matches', { name: '', playerName: 'A', nation: 0 })).json).toEqual({ error: 'Enter a name for the match.' });
   expect((await api(base, 'GET', '/api/nothing')).status).toBe(404);
   const t3 = lastTick(a);
   await a.next('view', (m) => m.view.tick >= t3 + 2);
@@ -231,8 +231,8 @@ test('the 21st order in a second is refused', async () => {
   for (let i = 1; i <= 21; i++) a.send({ t: 'order', id: i, order: { type: 'halt', nation: 0, army: -1 } });
   const results = [];
   for (let i = 1; i <= 21; i++) results.push(await a.next('result', (m) => m.id === i));
-  for (const r of results.slice(0, 20)) expect(r.result).not.toEqual({ ok: false, reason: 'För många order på en gång.' });
-  expect(results[20].result).toEqual({ ok: false, reason: 'För många order på en gång.' });
+  for (const r of results.slice(0, 20)) expect(r.result).not.toEqual({ ok: false, reason: 'Too many orders at once.' });
+  expect(results[20].result).toEqual({ ok: false, reason: 'Too many orders at once.' });
 });
 
 test('a second connection with the same key replaces the first', async () => {
@@ -240,7 +240,7 @@ test('a second connection with the same key replaces the first', async () => {
   const { anna } = await twoPlayers(base);
   const first = await hello(base, anna);
   const second = await hello(base, anna);
-  expect(await first.closed).toEqual({ code: 4001, reason: 'Du anslöt från en annan enhet.' });
+  expect(await first.closed).toEqual({ code: 4001, reason: 'You connected from another device.' });
   second.send({ t: 'order', id: 1, order: { type: 'halt', nation: 0, army: -1 } });
   expect((await second.next('result')).id).toBe(1);
 });
@@ -340,17 +340,17 @@ test('an absent player gets throttled push notices and one takenOver; a gone sub
   a.send({ t: 'order', id: 1, order: { type: 'declareWar', nation: 0, target: 1 } });
   expect((await a.next('result', (m) => m.id === 1)).result).toEqual({ ok: true });
   await a.next('view', (m) => m.view.tick >= 2);
-  await vi.waitFor(() => expect(sent.some((s) => s.text.includes('förklarar dig krig'))).toBe(true));
+  await vi.waitFor(() => expect(sent.some((s) => s.text.includes('declares war on you'))).toBe(true));
   expect(sent.every((s) => s.url === `/match/${code}` && s.sub === JSON.stringify(subscription))).toBe(true);
-  expect(sent.filter((s) => s.text.includes('Krig!'))).toHaveLength(1);
+  expect(sent.filter((s) => s.text.includes('War!'))).toHaveLength(1);
 
   // 24 h later Bo counts as away: one takenOver push, not more
   clock += AWAY_MS;
   const tick = lastTick(a);
   await a.next('view', (m) => m.view.tick >= tick + 3);
-  await vi.waitFor(() => expect(sent.filter((s) => s.text === 'Datorn har tagit över ditt land.')).toHaveLength(1));
+  await vi.waitFor(() => expect(sent.filter((s) => s.text === 'The computer has taken over your country.')).toHaveLength(1));
   await a.next('view', (m) => m.view.tick >= tick + 6);
-  expect(sent.filter((s) => s.text === 'Datorn har tagit över ditt land.')).toHaveLength(1);
+  expect(sent.filter((s) => s.text === 'The computer has taken over your country.')).toHaveLength(1);
   // Anna was connected the whole time and got nothing
   expect(sent.every((s) => s.sub === JSON.stringify(subscription))).toBe(true);
 
@@ -379,6 +379,9 @@ test('push key is 404 when push is off, and static files are served with an SPA 
   expect(js.headers.get('content-type')).toContain('javascript');
   expect(await js.text()).toBe('console.log(1)');
   expect(await (await fetch(base + '/m/ABCDEF')).text()).toContain('Frontlinje');
+  // the personal link is /m/CODE/play; the old /m/CODE/spela still opens the app
+  expect(await (await fetch(base + '/m/ABCDEF/play')).text()).toContain('Frontlinje');
+  expect(await (await fetch(base + '/m/ABCDEF/spela')).text()).toContain('Frontlinje');
   expect((await fetch(base + '/..%2f..%2fpackage.json')).status).not.toBe(500);
   expect(await (await fetch(base + '/..%2f..%2fpackage.json')).text()).toContain('Frontlinje');
   for (const res of [js, await fetch(base + '/m/ABCDEF'), await fetch(base + '/', { method: 'HEAD' })]) {
@@ -440,7 +443,7 @@ test('no more waiting matches than the cap', async () => {
   for (const name of ['A', 'B']) expect((await api(base, 'POST', '/api/matches', { name, playerName: 'P', nation: 0 })).status).toBe(200);
   const third = await api(base, 'POST', '/api/matches', { name: 'C', playerName: 'P', nation: 0 });
   expect(third.status).toBe(429);
-  expect(third.json).toEqual({ error: 'Servern har för många väntande matcher just nu. Försök senare.' });
+  expect(third.json).toEqual({ error: 'The server has too many waiting matches right now. Try again later.' });
 });
 
 test('the order limit follows the player across a reconnect', async () => {
@@ -452,7 +455,7 @@ test('the order limit follows the player across a reconnect', async () => {
   const second = await hello(base, anna);
   await first.closed;
   second.send({ t: 'order', id: 21, order: { type: 'halt', nation: 0, army: -1 } });
-  expect((await second.next('result', (m) => m.id === 21)).result).toEqual({ ok: false, reason: 'För många order på en gång.' });
+  expect((await second.next('result', (m) => m.id === 21)).result).toEqual({ ok: false, reason: 'Too many orders at once.' });
 });
 
 test('positiveIntOr falls back on anything but a positive integer', () => {
@@ -466,7 +469,7 @@ test('no more live matches than maxLive, waiting and running together', async ()
   expect((await api(base, 'POST', '/api/matches', { name: 'B', playerName: 'P', nation: 0 })).status).toBe(200); // waiting
   const third = await api(base, 'POST', '/api/matches', { name: 'C', playerName: 'P', nation: 0 });
   expect(third.status).toBe(429);
-  expect(third.json).toEqual({ error: 'Servern är full just nu. Försök senare.' });
+  expect(third.json).toEqual({ error: 'The server is full right now. Try again later.' });
 });
 
 test('at most 5 new matches per address per hour', async () => {
@@ -475,7 +478,7 @@ test('at most 5 new matches per address per hour', async () => {
   for (let i = 0; i < 5; i++) expect((await api(base, 'POST', '/api/matches', { name: `M${i}`, playerName: 'P', nation: 0 })).status).toBe(200);
   const sixth = await api(base, 'POST', '/api/matches', { name: 'M6', playerName: 'P', nation: 0 });
   expect(sixth.status).toBe(429);
-  expect(sixth.json).toEqual({ error: 'För många försök. Vänta en stund.' });
+  expect(sixth.json).toEqual({ error: 'Too many tries. Wait a while.' });
   clock += 3600 * 1000;
   expect((await api(base, 'POST', '/api/matches', { name: 'M7', playerName: 'P', nation: 0 })).status).toBe(200);
 });
@@ -509,7 +512,7 @@ test('a match needs at least two players to start', async () => {
   const { code, key } = (await api(base, 'POST', '/api/matches', { name: 'Ensam', playerName: 'Anna', nation: 0 })).json;
   const alone = await api(base, 'POST', `/api/matches/${code}/start`, {}, key);
   expect(alone.status).toBe(400);
-  expect(alone.json).toEqual({ error: 'Minst två spelare behövs för att starta.' });
+  expect(alone.json).toEqual({ error: 'At least two players are needed to start.' });
   expect((await api(base, 'POST', `/api/matches/${code}/join`, { playerName: 'Bo', nation: 1 })).status).toBe(200);
   expect((await api(base, 'POST', `/api/matches/${code}/start`, {}, key)).status).toBe(200);
 });
@@ -639,6 +642,6 @@ test('a match that runs out of days without a victory event still tells absent p
   db.saveState(code, state);
 
   await serve({ db, stepMs: 20, push });
-  await vi.waitFor(() => expect(sent).toContain('Matchen är slut.'));
+  await vi.waitFor(() => expect(sent).toContain('The match is over.'));
   expect(db.loadMatches('finished').matches.map((m) => m.code)).toEqual([code]);
 });

@@ -1,4 +1,7 @@
+import { createHash } from 'node:crypto';
 import { WORLD } from '../../src/world/world';
+import data from '../../src/world/worldData.json';
+import { englishNationName } from '../../scripts/world-names.mjs';
 
 const { nations, provinces } = WORLD;
 
@@ -49,21 +52,49 @@ test('every province can be reached from every other', () => {
   expect(seen.size).toBe(provinces.length);
 });
 
-test('islands need the sea: Britain reaches the continent only by sea, Germany and France by land', () => {
+test('islands need the sea: the United Kingdom reaches the continent only by sea, Germany and France by land', () => {
   const nation = (name: string) => nations.findIndex((n) => n.name === name);
   const touches = (a: number, b: number, sea: boolean) =>
     nations[a].provinces.some((p) => provinces[p].links.some((l) => provinces[l.to].nation === b && !!l.sea === sea));
-  expect(touches(nation('Storbritannien'), nation('Frankrike'), true)).toBe(true);
-  expect(touches(nation('Storbritannien'), nation('Frankrike'), false)).toBe(false);
-  expect(touches(nation('Tyskland'), nation('Frankrike'), false)).toBe(true);
+  expect(touches(nation('United Kingdom'), nation('France'), true)).toBe(true);
+  expect(touches(nation('United Kingdom'), nation('France'), false)).toBe(false);
+  expect(touches(nation('Germany'), nation('France'), false)).toBe(true);
 });
 
-test('names are Swedish and no two provinces share a name', () => {
-  const names = ['Sverige', 'Norge', 'Finland', 'Tyskland', 'Frankrike', 'Ryssland', 'Kina', 'USA', 'Brasilien'];
+test('names are English and no two provinces share a name', () => {
+  const names = ['Sweden', 'Norway', 'Finland', 'Germany', 'France', 'Russia', 'China', 'USA', 'Brazil'];
   for (const n of names) expect(nations.map((x) => x.name)).toContain(n);
   expect(new Set(provinces.map((p) => p.name)).size).toBe(provinces.length);
-  const sweden = nations.find((n) => n.name === 'Sverige')!;
-  expect(sweden.provinces.map((p) => provinces[p].name).every((s) => s.includes('Sverige'))).toBe(true);
+  expect(new Set(nations.map((n) => n.name)).size).toBe(nations.length);
+  const sweden = nations.find((n) => n.name === 'Sweden')!;
+  expect(sweden.provinces.map((p) => provinces[p].name).every((s) => s.includes('Sweden'))).toBe(true);
+});
+
+test('no name has å/ä/ö, " - " or parentheses', () => {
+  for (const name of [...nations.map((n) => n.name), ...provinces.map((p) => p.name)]) {
+    expect(name).not.toMatch(/[åäöÅÄÖ]/);
+    expect(name).not.toContain(' - ');
+    expect(name).not.toMatch(/[()]/);
+  }
+});
+
+test('nation names are the English names the script produces, and no province name starts with a Swedish direction word', () => {
+  for (const n of nations) expect(n.name).toBe(englishNationName(n.code));
+  const swedish = /^(Norra|Södra|Östra|Västra|Nordöstra|Nordvästra|Sydöstra|Sydvästra|Centrala)\b/;
+  for (const p of provinces) expect(p.name).not.toMatch(swedish);
+  const english = /^(East|Northeast|North|Northwest|West|Southwest|South|Southeast|Central|Eastern|Northern|Western|Southern|Inner) /;
+  for (const n of nations) for (const id of n.provinces) {
+    const name = provinces[id].name;
+    expect(name === n.name || (english.test(name) && name.includes(' ' + n.name))).toBe(true);
+  }
+});
+
+test('the geometry is exactly what it was before the rename (the file with every name removed)', () => {
+  const w = data as { nations: Record<string, unknown>[]; provinces: Record<string, unknown>[] };
+  const strip = ({ name, ...rest }: Record<string, unknown>) => rest;
+  const bare = { ...w, nations: w.nations.map(strip), provinces: w.provinces.map(strip) };
+  const hash = createHash('sha256').update(JSON.stringify(bare)).digest('hex');
+  expect(hash).toBe('f18815787adfdd78144bfce7b5b3dffc9bec1f7f1a9c24f0d99a6d0dffbd8c11');
 });
 
 test('the map is wider than tall, like a world map', () => {
@@ -81,8 +112,23 @@ test('each nation comes with its outline and the world with its coastline, for d
 
 test('compass names point the right way: north is up on the map (smaller y)', () => {
   const at = (name: string) => provinces.find((p) => p.name === name)!.center;
-  expect(at('Norra Sverige')[1]).toBeLessThan(at('Södra Sverige')[1]);
+  expect(at('North Sweden')[1]).toBeLessThan(at('South Sweden')[1]);
+  expect(at('Northeast Fiji II')[1]).toBeLessThan(at('Southwest Fiji II')[1]);
   const usa = provinces.filter((p) => p.name.endsWith('USA') || p.name.includes('USA '));
-  const east = usa.filter((p) => p.name.startsWith('Östra')), west = usa.filter((p) => p.name.startsWith('Västra'));
-  if (east.length && west.length) expect(east[0].center[0]).toBeGreaterThan(west[0].center[0]);
+  const east = usa.filter((p) => p.name.startsWith('East')), west = usa.filter((p) => /^(Northwest|Southwest|West) /.test(p.name));
+  expect(east.length).toBeGreaterThan(0);
+  expect(west.length).toBeGreaterThan(0);
+  expect(east[0].center[0]).toBeGreaterThan(west[0].center[0]);
+});
+
+test('no province name repeats a direction word: "Southern South Africa", not "South South Africa"', () => {
+  const direction = /^(East|West|North|South|Central|Northeast|Northwest|Southeast|Southwest)$/;
+  for (const p of provinces) {
+    const words = p.name.split(' ').filter((w) => direction.test(w));
+    expect([p.name, new Set(words).size === words.length]).toEqual([p.name, true]);
+  }
+  const names = provinces.map((p) => p.name);
+  for (const n of ['Inner Central African Republic', 'Northern North Korea', 'Southern South Africa', 'Southern South Korea'])
+    expect(names).toContain(n);
+  for (const n of ['Central Central African Republic', 'North North Korea', 'South South Africa', 'South South Korea']) expect(names).not.toContain(n);
 });

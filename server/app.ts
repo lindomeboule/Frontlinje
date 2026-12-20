@@ -9,6 +9,7 @@ import { endedNotice, nearWinKeys, noticesFor, Throttle, type Notice } from '../
 import { parseClientMessage, type ClientMessage, type ServerMessage } from '../src/match/protocol';
 import type { NationId } from '../src/sim/types';
 import { viewFor } from '../src/sim/view';
+import { refreshWorldNames } from '../src/sim/worldSetup';
 import type { Db, MatchStatus as DbStatus, StoredPlayer } from './db';
 import { hashKey, newKey } from './keys';
 import { createMatch, Match, type MatchStatus, type Player } from './match';
@@ -53,17 +54,17 @@ const MAX_ORDERS_PER_SECOND = 20;
 const KEEP_FINISHED_MS = 7 * 24 * 3600 * 1000;
 const KEEP_WAITING_MS = 3 * 24 * 3600 * 1000;
 const MAX_WAITING = 200;
-const TOO_MANY_WAITING = 'Servern har för många väntande matcher just nu. Försök senare.';
+const TOO_MANY_WAITING = 'The server has too many waiting matches right now. Try again later.';
 const MAX_LIVE = 60;
-const SERVER_FULL = 'Servern är full just nu. Försök senare.';
+const SERVER_FULL = 'The server is full right now. Try again later.';
 /** per sender address and hour */
 const CREATES_PER_HOUR = 5;
 const JOINS_PER_HOUR = 20;
 const RATE_WINDOW_MS = 3600 * 1000;
 /** most addresses counted at once; the oldest go first */
 const MAX_ADDRESSES = 10_000;
-const TOO_MANY_TRIES = 'För många försök. Vänta en stund.';
-const TOO_FEW_PLAYERS = 'Minst två spelare behövs för att starta.';
+const TOO_MANY_TRIES = 'Too many tries. Wait a while.';
+const TOO_FEW_PLAYERS = 'At least two players are needed to start.';
 const KEY_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 /** push services a subscription endpoint may point at */
 const PUSH_HOST_SUFFIXES = ['.push.services.mozilla.com', '.notify.windows.com', '.push.apple.com'];
@@ -95,10 +96,10 @@ const DROP_VIEWS_AT = 1024 * 1024;
 /** over this many bytes waiting to go out, the connection is cut off */
 const CUT_OFF_AT = 4 * 1024 * 1024;
 
-const TOO_MANY = 'För många order på en gång.';
-const UNKNOWN_KEY = 'Okänd nyckel.';
-const OTHER_DEVICE = 'Du anslöt från en annan enhet.';
-const TAKEN_OVER = 'Datorn har tagit över ditt land.';
+const TOO_MANY = 'Too many orders at once.';
+const UNKNOWN_KEY = 'Unknown key.';
+const OTHER_DEVICE = 'You connected from another device.';
+const TAKEN_OVER = 'The computer has taken over your country.';
 
 /** WebSocket close codes */
 const CLOSE_NO_HELLO = 4000;
@@ -232,6 +233,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
     const { matches, skipped } = db.loadMatches(status);
     for (const code of skipped) console.error(`Match ${code} could not be loaded: its saved state is damaged`);
     for (const m of matches) {
+      refreshWorldNames(m.state);
       const players = db.playersOf(m.code).map((p) => ({
         id: p.id, nation: p.nation, name: p.name, lastSeen: p.lastSeen, lastSeenTick: p.lastSeenTick ?? undefined,
       }));
@@ -417,11 +419,11 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
     const p = stored && live ? live.match.player(stored.id) : undefined;
     if (!stored || !live || !p) {
       if (!stored && db.isGoneKey(hashKey(key))) {
-        conn.ws.close(CLOSE_GONE, 'Matchen är borttagen.');
+        conn.ws.close(CLOSE_GONE, 'The match has been removed.');
         return;
       }
       send(conn.ws, { t: 'error', message: UNKNOWN_KEY });
-      conn.ws.close(CLOSE_UNKNOWN, 'Okänd nyckel.');
+      conn.ws.close(CLOSE_UNKNOWN, 'Unknown key.');
       return;
     }
     if (conn.helloTimer) clearTimeout(conn.helloTimer);
@@ -482,7 +484,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
       case 'paper': {
         const paper = db.paper(live.match.code, msg.day);
         if (paper) send(conn.ws, { t: 'paper', paper });
-        else send(conn.ws, { t: 'error', message: 'Det finns ingen tidning för den dagen.' });
+        else send(conn.ws, { t: 'error', message: 'There is no paper for that day.' });
         return;
       }
       case 'ping':
@@ -538,7 +540,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
     res.end(JSON.stringify(body));
   }
 
-  const tooLarge = (res: ServerResponse): void => json(res, 413, { error: 'Förfrågan är för stor.' }, true);
+  const tooLarge = (res: ServerResponse): void => json(res, 413, { error: 'The request is too large.' }, true);
 
   /** the request body as a JSON object; on any problem the answer is sent and FAILED returned */
   function readJson(req: IncomingMessage, res: ServerResponse): Promise<Record<string, unknown> | typeof FAILED> {
@@ -583,7 +585,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
         } catch {
           // falls through to the 400
         }
-        json(res, 400, { error: 'Ogiltig förfrågan.' });
+        json(res, 400, { error: 'Invalid request.' });
         done(FAILED);
       });
     });
@@ -654,20 +656,20 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
       return json(res, 200, { code: m.code, key });
     }
     console.error('Could not find a free match code in 5 attempts');
-    json(res, 500, { error: 'Kunde inte skapa matchen. Försök igen.' });
+    json(res, 500, { error: 'Could not create the match. Try again.' });
   }
 
   async function matchRoute(req: IncomingMessage, res: ServerResponse, code: string, action: string | undefined): Promise<void> {
     const live = lives.get(code);
-    if (!live) return json(res, 404, { error: 'Matchen finns inte.' });
+    if (!live) return json(res, 404, { error: 'No such match.' });
     const m = live.match;
 
     if (action === undefined) {
-      if (req.method !== 'GET') return json(res, 405, { error: 'Fel metod.' });
+      if (req.method !== 'GET') return json(res, 405, { error: 'Wrong method.' });
       const who = playerByHeader(req);
       return json(res, 200, matchInfo(live, who && who.live === live ? who.player.id : null));
     }
-    if (req.method !== 'POST') return json(res, 405, { error: 'Fel metod.' });
+    if (req.method !== 'POST') return json(res, 405, { error: 'Wrong method.' });
     if ((action === 'join' || action === 'rejoin') && !allowRequest(req, 'joins')) return json(res, 429, { error: TOO_MANY_TRIES });
     const body = await readJson(req, res);
     if (body === FAILED) return;
@@ -683,11 +685,11 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
 
     const who = playerByHeader(req);
     if (!who) return json(res, 401, { error: UNKNOWN_KEY });
-    if (who.live !== live) return json(res, 403, { error: 'Du är inte med i den här matchen.' });
+    if (who.live !== live) return json(res, 403, { error: 'You are not in this match.' });
 
     if (action === 'start') {
-      if (m.creator !== who.player.id) return json(res, 403, { error: 'Bara den som skapade matchen kan starta den.' });
-      if (m.status !== 'waiting') return json(res, 400, { error: 'Matchen har redan börjat.' });
+      if (m.creator !== who.player.id) return json(res, 403, { error: 'Only the one who created the match can start it.' });
+      if (m.status !== 'waiting') return json(res, 400, { error: 'The match has already started.' });
       if (m.players.length < 2) return json(res, 400, { error: TOO_FEW_PLAYERS });
       m.start();
       db.setStatus(m.code, 'running');
@@ -725,7 +727,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
       typeof s.keys === 'object' && s.keys !== null &&
       typeof s.keys.p256dh === 'string' && s.keys.p256dh.length <= 256 &&
       typeof s.keys.auth === 'string' && s.keys.auth.length <= 256;
-    if (!valid) return json(res, 400, { error: 'Ogiltig prenumeration.' });
+    if (!valid) return json(res, 400, { error: 'Invalid subscription.' });
     db.setPush(who.player.id, JSON.stringify({ endpoint: s.endpoint, keys: { p256dh: s.keys!.p256dh, auth: s.keys!.auth } }));
     return json(res, 200, { ok: true });
   }
@@ -744,7 +746,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
     try {
       size = statSync(file).size;
     } catch {
-      return json(res, 404, { error: 'Finns inte.' });
+      return json(res, 404, { error: 'Not found.' });
     }
     res.writeHead(200, {
       ...SECURITY_HEADERS,
@@ -763,17 +765,17 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
     const mm = /^\/api\/matches\/([A-Za-z0-9]{1,16})(?:\/(join|start|rejoin))?$/.exec(path);
     if (mm) return matchRoute(req, res, mm[1].toUpperCase(), mm[2]);
     if (path === '/api/push-key' && req.method === 'GET') {
-      return opts.pushKey ? json(res, 200, { key: opts.pushKey }) : json(res, 404, { error: 'Notiser är avstängda.' });
+      return opts.pushKey ? json(res, 200, { key: opts.pushKey }) : json(res, 404, { error: 'Notices are switched off.' });
     }
     if (path === '/api/push' && req.method === 'POST') return pushRoute(req, res);
     if (!path.startsWith('/api/') && opts.staticDir && (req.method === 'GET' || req.method === 'HEAD')) return serveStatic(req, res, path);
-    json(res, 404, { error: 'Finns inte.' });
+    json(res, 404, { error: 'Not found.' });
   }
 
   const http = createServer((req, res) => {
     route(req, res).catch((e) => {
       console.error('Request failed', e);
-      json(res, 500, { error: 'Serverfel.' });
+      json(res, 500, { error: 'Server error.' });
     });
   });
 
@@ -790,7 +792,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
     const t0 = now();
     const conn: Conn = { ws, live: null, playerId: null, helloTimer: null, lastHeard: t0, msgStart: t0, msgs: 0, lastViewAt: 0, viewTimer: null };
     allConns.add(conn);
-    conn.helloTimer = setTimeout(() => ws.close(CLOSE_NO_HELLO, 'Ingen hälsning.'), helloMs);
+    conn.helloTimer = setTimeout(() => ws.close(CLOSE_NO_HELLO, 'No greeting.'), helloMs);
     ws.on('message', (data, isBinary) => {
       const t = now();
       conn.lastHeard = t;
@@ -799,7 +801,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
         conn.msgs = 0;
       }
       if (++conn.msgs > MAX_MESSAGES_PER_SECOND) {
-        if (conn.msgs === MAX_MESSAGES_PER_SECOND + 1) ws.close(CLOSE_POLICY, 'För många meddelanden.');
+        if (conn.msgs === MAX_MESSAGES_PER_SECOND + 1) ws.close(CLOSE_POLICY, 'Too many messages.');
         return;
       }
       if (isBinary) return;
@@ -852,7 +854,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
         const live = lives.get(code);
         if (live) {
           if (live.timer) clearTimeout(live.timer);
-          for (const conn of live.conns.values()) conn.ws.close(CLOSE_GONE, 'Matchen är borttagen.');
+          for (const conn of live.conns.values()) conn.ws.close(CLOSE_GONE, 'The match has been removed.');
           lives.delete(code);
         }
         db.deleteMatch(code, t);
@@ -887,7 +889,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
                 clearTimeout(timer);
                 done();
               });
-              ws.close(1001, 'Servern stängs.');
+              ws.close(1001, 'The server is shutting down.');
             }),
         ),
       );

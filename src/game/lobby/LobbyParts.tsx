@@ -4,26 +4,28 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { colorNations } from '../../sim';
 import { WORLD } from '../../world/world';
 import { useIsPhone } from '../mobile/useIsPhone';
+import { provincesShort, provincesToChoose } from '../screenText';
 import { WorldMap } from '../WorldMap';
+import { ALREADY_TAKEN, NO_FREE_COUNTRY, PICKER, UNKNOWN_COUNTRY } from './text';
 
 const NAMES = WORLD.nations.map((n) => n.name);
 const PROVINCES = WORLD.nations.map((n) => n.provinces.length);
 const OWNERS = WORLD.provinces.map((p) => p.nation);
-const SWEDEN = Math.max(0, NAMES.indexOf('Sverige'));
+const SWEDEN = Math.max(0, NAMES.indexOf('Sweden'));
 
-export const nationName = (id: number): string => NAMES[id] ?? 'Okänt land';
+export const nationName = (id: number): string => NAMES[id] ?? UNKNOWN_COUNTRY;
 
 /** Sweden if it is free, else the first free nation by name */
 export function firstFree(taken: ReadonlySet<number>): number {
   if (!taken.has(SWEDEN)) return SWEDEN;
   const free = NAMES.map((name, id) => ({ name, id })).filter((n) => !taken.has(n.id));
-  free.sort((a, b) => a.name.localeCompare(b.name, 'sv'));
+  free.sort((a, b) => a.name.localeCompare(b.name, 'en'));
   return free[0]?.id ?? SWEDEN;
 }
 
 export const inputClass = 'h-11 w-full rounded-sm border border-ink/30 bg-parchment-light px-2 font-body text-[16px] outline-none focus-visible:border-ink/70';
 export const primaryButton =
-  'flex h-12 shrink-0 items-center justify-center gap-2 rounded-sm bg-[#7a231d] px-3 font-display text-[16px] font-semibold tracking-wide text-amber-50 hover:bg-[#8e2a22] disabled:cursor-default disabled:opacity-60';
+  'flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-sm bg-[#7a231d] px-3 py-2 text-center font-display text-[16px] font-semibold tracking-wide text-amber-50 hover:bg-[#8e2a22] disabled:cursor-default disabled:opacity-60';
 export const secondaryButton =
   'flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-sm border border-ink/40 px-3 py-2 font-display text-[14px] font-semibold tracking-wide hover:bg-ink/10 disabled:opacity-60';
 
@@ -49,7 +51,7 @@ export function LobbyMap({ choice, onChoose, taken }: { choice: number | null; o
         setFocus((f) => f + 1);
       }}
       focusPlayer={focus}
-      describe={(p) => (taken?.has(OWNERS[p]) ? 'Redan taget' : onChoose ? `${PROVINCES[OWNERS[p]]} provinser · klicka för att välja` : undefined)}
+      describe={(p) => (taken?.has(OWNERS[p]) ? ALREADY_TAKEN : onChoose ? provincesToChoose(PROVINCES[OWNERS[p]]) : undefined)}
     />
   );
 }
@@ -93,7 +95,7 @@ export function NationPicker({ choice, onChoose, taken }: { choice: number; onCh
   const phone = useIsPhone();
   const [query, setQuery] = useState('');
   const sorted = useMemo(
-    () => NAMES.map((name, id) => ({ name, id })).filter((n) => !taken.has(n.id)).sort((a, b) => a.name.localeCompare(b.name, 'sv')),
+    () => NAMES.map((name, id) => ({ name, id })).filter((n) => !taken.has(n.id)).sort((a, b) => a.name.localeCompare(b.name, 'en')),
     [taken],
   );
   const shown = sorted.filter((n) => n.name.toLowerCase().includes(query.trim().toLowerCase()));
@@ -105,12 +107,12 @@ export function NationPicker({ choice, onChoose, taken }: { choice: number; onCh
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Sök land…"
-          aria-label="Sök land"
+          placeholder={PICKER.placeholder}
+          aria-label={PICKER.label}
           className="h-11 min-w-0 flex-1 bg-transparent font-body text-[16px] outline-none"
         />
       </label>
-      <ul role="listbox" aria-label="Länder" className="overflow-y-auto rounded-sm border border-ink/15 bg-parchment-light/50" style={{ maxHeight: phone ? 'max(22vh, 132px)' : '30vh' }}>
+      <ul role="listbox" aria-label={PICKER.list} className="overflow-y-auto rounded-sm border border-ink/15 bg-parchment-light/50" style={{ maxHeight: phone ? 'max(22vh, 132px)' : '30vh' }}>
         {shown.map((n) => (
           <li key={n.id}>
             <button
@@ -121,11 +123,11 @@ export function NationPicker({ choice, onChoose, taken }: { choice: number; onCh
               className={`flex h-11 w-full items-center justify-between px-3 text-left font-body text-[15px] ${n.id === choice ? 'bg-[#7a231d] text-amber-50' : 'hover:bg-ink/10'}`}
             >
               <span>{n.name}</span>
-              <span className={`text-[13px] ${n.id === choice ? 'text-amber-50/80' : 'text-ink/55'}`}>{PROVINCES[n.id]} prov.</span>
+              <span className={`text-[13px] ${n.id === choice ? 'text-amber-50/80' : 'text-ink/55'}`}>{provincesShort(PROVINCES[n.id])}</span>
             </button>
           </li>
         ))}
-        {!shown.length && <li className="px-3 py-2 font-body italic text-ink/60">Inget ledigt land heter så.</li>}
+        {!shown.length && <li className="px-3 py-2 font-body italic text-ink/60">{NO_FREE_COUNTRY}</li>}
       </ul>
     </div>
   );

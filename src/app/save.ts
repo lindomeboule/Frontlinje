@@ -1,3 +1,4 @@
+import { refreshWorldNames } from '../sim/worldSetup';
 import { checkPolicy, GOVERNMENTS, INFLUENCE_MAX, STEPS_PER_DAY, type Budget, type GameState } from '../sim';
 
 export const SAVE_KEY = 'frontlinje.save.v6';
@@ -148,7 +149,9 @@ export function loadFromBrowser(): GameState | null {
   }
   if (text === null) return null;
   try {
-    return deserialize(text);
+    const state = deserialize(text);
+    refreshWorldNames(state);
+    return state;
   } catch {
     clearSave();
     return null;

@@ -1,6 +1,6 @@
 // A game on the real world map: every country is a nation and keeps its own provinces. The world data is
 // passed in (it is precomputed at build time, see scripts/gen-world.mjs), so this module stays pure.
-import type { World } from '../world/world';
+import { WORLD, type World } from '../world/world';
 import { CONQUEST_RULES, RESOURCE_ODDS, START_MORALE, START_STOCK, START_UNITS, UNIT_HP } from './balance';
 import { pairCount } from './relations';
 import { randInt } from './rng';
@@ -164,4 +164,14 @@ export function createWorldGame(world: World, opts: WorldGameOptions): GameState
     rules: { ...(opts.rules ?? CONQUEST_RULES) },
     scores: [],
   };
+}
+
+/**
+ * Old saves and stored matches keep the names they were made with. When the state is a game on the world
+ * map (same province and nation counts, ids unchanged), take the names from the world again.
+ */
+export function refreshWorldNames(state: GameState, world: World = WORLD): void {
+  if (state.provinces.length !== world.provinces.length || state.nations.length !== world.nations.length) return;
+  state.provinces.forEach((p, i) => (p.name = world.provinces[i].name));
+  state.nations.forEach((n, i) => (n.name = world.nations[i].name));
 }

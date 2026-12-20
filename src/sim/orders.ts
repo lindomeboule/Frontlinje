@@ -1,6 +1,7 @@
 import { BUILDING_COST, BUILDING_STEPS, STEPS_PER_DAY, UNIT_COST, UNIT_HP, UNIT_NEEDS, UNIT_STEPS } from './balance';
 import { applyDiplomacy } from './diplomacy';
 import { canAfford, pay } from './economy';
+import { MSG } from './messages';
 import { findPath } from './path';
 import { canEnter } from './relations';
 import { checkPolicy, checkReform, reform } from './statecraft';
@@ -15,12 +16,12 @@ const isId = (v: unknown): v is number => typeof v === 'number' && Number.isInte
  * nation; a refused order leaves the state untouched. Reasons are shown to the player.
  */
 export function applyOrder(state: GameState, order: Order): OrderResult {
-  if (order === null || typeof order !== 'object') return no('Ogiltig order.');
-  if (state.winner !== null) return no('Spelet är slut.');
-  if (!isId(order.nation)) return no('Ogiltig order.');
+  if (order === null || typeof order !== 'object') return no(MSG.invalidOrder);
+  if (state.winner !== null) return no(MSG.gameOver);
+  if (!isId(order.nation)) return no(MSG.invalidOrder);
   const nation = state.nations[order.nation];
-  if (!nation) return no('Okänd nation.');
-  if (!nation.alive) return no('Nationen är utslagen.');
+  if (!nation) return no(MSG.unknownNation);
+  if (!nation.alive) return no(MSG.yourNationFallen);
   if (order.type === 'declareWar' || order.type === 'propose' || order.type === 'respond' || order.type === 'cancelTreaty')
     return applyDiplomacy(state, nation, order);
   if (order.type === 'setPolicy') {
@@ -40,47 +41,47 @@ export function applyOrder(state: GameState, order: Order): OrderResult {
     return OK;
   }
   if (order.type === 'build' || order.type === 'recruit') {
-    if (!isId(order.province)) return no('Ogiltig order.');
+    if (!isId(order.province)) return no(MSG.invalidOrder);
     const province = state.provinces[order.province];
-    if (!province) return no('Okänd provins.');
-    if (province.owner !== nation.id) return no('Provinsen är inte din.');
+    if (!province) return no(MSG.unknownProvince);
+    if (province.owner !== nation.id) return no(MSG.notYourProvince);
     if (order.type === 'build') {
-      if (!BUILDINGS.includes(order.building)) return no('Okänd byggnad.');
-      if (province.buildings.includes(order.building)) return no('Byggnaden finns redan där.');
-      if (province.construction) return no('Provinsen bygger redan något.');
-      if (!canAfford(nation.stock, BUILDING_COST[order.building])) return no('Du har inte råd.');
+      if (!BUILDINGS.includes(order.building)) return no(MSG.unknownBuilding);
+      if (province.buildings.includes(order.building)) return no(MSG.alreadyBuilt);
+      if (province.construction) return no(MSG.alreadyBuilding);
+      if (!canAfford(nation.stock, BUILDING_COST[order.building])) return no(MSG.cantAfford);
       pay(nation.stock, BUILDING_COST[order.building]);
       province.construction = { building: order.building, done: state.tick + BUILDING_STEPS[order.building] };
       return OK;
     }
-    if (!UNIT_TYPES.includes(order.unit)) return no('Okänd enhetstyp.');
-    if (!province.buildings.includes(UNIT_NEEDS[order.unit])) return no('Provinsen saknar byggnaden som krävs.');
-    if (province.recruiting) return no('Provinsen rekryterar redan.');
-    if (!canAfford(nation.stock, UNIT_COST[order.unit])) return no('Du har inte råd.');
+    if (!UNIT_TYPES.includes(order.unit)) return no(MSG.unknownUnit);
+    if (!province.buildings.includes(UNIT_NEEDS[order.unit])) return no(MSG.buildingMissing);
+    if (province.recruiting) return no(MSG.alreadyRecruiting);
+    if (!canAfford(nation.stock, UNIT_COST[order.unit])) return no(MSG.cantAfford);
     pay(nation.stock, UNIT_COST[order.unit]);
     province.recruiting = { unit: order.unit, done: state.tick + UNIT_STEPS[order.unit] };
     return OK;
   }
-  if (!isId(order.army)) return no('Ogiltig order.');
+  if (!isId(order.army)) return no(MSG.invalidOrder);
   const army = state.armies.find((a) => a.id === order.army);
-  if (!army || army.owner !== nation.id) return no('Armén finns inte eller är inte din.');
-  if (army.inBattle) return no('Armén är i strid.');
+  if (!army || army.owner !== nation.id) return no(MSG.armyNotYours);
+  if (army.inBattle) return no(MSG.armyInBattle);
 
   switch (order.type) {
     case 'move': {
-      if (!isId(order.to) || !state.provinces[order.to]) return no('Okänd provins.');
+      if (!isId(order.to) || !state.provinces[order.to]) return no(MSG.unknownProvince);
       const start = army.path.length ? army.path[0] : army.at;
       const open = (p: number) => canEnter(state, nation.id, p);
       const route = findPath(state.provinces, start, order.to, open);
       if (route === null)
         return findPath(state.provinces, start, order.to) === null
-          ? no('Det finns ingen väg dit.')
-          : no('Du har inte tillträde till deras land. Förklara krig eller be om genomfartsrätt.');
+          ? no(MSG.noRoute)
+          : no(MSG.noAccess);
       if (army.path.length) {
         army.path = [start, ...route];
         return OK;
       }
-      if (route.length === 0) return no('Armén står redan där.');
+      if (route.length === 0) return no(MSG.alreadyThere);
       army.path = route;
       army.progressM = 0;
       return OK;
@@ -89,20 +90,20 @@ export function applyOrder(state: GameState, order: Order): OrderResult {
       if (army.path.length) army.path = [army.path[0]];
       return OK;
     case 'merge': {
-      if (!isId(order.into) || order.into === army.id) return no('Ogiltig order.');
+      if (!isId(order.into) || order.into === army.id) return no(MSG.invalidOrder);
       const into = state.armies.find((a) => a.id === order.into);
-      if (!into || into.owner !== nation.id) return no('Armén finns inte eller är inte din.');
-      if (into.inBattle) return no('Armén är i strid.');
+      if (!into || into.owner !== nation.id) return no(MSG.armyNotYours);
+      if (into.inBattle) return no(MSG.armyInBattle);
       if (army.path.length || into.path.length || army.at !== into.at)
-        return no('Arméerna måste stå stilla i samma provins.');
+        return no(MSG.mergeApart);
       for (const t of UNIT_TYPES) into.hp[t] += army.hp[t];
       state.armies.splice(state.armies.indexOf(army), 1);
       return OK;
     }
     case 'split': {
       if (!isId(order.units) || order.units < 1 || order.units >= unitCount(army))
-        return no('Ogiltigt antal enheter.');
-      if (army.path.length) return no('Armén måste stå stilla.');
+        return no(MSG.badUnitCount);
+      if (army.path.length) return no(MSG.armyMustStand);
       const fresh: Army = {
         id: state.nextArmyId++,
         owner: army.owner,
@@ -123,6 +124,6 @@ export function applyOrder(state: GameState, order: Order): OrderResult {
       return OK;
     }
     default:
-      return no('Okänd order.');
+      return no(MSG.unknownOrder);
   }
 }

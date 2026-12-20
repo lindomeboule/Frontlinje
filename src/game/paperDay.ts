@@ -10,7 +10,7 @@ export function shouldOpenPaper(day: number, lastRead: number | null): boolean {
 
 /** papers are about a day counted from 0; people count from 1 */
 export function paperDayText(day: number): string {
-  return `Dag ${day + 1}`;
+  return `Day ${day + 1}`;
 }
 
 function browserStorage(): KeyStorage | null {

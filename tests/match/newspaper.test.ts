@@ -4,7 +4,7 @@ import type { GameEvent, GameState, ScoreCard } from '../../src/sim/types';
 import { makeNewspaper } from '../../src/match/newspaper';
 import { tiny } from '../sim/helpers';
 
-const NAMES = ['Sverige', 'Norge', 'Tyskland', 'Polen', 'Frankrike', 'Italien', 'Spanien'];
+const NAMES = ['Kingdom of North Sweden', 'Republic of East Norway', 'Duchy of West Germany', 'Poland', 'Empire of France', 'Principality of Italy', 'Union of Spain'];
 const card = (total: number): ScoreCard => ({ land: 0, building: 0, army: 0, morale: 0, rule: 0, economy: 0, total });
 
 /** n nations in a score game, all at peace; today's scores are `totals` (default all 100) */
@@ -34,8 +34,8 @@ const conquered = (nation: number, from: number, province = 0): GameEvent => ({ 
 test('an elimination outranks a war declaration in the headline', () => {
   const g = game(4);
   const paper = makeNewspaper(g, [war(0, 1), eliminated(3)], []);
-  expect(paper.headline).toBe('Polen är utslaget');
-  expect(paper.news).toContain('Krig! Sverige förklarar Norge krig');
+  expect(paper.headline).toBe('Poland has been eliminated');
+  expect(paper.news).toContain('War! The Kingdom of North Sweden declares war on the Republic of East Norway');
 });
 
 test('headline priority: victory, eliminated, alliance, war, conquest, calm', () => {
@@ -43,12 +43,28 @@ test('headline priority: victory, eliminated, alliance, war, conquest, calm', ()
   const victory: GameEvent = { tick: 9, type: 'victory', nation: 0, allies: [1] };
   const alliance: GameEvent = { tick: 8, type: 'treaty', nation: 1, target: 2, kind: 'alliance' };
   const all = [conquered(2, 3), war(0, 1), alliance, eliminated(3), victory];
-  expect(makeNewspaper(g, all, []).headline).toMatch(/^Seger!.*Sverige.*Norge/);
-  expect(makeNewspaper(g, all.slice(0, 4), []).headline).toBe('Polen är utslaget');
-  expect(makeNewspaper(g, [conquered(2, 3), war(0, 1), alliance], []).headline).toBe('Norge och Tyskland bildar allians');
-  expect(makeNewspaper(g, [conquered(2, 3), war(0, 1)], []).headline).toBe('Krig! Sverige förklarar Norge krig');
-  expect(makeNewspaper(g, [conquered(2, 3)], []).headline).toBe('Tyskland erövrade 1 provins från Polen');
-  expect(makeNewspaper(g, [], []).headline).toBe('Lugn dag i världen');
+  expect(makeNewspaper(g, all, []).headline).toMatch(/^Victory! The Kingdom of North Sweden and the Republic of East Norway win the match$/);
+  expect(makeNewspaper(g, all.slice(0, 4), []).headline).toBe('Poland has been eliminated');
+  expect(makeNewspaper(g, [conquered(2, 3), war(0, 1), alliance], []).headline).toBe('The Republic of East Norway and the Duchy of West Germany form an alliance');
+  expect(makeNewspaper(g, [conquered(2, 3), war(0, 1)], []).headline).toBe('War! The Kingdom of North Sweden declares war on the Republic of East Norway');
+  expect(makeNewspaper(g, [conquered(2, 3)], []).headline).toBe('The Duchy of West Germany conquers 1 province from Poland');
+  expect(makeNewspaper(g, [], []).headline).toBe('A quiet day across the world');
+});
+
+test('a lone victor wins, allies win together', () => {
+  const g = game(4);
+  const solo: GameEvent = { tick: 9, type: 'victory', nation: 3, allies: [] };
+  expect(makeNewspaper(g, [solo], []).headline).toBe('Victory! Poland wins the match');
+  const trio: GameEvent = { tick: 9, type: 'victory', nation: 0, allies: [1, 3] };
+  expect(makeNewspaper(g, [trio], []).headline).toBe(
+    'Victory! The Kingdom of North Sweden, the Republic of East Norway and Poland win the match',
+  );
+});
+
+test('a nation without a title gets no "the"', () => {
+  const g = game(4);
+  expect(makeNewspaper(g, [war(3, 0)], []).headline).toBe('War! Poland declares war on the Kingdom of North Sweden');
+  expect(makeNewspaper(g, [eliminated(0)], []).headline).toBe('The Kingdom of North Sweden has been eliminated');
 });
 
 test('conquests are summed per winner and loser, uprisings per nation', () => {
@@ -62,16 +78,16 @@ test('conquests are summed per winner and loser, uprisings per nation', () => {
     { tick: 9, type: 'uprising', nation: 1, province: 1 },
   ];
   const paper = makeNewspaper(g, events, []);
-  expect(paper.news).toContain('Tyskland erövrade 3 provinser från Polen');
-  expect(paper.news).toContain('Sverige erövrade 1 provins från Polen');
-  expect(paper.news).toContain('Uppror i Norge (2 provinser)');
-  expect(paper.headline).toBe('Tyskland erövrade 3 provinser från Polen');
+  expect(paper.news).toContain('The Duchy of West Germany conquers 3 provinces from Poland');
+  expect(paper.news).toContain('The Kingdom of North Sweden conquers 1 province from Poland');
+  expect(paper.news).toContain('Uprising in the Republic of East Norway (2 provinces)');
+  expect(paper.headline).toBe('The Duchy of West Germany conquers 3 provinces from Poland');
 });
 
 test('the biggest conquest makes the headline', () => {
   const g = game(4);
   const paper = makeNewspaper(g, [conquered(0, 3, 0), conquered(2, 1, 1), conquered(2, 1, 2)], []);
-  expect(paper.headline).toBe('Tyskland erövrade 2 provinser från Norge');
+  expect(paper.headline).toBe('The Duchy of West Germany conquers 2 provinces from the Republic of East Norway');
 });
 
 test('treaties, breaches and eliminations use their templates', () => {
@@ -87,10 +103,10 @@ test('treaties, breaches and eliminations use their templates', () => {
     [],
   );
   expect(paper.news).toEqual([
-    'Sverige och Norge sluter fred',
-    'Norge och Tyskland sluter avtal om fri passage',
-    'Tyskland och Polen bildar allians',
-    'Sverige bryter avtalet med Polen',
+    'The Kingdom of North Sweden and the Republic of East Norway make peace',
+    'The Republic of East Norway and the Duchy of West Germany sign a free-passage treaty',
+    'The Duchy of West Germany and Poland form an alliance',
+    'The Kingdom of North Sweden breaks its treaty with Poland',
   ]);
 });
 
@@ -109,7 +125,7 @@ test('trade treaties and proposals never appear', () => {
     [],
   );
   expect(paper.news).toEqual([]);
-  expect(paper.headline).toBe('Lugn dag i världen');
+  expect(paper.headline).toBe('A quiet day across the world');
 });
 
 test('no stock numbers appear', () => {

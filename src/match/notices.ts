@@ -1,3 +1,4 @@
+import { joinNames, theNation } from '../sim/names';
 import { relationOf } from '../sim/relations';
 import { candidateGroups } from '../sim/score';
 import type { GameEvent, GameState, NationId } from '../sim/types';
@@ -25,19 +26,22 @@ export function nearWinKeys(state: GameState): string[] {
   return candidateGroups(state, state.scores).filter((g) => g.share >= NEAR_WIN_SHARE).map((g) => nearWinKey(g.members));
 }
 
-function names(state: GameState, ids: NationId[]): string {
-  const list = ids.map((id) => state.nations[id]?.name ?? '?');
-  return list.length <= 1 ? (list[0] ?? '') : `${list.slice(0, -1).join(', ')} och ${list[list.length - 1]}`;
+/** "the Kingdom of X and Poland"; `capital` when it opens a sentence */
+function names(state: GameState, ids: NationId[], capital = false): string {
+  return joinNames(ids.map((id, i) => theNation(state.nations[id]?.name ?? '?', capital && i === 0)));
 }
+
+/** "wins" for one, "win" for several */
+const winVerb = (count: number): string => (count > 1 ? 'win' : 'wins');
 
 /**
  * The 'over' notice for a match that ended in this batch without a victory event of its own
- * (e.g. the last day ran out): 'Matchen är slut.' plus the winners if there are any. Null when the
+ * (e.g. the last day ran out): 'The match is over.' plus the winners if there are any. Null when the
  * batch has a victory event, which noticesFor already turns into a notice.
  */
 export function endedNotice(state: GameState, events: GameEvent[]): Notice | null {
   if (events.some((e) => e.type === 'victory')) return null;
-  if (state.winner === null) return { kind: 'over', text: 'Matchen är slut.' };
+  if (state.winner === null) return { kind: 'over', text: 'The match is over.' };
   let allies: NationId[] = [];
   for (let i = state.events.length - 1; i >= 0; i--) {
     const e = state.events[i];
@@ -46,7 +50,8 @@ export function endedNotice(state: GameState, events: GameEvent[]): Notice | nul
       break;
     }
   }
-  return { kind: 'over', text: `Matchen är slut. ${names(state, [state.winner, ...allies])} vinner.` };
+  const winners = [state.winner, ...allies];
+  return { kind: 'over', text: `The match is over. ${names(state, winners, true)} ${winVerb(winners.length)}.` };
 }
 
 /**
@@ -55,7 +60,8 @@ export function endedNotice(state: GameState, events: GameEvent[]): Notice | nul
  * `takenOver` is never produced here (the server raises it).
  */
 export function noticesFor(state: GameState, events: GameEvent[], nation: NationId, alreadyNear: ReadonlySet<string> = new Set()): Notice[] {
-  const name = (id: NationId): string => state.nations[id]?.name ?? '?';
+  const name = (id: NationId): string => theNation(state.nations[id]?.name ?? '?');
+  const Name = (id: NationId): string => theNation(state.nations[id]?.name ?? '?', true);
   const province = (id: number): string => state.provinces[id]?.name ?? '?';
   const owner = (id: number): NationId | undefined => state.provinces[id]?.owner;
 
@@ -97,7 +103,7 @@ export function noticesFor(state: GameState, events: GameEvent[], nation: Nation
         if (e.target === nation && !brokenBy.includes(e.nation)) brokenBy.push(e.nation);
         break;
       case 'victory':
-        over = { kind: 'over', text: `Matchen är slut – ${names(state, [e.nation, ...e.allies])} vinner` };
+        over = { kind: 'over', text: `The match is over – ${names(state, [e.nation, ...e.allies])} ${winVerb(1 + e.allies.length)}` };
         break;
       default:
         break;
@@ -105,38 +111,37 @@ export function noticesFor(state: GameState, events: GameEvent[], nation: Nation
   }
 
   const out: Notice[] = [];
-  if (warBy.length === 1) out.push({ kind: 'war', text: `Krig! ${name(warBy[0])} förklarar dig krig` });
-  else if (warBy.length === 2) out.push({ kind: 'war', text: `${name(warBy[0])} och ${name(warBy[1])} har förklarat krig mot dig` });
-  else if (warBy.length > 2) out.push({ kind: 'war', text: `${warBy.length} länder har förklarat krig mot dig` });
+  if (warBy.length === 1) out.push({ kind: 'war', text: `War! ${Name(warBy[0])} declares war on you` });
+  else if (warBy.length > 1) out.push({ kind: 'war', text: `${warBy.length} countries have declared war on you` });
 
   if (attacked.size === 1) {
     const [[prov, by]] = [...attacked];
-    out.push({ kind: 'attacked', text: by === null ? `Strid i ${province(prov)}` : `${name(by)} anfaller ${province(prov)}` });
-  } else if (attacked.size > 1) out.push({ kind: 'attacked', text: `${attacked.size} provinser anfallna` });
+    out.push({ kind: 'attacked', text: by === null ? `Fighting in ${province(prov)}` : `${Name(by)} attacks ${province(prov)}` });
+  } else if (attacked.size > 1) out.push({ kind: 'attacked', text: `${attacked.size} provinces under attack` });
 
   if (lost.size === 1) {
     const [[prov, by]] = [...lost];
-    out.push({ kind: 'lost', text: `Du förlorade ${province(prov)} till ${name(by)}` });
-  } else if (lost.size > 1) out.push({ kind: 'lost', text: `${lost.size} provinser förlorade` });
+    out.push({ kind: 'lost', text: `You lost ${province(prov)} to ${name(by)}` });
+  } else if (lost.size > 1) out.push({ kind: 'lost', text: `${lost.size} provinces lost` });
 
-  if (proposalFrom.length === 1) out.push({ kind: 'proposal', text: `Nytt förslag från ${name(proposalFrom[0])}` });
-  else if (proposalFrom.length > 1) out.push({ kind: 'proposal', text: `${proposalFrom.length} nya förslag` });
+  if (proposalFrom.length === 1) out.push({ kind: 'proposal', text: `New proposal from ${name(proposalFrom[0])}` });
+  else if (proposalFrom.length > 1) out.push({ kind: 'proposal', text: `${proposalFrom.length} new proposals` });
 
-  if (brokenBy.length === 1) out.push({ kind: 'broken', text: `${name(brokenBy[0])} bröt avtalet med dig` });
-  else if (brokenBy.length > 1) out.push({ kind: 'broken', text: `${brokenBy.length} länder bröt avtalet med dig` });
+  if (brokenBy.length === 1) out.push({ kind: 'broken', text: `${Name(brokenBy[0])} broke its treaty with you` });
+  else if (brokenBy.length > 1) out.push({ kind: 'broken', text: `${brokenBy.length} countries broke their treaty with you` });
 
   if (allyHit.size === 1) {
     const [[prov, ally]] = [...allyHit];
-    out.push({ kind: 'allyAttacked', text: `Din allierade ${name(ally)} anfalls i ${province(prov)}` });
-  } else if (allyHit.size > 1) out.push({ kind: 'allyAttacked', text: `${allyHit.size} allierade provinser anfalls` });
+    out.push({ kind: 'allyAttacked', text: `Your ally ${name(ally)} is attacked in ${province(prov)}` });
+  } else if (allyHit.size > 1) out.push({ kind: 'allyAttacked', text: `${allyHit.size} allied provinces under attack` });
 
   // near win: every player group close to its line, once per group
   const texts: string[] = [];
   for (const g of candidateGroups(state, state.scores)) {
     if (g.share < NEAR_WIN_SHARE || alreadyNear.has(nearWinKey(g.members))) continue;
-    texts.push(g.members.includes(nation) ? 'Ni är nära seger!' : `${names(state, g.members)} är nära seger`);
+    texts.push(g.members.includes(nation) ? 'You are close to victory!' : `${names(state, g.members, true)} ${g.members.length > 1 ? 'are' : 'is'} close to victory`);
   }
-  if (texts.length > 0) out.push({ kind: 'nearWin', text: texts.length === 1 ? texts[0] : texts.join(' ') });
+  if (texts.length > 0) out.push({ kind: 'nearWin', text: texts.reduce((acc, t) => acc + (/[.!]$/.test(acc) ? ' ' : '. ') + t) });
 
   if (over) out.push(over);
   return out.sort((a, b) => KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind));

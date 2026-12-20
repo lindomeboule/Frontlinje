@@ -5,6 +5,7 @@ import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import type { World } from '../world/world';
 import { TapTracker } from './mobile/rules';
 import { insideShapes, interiorPoints, labelAxis, outlineOf, svgPath, visibleLabels } from './mapModel';
+import { MAP_LABEL, ZOOM_IN, ZOOM_OUT, ZOOM_RESET } from './screenText';
 
 export interface WorldMapProps {
   world: World;
@@ -370,7 +371,7 @@ export function WorldMap(props: WorldMapProps) {
         preserveAspectRatio="xMidYMid meet"
         role="img"
         style={props.touch ? { touchAction: 'none' } : undefined}
-        aria-label="Världskarta"
+        aria-label={MAP_LABEL}
         onPointerDown={props.touch ? (e) => taps().down(e.pointerId, e.clientX, e.clientY) : undefined}
         onPointerCancel={props.touch ? () => taps().cancel() : undefined}
         // a release outside the svg or a lost capture would leave a dangling pointer: forget it
@@ -506,9 +507,9 @@ export function WorldMap(props: WorldMapProps) {
       {!props.touch && (
         <div className="absolute bottom-4 left-4 z-20 flex flex-col overflow-hidden rounded-sm border border-amber-500/40 bg-wood/90 shadow-lg">
           {[
-            ['+', 'Zooma in', () => zoomBy(1.6)],
-            ['−', 'Zooma ut', () => zoomBy(1 / 1.6)],
-            ['⤢', 'Visa hela världen', zoomReset],
+            ['+', ZOOM_IN, () => zoomBy(1.6)],
+            ['−', ZOOM_OUT, () => zoomBy(1 / 1.6)],
+            ['⤢', ZOOM_RESET, zoomReset],
           ].map(([label, title, fn]) => (
             <button
               key={title as string}

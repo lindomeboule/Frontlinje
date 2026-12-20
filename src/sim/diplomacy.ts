@@ -2,6 +2,7 @@ import {
   DAYS_PROPOSAL_LASTS, OPINION_COMMON_ENEMY_PER_DAY, OPINION_REJECTED, OPINION_TRADE, OPINION_TREATY_BROKEN,
   OPINION_WAR_DECLARED, STEPS_PER_DAY, TRADE_MAX,
 } from './balance';
+import { MSG } from './messages';
 import { pushEvent } from './movement';
 import { alliesOf, pairIndex, relationOf, remember, sendHome, setRelation } from './relations';
 import { PROPOSAL_KINDS, STOCK_KEYS, type GameState, type Nation, type Order, type OrderResult, type ProposalKind, type Relation, type Trade } from './types';
@@ -21,10 +22,10 @@ const ALLOWED_FROM: Record<ProposalKind, Relation[]> = {
   trade: ['peace', 'passage', 'alliance'],
 };
 const NOT_NOW: Record<ProposalKind, string> = {
-  peace: 'Ni är inte i krig.',
-  passage: 'Genomfartsrätt kan bara föreslås i fred.',
-  alliance: 'Allians kan inte föreslås nu.',
-  trade: 'Man handlar inte med en fiende.',
+  peace: MSG.notAtWar,
+  passage: MSG.passageOnlyInPeace,
+  alliance: MSG.noAllianceNow,
+  trade: MSG.noTradeWithEnemy,
 };
 
 function validTrade(t: unknown): t is Trade {
@@ -38,11 +39,11 @@ function validTrade(t: unknown): t is Trade {
 
 /** The other nation of an order, checked. */
 function other(state: GameState, nation: Nation, target: unknown): Nation | string {
-  if (!isId(target)) return 'Ogiltig order.';
+  if (!isId(target)) return MSG.invalidOrder;
   const t = state.nations[target];
-  if (!t) return 'Okänd nation.';
-  if (t.id === nation.id) return 'Det är din egen nation.';
-  if (!t.alive) return 'Nationen är utslagen.';
+  if (!t) return MSG.unknownNation;
+  if (t.id === nation.id) return MSG.ownNation;
+  if (!t.alive) return MSG.theirNationFallen;
   return t;
 }
 
@@ -54,7 +55,7 @@ export function applyDiplomacy(state: GameState, nation: Nation, order: Diplomac
   const relation = relationOf(state, nation.id, target.id)!;
 
   if (order.type === 'declareWar') {
-    if (relation === 'war') return no('Ni är redan i krig.');
+    if (relation === 'war') return no(MSG.alreadyAtWar);
     if (relation === 'passage' || relation === 'alliance') remember(state, target.id, nation.id, OPINION_TREATY_BROKEN);
     remember(state, target.id, nation.id, OPINION_WAR_DECLARED);
     setRelation(state, nation.id, target.id, 'war');
@@ -64,7 +65,7 @@ export function applyDiplomacy(state: GameState, nation: Nation, order: Diplomac
   }
 
   if (order.type === 'cancelTreaty') {
-    if (relation !== 'passage' && relation !== 'alliance') return no('Ni har inget avtal att säga upp.');
+    if (relation !== 'passage' && relation !== 'alliance') return no(MSG.noTreatyToEnd);
     setRelation(state, nation.id, target.id, 'peace');
     dropTreatyProposals(state, nation.id, target.id);
     sendHome(state, nation.id, target.id);
@@ -75,19 +76,19 @@ export function applyDiplomacy(state: GameState, nation: Nation, order: Diplomac
 
   // propose
   const kind = order.kind;
-  if (!PROPOSAL_KINDS.includes(kind)) return no('Okänt förslag.');
+  if (!PROPOSAL_KINDS.includes(kind)) return no(MSG.unknownProposal);
   if (!ALLOWED_FROM[kind].includes(relation)) return no(NOT_NOW[kind]);
   if (kind === 'alliance' && isFull(state, nation.id))
-    return no(`Ni kan ha högst ${state.rules.maxAllies} allierade.`);
+    return no(MSG.allyCap(state.rules.maxAllies!));
   let trade: Trade | null = null;
   if (kind === 'trade') {
-    if (!validTrade(order.trade)) return no('Ogiltiga villkor för handeln.');
+    if (!validTrade(order.trade)) return no(MSG.badTradeTerms);
     const t = order.trade;
     trade = { give: t.give, giveAmount: t.giveAmount, get: t.get, getAmount: t.getAmount };
-    if (nation.stock[trade.give] < trade.giveAmount) return no('Du har inte så mycket att ge.');
+    if (nation.stock[trade.give] < trade.giveAmount) return no(MSG.cantGiveThatMuch);
   }
   if (state.proposals.some((p) => p.from === nation.id && p.to === target.id && p.kind === kind))
-    return no('Du har redan lagt ett sådant förslag.');
+    return no(MSG.alreadyProposed);
   state.proposals.push({
     id: state.nextProposalId++,
     from: nation.id,
@@ -109,13 +110,13 @@ const between = (p: { from: number; to: number }, a: number, b: number) =>
   (p.from === a && p.to === b) || (p.from === b && p.to === a);
 
 function respond(state: GameState, nation: Nation, order: Extract<Order, { type: 'respond' }>): OrderResult {
-  if (!isId(order.proposal) || typeof order.accept !== 'boolean') return no('Ogiltig order.');
+  if (!isId(order.proposal) || typeof order.accept !== 'boolean') return no(MSG.invalidOrder);
   const p = state.proposals.find((x) => x.id === order.proposal);
-  if (!p || p.to !== nation.id) return no('Förslaget finns inte.');
-  if (p.rejected) return no('Förslaget är redan avböjt.');
-  if (p.expires <= state.tick) return no('Förslaget har gått ut.');
+  if (!p || p.to !== nation.id) return no(MSG.proposalMissing);
+  if (p.rejected) return no(MSG.proposalDeclined);
+  if (p.expires <= state.tick) return no(MSG.proposalExpired);
   const from = state.nations[p.from];
-  if (!from.alive) return no('Nationen är utslagen.');
+  if (!from.alive) return no(MSG.theirNationFallen);
 
   if (!order.accept) {
     p.rejected = true;
@@ -124,12 +125,12 @@ function respond(state: GameState, nation: Nation, order: Extract<Order, { type:
     return OK;
   }
   const relation = relationOf(state, p.from, p.to)!;
-  if (!ALLOWED_FROM[p.kind].includes(relation)) return no('Förslaget passar inte längre.');
+  if (!ALLOWED_FROM[p.kind].includes(relation)) return no(MSG.proposalNoLongerFits);
   if (p.kind === 'alliance' && (isFull(state, p.from) || isFull(state, p.to)))
-    return no(`Någon av er har redan ${state.rules.maxAllies} allierade.`);
+    return no(MSG.allyCapOther(state.rules.maxAllies!));
   if (p.kind === 'trade') {
     const t = p.trade!;
-    if (from.stock[t.give] < t.giveAmount || nation.stock[t.get] < t.getAmount) return no('Någon av er har inte råd längre.');
+    if (from.stock[t.give] < t.giveAmount || nation.stock[t.get] < t.getAmount) return no(MSG.tradeUnaffordable);
     from.stock[t.give] -= t.giveAmount;
     nation.stock[t.give] += t.giveAmount;
     nation.stock[t.get] -= t.getAmount;

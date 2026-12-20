@@ -9,14 +9,14 @@ import { tiny } from '../sim/helpers';
 const card = (total: number): ScoreCard => ({ land: 0, building: 0, army: 0, morale: 0, rule: 0, economy: 0, total });
 
 test('how far a total is from its line', () => {
-  expect(toGoal(612, 800)).toBe('612 av 800 – 188 kvar');
-  expect(toGoal(900, 800)).toBe('900 av 800 – klart');
-  expect(toGoal(800, 800)).toBe('800 av 800 – klart');
-  expect(toGoal(0, 1500)).toBe('0 av 1500 – 1500 kvar');
+  expect(toGoal(612, 800)).toBe('612 of 800 – 188 to go');
+  expect(toGoal(900, 800)).toBe('900 of 800 – done');
+  expect(toGoal(800, 800)).toBe('800 of 800 – done');
+  expect(toGoal(0, 1500)).toBe('0 of 1500 – 1500 to go');
 });
 
-test('the six parts have Swedish names, in a fixed order', () => {
-  expect(PART_NAMES).toEqual({ land: 'Land', building: 'Utbyggnad', army: 'Armé', morale: 'Moral', rule: 'Styre', economy: 'Ekonomi' });
+test('the six parts have English names, in a fixed order', () => {
+  expect(PART_NAMES).toEqual({ land: 'Land', building: 'Buildings', army: 'Army', morale: 'Morale', rule: 'Government', economy: 'Economy' });
   expect(PARTS).toEqual(['land', 'building', 'army', 'morale', 'rule', 'economy']);
 });
 
@@ -69,4 +69,8 @@ test('groups made from a view agree with the server rule (candidateGroups)', () 
   const largest = all.filter((x) => !all.some((o) => o.members.length > x.members.length && x.members.every((m) => o.members.includes(m))));
   expect(fromView).toEqual(largest.map((x) => x.members.join('+')).sort());
   expect(rankGroups(view.nations, view.scores).find((x) => x.members.join('+') === '2+4')?.hasPlayer).toBe(false);
+});
+
+test('one point to go reads fine', () => {
+  expect(toGoal(799, 800)).toBe('799 of 800 – 1 to go');
 });

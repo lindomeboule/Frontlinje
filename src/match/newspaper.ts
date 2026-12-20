@@ -1,3 +1,4 @@
+import { joinNames, theNation } from '../sim/names';
 import { SOLO_WIN, STEPS_PER_DAY } from '../sim/balance';
 import { relationOf } from '../sim/relations';
 import { candidateGroups, dailyNet, scoreAll } from '../sim/score';
@@ -23,9 +24,9 @@ export interface Newspaper {
   topIncome: NationId[];
 }
 
-const CALM = 'Lugn dag i världen';
+const CALM = 'A quiet day across the world';
 
-const provinces = (n: number): string => `${n} ${n === 1 ? 'provins' : 'provinser'}`;
+const provinces = (n: number): string => `${n} ${n === 1 ? 'province' : 'provinces'}`;
 
 /** highest value first, ties by lowest id */
 function top<T extends { nation: NationId }>(rows: T[], value: (row: T) => number, count: number): T[] {
@@ -37,7 +38,11 @@ function top<T extends { nation: NationId }>(rows: T[], value: (row: T) => numbe
  * rankings without exact numbers of stock or income.
  */
 export function makeNewspaper(state: GameState, dayEvents: GameEvent[], yesterday: ScoreCard[]): Newspaper {
-  const name = (id: NationId): string => state.nations[id]?.name ?? `Nation ${id}`;
+  const raw = (id: NationId): string => state.nations[id]?.name ?? `Nation ${id}`;
+  /** inside a sentence: "the Kingdom of X" */
+  const name = (id: NationId): string => theNation(raw(id));
+  /** opening a sentence: "The Kingdom of X" */
+  const Name = (id: NationId): string => theNation(raw(id), true);
   const scores = state.scores.length ? state.scores : scoreAll(state);
   const alive = state.nations.filter((n) => n.alive);
 
@@ -56,39 +61,39 @@ export function makeNewspaper(state: GameState, dayEvents: GameEvent[], yesterda
   for (const e of dayEvents) {
     switch (e.type) {
       case 'victory': {
-        const who = [e.nation, ...e.allies].map(name);
-        const text = `Seger! ${who.length > 1 ? `${who.slice(0, -1).join(', ')} och ${who[who.length - 1]}` : who[0]} vinner matchen`;
+        const who = [e.nation, ...e.allies];
+        const text = `Victory! ${joinNames(who.map((id, i) => (i === 0 ? Name(id) : name(id))))} ${who.length > 1 ? 'win' : 'wins'} the match`;
         lines.push(text);
         offer(0, text);
         break;
       }
       case 'eliminated': {
-        const text = `${name(e.nation)} är utslaget`;
+        const text = `${Name(e.nation)} has been eliminated`;
         lines.push(text);
         offer(1, text);
         break;
       }
       case 'treaty': {
         if (e.kind === 'trade') break;
-        const a = name(e.nation);
+        const a = Name(e.nation);
         const b = name(e.target);
-        if (e.kind === 'peace') lines.push(`${a} och ${b} sluter fred`);
-        else if (e.kind === 'passage') lines.push(`${a} och ${b} sluter avtal om fri passage`);
+        if (e.kind === 'peace') lines.push(`${a} and ${b} make peace`);
+        else if (e.kind === 'passage') lines.push(`${a} and ${b} sign a free-passage treaty`);
         else {
-          const text = `${a} och ${b} bildar allians`;
+          const text = `${a} and ${b} form an alliance`;
           lines.push(text);
           offer(2, text);
         }
         break;
       }
       case 'warDeclared': {
-        const text = `Krig! ${name(e.nation)} förklarar ${name(e.target)} krig`;
+        const text = `War! ${Name(e.nation)} declares war on ${name(e.target)}`;
         lines.push(text);
         offer(3, text);
         break;
       }
       case 'treatyBroken':
-        lines.push(`${name(e.nation)} bryter avtalet med ${name(e.target)}`);
+        lines.push(`${Name(e.nation)} breaks its treaty with ${name(e.target)}`);
         break;
       case 'conquered': {
         const key = `${e.nation}>${e.from}`;
@@ -106,7 +111,7 @@ export function makeNewspaper(state: GameState, dayEvents: GameEvent[], yesterda
   }
   let biggest = 0;
   for (const c of conquests.values()) {
-    const text = `${name(c.winner)} erövrade ${provinces(c.count)} från ${name(c.loser)}`;
+    const text = `${Name(c.winner)} conquers ${provinces(c.count)} from ${name(c.loser)}`;
     lines.push(text);
     if (c.count > biggest && rank >= 4) {
       biggest = c.count;
@@ -114,7 +119,7 @@ export function makeNewspaper(state: GameState, dayEvents: GameEvent[], yesterda
       rank = 4;
     }
   }
-  for (const [nation, count] of uprisings) lines.push(`Uppror i ${name(nation)} (${provinces(count)})`);
+  for (const [nation, count] of uprisings) lines.push(`Uprising in ${name(nation)} (${provinces(count)})`);
 
   const wars: [NationId, NationId][] = [];
   for (const a of alive) for (const b of alive) if (a.id < b.id && relationOf(state, a.id, b.id) === 'war') wars.push([a.id, b.id]);

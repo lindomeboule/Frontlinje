@@ -1,5 +1,6 @@
 // Statecraft: how a nation is run. Tax, spending, the budget split, government type, and what follows from
 // them each day: stability, discontent and influence. Pure and deterministic; every stored number is an integer.
+import { MSG } from './messages';
 
 export type Government = 'monarchy' | 'constitutional' | 'republic' | 'theocracy' | 'merchant' | 'tribal';
 export type BudgetArea = 'military' | 'administration' | 'infrastructure' | 'welfare';
@@ -43,12 +44,12 @@ export interface GovernmentRules {
 }
 
 export const GOVERNMENTS: Record<Government, GovernmentRules> = {
-  monarchy: { name: 'Envälde', help: 'En stark krona: stabilt, men folket har inget att säga till om.', efficiency: 0, income: 100, discontent: 0, stability: 5, influence: 100, combat: 0 },
-  constitutional: { name: 'Konstitutionell monarki', help: 'Kronan delar makten med en riksdag: nöjdare folk och mer inflytande.', efficiency: 0, income: 100, discontent: -3, stability: 3, influence: 120, combat: 0 },
-  republic: { name: 'Republik', help: 'Folkvalda styr: lägst missnöje, effektiv förvaltning, mest inflytande, men skörare stabilitet.', efficiency: 5, income: 100, discontent: -6, stability: 0, influence: 130, combat: 0 },
-  theocracy: { name: 'Teokrati', help: 'Prästerna styr: mycket stabilt, men lite inflytande utomlands.', efficiency: 0, income: 100, discontent: 2, stability: 8, influence: 80, combat: 0 },
-  merchant: { name: 'Köpmansrepublik', help: 'Handelshusen styr: mer pengar i kassan.', efficiency: 0, income: 110, discontent: -2, stability: 0, influence: 110, combat: 0 },
-  tribal: { name: 'Stamförbund', help: 'Hövdingar och klaner: tappra krigare, men skatten är svår att driva in.', efficiency: -15, income: 100, discontent: 0, stability: 2, influence: 90, combat: 10 },
+  monarchy: { name: 'Absolute monarchy', help: 'A strong crown: stable, but the people have no say.', efficiency: 0, income: 100, discontent: 0, stability: 5, influence: 100, combat: 0 },
+  constitutional: { name: 'Constitutional monarchy', help: 'The crown shares power with a parliament: a happier people and more influence.', efficiency: 0, income: 100, discontent: -3, stability: 3, influence: 120, combat: 0 },
+  republic: { name: 'Republic', help: 'Elected men rule: least discontent, efficient government, most influence, but a frailer peace.', efficiency: 5, income: 100, discontent: -6, stability: 0, influence: 130, combat: 0 },
+  theocracy: { name: 'Theocracy', help: 'The clergy rule: very stable, but little influence abroad.', efficiency: 0, income: 100, discontent: 2, stability: 8, influence: 80, combat: 0 },
+  merchant: { name: 'Merchant republic', help: 'The trading houses rule: more money in the treasury.', efficiency: 0, income: 110, discontent: -2, stability: 0, influence: 110, combat: 0 },
+  tribal: { name: 'Tribal confederacy', help: 'Chieftains and clans: brave warriors, but taxes are hard to collect.', efficiency: -15, income: 100, discontent: 0, stability: 2, influence: 90, combat: 10 },
 };
 
 export const TAX_MAX = 60;
@@ -181,29 +182,29 @@ export interface Policy {
   budget: Budget;
 }
 
-/** null when the policy is allowed, otherwise the reason in Swedish */
+/** null when the policy is allowed, otherwise the reason */
 export function checkPolicy(p: Policy): string | null {
-  if (!Number.isInteger(p.tax) || p.tax < 0 || p.tax > TAX_MAX) return `Skatten måste vara ett heltal mellan 0 och ${TAX_MAX} %.`;
+  if (!Number.isInteger(p.tax) || p.tax < 0 || p.tax > TAX_MAX) return MSG.taxRange(TAX_MAX);
   if (!Number.isInteger(p.spending) || p.spending < SPENDING_MIN || p.spending > SPENDING_MAX)
-    return `Utgiftsnivån måste vara ett heltal mellan ${SPENDING_MIN} och ${SPENDING_MAX} %.`;
+    return MSG.spendingRange(SPENDING_MIN, SPENDING_MAX);
   const b = p.budget as Record<string, unknown> | null;
-  if (!b || typeof b !== 'object' || Object.keys(b).length !== BUDGET_AREAS.length) return 'Budgeten måste ha fyra poster som tillsammans blir 100 %.';
+  if (!b || typeof b !== 'object' || Object.keys(b).length !== BUDGET_AREAS.length) return MSG.budgetSum;
   let sum = 0;
   for (const a of BUDGET_AREAS) {
     const v = b[a];
-    if (typeof v !== 'number' || !Number.isInteger(v) || v < 0) return 'Budgeten måste ha fyra poster som tillsammans blir 100 %.';
+    if (typeof v !== 'number' || !Number.isInteger(v) || v < 0) return MSG.budgetSum;
     sum += v;
   }
-  return sum === 100 ? null : 'Budgeten måste ha fyra poster som tillsammans blir 100 %.';
+  return sum === 100 ? null : MSG.budgetSum;
 }
 
-/** null when the reform is allowed today, otherwise the reason in Swedish */
+/** null when the reform is allowed today, otherwise the reason */
 export function checkReform(sc: Statecraft, government: Government, day: number): string | null {
-  if (!Object.prototype.hasOwnProperty.call(GOVERNMENTS, government)) return 'Okänt styrelseskick.';
-  if (sc.government === government) return 'Landet har redan det styrelseskicket.';
+  if (!Object.prototype.hasOwnProperty.call(GOVERNMENTS, government)) return MSG.unknownGovernment;
+  if (sc.government === government) return MSG.sameGovernment;
   if (sc.lastReformDay !== null && day - sc.lastReformDay < REFORM_COOLDOWN_DAYS)
-    return `En ny reform kan göras om ${REFORM_COOLDOWN_DAYS - (day - sc.lastReformDay)} dagar.`;
-  if (sc.influence < REFORM_INFLUENCE) return `Du har för lite inflytande (reformen kostar ${REFORM_INFLUENCE}).`;
+    return MSG.reformWait(REFORM_COOLDOWN_DAYS - (day - sc.lastReformDay));
+  if (sc.influence < REFORM_INFLUENCE) return MSG.reformInfluence(REFORM_INFLUENCE);
   return null;
 }
 

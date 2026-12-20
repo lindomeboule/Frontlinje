@@ -1,27 +1,35 @@
 import type { Building, Resource, UnitType } from '../sim';
 
-export const UNIT_NAME: Record<UnitType, string> = { infantry: 'infanteri', cavalry: 'kavalleri', artillery: 'artilleri', armored: 'pansarbil' };
-export const BUILDING_NAME: Record<Building, string> = { barracks: 'kasern', factory: 'fabrik', fortress: 'fästning', railway: 'järnväg' };
+export const UNIT_NAME: Record<UnitType, string> = { infantry: 'infantry', cavalry: 'cavalry', artillery: 'artillery', armored: 'armoured car' };
+export const BUILDING_NAME: Record<Building, string> = { barracks: 'barracks', factory: 'factory', fortress: 'fortress', railway: 'railway' };
 export const BUILDING_ICON: Record<Building, string> = { barracks: '⚑', factory: '⚙', fortress: '♜', railway: '≡' };
 export const BUILDING_HELP: Record<Building, string> = {
-  barracks: 'Låter dig rekrytera infanteri och kavalleri här.',
-  factory: 'Låter dig rekrytera artilleri och pansarbil här och ger 50 % mer av provinsens resurs.',
-  fortress: 'Dina arméer här tar 40 % mindre skada.',
-  railway: 'Dina arméer lämnar provinsen dubbelt så fort.',
+  barracks: 'Lets you recruit infantry and cavalry here.',
+  factory: "Lets you recruit artillery and armoured cars here and gives 50% more of the province's resource.",
+  fortress: 'Your armies here take 40% less damage.',
+  railway: 'Your armies leave the province twice as fast.',
 };
-export const STOCK_NAME: Record<Resource | 'money', string> = { food: 'mat', wood: 'virke', iron: 'järn', coal: 'kol', oil: 'olja', money: 'pengar' };
+export const STOCK_NAME: Record<Resource | 'money', string> = { food: 'food', wood: 'timber', iron: 'iron', coal: 'coal', oil: 'oil', money: 'money' };
 export const STOCK_ICON: Record<Resource | 'money', string> = { food: '🌾', wood: '🪵', iron: '⛏', coal: '⚫', oil: '🛢', money: '💰' };
 
-/** the words used for each kind of proposal or treaty in a sentence */
+/** the words used for each kind of proposal or treaty in a sentence ("proposes an alliance", "agreed on peace") */
 export const TREATY_NAME: Record<'peace' | 'passage' | 'alliance' | 'trade', string> = {
-  peace: 'fred',
-  passage: 'genomfartsrätt',
-  alliance: 'allians',
-  trade: 'handel',
+  peace: 'peace',
+  passage: 'right of passage',
+  alliance: 'an alliance',
+  trade: 'trade',
 };
 export const RELATION_NAME: Record<'war' | 'peace' | 'passage' | 'alliance', string> = {
-  war: 'Krig',
-  peace: 'Fred',
-  passage: 'Genomfartsrätt',
-  alliance: 'Allians',
+  war: 'War',
+  peace: 'Peace',
+  passage: 'Right of passage',
+  alliance: 'Alliance',
 };
+
+/** "1 unit", "3 units" */
+export const unitsText = (n: number): string => `${n} ${n === 1 ? 'unit' : 'units'}`;
+
+const UNIT_PLURAL: Record<UnitType, string> = { infantry: 'infantry', cavalry: 'cavalry', artillery: 'artillery', armored: 'armoured cars' };
+
+/** "1 armoured car", "3 armoured cars", "40 infantry" */
+export const unitNamed = (type: UnitType, n: number): string => `${n} ${n === 1 ? UNIT_NAME[type] : UNIT_PLURAL[type]}`;

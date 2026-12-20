@@ -12,9 +12,9 @@ test('a nation sets its own tax, spending and budget', () => {
 });
 
 test.each([
-  ['tax not a number', { ...policy, tax: NaN }, /skatt/i],
-  ['tax too high', { ...policy, tax: 61 }, /skatt/i],
-  ['spending too low', { ...policy, spending: 10 }, /utgift/i],
+  ['tax not a number', { ...policy, tax: NaN }, /tax/i],
+  ['tax too high', { ...policy, tax: 61 }, /tax/i],
+  ['spending too low', { ...policy, spending: 10 }, /spending/i],
   ['budget not 100', { ...policy, budget: { military: 50, administration: 20, infrastructure: 20, welfare: 20 } }, /budget/i],
   ['budget missing', { tax: 20, spending: 100 }, /budget/i],
 ])('a bad policy is refused and changes nothing: %s', (_name, bad, reason) => {
@@ -29,7 +29,7 @@ test.each([
 test('a reform needs influence, costs it and some stability, and must wait before the next', () => {
   const g = tiny();
   const r0 = applyOrder(g, { type: 'reform', nation: 0, government: 'republic' });
-  expect(!r0.ok && r0.reason).toMatch(/inflytande/i);
+  expect(!r0.ok && r0.reason).toMatch(/influence/i);
   g.nations[0].statecraft.influence = REFORM_INFLUENCE + 50;
   const stability = g.nations[0].statecraft.stability;
   expect(applyOrder(g, { type: 'reform', nation: 0, government: 'republic' })).toEqual({ ok: true });
@@ -37,9 +37,9 @@ test('a reform needs influence, costs it and some stability, and must wait befor
   expect(g.nations[0].statecraft.stability).toBeLessThan(stability);
   g.nations[0].statecraft.influence = 500;
   const r1 = applyOrder(g, { type: 'reform', nation: 0, government: 'merchant' });
-  expect(!r1.ok && r1.reason).toMatch(/dag/i);
+  expect(!r1.ok && r1.reason).toMatch(/day/i);
   const r2 = applyOrder(g, { type: 'reform', nation: 0, government: 'nonsense' as never });
-  expect(!r2.ok && r2.reason).toMatch(/okänt/i);
+  expect(!r2.ok && r2.reason).toMatch(/unknown/i);
 });
 
 test('at the start settings a day brings the same money as before; a higher tax brings more', () => {

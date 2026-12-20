@@ -216,3 +216,13 @@ describe('match rules and scores (save version 6)', () => {
     expect(() => deserialize(damaged(edit))).toThrow(/scores/);
   });
 });
+
+test('an old world save with Swedish names loads with the current names', () => {
+  const g = createWorldGame(WORLD, { seed: 3, human: null });
+  g.nations[0].name = 'Sverige';
+  g.provinces[0].name = 'Norra Sverige';
+  fakeStorage({ [SAVE_KEY]: serialize(g) });
+  const loaded = loadFromBrowser()!;
+  expect(loaded.nations[0].name).toBe(WORLD.nations[0].name);
+  expect(loaded.provinces[0].name).toBe(WORLD.provinces[0].name);
+});

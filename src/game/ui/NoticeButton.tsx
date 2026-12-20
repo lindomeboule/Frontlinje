@@ -4,17 +4,18 @@ import { createPortal } from 'react-dom';
 import { ApiError, getPushKey, savePush } from '../../net/api';
 import { needsHomeScreen, sameServerKey, urlBase64ToUint8Array } from '../pushSupport';
 
-export const HOME_SCREEN = 'Lägg till spelet på hemskärmen för att få notiser.';
-export const DENIED = 'Notiser är avstängda i webbläsaren.';
-export const ON = 'Notiser på';
-const FAILED = 'Det gick inte att slå på notiser.';
-const GUIDE_TITLE = 'Notiser på hemskärmen';
-const GUIDE_LEAD = 'Safari ger notiser bara till spel som ligger på hemskärmen:';
-const GUIDE_CLOSE = 'Stäng';
+export const HOME_SCREEN = 'Add the game to your Home Screen to get notifications.';
+export const DENIED = 'Notifications are blocked in the browser.';
+export const ON = 'Notifications on';
+const OFF_LABEL = 'Turn on notifications';
+const FAILED = "Couldn't turn on notifications.";
+const GUIDE_TITLE = 'Notifications from the Home Screen';
+const GUIDE_LEAD = 'Safari only sends notifications to games that sit on the Home Screen:';
+const GUIDE_CLOSE = 'Close';
 export const HOME_SCREEN_STEPS = [
-  'Tryck på Dela-knappen i Safari.',
-  'Välj Lägg till på hemskärmen.',
-  'Öppna spelet från hemskärmen och slå på notiser.',
+  'Tap the Share button in Safari.',
+  'Choose Add to Home Screen.',
+  'Open the game from the Home Screen and turn on notifications.',
 ];
 
 /** A small dialog with the steps for adding the game to the home screen (iPhone and iPad only notify from there). */
@@ -143,7 +144,7 @@ export function NoticeButton({ code, playerKey, onMessage }: { code: string; pla
     else if (state.kind === 'off') void turnOn(state.key);
   };
   const on = state.kind === 'on';
-  const label = state.kind === 'homeScreen' ? HOME_SCREEN : on ? ON : 'Slå på notiser';
+  const label = state.kind === 'homeScreen' ? HOME_SCREEN : on ? ON : OFF_LABEL;
   return (
     <>
       <button

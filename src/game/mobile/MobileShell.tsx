@@ -18,12 +18,13 @@ import { targetStep, type TargetMode } from './rules';
 import { peekFor, sheetHeights, TARGET_PEEK_H, type SheetStop } from './sheet';
 import { homeProvince, mayChooseTarget, routeTap, type MapTap } from './shell';
 import { TAB_BAR_H, TabBar, type MobileTab } from './TabBar';
+import { SHEET, TAB_LABEL } from './text';
 
 export type { MobileTab } from './TabBar';
 
 const NONE: Selection = { army: null, province: null };
 const OFF: TargetMode = { kind: 'off' };
-const TITLE: Record<Exclude<MobileTab, 'map'>, string> = { armies: 'Arméer', realm: 'Rike', paper: 'Tidning', post: 'Post' };
+const TITLE: Record<Exclude<MobileTab, 'map'>, string> = { armies: TAB_LABEL.armies, realm: TAB_LABEL.realm, paper: TAB_LABEL.paper, post: TAB_LABEL.post };
 
 export interface MobileShellProps {
   view: NationView;
@@ -83,7 +84,7 @@ export function MobileShell(p: MobileShellProps) {
   const [safeB, safeProbe] = useSafeBottom();
   const tabH = TAB_BAR_H + safeB;
 
-  // a new selection (from a tap, the army list or 'Mitt land') shows on the map tab, at least at peek
+  // a new selection (from a tap, the army list or 'My country') shows on the map tab, at least at peek
   const selKey = `${selection.army},${selection.province}`;
   useEffect(() => {
     if (selection.army === null && selection.province === null) return;
@@ -159,10 +160,10 @@ export function MobileShell(p: MobileShellProps) {
   let action: ReactNode = null;
   const btn = 'flex h-11 flex-1 items-center justify-center rounded-sm font-display text-[15px] font-semibold';
   if (target.kind !== 'off') {
-    title = 'Välj mål';
+    title = SHEET.chooseTarget;
     const cancel = (
       <button type="button" onClick={() => setTarget(targetStep(target, { kind: 'cancel' }, view).mode)} className={`${btn} border border-ink/40 hover:bg-ink/10`}>
-        Avbryt
+        {SHEET.cancel}
       </button>
     );
     body = target.kind === 'choosing' ? (
@@ -172,7 +173,7 @@ export function MobileShell(p: MobileShellProps) {
       </div>
     ) : (
       <div className="space-y-3 pt-1">
-        <p className="text-[16px]">Mål: <b>{view.provinces[target.to]?.name}</b></p>
+        <p className="text-[16px]">{SHEET.target}: <b>{view.provinces[target.to]?.name}</b></p>
         <div className="flex gap-2">
           <button
             type="button"
@@ -183,7 +184,7 @@ export function MobileShell(p: MobileShellProps) {
             }}
             className={`${btn} bg-[#7a231d] text-amber-50 hover:bg-[#8e2a22]`}
           >
-            Marschera
+            {SHEET.march}
           </button>
           {cancel}
         </div>
@@ -204,7 +205,7 @@ export function MobileShell(p: MobileShellProps) {
     title = TITLE.post;
     body = (
       <div className="flex flex-col gap-2 pt-1">
-        {inboxCount(view) === 0 && !p.awayPending && <p className="text-[15px] italic text-ink/75">Inga förslag väntar på svar.</p>}
+        {inboxCount(view) === 0 && !p.awayPending && <p className="text-[15px] italic text-ink/75">{SHEET.noProposals}</p>}
         <InboxList view={view} onRespond={(proposal, accept) => order({ type: 'respond', nation: view.me, proposal, accept })} />
         {p.extraTabs?.postExtra}
       </div>
@@ -213,8 +214,8 @@ export function MobileShell(p: MobileShellProps) {
     title = TITLE.paper;
     body = p.extraTabs?.paper ?? null;
   } else if (selectedArmy) {
-    title = selectedArmy.owner === view.me ? 'Din armé' : 'Armé';
-    // 'Välj mål' sits in the handle row, so it is in view even at a low peek (a phone on its side)
+    title = SHEET.army; // short: 'Choose target' sits beside it in a 375 px handle row
+    // 'Choose target' sits in the handle row, so it is in view even at a low peek (a phone on its side)
     if (mayChooseTarget(view, selectedArmy, canOrder)) {
       action = (
         <button
@@ -225,7 +226,7 @@ export function MobileShell(p: MobileShellProps) {
           }}
           className="mr-1 flex h-11 shrink-0 items-center gap-1.5 rounded-sm bg-[#7a231d] px-3 font-display text-[15px] font-semibold text-amber-50 hover:bg-[#8e2a22]"
         >
-          <Crosshair className="h-4 w-4" aria-hidden /> Välj mål
+          <Crosshair className="h-4 w-4" aria-hidden /> {SHEET.chooseTarget}
         </button>
       );
     }
@@ -281,8 +282,8 @@ export function MobileShell(p: MobileShellProps) {
             setTarget(OFF);
             p.topBar.onFocusHome();
           }}
-          aria-label="Mitt land"
-          title="Mitt land"
+          aria-label={SHEET.myCountry}
+          title={SHEET.myCountry}
           className="wood-bar fixed right-3 z-30 flex h-11 w-11 items-center justify-center rounded-full border border-amber-500/60 text-amber-200 shadow-lg"
           style={{ bottom: tabH + (shown === 'peek' ? peekH : 0) + 10, transition: 'bottom 160ms ease-out' }}
         >

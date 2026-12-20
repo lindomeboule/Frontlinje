@@ -6,8 +6,8 @@ test('an unknown path is the single-player game', () => {
   expect(parseRoute('/', '')).toEqual({ kind: 'single' });
   expect(parseRoute('/index.html', '')).toEqual({ kind: 'single' });
   expect(parseRoute('/m/', '')).toEqual({ kind: 'single' });
-  expect(parseRoute('/m/K7Q2ZP/annat', '')).toEqual({ kind: 'single' });
-  expect(parseRoute('/m/K7Q2ZP/spela/mer', '')).toEqual({ kind: 'single' });
+  expect(parseRoute('/m/K7Q2ZP/other', '')).toEqual({ kind: 'single' });
+  expect(parseRoute('/m/K7Q2ZP/play/more', '')).toEqual({ kind: 'single' });
 });
 
 test('/m/CODE is an invite', () => {
@@ -17,20 +17,26 @@ test('/m/CODE is an invite', () => {
   expect(parseRoute('/m/k7q2zp', '')).toEqual({ kind: 'invite', code: 'K7Q2ZP' });
 });
 
-test('/m/CODE/spela#k=<key> plays with the key from the hash', () => {
-  expect(parseRoute('/m/K7Q2ZP/spela', `#k=${KEY}`)).toEqual({ kind: 'play', code: 'K7Q2ZP', key: KEY });
-  expect(parseRoute('/m/K7Q2ZP/spela', `#x=1&k=${KEY}`)).toEqual({ kind: 'play', code: 'K7Q2ZP', key: KEY });
+test('/m/CODE/play#k=<key> plays with the key from the hash', () => {
+  expect(parseRoute('/m/K7Q2ZP/play', `#k=${KEY}`)).toEqual({ kind: 'play', code: 'K7Q2ZP', key: KEY });
+  expect(parseRoute('/m/K7Q2ZP/play', `#x=1&k=${KEY}`)).toEqual({ kind: 'play', code: 'K7Q2ZP', key: KEY });
 });
 
-test('/m/CODE/spela without a key in the hash plays with key null', () => {
-  expect(parseRoute('/m/K7Q2ZP/spela', '')).toEqual({ kind: 'play', code: 'K7Q2ZP', key: null });
-  expect(parseRoute('/m/K7Q2ZP/spela', '#')).toEqual({ kind: 'play', code: 'K7Q2ZP', key: null });
+test('/m/CODE/play without a key in the hash plays with key null', () => {
+  expect(parseRoute('/m/K7Q2ZP/play', '')).toEqual({ kind: 'play', code: 'K7Q2ZP', key: null });
+  expect(parseRoute('/m/K7Q2ZP/play', '#')).toEqual({ kind: 'play', code: 'K7Q2ZP', key: null });
   // a malformed key is no key
-  expect(parseRoute('/m/K7Q2ZP/spela', '#k=not a key!')).toEqual({ kind: 'play', code: 'K7Q2ZP', key: null });
+  expect(parseRoute('/m/K7Q2ZP/play', '#k=not a key!')).toEqual({ kind: 'play', code: 'K7Q2ZP', key: null });
+});
+
+test('the old /m/CODE/spela link still plays', () => {
+  expect(parseRoute('/m/K7Q2ZP/spela', `#k=${KEY}`)).toEqual({ kind: 'play', code: 'K7Q2ZP', key: KEY });
+  expect(parseRoute('/m/K7Q2ZP/spela', '')).toEqual({ kind: 'play', code: 'K7Q2ZP', key: null });
+  expect(parseRoute('/m/K7Q2ZP/spela/', '')).toEqual({ kind: 'play', code: 'K7Q2ZP', key: null });
 });
 
 test('a key in the query string is ignored', () => {
-  expect(parseRoute(`/m/K7Q2ZP/spela?k=${KEY}`, '')).toEqual({ kind: 'play', code: 'K7Q2ZP', key: null });
+  expect(parseRoute(`/m/K7Q2ZP/play?k=${KEY}`, '')).toEqual({ kind: 'play', code: 'K7Q2ZP', key: null });
   expect(parseRoute(`/m/K7Q2ZP?k=${KEY}`, '')).toEqual({ kind: 'invite', code: 'K7Q2ZP' });
 });
 
@@ -41,7 +47,7 @@ test('the push notice link /match/CODE plays with the stored key', () => {
 test('links put the key after # only', () => {
   expect(inviteLink('https://frontlinje.example', 'K7Q2ZP')).toBe('https://frontlinje.example/m/K7Q2ZP');
   const link = personalLink('https://frontlinje.example', 'K7Q2ZP', KEY);
-  expect(link).toBe(`https://frontlinje.example/m/K7Q2ZP/spela#k=${KEY}`);
+  expect(link).toBe(`https://frontlinje.example/m/K7Q2ZP/play#k=${KEY}`);
   const u = new URL(link);
   expect(u.search).toBe('');
   expect(u.pathname).not.toContain(KEY);
