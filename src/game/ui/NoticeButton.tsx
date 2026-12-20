@@ -1,5 +1,6 @@
-import { Bell, BellRing } from 'lucide-react';
+import { Bell, BellRing, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { ApiError, getPushKey, savePush } from '../../net/api';
 import { needsHomeScreen, sameServerKey, urlBase64ToUint8Array } from '../pushSupport';
 
@@ -7,6 +8,52 @@ export const HOME_SCREEN = 'Lägg till spelet på hemskärmen för att få notis
 export const DENIED = 'Notiser är avstängda i webbläsaren.';
 export const ON = 'Notiser på';
 const FAILED = 'Det gick inte att slå på notiser.';
+const GUIDE_TITLE = 'Notiser på hemskärmen';
+const GUIDE_LEAD = 'Safari ger notiser bara till spel som ligger på hemskärmen:';
+const GUIDE_CLOSE = 'Stäng';
+export const HOME_SCREEN_STEPS = [
+  'Tryck på Dela-knappen i Safari.',
+  'Välj Lägg till på hemskärmen.',
+  'Öppna spelet från hemskärmen och slå på notiser.',
+];
+
+/** A small dialog with the steps for adding the game to the home screen (iPhone and iPad only notify from there). */
+function HomeScreenGuide({ onClose }: { onClose(): void }) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.preventDefault();
+      onClose();
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [onClose]);
+  // portal: the button sits in bars that may clip or transform fixed children
+  return createPortal(
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3" onClick={onClose}>
+      <section
+        role="dialog"
+        aria-label={GUIDE_TITLE}
+        onClick={(e) => e.stopPropagation()}
+        className="wood-frame flex max-h-full w-[min(94vw,380px)] flex-col rounded-sm border border-amber-500/50 p-1.5 shadow-[0_10px_40px_rgba(0,0,0,0.6)]"
+      >
+        <div className="parchment flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto rounded-[2px] border border-amber-600/40 p-4 font-body text-[16px] text-ink">
+          <h2 className="font-display text-[20px] font-bold leading-tight">{GUIDE_TITLE}</h2>
+          <p>{GUIDE_LEAD}</p>
+          <ol className="list-decimal space-y-2 pl-6">
+            {HOME_SCREEN_STEPS.map((step) => (
+              <li key={step}>{step}</li>
+            ))}
+          </ol>
+          <button type="button" onClick={onClose} className="flex h-11 shrink-0 items-center justify-center gap-2 rounded-sm bg-[#7a231d] font-display text-[15px] font-semibold text-amber-50 hover:bg-[#8e2a22]">
+            <X className="h-4 w-4" aria-hidden /> {GUIDE_CLOSE}
+          </button>
+        </div>
+      </section>
+    </div>,
+    document.body,
+  );
+}
 
 type State = { kind: 'hidden' } | { kind: 'homeScreen' } | { kind: 'off' | 'busy' | 'on'; key: string };
 
@@ -36,6 +83,7 @@ function standalone(): boolean {
 /** Turns on phone notices for this match. Hidden when the server or the browser cannot do them. */
 export function NoticeButton({ code, playerKey, onMessage }: { code: string; playerKey: string; onMessage(text: string): void }) {
   const [state, setState] = useState<State>({ kind: 'hidden' });
+  const [guide, setGuide] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -85,23 +133,26 @@ export function NoticeButton({ code, playerKey, onMessage }: { code: string; pla
   };
 
   const onClick = () => {
-    if (state.kind === 'homeScreen') onMessage(HOME_SCREEN);
+    if (state.kind === 'homeScreen') setGuide(true);
     else if (state.kind === 'on') onMessage(ON);
     else if (state.kind === 'off') void turnOn(state.key);
   };
   const on = state.kind === 'on';
   const label = state.kind === 'homeScreen' ? HOME_SCREEN : on ? ON : 'Slå på notiser';
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={state.kind === 'busy'}
-      aria-label={label}
-      title={label}
-      aria-pressed={on}
-      className={`flex h-11 w-11 items-center justify-center rounded-sm hover:bg-wood-light disabled:opacity-50 ${on ? 'text-amber-400' : 'text-amber-100/90'}`}
-    >
-      {on ? <BellRing className="h-5 w-5" aria-hidden /> : <Bell className="h-5 w-5" aria-hidden />}
-    </button>
+    <>
+      <button
+        type="button"
+        onClick={onClick}
+        disabled={state.kind === 'busy'}
+        aria-label={label}
+        title={label}
+        aria-pressed={on}
+        className={`flex h-11 w-11 items-center justify-center rounded-sm hover:bg-wood-light disabled:opacity-50 ${on ? 'text-amber-400' : 'text-amber-100/90'}`}
+      >
+        {on ? <BellRing className="h-5 w-5" aria-hidden /> : <Bell className="h-5 w-5" aria-hidden />}
+      </button>
+      {guide && <HomeScreenGuide onClose={() => setGuide(false)} />}
+    </>
   );
 }

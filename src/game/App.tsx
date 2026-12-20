@@ -326,7 +326,7 @@ export function App({ onPlayWithFriends }: { onPlayWithFriends?(): void } = {}) 
   const firstHint = gear === 0 && view.tick === 0 && selection.province === null && selection.army === null;
   const endDialog = over && !endSeen && (
     <div className="pointer-events-auto absolute inset-0 z-40 flex items-center justify-center bg-black/45 p-4">
-      <section role="dialog" aria-label="Spelet är slut" className="wood-frame w-[min(92vw,420px)] rounded-sm border border-amber-500/50 p-1.5 shadow-2xl">
+      <section role="dialog" aria-label="Spelet är slut" className="wood-frame max-h-full w-[min(92vw,420px)] overflow-y-auto rounded-sm border border-amber-500/50 p-1.5 shadow-2xl">
         <div className="parchment rounded-[2px] p-5 text-center text-ink">
           <h2 className="font-display text-[28px] font-bold">
             {view.winner === null ? 'Du är utslagen' : view.winner === view.me || me?.alliedWith.includes(view.winner) ? 'Seger!' : `${view.nations[view.winner].name} har vunnit`}

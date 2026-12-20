@@ -305,7 +305,7 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
 
   const stoppedDialog = stopped ? (
     <div className="pointer-events-auto absolute inset-0 z-40 flex items-center justify-center bg-black/45 p-4">
-      <section role="dialog" aria-label="Frånkopplad" className="wood-frame w-[min(92vw,420px)] rounded-sm border border-amber-500/50 p-1.5 shadow-2xl">
+      <section role="dialog" aria-label="Frånkopplad" className="wood-frame max-h-full w-[min(92vw,420px)] overflow-y-auto rounded-sm border border-amber-500/50 p-1.5 shadow-2xl">
         <div className="parchment rounded-[2px] p-5 text-center text-ink">
           <h2 className="font-display text-[24px] font-bold">Frånkopplad</h2>
           <p className="mt-2 font-body text-[16px]">{stopped.message}</p>

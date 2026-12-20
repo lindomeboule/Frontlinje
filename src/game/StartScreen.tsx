@@ -25,18 +25,18 @@ export function StartScreen({ names, provinces, choice, onChoose, onStart, saved
   return (
     <div className="pointer-events-none absolute inset-0 z-20 flex items-center p-3 sm:p-6">
       <section aria-label="Nytt spel" className="wood-frame pointer-events-auto flex max-h-full w-[min(94vw,420px)] flex-col rounded-sm border border-amber-500/50 p-1.5 shadow-[0_10px_40px_rgba(0,0,0,0.6)]">
-        <div className="parchment flex min-h-0 flex-1 flex-col gap-3 rounded-[2px] border border-amber-600/40 p-4 text-ink">
-          <header>
+        <div className="parchment flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto rounded-[2px] border border-amber-600/40 p-4 text-ink">
+          <header className="shrink-0">
             <h1 className="font-display text-[34px] font-bold leading-none tracking-wide">Frontlinje</h1>
             <p className="mt-1 font-body text-[16px] italic text-ink/75">Världen 1910. Välj ditt land; alla andra styrs av datorn.</p>
           </header>
-          {message && <p className="rounded-sm bg-[#7a231d]/15 px-3 py-2 font-body text-[14px]">{message}</p>}
+          {message && <p className="shrink-0 rounded-sm bg-[#7a231d]/15 px-3 py-2 font-body text-[14px]">{message}</p>}
           {saved && (
-            <button type="button" onClick={onContinue} className="flex min-h-11 items-center justify-center gap-2 rounded-sm bg-[#55602f] px-3 py-2 font-display text-[14px] font-semibold tracking-wide text-amber-50 hover:bg-[#66733a]">
+            <button type="button" onClick={onContinue} className="flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-sm bg-[#55602f] px-3 py-2 font-display text-[14px] font-semibold tracking-wide text-amber-50 hover:bg-[#66733a]">
               <RotateCcw className="h-4 w-4" aria-hidden /> Fortsätt som {saved.nation} ({saved.date})
             </button>
           )}
-          <label className="flex items-center gap-2 rounded-sm border border-ink/30 bg-parchment-light px-2">
+          <label className="flex shrink-0 items-center gap-2 rounded-sm border border-ink/30 bg-parchment-light px-2">
             <Search className="h-4 w-4 text-ink/60" aria-hidden />
             <input
               type="search"
@@ -47,7 +47,7 @@ export function StartScreen({ names, provinces, choice, onChoose, onStart, saved
               className="h-11 min-w-0 flex-1 bg-transparent font-body text-[16px] outline-none"
             />
           </label>
-          <ul role="listbox" aria-label="Länder" className="min-h-0 flex-1 overflow-y-auto rounded-sm border border-ink/15 bg-parchment-light/50" style={{ maxHeight: '40vh' }}>
+          <ul role="listbox" aria-label="Länder" className="min-h-[132px] flex-1 overflow-y-auto rounded-sm border border-ink/15 bg-parchment-light/50" style={{ maxHeight: '40vh' }}>
             {shown.map((n) => (
               <li key={n.id}>
                 <button
@@ -55,7 +55,7 @@ export function StartScreen({ names, provinces, choice, onChoose, onStart, saved
                   role="option"
                   aria-selected={n.id === choice}
                   onClick={() => onChoose(n.id)}
-                  className={`flex h-10 w-full items-center justify-between px-3 text-left font-body text-[15px] ${n.id === choice ? 'bg-[#7a231d] text-amber-50' : 'hover:bg-ink/10'}`}
+                  className={`flex h-11 w-full shrink-0 items-center justify-between px-3 text-left font-body text-[15px] ${n.id === choice ? 'bg-[#7a231d] text-amber-50' : 'hover:bg-ink/10'}`}
                 >
                   <span>{n.name}</span>
                   <span className={`text-[13px] ${n.id === choice ? 'text-amber-50/80' : 'text-ink/55'}`}>{provinces[n.id]} prov.</span>
@@ -64,15 +64,15 @@ export function StartScreen({ names, provinces, choice, onChoose, onStart, saved
             ))}
             {!shown.length && <li className="px-3 py-2 font-body italic text-ink/60">Inget land heter så.</li>}
           </ul>
-          <button type="button" onClick={onStart} className="flex h-12 items-center justify-center gap-2 rounded-sm bg-[#7a231d] font-display text-[16px] font-semibold tracking-wide text-amber-50 hover:bg-[#8e2a22]">
+          <button type="button" onClick={onStart} className="flex h-12 shrink-0 items-center justify-center gap-2 rounded-sm bg-[#7a231d] font-display text-[16px] font-semibold tracking-wide text-amber-50 hover:bg-[#8e2a22]">
             <Play className="h-5 w-5" aria-hidden /> Spela som {names[choice]}
           </button>
           {onFriends && (
-            <button type="button" onClick={onFriends} className="flex min-h-11 items-center justify-center gap-2 rounded-sm border border-ink/40 px-3 py-2 font-display text-[14px] font-semibold tracking-wide hover:bg-ink/10">
+            <button type="button" onClick={onFriends} className="flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-sm border border-ink/40 px-3 py-2 font-display text-[14px] font-semibold tracking-wide hover:bg-ink/10">
               <Users className="h-4 w-4" aria-hidden /> Spela med vänner
             </button>
           )}
-          <p className="font-body text-[13px] italic text-ink/65">
+          <p className="shrink-0 font-body text-[13px] italic text-ink/65">
             {saved ? 'Ett nytt spel ersätter det sparade. ' : ''}Vinn genom att äga 60 % av världens provinser, ensam eller med allierade.
           </p>
         </div>
