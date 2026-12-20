@@ -32,7 +32,7 @@ The user wants battles to depend on more than numbers: terrain, roads, rivers an
 - `src/sim` stays pure and deterministic; old saves and running matches load (new unit types start at 0; new link flags come from the world data on load, as tracks do via `refreshFromWorld`).
 - Same scoring, upkeep and food rules as other units unless stated.
 - Player text English, British spelling; art made in code in the war-table style.
-- Rivers come from a public-domain map dataset of the world's major rivers; downloading it needs the user's yes (filename, source, size) before planning starts.
+- Rivers come from Natural Earth's public-domain rivers and lake centrelines at **1:50 million** scale (the 1:110 million set is too sparse to matter for ~60 km provinces); lake centrelines are ignored. Downloading it needs the user's yes (filename, source, size) before planning starts.
 
 ## Approaches considered
 
@@ -53,9 +53,10 @@ The user wants battles to depend on more than numbers: terrain, roads, rivers an
 
 - **Terrain bonus** of mountain troops applies only to the mountain troops' share of an army's strength, in battles inside a province of that terrain (attacking or defending). On roads between provinces: no bonus.
 - **Ships are part of an army** like any unit type. An army can **sail** only if it has ships for all its other units (10 per ship); otherwise it marches as today. Ships in an army on land move with it (carried along the coast — they add nothing on land and are lost if the army is destroyed).
-- **Sailing:** an army with enough ships in a coastal province can be ordered to any coastal province within 1,500 km by sea (straight line not crossing land is not required — distance is centre to centre, sea only between coastal provinces; *(my call: simple and readable)*). It is drawn as a wooden boat.
-- **Fights at sea:** armies meeting on a sea crossing or a sailing route fight there. An army with ships gets +50 % strength at sea; an army without ships gets −75 % at sea. On land, ships give nothing.
-- **Bombarding:** an army with ships standing in, or sailing past, a sea area next to an enemy coastal province can bombard its capital once per hour: damage to enemy armies in that province (as one artillery round per ship, halved by a fortress), −2 morale per hour, and a 10 % chance per hour to damage one building (it goes back to "under construction" at half progress). Cannot take the province. Inland capitals cannot be reached.
+- **Sailing:** an army with enough ships in a coastal province can be ordered to any coastal province **on the same sea** within 1,500 km, measured centre to centre. "Same sea" comes from the world data: each coastal province records which sea basin(s) it touches (computed once in `gen-world` by flood-filling the ocean), so ships cannot sail across land, isthmuses or between two coasts of a country that face different seas. The destination must be enterable as for a march (war, alliance or passage). Sailing is a third route kind besides road and track, with its own length. It is drawn as a wooden boat. *(my calls after the builder check)*
+- **Who sees a sailing army:** its owner, allies, and anyone who sees the port it left or the port it is heading to, or any coastal province within 300 km of where it is now.
+- **Fights at sea:** every hour, armies at sea (on a sea crossing or sailing) belonging to nations at war fight if they are within 150 km of each other — positions are interpolated along their lines — not only when they share a route. This is what makes ships matter at sea. An army with ships gets +50 % strength at sea; an army without ships gets −75 % at sea. On land, ships give nothing.
+- **Bombarding:** a standing order on an army with ships. The player picks one enemy coastal province on the same sea within 300 km of the army (the army may be in a coastal province or at sea). While that holds, once per hour it bombards that province's capital town: damage to enemy armies in that province (as one artillery round per ship, halved by a fortress), −2 morale per hour, and a 10 % chance per hour to damage one building (it goes back to "under construction" at half progress). Cannot take the province. Every coastal province can be bombarded; inland provinces cannot. The order ends when the army moves out of range, the war ends or the player cancels it.
 
 ### Rivers
 
@@ -67,7 +68,7 @@ The user wants battles to depend on more than numbers: terrain, roads, rivers an
 ### Engineers' other work
 
 - **Field works:** an engineer army standing in its own (or an ally's) province can dig in: after 1 day the province has field works (+25 % defence for the owner; stacks with terrain but not with a fortress — the stronger applies). Field works vanish if the province changes owner.
-- **Track → road:** an engineer army standing at one end of a track can improve it: after 3 days the track becomes a second road for everyone (speed of a road, no longer hidden). *(my call: it stays a road for the rest of the match.)*
+- **Track → road:** an engineer army standing at one end of a track can improve it: after 3 days the track is **paved**: it stays a separate second route between the two provinces, so players still choose between two ways, but it now has road speed (railway still does not help) and no longer hides armies. Paved tracks are stored in the match state (not the world data), so they survive the world refresh on load. *(my calls: it stays paved for the rest of the match.)*
 
 ### Harbour
 
