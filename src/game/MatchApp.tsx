@@ -527,7 +527,7 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
           </>
         }
       />
-      <main className="relative min-h-0 flex-1">
+      <main className="relative min-h-0 flex-1 overflow-hidden">
         <WorldMap
           world={WORLD}
           owners={owners}

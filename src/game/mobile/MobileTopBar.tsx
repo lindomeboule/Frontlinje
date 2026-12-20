@@ -52,7 +52,7 @@ export function MobileTopBar(p: MobileTopBarProps) {
         </div>
       </div>
       {p.clock !== undefined ? (
-        <div className="min-w-0 flex-1 truncate font-body text-[15px] leading-tight text-amber-100" role="timer" aria-label={SHEET.matchClock}>
+        <div className="line-clamp-2 min-w-0 flex-1 font-body text-[15px] leading-[1.1] text-amber-100" role="timer" aria-label={SHEET.matchClock}>
           {p.clock}
         </div>
       ) : (

@@ -9,7 +9,6 @@ export const SHEET = {
   close: 'Close',
   myCountry: 'My country',
   target: 'Target',
-  yourArmy: 'Your army',
   army: 'Army',
   noProposals: 'No proposals are waiting for an answer.',
   money: 'Money',

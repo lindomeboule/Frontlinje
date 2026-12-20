@@ -214,7 +214,7 @@ export function MobileShell(p: MobileShellProps) {
     title = TITLE.paper;
     body = p.extraTabs?.paper ?? null;
   } else if (selectedArmy) {
-    title = selectedArmy.owner === view.me ? SHEET.yourArmy : SHEET.army;
+    title = SHEET.army; // short: 'Choose target' sits beside it in a 375 px handle row
     // 'Choose target' sits in the handle row, so it is in view even at a low peek (a phone on its side)
     if (mayChooseTarget(view, selectedArmy, canOrder)) {
       action = (

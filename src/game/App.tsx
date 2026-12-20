@@ -244,7 +244,7 @@ export function App({ onPlayWithFriends }: { onPlayWithFriends?(): void } = {}) 
     const savedNation = saved ? saved.nations[humanOf(saved)] : null;
     return (
       <div className="flex h-full flex-col">
-        <main className="relative min-h-0 flex-1">
+        <main className="relative min-h-0 flex-1 overflow-hidden">
           <WorldMap
             world={WORLD}
             owners={WORLD.provinces.map((p) => p.nation)}
@@ -429,7 +429,7 @@ export function App({ onPlayWithFriends }: { onPlayWithFriends?(): void } = {}) 
           </button>
         }
       />
-      <main className="relative min-h-0 flex-1">
+      <main className="relative min-h-0 flex-1 overflow-hidden">
         <WorldMap {...mapProps} />
         <Inbox view={view} onRespond={(proposal, accept) => order({ type: 'respond', nation: view.me, proposal, accept })} />
         <CountryPanel
