@@ -1,4 +1,4 @@
-import { checkPolicy, GOVERNMENTS, INFLUENCE_MAX, STEPS_PER_DAY, type GameState } from '../sim';
+import { checkPolicy, GOVERNMENTS, INFLUENCE_MAX, STEPS_PER_DAY, type Budget, type GameState } from '../sim';
 
 export const SAVE_KEY = 'frontlinje.save.v4';
 /** keys of older versions, removed when a game is saved */
@@ -58,7 +58,7 @@ export function deserialize(json: string): GameState {
     check(isProvince(n.capital) && typeof n.isHuman === 'boolean' && typeof n.alive === 'boolean', 'nation state');
     check(isObj(n.stock) && STOCK.every((k) => isNat(n.stock[k])), 'stock');
     const sc = n.statecraft;
-    check(isObj(sc) && isObj(sc.budget) && checkPolicy({ tax: sc.tax, spending: sc.spending, budget: sc.budget }) === null, 'policy');
+    check(isObj(sc) && isObj(sc.budget) && checkPolicy({ tax: sc.tax, spending: sc.spending, budget: sc.budget as Budget }) === null, 'policy');
     check(Object.hasOwn(GOVERNMENTS, sc.government), 'government');
     const pct = (v: unknown) => isNat(v) && v <= 100;
     check(pct(sc.stability) && pct(sc.discontent) && isNat(sc.influence) && sc.influence <= INFLUENCE_MAX, 'mood');
