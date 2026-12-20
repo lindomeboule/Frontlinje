@@ -94,7 +94,12 @@ The side panel (desktop) and the bottom sheet (phone) get pictures drawn in code
 - **Province card:** a small landscape picture by terrain (plain, forest, mountain, coast) with its goods icon and its buildings drawn in, like a view of that province; buildable buildings shown as cards with their drawing, cost and time.
 - **Army card:** the unit figures (the same as on the map) in a row with their counts, larger, instead of a text list; recruiting shows the figure being trained.
 - **Paper:** keeps its newspaper look; headlines may get a small engraving-style picture by event type (battle, treaty, conquest).
-- Panels keep today's layout, tabs and phone sizes; pictures must not push key numbers below the fold on a 375×667 phone.
+- **Overview tab, concretely** (the user's example of a dull panel: a province with a text line, four grey "Build" rows saying "You can't afford it" and four grey "Recruit" rows saying "Needs barracks"):
+  - Province header: a landscape strip of the province (terrain, its buildings, goods icon), with place, terrain, food per day and morale as icon chips over it.
+  - **Build:** a 2×2 grid of picture tiles — each building's drawing, its name, its cost as goods icons with numbers, build time. What you lack is shown on the tile: the missing goods in red ("needs 20 more iron"), not a bare "You can't afford it". Built ones show a check; one under way shows progress.
+  - **Recruit:** a 2×2 grid of unit tiles with the unit figure, attack / defence / speed as three short bars, cost and time. Locked units show the figure greyed with a small padlock and what unlocks it ("Build barracks").
+  - Provinces and armies at the bottom as tiles with a small picture (a map fragment, a group of figures).
+- Panels keep today's tabs and phone sizes; pictures must not push key numbers below the fold on a 375×667 phone.
 
 ### The map table look
 
