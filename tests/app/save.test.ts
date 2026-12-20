@@ -56,3 +56,40 @@ test('a browser that refuses storage does not crash saving or loading', () => {
   expect(loadFromBrowser()).toBeNull();
   expect(() => clearSave()).not.toThrow();
 });
+
+describe('saves that parse but are damaged inside', () => {
+  const broken: [string, (s: any) => void][] = [
+    ['empty province object', (s) => (s.provinces[0] = {})],
+    ['null army', (s) => (s.armies[0] = null)],
+    ['army without hp', (s) => delete s.armies[0].hp],
+    ['army with negative hp', (s) => (s.armies[0].hp.infantry = -5)],
+    ['army in a province that does not exist', (s) => (s.armies[0].at = 999)],
+    ['army path to a province that does not exist', (s) => (s.armies[0].path = [999])],
+    ['army owned by a nation that does not exist', (s) => (s.armies[0].owner = 99)],
+    ['two armies with the same id', (s) => (s.armies[1].id = s.armies[0].id)],
+    ['army id not below nextArmyId', (s) => (s.nextArmyId = 0)],
+    ['missing winner', (s) => delete s.winner],
+    ['winner that does not exist', (s) => (s.winner = 42)],
+    ['province owned by nobody known', (s) => (s.provinces[3].owner = 77)],
+    ['province id out of order', (s) => (s.provinces[2].id = 5)],
+    ['province without a shape', (s) => (s.provinces[1].polygon = [])],
+    ['neighbour that does not exist', (s) => (s.provinces[0].neighbors[0].to = 4000)],
+    ['unknown terrain', (s) => (s.provinces[0].terrain = 'lava')],
+    ['capital that does not exist', (s) => (s.nations[1].capital = -1)],
+    ['nation without a name', (s) => delete s.nations[0].name],
+    ['event that is not an object', (s) => s.events.push(7)],
+    ['battle event without nations', (s) => s.events.push({ tick: 1, type: 'battle', province: 0 })],
+    ['map without a size', (s) => (s.width = 'wide')],
+  ];
+  test.each(broken)('rejects %s', (_name, damage) => {
+    const s = JSON.parse(serialize(createGame({ seed: 4, nations: 6 })));
+    damage(s);
+    expect(() => deserialize(JSON.stringify(s))).toThrow();
+  });
+
+  test('still accepts a game that has been played for a while', () => {
+    const g = createGame({ seed: 4, nations: 6, humanNation: null });
+    runWithAi(g, 3000);
+    expect(deserialize(serialize(g))).toEqual(g);
+  });
+});

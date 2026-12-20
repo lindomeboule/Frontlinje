@@ -72,6 +72,24 @@ export function describeEvent(view: NationView, e: GameEvent): string | null {
   }
 }
 
+/** Changes exactly when the side panel has to be rebuilt. Marching progress alone does not count. */
+export function sidePanelKey(view: NationView, sel: Selection): string {
+  const me = view.nations[view.me];
+  const army = sel.army === null ? undefined : view.armies.find((a) => a.id === sel.army);
+  const province = sel.province === null ? undefined : view.provinces[sel.province];
+  const brief = (a: ArmyView) => [a.id, a.owner, a.units, a.at, Math.min(a.path.length, 2), a.inBattle];
+  return JSON.stringify([
+    sel,
+    army && brief(army),
+    province && [province.owner, province.morale, province.visible],
+    province && view.armies.filter((a) => a.at === province.id).map(brief),
+    army && view.armies.filter((a) => a.at === army.at && a.owner === view.me).map(brief),
+    view.nations.map((n) => (n.alive ? n.capital : -1)),
+    me?.alive,
+    view.winner,
+  ]);
+}
+
 export function createPanels(root: HTMLElement, on: PanelCallbacks): Panels {
   // ---- top bar ---------------------------------------------------------------
   const top = h('header', 'topbar');
@@ -84,7 +102,10 @@ export function createPanels(root: HTMLElement, on: PanelCallbacks): Panels {
     const b = h('button', '', SPEED_LABEL[s]);
     b.type = 'button';
     b.title = s === 0 ? 'Pausa (mellanslag)' : `Speltiden går ${s} gånger snabbare än verklig tid`;
-    b.addEventListener('click', () => on.speed(s));
+    b.addEventListener('click', () => {
+      b.blur(); // keep the space bar free for pause
+      on.speed(s);
+    });
     speeds.appendChild(b);
     speedButtons.set(s, b);
   }
@@ -106,6 +127,7 @@ export function createPanels(root: HTMLElement, on: PanelCallbacks): Panels {
 
   let noticeTimer: ReturnType<typeof setTimeout> | undefined;
   let sideKey = '';
+  let stateValue: HTMLElement | null = null;
   let logKey = '\u0000';
 
   function button(text: string, onClick: () => void): HTMLButtonElement {
@@ -131,6 +153,7 @@ export function createPanels(root: HTMLElement, on: PanelCallbacks): Panels {
 
   function renderSide(view: NationView, sel: Selection): void {
     side.replaceChildren();
+    stateValue = null;
     const me = view.nations[view.me];
     const army = sel.army === null ? undefined : view.armies.find((a) => a.id === sel.army);
     const province = sel.province === null ? undefined : view.provinces[sel.province];
@@ -138,14 +161,19 @@ export function createPanels(root: HTMLElement, on: PanelCallbacks): Panels {
     if (army) {
       side.appendChild(h('h2', '', army.owner === view.me ? 'Din armé' : 'Fientlig armé'));
       side.appendChild(row('Enheter', `${army.units} infanteri`));
-      side.appendChild(row('Läge', armyState(view, army)));
+      const stateRow = row('Läge', armyState(view, army));
+      stateValue = stateRow.querySelector<HTMLElement>('.value');
+      side.appendChild(stateRow);
       if (army.owner === view.me && me?.alive && view.winner === null) {
         if (army.inBattle) side.appendChild(h('p', 'hint', 'En armé i strid kan inte ta emot order.'));
         else {
           side.appendChild(h('p', 'hint', 'Klicka på en provins på kartan för att marschera dit.'));
           const actions = h('div', 'actions');
-          if (army.path.length) actions.appendChild(button('Stanna', () => on.halt(army.id)));
-          else {
+          if (army.path.length > 1)
+            actions.appendChild(
+              button('Stanna i ' + view.provinces[army.path[0]].name, () => on.halt(army.id)),
+            );
+          if (!army.path.length) {
             if (army.units > 1) {
               const count = h('input');
               count.type = 'number';
@@ -229,20 +257,16 @@ export function createPanels(root: HTMLElement, on: PanelCallbacks): Panels {
     status.textContent = me && !me.alive ? 'Du är utslagen' : '';
     score.textContent = me && me.alive ? `Dina provinser: ${me.provinces} av ${total} (seger vid ${Math.ceil(total * 0.6)})` : '';
 
-    const army = sel.army === null ? undefined : view.armies.find((a) => a.id === sel.army);
-    const province = sel.province === null ? undefined : view.provinces[sel.province];
-    const key = JSON.stringify([
-      sel, army, province && [province.owner, province.morale, province.visible],
-      province && view.armies.filter((a) => a.at === province.id).map((a) => [a.id, a.units, a.path.length]),
-      army && view.armies.filter((a) => a.at === army.at && a.owner === view.me).map((a) => [a.id, a.units, a.path.length, a.inBattle]),
-      me?.alive, view.winner,
-    ]);
+    const key = sidePanelKey(view, sel);
     // while the player is typing in the split box, leave the panel alone
     const typing = document.activeElement instanceof HTMLInputElement && side.contains(document.activeElement);
     if (key !== sideKey && !typing) {
       sideKey = key;
       renderSide(view, sel);
     }
+    // the marching time ticks down without rebuilding the panel (a rebuild would swallow clicks)
+    const army = sel.army === null ? undefined : view.armies.find((a) => a.id === sel.army);
+    if (army && stateValue) stateValue.textContent = armyState(view, army);
 
     const lines: string[] = [];
     for (let i = view.events.length - 1; i >= 0 && lines.length < LOG_LINES; i--) {

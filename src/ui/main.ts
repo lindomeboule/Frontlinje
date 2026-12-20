@@ -2,6 +2,7 @@ import './style.css';
 import { GameLoop, type Speed } from '../app/loop';
 import { clearSave, loadFromBrowser, saveToBrowser } from '../app/save';
 import { createGame, viewFor, type GameState, type NationView, type Order } from '../sim';
+import { armyClicked } from './input';
 import { createMapView, type Selection } from './mapView';
 import { createPanels } from './panels';
 
@@ -33,9 +34,10 @@ function order(o: Order): void {
 
 const map = createMapView(svg, {
   armyClick(id) {
-    const army = view?.armies.find((a) => a.id === id);
-    if (!army) return;
-    selection = army.owner === me ? { army: id, province: null } : { army: id, province: null };
+    if (!view) return;
+    const result = armyClicked(view, selection, id, canOrder());
+    selection = result.selection;
+    if (result.order) order(result.order);
     dirty = true;
   },
   provinceClick(id) {
@@ -157,6 +159,8 @@ window.addEventListener('keydown', (e) => {
   if (e.target instanceof HTMLInputElement || !overlay.hidden) return;
   if (e.code === 'Space') {
     e.preventDefault();
+    // a focused button would otherwise also be pressed by the space bar
+    if (e.target instanceof HTMLButtonElement) e.target.blur();
     setSpeed(loop && loop.speed !== 0 ? 0 : lastSpeed);
   } else if (e.code === 'Escape') {
     selection = { army: null, province: null };
@@ -172,24 +176,47 @@ let previous = performance.now();
 function frame(now: number): void {
   const elapsed = now - previous;
   previous = now;
-  if (loop) {
-    const ran = loop.advance(elapsed);
-    if (ran > 0 || dirty) {
-      dirty = false;
-      view = viewFor(loop.state, me);
-      if (selection.army !== null && !view.armies.some((a) => a.id === selection.army)) selection = { army: null, province: null };
-      map.render(view, selection);
-      panels.render(view, selection, loop.speed);
-      if (view.winner !== null && !announcedWinner) {
-        announcedWinner = true;
-        showWinner(view);
-      }
-    }
+  try {
+    tick(elapsed);
+  } catch (error) {
+    console.error(error);
+    abandonGame();
+  } finally {
+    requestAnimationFrame(frame);
   }
-  requestAnimationFrame(frame);
+}
+
+function tick(elapsed: number): void {
+  if (!loop) return;
+  const ran = loop.advance(elapsed);
+  if (ran === 0 && !dirty) return;
+  dirty = false;
+  view = viewFor(loop.state, me);
+  if (selection.army !== null && !view.armies.some((a) => a.id === selection.army)) selection = { army: null, province: null };
+  map.render(view, selection);
+  panels.render(view, selection, loop.speed);
+  if (view.winner !== null && !announcedWinner) {
+    announcedWinner = true;
+    showWinner(view);
+  }
+}
+
+/** The game on screen cannot be run or shown: drop it and its save, and offer a new one. */
+function abandonGame(): void {
+  loop = null;
+  view = null;
+  clearSave();
+  showNewGame(false);
+  overlay.querySelector('p')!.textContent = 'Det sparade spelet gick inte att läsa. Starta ett nytt.';
 }
 
 const saved = loadFromBrowser();
-if (saved) start(saved, false);
-else showNewGame(false);
+if (!saved) showNewGame(false);
+else
+  try {
+    start(saved, false);
+  } catch (error) {
+    console.error(error);
+    abandonGame();
+  }
 requestAnimationFrame(frame);
