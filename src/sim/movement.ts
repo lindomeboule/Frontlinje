@@ -23,6 +23,13 @@ export function roadM(state: GameState, from: number, to: number): number {
 export function moveArmies(state: GameState): void {
   for (const army of state.armies) {
     if (army.inBattle || army.path.length === 0) continue;
+    // the land ahead has closed (changed owner or relation) since the march began: stop on this side
+    if (!canEnter(state, army.owner, army.path[0])) {
+      army.path = [];
+      army.progressM = 0;
+      pushEvent(state, { tick: state.tick, type: 'arrived', nation: army.owner, army: army.id, province: army.at });
+      continue;
+    }
     const from = state.provinces[army.at];
     const rail = from.owner === army.owner && from.buildings.includes('railway') ? RAILWAY_SPEED : 1;
     army.progressM += armySpeed(army) * rail;

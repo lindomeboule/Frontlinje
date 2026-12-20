@@ -209,6 +209,7 @@ export function createGame(opts: NewGameOptions): GameState {
     events: [],
     winner: null,
     relations: new Array(pairCount(count)).fill('peace'),
+    peaceMade: new Array(pairCount(count)).fill(-1),
     proposals: [],
     nextProposalId: 0,
     opinion: nations.map(() => new Array<number>(count).fill(0)),

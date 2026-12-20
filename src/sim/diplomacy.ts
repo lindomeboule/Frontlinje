@@ -3,7 +3,7 @@ import {
   OPINION_WAR_DECLARED, STEPS_PER_DAY, TRADE_MAX,
 } from './balance';
 import { pushEvent } from './movement';
-import { relationOf, remember, sendHome, setRelation } from './relations';
+import { pairIndex, relationOf, remember, sendHome, setRelation } from './relations';
 import { PROPOSAL_KINDS, STOCK_KEYS, type GameState, type Nation, type Order, type OrderResult, type ProposalKind, type Relation, type Trade } from './types';
 
 const OK: OrderResult = { ok: true };
@@ -129,7 +129,10 @@ function respond(state: GameState, nation: Nation, order: Extract<Order, { type:
     remember(state, p.to, p.from, OPINION_TRADE);
   } else {
     setRelation(state, p.from, p.to, p.kind);
-    if (p.kind === 'peace') sendHome(state, p.from, p.to);
+    if (p.kind === 'peace') {
+      sendHome(state, p.from, p.to);
+      state.peaceMade[pairIndex(state.nations.length, p.from, p.to)] = state.tick;
+    }
   }
   state.proposals.splice(state.proposals.indexOf(p), 1);
   pushEvent(state, { tick: state.tick, type: 'treaty', nation: nation.id, target: p.from, kind: p.kind });

@@ -15,6 +15,9 @@ const propose = (g: GameState, nation: number, target: number, kind: string, tra
   applyOrder(g, { type: 'propose', nation, target, kind, ...(trade ? { trade } : {}) } as unknown as Order);
 const respond = (g: GameState, nation: number, proposal: number, accept: boolean) =>
   applyOrder(g, { type: 'respond', nation, proposal, accept });
+/** The state just before the order under test; cases that prepare something first call snap() after it. */
+let before = '';
+const snap = (g: GameState) => void (before = JSON.stringify(g));
 const cancel = (g: GameState, nation: number, target: number) => applyOrder(g, { type: 'cancelTreaty', nation, target });
 const days = (g: GameState, n: number) => {
   for (let i = 0; i < n * STEPS_PER_DAY; i++) step(g);
@@ -157,9 +160,9 @@ describe('proposals', () => {
     ['an alliance twice', 'alliance', (g: GameState) => propose(g, 0, 1, 'alliance')],
     ['to itself', 'peace', (g: GameState) => propose(g, 0, 0, 'alliance')],
     ['to a nation that does not exist', 'peace', (g: GameState) => propose(g, 0, 7, 'alliance')],
-    ['to a nation that is out', 'peace', (g: GameState) => ((g.nations[1].alive = false), propose(g, 0, 1, 'alliance'))],
+    ['to a nation that is out', 'peace', (g: GameState) => ((g.nations[1].alive = false), snap(g), propose(g, 0, 1, 'alliance'))],
     ['an unknown kind', 'peace', (g: GameState) => propose(g, 0, 1, 'marriage')],
-    ['the same thing again while it is open', 'peace', (g: GameState) => (propose(g, 0, 1, 'alliance'), propose(g, 0, 1, 'alliance'))],
+    ['the same thing again while it is open', 'peace', (g: GameState) => (propose(g, 0, 1, 'alliance'), snap(g), propose(g, 0, 1, 'alliance'))],
     ['trade during war', 'war', (g: GameState) => propose(g, 0, 1, 'trade', { give: 'food', giveAmount: 5, get: 'iron', getAmount: 5 })],
     ['trade without terms', 'peace', (g: GameState) => propose(g, 0, 1, 'trade')],
     ['trade of nothing', 'peace', (g: GameState) => propose(g, 0, 1, 'trade', { give: 'food', giveAmount: 0, get: 'iron', getAmount: 5 })],
@@ -169,8 +172,8 @@ describe('proposals', () => {
     ['trade of more than it has', 'peace', (g: GameState) => propose(g, 0, 1, 'trade', { give: 'food', giveAmount: 1001, get: 'iron', getAmount: 5 })],
   ])('refuses %s', (_n, relation, act) => {
     const g = at(relation as Relation);
+    snap(g);
     const r = act(g);
-    const before = JSON.stringify(g);
     expect(r.ok).toBe(false);
     expect((r as { reason: string }).reason.length).toBeGreaterThan(3);
     expect(JSON.stringify(g)).toBe(before);
@@ -179,15 +182,15 @@ describe('proposals', () => {
   test.each([
     ['by the nation that proposed it', (g: GameState, id: number) => respond(g, 0, id, true)],
     ['to a proposal that does not exist', (g: GameState, id: number) => respond(g, 1, id + 5, true)],
-    ['after it has been turned down', (g: GameState, id: number) => (respond(g, 1, id, false), respond(g, 1, id, true))],
-    ['after it has run out', (g: GameState, id: number) => ((g.tick = g.proposals[0].expires), respond(g, 1, id, true))],
-    ['when the relation no longer fits', (g: GameState, id: number) => (setRelation(g, 0, 1, 'war'), respond(g, 1, id, true))],
+    ['after it has been turned down', (g: GameState, id: number) => (respond(g, 1, id, false), snap(g), respond(g, 1, id, true))],
+    ['after it has run out', (g: GameState, id: number) => ((g.tick = g.proposals[0].expires), snap(g), respond(g, 1, id, true))],
+    ['when the relation no longer fits', (g: GameState, id: number) => (setRelation(g, 0, 1, 'war'), snap(g), respond(g, 1, id, true))],
   ])('refuses an answer %s', (_n, act) => {
     const g = at('peace');
     propose(g, 0, 1, 'alliance');
     const id = g.proposals[0].id;
+    snap(g);
     const r = act(g, id);
-    const before = JSON.stringify(g);
     expect(r.ok).toBe(false);
     expect(JSON.stringify(g)).toBe(before);
   });
@@ -276,6 +279,7 @@ describe('allies', () => {
     // a third nation, allied with nation 0
     g.nations.push({ ...g.nations[1], id: 2, name: 'Två', capital: 1, stock: { ...g.nations[1].stock } });
     g.relations = ['war', 'alliance', 'war'];
+    g.peaceMade = [-1, -1, -1];
     g.opinion = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
     g.provinces[1].owner = 2; // 0 owns 0, 2 owns 1, 1 owns 2 and 3: together 2 of 4
     g.armies.splice(1, 1);
@@ -349,4 +353,43 @@ describe('memory of how a nation was treated', () => {
     expect(Object.keys(v.nations[2]).filter((k) => k.toLowerCase().includes('opinion'))).toEqual(['opinionOfMe', 'myOpinion']);
     expect(v.nations[1].myOpinion).toBe(g.opinion[0][1]);
   });
+});
+
+/** tiny() with a third nation whose capital is P3 and whose army stands at `at`; every pair at peace. */
+function withThird(at: number): GameState {
+  const g = tiny();
+  g.nations.push({ ...g.nations[1], id: 2, name: 'Tredje', capital: 3, stock: { ...g.nations[1].stock } });
+  g.provinces[3].owner = 2;
+  g.nations[1].capital = 2;
+  g.armies.push({ id: 2, owner: 2, hp: { infantry: 50, cavalry: 0, artillery: 0, armored: 0 }, at, path: [], progressM: 0, inBattle: false });
+  g.nextArmyId = 3;
+  g.relations = new Array(3).fill('peace');
+  g.peaceMade = [-1, -1, -1];
+  g.opinion = [0, 1, 2].map(() => [0, 0, 0]);
+  return g;
+}
+
+test('an army on the road stops before land that a nation it is at peace with took while it marched', () => {
+  const g = withThird(3);
+  setRelation(g, 1, 2, 'passage');
+  expect(applyOrder(g, { type: 'move', nation: 2, army: 2, to: 2 }).ok).toBe(true);
+  step(g);
+  g.provinces[2].owner = 0; // taken by nation 0, at peace with nation 2
+  days(g, 1);
+  const army = g.armies.find((a) => a.owner === 2)!;
+  expect(army.at).toBe(3);
+  expect(army.path).toEqual([]);
+});
+
+test('when a province is conquered, armies of nations at peace with the new owner standing there go home', () => {
+  const g = withThird(1);
+  setRelation(g, 0, 1, 'war');
+  setRelation(g, 0, 2, 'passage');
+  place(g, 0, 0);
+  place(g, 1, 1);
+  days(g, 1);
+  expect(g.provinces[1].owner).toBe(1);
+  const army = g.armies.find((a) => a.owner === 2)!;
+  expect(army.at).toBe(3);
+  expect(army.inBattle).toBe(false);
 });

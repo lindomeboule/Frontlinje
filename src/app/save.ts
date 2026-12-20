@@ -80,6 +80,8 @@ export function deserialize(json: string): GameState {
 
   check(Array.isArray(s.relations) && s.relations.length === (nations * (nations - 1)) / 2, 'relations');
   check(s.relations.every((r: unknown) => RELATIONS.includes(r as string)), 'relation');
+  check(Array.isArray(s.peaceMade) && s.peaceMade.length === s.relations.length, 'peace days');
+  check(s.peaceMade.every((t: unknown) => Number.isInteger(t) && (t as number) >= -1 && (t as number) <= s.tick), 'peace day');
   check(
     Array.isArray(s.opinion) && s.opinion.length === nations &&
       s.opinion.every((row: unknown) => Array.isArray(row) && row.length === nations && row.every((v) => isInt(v) && v >= -100 && v <= 100)),

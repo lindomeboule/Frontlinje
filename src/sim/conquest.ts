@@ -3,7 +3,7 @@ import {
 } from './balance';
 import { pushEvent } from './movement';
 import { OPINION_PROVINCE_TAKEN } from './balance';
-import { alliesOf, areAtWar, remember } from './relations';
+import { alliesOf, areAtWar, remember, sendHomeFrom } from './relations';
 import type { GameState, Nation } from './types';
 
 /** A nation that lost its capital rules from its province with the highest morale; with no provinces it is out. */
@@ -53,6 +53,7 @@ export function resolveConquest(state: GameState): void {
     province.morale = CONQUERED_MORALE;
     province.construction = null;
     province.recruiting = null;
+    sendHomeFrom(state, province.id);
     pushEvent(state, { tick: state.tick, type: 'conquered', nation: army.owner, from, province: province.id });
     const loser = state.nations[from];
     if (loser && loser.alive) afterLoss(state, loser);

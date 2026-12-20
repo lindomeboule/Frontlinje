@@ -70,14 +70,8 @@ export function diplomacyOrders(view: NationView, budget: Stock): Order[] {
   const borders = new Set<number>();
   for (const p of view.provinces)
     if (p.owner === me) for (const e of p.neighbors) if (view.provinces[e.to].owner !== me) borders.add(view.provinces[e.to].owner);
-  const peaceSince = new Map<number, number>();
-  for (const e of view.events)
-    if (e.type === 'treaty' && e.kind === 'peace' && (e.nation === me || e.target === me))
-      peaceSince.set(e.nation === me ? e.target : e.nation, e.tick);
-  const keptPeace = (n: number) => {
-    const t = peaceSince.get(n);
-    return t !== undefined && view.tick - t < AI_PEACE_KEPT_DAYS * STEPS_PER_DAY;
-  };
+  const keptPeace = (n: NationSummary) =>
+    n.peaceMade >= 0 && view.tick - n.peaceMade < AI_PEACE_KEPT_DAYS * STEPS_PER_DAY;
   // the weakest; among equals the one with fewest wars already, then the one it likes least, then
   // the next number after its own (so equal neighbours are not all picked in the same order)
   const count = view.nations.length;
@@ -91,7 +85,7 @@ export function diplomacyOrders(view: NationView, budget: Stock): Order[] {
   if (enemies.length === 0 && view.tick >= AI_PEACEFUL_DAYS * STEPS_PER_DAY)
     for (const n of others) {
       if (!borders.has(n.id) || n.relation !== 'peace' || friendly.has(n.id) || n.provinces > self.provinces) continue;
-      if (proposed(n.id, 'alliance') || proposed(n.id, 'passage') || proposed(n.id, 'trade') || keptPeace(n.id)) continue;
+      if (proposed(n.id, 'alliance') || proposed(n.id, 'passage') || proposed(n.id, 'trade') || keptPeace(n)) continue;
       if (!target || before(n, target)) target = n;
     }
   if (target) orders.push({ type: 'declareWar', nation: me, target: target.id });

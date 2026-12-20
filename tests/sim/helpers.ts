@@ -37,6 +37,7 @@ export function tiny(): GameState {
     events: [],
     winner: null,
     relations: ['war'],
+    peaceMade: [-1],
     proposals: [],
     nextProposalId: 0,
     opinion: [[0, 0], [0, 0]],
@@ -47,6 +48,7 @@ export function tiny(): GameState {
 export function allAtWar(g: GameState): void {
   const n = g.nations.length;
   g.relations = new Array((n * (n - 1)) / 2).fill('war');
+  g.peaceMade = new Array((n * (n - 1)) / 2).fill(-1);
   g.opinion = g.nations.map(() => new Array<number>(n).fill(0));
 }
 

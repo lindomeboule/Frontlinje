@@ -3,6 +3,7 @@ import { AI_PEACEFUL_DAYS } from '../../src/ai/diplomacyAi';
 import { applyOrder, createGame, step, STEPS_PER_DAY, viewFor, type GameState, type Order } from '../../src/sim';
 import { relationOf, setRelation } from '../../src/sim/relations';
 import { runWithAi, tiny } from '../sim/helpers';
+import { pushEvent } from '../../src/sim/movement';
 
 const ordersOf = (g: GameState, n: number) => decideOrders(viewFor(g, n));
 const ofType = <T extends Order['type']>(orders: Order[], type: T) => orders.filter((o) => o.type === type) as Extract<Order, { type: T }>[];
@@ -169,6 +170,7 @@ test('an army cut off by a nation at peace is not ordered home along a road it m
   // nation 2 is at war with nation 1 and stands next to its capital
   g.nations.push({ ...g.nations[1], id: 2, name: 'Två', capital: 1, stock: { ...g.nations[1].stock } });
   g.relations = ['peace', 'peace', 'war'];
+  g.peaceMade = [-1, -1, -1];
   g.opinion = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
   g.armies.push({ id: 2, owner: 1, hp: { infantry: 30, cavalry: 0, artillery: 0, armored: 0 }, at: 0, path: [], progressM: 0, inBattle: false });
   g.armies.push({ id: 3, owner: 2, hp: { infantry: 200, cavalry: 0, artillery: 0, armored: 0 }, at: 2, path: [], progressM: 0, inBattle: false });
@@ -187,6 +189,7 @@ function row5(): GameState {
   g.armies = [{ id: 0, owner: 2, hp: { infantry: 50, cavalry: 0, artillery: 0, armored: 0 }, at: 2, path: [], progressM: 0, inBattle: false }];
   g.nextArmyId = 1;
   g.relations = new Array(6).fill('peace');
+  g.peaceMade = new Array(6).fill(-1);
   g.opinion = [0, 1, 2, 3].map(() => [0, 0, 0, 0]);
   g.tick = AI_PEACEFUL_DAYS * STEPS_PER_DAY;
   return g;
@@ -198,11 +201,14 @@ test('between equally weak neighbours it picks one that is not already fighting,
   expect(ofType(ordersOf(g, 2), 'declareWar')).toEqual([{ type: 'declareWar', nation: 2, target: 3 }]);
 });
 
-test('does not declare war again on a nation it made peace with in the last ten days', () => {
+test('does not declare war again on a nation it made peace with in the last ten days, however busy the log', () => {
   const g = row5();
   g.provinces[0].owner = 2;
   g.provinces[1].owner = 2; // only nation 3 is left as a neighbour
-  g.events.push({ tick: g.tick - STEPS_PER_DAY, type: 'treaty', nation: 3, target: 2, kind: 'peace' });
+  setRelation(g, 2, 3, 'war');
+  expect(applyOrder(g, { type: 'propose', nation: 3, target: 2, kind: 'peace' }).ok).toBe(true);
+  expect(applyOrder(g, { type: 'respond', nation: 2, proposal: g.proposals[0].id, accept: true }).ok).toBe(true);
+  for (let i = 0; i < 300; i++) pushEvent(g, { tick: g.tick, type: 'arrived', nation: 0, army: 0, province: 0 });
   expect(ofType(ordersOf(g, 2), 'declareWar')).toEqual([]);
   g.tick += 10 * STEPS_PER_DAY;
   expect(ofType(ordersOf(g, 2), 'declareWar')).toEqual([{ type: 'declareWar', nation: 2, target: 3 }]);

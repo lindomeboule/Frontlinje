@@ -19,6 +19,12 @@ export function setRelation(state: GameState, a: NationId, b: NationId, relation
   if (a !== b) state.relations[pairIndex(state.nations.length, a, b)] = relation;
 }
 
+/** The tick a and b last made peace, -1 if never. */
+export function peaceMadeAt(state: GameState, a: NationId, b: NationId): number {
+  if (a === b) return -1;
+  return state.peaceMade[pairIndex(state.nations.length, a, b)] ?? -1;
+}
+
 /** Only nations at war fight, block each other's marches and take each other's provinces. */
 export function areAtWar(state: GameState, a: NationId, b: NationId): boolean {
   return relationOf(state, a, b) === 'war';
@@ -47,6 +53,16 @@ export function remember(state: GameState, a: NationId, b: NationId, change: num
  * When the border between a and b closes, armies of each standing in or heading into the other's
  * land are sent back to their own capital.
  */
+/** Armies standing in a province that their nation may no longer enter go back to their own capital. */
+export function sendHomeFrom(state: GameState, province: ProvinceId): void {
+  for (const army of state.armies) {
+    if (army.at !== province || army.path.length || canEnter(state, army.owner, province)) continue;
+    army.at = state.nations[army.owner].capital;
+    army.progressM = 0;
+    army.inBattle = false;
+  }
+}
+
 export function sendHome(state: GameState, a: NationId, b: NationId): void {
   for (const army of state.armies) {
     const other = army.owner === a ? b : army.owner === b ? a : -1;

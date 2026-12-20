@@ -1,7 +1,7 @@
 import { UNIT_HP } from './balance';
 import { dailyYield } from './economy';
 import { armySpeed } from './movement';
-import { relationOf } from './relations';
+import { peaceMadeAt, relationOf } from './relations';
 import { noUnits, STOCK_KEYS, UNIT_TYPES, unitCount, type Stock, type UnitType, type ArmyId, type GameEvent, type GameState, type NationId, type Proposal, type Province, type ProvinceId, type Relation } from './types';
 
 export interface ProvinceView extends Omit<Province, 'morale'> {
@@ -41,6 +41,8 @@ export interface NationSummary {
   /** public knowledge: whom it is at war with and allied to */
   atWarWith: NationId[];
   alliedWith: NationId[];
+  /** the tick this nation and the viewer last made peace, -1 if never */
+  peaceMade: number;
 }
 
 function zeroStock(): Stock {
@@ -154,6 +156,7 @@ export function viewFor(state: GameState, nation: NationId): NationView {
       myOpinion: n.id === nation ? 0 : (state.opinion[nation]?.[n.id] ?? 0),
       atWarWith: atWarWith[n.id],
       alliedWith: alliedWith[n.id],
+      peaceMade: peaceMadeAt(state, nation, n.id),
     })),
     provinces: state.provinces.map((p) => ({
       ...p,

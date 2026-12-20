@@ -129,6 +129,8 @@ export interface GameState {
   winner: NationId | null;
   /** one entry per pair of nations a < b, in the order (0,1), (0,2) … (1,2) …; see relations.ts */
   relations: Relation[];
+  /** per pair as in relations: the tick the pair last made peace, -1 if never */
+  peaceMade: number[];
   proposals: Proposal[];
   nextProposalId: number;
   /** opinion[a][b]: what nation a thinks of nation b, -100..100 */

@@ -193,3 +193,23 @@ test('an army moves at the pace of its slowest unit type', () => {
   a.hp = { infantry: 0, cavalry: 0, artillery: 0, armored: 20 };
   expect(armySpeed(a)).toBe(2000);
 });
+
+import { setRelation } from '../../src/sim/relations';
+
+test('a third nation at peace with both sides stands aside: free to move, unhurt, not named in the battle', () => {
+  const g = tiny();
+  g.nations.push({ ...g.nations[1], id: 2, name: 'Tredje' });
+  g.armies.push({ id: 2, owner: 2, hp: { infantry: 50, cavalry: 0, artillery: 0, armored: 0 }, at: 1, path: [], progressM: 0, inBattle: false });
+  g.nextArmyId = 3;
+  allAtWar(g);
+  setRelation(g, 0, 2, 'passage');
+  setRelation(g, 1, 2, 'peace');
+  place(g, 0, 1);
+  place(g, 1, 1);
+  for (let i = 0; i < 7; i++) step(g);
+  const third = g.armies.find((a) => a.owner === 2)!;
+  expect(third.inBattle).toBe(false);
+  expect(third.hp.infantry).toBe(50);
+  expect(g.events.filter((e) => e.type === 'battle').map((e) => (e as { nations: number[] }).nations)).toEqual([[0, 1]]);
+  expect(applyOrder(g, { type: 'move', nation: 2, army: third.id, to: 0 }).ok).toBe(true);
+});
