@@ -98,9 +98,9 @@ test('moving one budget slider rescales the others so the budget still sums to 1
 
 test('policies outside the allowed range are refused with a reason', () => {
   expect(checkPolicy({ tax: 20, spending: 100, budget: START_STATECRAFT.budget })).toBeNull();
-  expect(checkPolicy({ tax: 61, spending: 100, budget: START_STATECRAFT.budget })).toMatch(/skatt/i);
-  expect(checkPolicy({ tax: 20.5, spending: 100, budget: START_STATECRAFT.budget })).toMatch(/skatt/i);
-  expect(checkPolicy({ tax: 20, spending: 151, budget: START_STATECRAFT.budget })).toMatch(/utgift/i);
+  expect(checkPolicy({ tax: 61, spending: 100, budget: START_STATECRAFT.budget })).toMatch(/tax/i);
+  expect(checkPolicy({ tax: 20.5, spending: 100, budget: START_STATECRAFT.budget })).toMatch(/tax/i);
+  expect(checkPolicy({ tax: 20, spending: 151, budget: START_STATECRAFT.budget })).toMatch(/spending/i);
   expect(checkPolicy({ tax: 20, spending: 100, budget: { military: 50, administration: 50, infrastructure: 10, welfare: 0 } })).toMatch(/budget/i);
   expect(checkPolicy({ tax: 20, spending: 100, budget: { military: -10, administration: 60, infrastructure: 25, welfare: 25 } })).toMatch(/budget/i);
   expect(checkPolicy({ tax: 20, spending: 100, budget: { military: 25, administration: 25, infrastructure: 25 } as never })).toMatch(/budget/i);
@@ -109,9 +109,9 @@ test('policies outside the allowed range are refused with a reason', () => {
 test('a reform costs influence, shakes stability and must wait between reforms', () => {
   const s = fresh({ influence: REFORM_INFLUENCE, government: 'monarchy' });
   expect(checkReform(s, 'republic', 1000)).toBeNull();
-  expect(checkReform(s, 'monarchy', 1000)).toMatch(/redan/i);
-  expect(checkReform(fresh({ influence: REFORM_INFLUENCE - 1 }), 'republic', 1000)).toMatch(/inflytande/i);
-  expect(checkReform(fresh({ influence: 999, lastReformDay: 990 }), 'republic', 990 + REFORM_COOLDOWN_DAYS - 1)).toMatch(/dag/i);
+  expect(checkReform(s, 'monarchy', 1000)).toMatch(/already/i);
+  expect(checkReform(fresh({ influence: REFORM_INFLUENCE - 1 }), 'republic', 1000)).toMatch(/influence/i);
+  expect(checkReform(fresh({ influence: 999, lastReformDay: 990 }), 'republic', 990 + REFORM_COOLDOWN_DAYS - 1)).toMatch(/day/i);
   expect(checkReform(fresh({ influence: 999, lastReformDay: 990 }), 'republic', 990 + REFORM_COOLDOWN_DAYS)).toBeNull();
-  expect(checkReform(s, 'anarchy' as never, 1000)).toMatch(/okänt/i);
+  expect(checkReform(s, 'anarchy' as never, 1000)).toMatch(/unknown/i);
 });
