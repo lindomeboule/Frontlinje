@@ -59,6 +59,15 @@ For the look: real 3D was ruled out (weight, rebuild); the user approved the map
 - **Choosing, desktop.** When an army is selected and you hover a neighbour that has a track, both routes highlight; click the line you want, or click the province for the road. **Phone.** In target mode, a target with a track shows two buttons in the sheet: "Main road" and "Track" (with travel time each).
 - **Later, with special troops.** Engineers can turn a track into a road; mountain troops move on tracks at road speed. The data keeps track type (forest/mountain) so these rules slot in.
 
+### Turning back
+
+The user: "Man måste kunna avbryta en march och gå tillbaka också." Today "Halt" lets the army finish the step it is on and stop in the next province. New order **Turn back** *(my calls on how)*:
+- The army turns round where it stands on the road or track and marches back to the province it came from, by the same route, covering only the distance it has already gone (at the speed of that route). The rest of its planned path is dropped.
+- It works at any point of a step, also on a track; a hidden track army stays hidden on the way back on the same rule (by distance covered on the track).
+- Not while the army is in battle ("The army is in battle."), and not for an army standing in a province (nothing to turn back from; "The army is not marching.").
+- An army that turns back gets no surprise bonus.
+- Buttons: "Turn back" next to "Halt" on the army card and in the phone sheet; on the map the route line points back to the start.
+
 ### Army figures
 
 - Each army is a small painted game piece standing on the map: the figure of its **largest unit type** — infantryman, horseman, field gun or armoured car — in the owner's colour, with a little pennant showing the **total units**.

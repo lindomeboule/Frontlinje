@@ -68,7 +68,7 @@ Each line has its test in the owning task (Tasks 2, 2, 3, 7, 6).
 
 **Interfaces:**
 - Consumes: `hasTrack`, `Route` (Task 1).
-- Produces: `Army.routes?: Route[]` (same length as `path`; missing = all road); `Army.surprise?: true` (set on arrival by track, cleared after its first battle round or when it moves on); order `{ type: 'move'; nation; army; to; tracks?: boolean }` (`tracks: true` = prefer tracks); new order `{ type: 'route'; nation; army; step: number; route: Route }`; `stepM(state, army, from, to, route): number` (metres a step needs) and `stepSpeed(state, army, route): number` exported from `movement.ts`; `MSG.noTrack` = "There is no track there.".
+- Produces: `Army.routes?: Route[]` (same length as `path`; missing = all road); `Army.surprise?: true` (set on arrival by track, cleared after its first battle round or when it moves on); order `{ type: 'move'; nation; army; to; tracks?: boolean }` (`tracks: true` = prefer tracks); new order `{ type: 'route'; nation; army; step: number; route: Route }`; new order `{ type: 'turnBack'; nation; army }`; `stepM(state, army, from, to, route): number` (metres a step needs) and `stepSpeed(state, army, route): number` exported from `movement.ts`; `MSG.noTrack` = "There is no track there."; `MSG.notMarching` = "The army is not marching."; turn back while in battle uses the existing in-battle refusal.
 
 - [ ] **Step 1: Write failing tests** `tests/sim/trackMarch.test.ts`:
   - `trackIsHalfSpeed`: same army, same link; road arrives in N ticks, track in 2N (±1).
@@ -78,9 +78,12 @@ Each line has its test in the owning task (Tasks 2, 2, 3, 7, 6).
   - `oldSaveWithoutRoutesMarchesByRoad`: army with `path` and no `routes` moves at road speed.
   - `armiesMeetOnlyOnSameRoute`: two enemies crossing the same link opposite ways, one by road one by track → no road battle; both by track → battle.
   - `surpriseGivesFirstRoundOnly`: arrival by track into an enemy-held province with a defender → first round attacker strength ×1.25 (compare to same setup by road with fixed rng), second round equal.
+  - `turnBackReturnsHome`: army 40 % along a road turns back → after the ticks it needs for that 40 % it stands in the province it left, `path` empty; its later planned steps are gone.
+  - `turnBackOnTrackKeepsTrackSpeedAndCover`: same on a track — return takes track time, and it is hidden from the neighbour until within the last quarter by distance.
+  - `turnBackRefusals`: standing army → "The army is not marching."; in battle → in-battle refusal.
   - `ownerChangeMidTrackStops`: destination becomes closed mid-track → army stops at `at`, `routes` empty, no `surprise`.
 - [ ] **Step 2: Run** — Expected: FAIL.
-- [ ] **Step 3:** Implement. `routes` follows every change to `path` (shift together, halt keeps the first). Speed on track: `Math.floor(armySpeed(army) / 2)`, no railway. Road-battle key includes the route. Surprise: in `fightRound`, an army with `surprise` that arrived this battle contributes `×125/100`; clear `surprise` after the round.
+- [ ] **Step 3:** Implement. `routes` follows every change to `path` (shift together, halt keeps the first). Speed on track: `Math.floor(armySpeed(army) / 2)`, no railway. Road-battle key includes the route. Turn back: swap the step's ends (`at` ↔ `path[0]`), `progressM = stepLength − progressM`, keep the step's route, drop the rest of `path`, never set `surprise`. Surprise: in `fightRound`, an army with `surprise` that arrived this battle contributes `×125/100`; clear `surprise` after the round.
 - [ ] **Step 4: Run full suite** — Expected: PASS.
 - [ ] **Step 5: Commit** "Marching by track".
 
