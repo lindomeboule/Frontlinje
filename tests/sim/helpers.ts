@@ -1,6 +1,6 @@
 import type { ArmyId, GameState, Province, ProvinceId } from '../../src/sim/types';
 
-/** Four provinces in a row 0–1–2–3, 30 km apart. Nation 0 owns 0–1, nation 1 owns 2–3. One 5-unit army each. */
+/** Four provinces in a row 0–1–2–3, 30 km apart. Nation 0 owns 0–1, nation 1 owns 2–3, at war. One 5-unit army each. */
 export function tiny(): GameState {
   const provinces: Province[] = [0, 1, 2, 3].map((id) => ({
     id,
@@ -18,7 +18,7 @@ export function tiny(): GameState {
   }));
   const stock = () => ({ food: 1000, wood: 1000, iron: 1000, coal: 1000, oil: 1000, money: 1000 });
   return {
-    version: 2,
+    version: 3,
     seed: 1,
     rng: 1,
     tick: 0,
@@ -36,7 +36,20 @@ export function tiny(): GameState {
     nextArmyId: 2,
     events: [],
     winner: null,
+    relations: ['war'],
+    peaceMade: [-1],
+    proposals: [],
+    nextProposalId: 0,
+    opinion: [[0, 0], [0, 0]],
   };
+}
+
+/** Every nation at war with every other (as in stage 1); also sizes the opinion table to the nations. */
+export function allAtWar(g: GameState): void {
+  const n = g.nations.length;
+  g.relations = new Array((n * (n - 1)) / 2).fill('war');
+  g.peaceMade = new Array((n * (n - 1)) / 2).fill(-1);
+  g.opinion = g.nations.map(() => new Array<number>(n).fill(0));
 }
 
 /** Put an army standing still in a province. */

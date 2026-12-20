@@ -1,13 +1,17 @@
 import type { GameState } from '../sim';
 
-export const SAVE_KEY = 'frontlinje.save.v2';
+export const SAVE_KEY = 'frontlinje.save.v3';
+/** keys of older versions, removed when a game is saved */
+const OLD_KEYS = ['frontlinje.save.v1', 'frontlinje.save.v2'];
 
 export function serialize(state: GameState): string {
   return JSON.stringify(state);
 }
 
 const TERRAINS = ['plain', 'forest', 'mountain', 'coast'];
-const EVENT_TYPES = ['arrived', 'battle', 'armyDestroyed', 'conquered', 'eliminated', 'victory', 'built', 'recruited', 'starving', 'uprising'];
+const EVENT_TYPES = ['arrived', 'battle', 'armyDestroyed', 'conquered', 'eliminated', 'victory', 'built', 'recruited', 'starving', 'uprising', 'warDeclared', 'treatyBroken', 'proposed', 'rejected', 'treaty'];
+const RELATIONS = ['war', 'peace', 'passage', 'alliance'];
+const KINDS = ['peace', 'passage', 'alliance', 'trade'];
 const RESOURCES = ['food', 'wood', 'iron', 'coal', 'oil'];
 const STOCK = [...RESOURCES, 'money'];
 const BUILDINGS = ['barracks', 'factory', 'fortress', 'railway'];
@@ -29,7 +33,7 @@ const isPoint = (v: unknown) => Array.isArray(v) && v.length === 2 && isNum(v[0]
 export function deserialize(json: string): GameState {
   const s: unknown = JSON.parse(json);
   check(isObj(s), 'not a saved game');
-  check(s.version === 2, 'unknown version');
+  check(s.version === 3, 'unknown version');
   check(Array.isArray(s.provinces) && Array.isArray(s.nations) && Array.isArray(s.armies) && Array.isArray(s.events), 'lists');
   check(isNat(s.tick) && isNat(s.rng) && isNat(s.seed) && isNat(s.nextArmyId), 'counters');
   check(isNum(s.width) && isNum(s.height) && s.width > 0 && s.height > 0, 'map size');
@@ -43,7 +47,7 @@ export function deserialize(json: string): GameState {
     check(isObj(p) && p.id === i && typeof p.name === 'string', 'province');
     check(isPoint(p.center) && Array.isArray(p.polygon) && p.polygon.length >= 3 && p.polygon.every(isPoint), 'province shape');
     check(Array.isArray(p.neighbors) && p.neighbors.every((e: unknown) => isObj(e) && isProvince(e.to) && isInt(e.km) && e.km > 0), 'roads');
-    check(TERRAINS.includes(p.terrain) && isNation(p.owner) && isNum(p.morale), 'province state');
+    check(TERRAINS.includes(p.terrain) && isNation(p.owner) && isInt(p.morale) && p.morale >= 0 && p.morale <= 100, 'province state');
     check(RESOURCES.includes(p.resource) && Array.isArray(p.buildings), 'province economy');
     check(p.buildings.every((b: unknown) => BUILDINGS.includes(b as string)) && new Set(p.buildings).size === p.buildings.length, 'buildings');
     check(p.construction === null || (isObj(p.construction) && BUILDINGS.includes(p.construction.building) && isNat(p.construction.done)), 'construction');
@@ -69,6 +73,32 @@ export function deserialize(json: string): GameState {
     if (e.type === 'built') check(BUILDINGS.includes(e.building), 'built event');
     if (e.type === 'starving') check(isNat(e.deserted), 'starving event');
     if (e.type === 'recruited') check(UNITS.includes(e.unit), 'recruited event');
+    if (e.type === 'victory') check(Array.isArray(e.allies) && e.allies.every(isNation), 'victory event');
+    if (['warDeclared', 'treatyBroken', 'proposed', 'rejected', 'treaty'].includes(e.type))
+      check(isNation(e.nation) && isNation(e.target) && (e.kind === undefined || KINDS.includes(e.kind)), 'diplomacy event');
+  }
+
+  check(Array.isArray(s.relations) && s.relations.length === (nations * (nations - 1)) / 2, 'relations');
+  check(s.relations.every((r: unknown) => RELATIONS.includes(r as string)), 'relation');
+  check(Array.isArray(s.peaceMade) && s.peaceMade.length === s.relations.length, 'peace days');
+  check(s.peaceMade.every((t: unknown) => Number.isInteger(t) && (t as number) >= -1 && (t as number) <= s.tick), 'peace day');
+  check(
+    Array.isArray(s.opinion) && s.opinion.length === nations &&
+      s.opinion.every((row: unknown) => Array.isArray(row) && row.length === nations && row.every((v) => isInt(v) && v >= -100 && v <= 100)),
+    'opinions',
+  );
+  check(isNat(s.nextProposalId) && Array.isArray(s.proposals), 'proposals');
+  const proposalIds = new Set<number>();
+  for (const p of s.proposals as unknown[]) {
+    check(isObj(p) && isNat(p.id) && p.id < s.nextProposalId && !proposalIds.has(p.id), 'proposal id');
+    proposalIds.add(p.id);
+    check(isNation(p.from) && isNation(p.to) && p.from !== p.to && KINDS.includes(p.kind), 'proposal');
+    check(isNat(p.expires) && typeof p.rejected === 'boolean', 'proposal state');
+    if (p.kind === 'trade') {
+      const t = p.trade;
+      check(isObj(t) && STOCK.includes(t.give) && STOCK.includes(t.get) && t.give !== t.get, 'trade goods');
+      check(isNat(t.giveAmount) && t.giveAmount > 0 && isNat(t.getAmount) && t.getAmount > 0, 'trade amounts');
+    } else check(p.trade === null, 'proposal terms');
   }
   return s as unknown as GameState;
 }
@@ -77,6 +107,7 @@ export function deserialize(json: string): GameState {
 export function saveToBrowser(state: GameState): void {
   try {
     localStorage.setItem(SAVE_KEY, serialize(state));
+    for (const key of OLD_KEYS) localStorage.removeItem(key);
   } catch {
     // nothing to do: the game goes on unsaved
   }

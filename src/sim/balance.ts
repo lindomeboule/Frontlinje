@@ -20,6 +20,8 @@ export const CONQUERED_MORALE = 25;
 export const MORALE_PER_DAY = 5;
 export const MORALE_CAP = 80;
 export const VICTORY_PERCENT = 60;
+/** a nation winning together with allies must itself hold at least this percent */
+export const VICTORY_OWN_PERCENT = 30;
 export const MAX_EVENTS = 200;
 export const PROVINCE_SPACING_KM = 60;
 
@@ -66,3 +68,16 @@ export const RESOURCE_ODDS: Record<Terrain, Record<Resource, number>> = {
   mountain: { food: 0, wood: 0, iron: 50, coal: 40, oil: 10 },
   coast: { food: 45, wood: 15, iron: 10, coal: 10, oil: 20 },
 };
+
+/** a proposal can be answered for this many days */
+export const DAYS_PROPOSAL_LASTS = 2;
+/** the most of one good a trade may move */
+export const TRADE_MAX = 10000;
+/** changes to what a nation thinks of another */
+export const OPINION_WAR_DECLARED = -40;
+export const OPINION_TREATY_BROKEN = -30;
+export const OPINION_PROVINCE_TAKEN = -10;
+export const OPINION_REJECTED = -2;
+export const OPINION_TRADE = 5;
+export const OPINION_COMMON_ENEMY_PER_DAY = 2;
+export const OPINION_MAX = 100;

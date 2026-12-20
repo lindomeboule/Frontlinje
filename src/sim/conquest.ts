@@ -1,8 +1,9 @@
 import {
-  CONQUERED_MORALE, VICTORY_PERCENT,
+  CONQUERED_MORALE, VICTORY_OWN_PERCENT, VICTORY_PERCENT,
 } from './balance';
 import { pushEvent } from './movement';
-import { areAtWar } from './relations';
+import { OPINION_PROVINCE_TAKEN } from './balance';
+import { alliesOf, areAtWar, remember, sendHomeFrom } from './relations';
 import type { GameState, Nation } from './types';
 
 /** A nation that lost its capital rules from its province with the highest morale; with no provinces it is out. */
@@ -23,12 +24,19 @@ function checkVictory(state: GameState): void {
   const needed = Math.ceil((state.provinces.length * VICTORY_PERCENT) / 100);
   const owned = new Map<number, number>();
   for (const p of state.provinces) owned.set(p.owner, (owned.get(p.owner) ?? 0) + 1);
-  for (const nation of state.nations)
-    if (nation.alive && (owned.get(nation.id) ?? 0) >= needed) {
+  const ownNeeded = Math.ceil((state.provinces.length * VICTORY_OWN_PERCENT) / 100);
+  // a nation wins together with its allies, when it holds a good part itself
+  for (const nation of state.nations) {
+    if (!nation.alive || (owned.get(nation.id) ?? 0) < ownNeeded) continue;
+    const allies = alliesOf(state, nation.id);
+    let held = owned.get(nation.id) ?? 0;
+    for (const a of allies) held += owned.get(a) ?? 0;
+    if (held >= needed) {
       state.winner = nation.id;
-      pushEvent(state, { tick: state.tick, type: 'victory', nation: nation.id });
+      pushEvent(state, { tick: state.tick, type: 'victory', nation: nation.id, allies });
       return;
     }
+  }
 }
 
 /** An army standing unopposed in a province of a nation it is at war with takes the province. */
@@ -41,9 +49,11 @@ export function resolveConquest(state: GameState): void {
     if (province.owner === army.owner || !areAtWar(state, army.owner, province.owner)) continue;
     const from = province.owner;
     province.owner = army.owner;
+    remember(state, from, army.owner, OPINION_PROVINCE_TAKEN);
     province.morale = CONQUERED_MORALE;
     province.construction = null;
     province.recruiting = null;
+    sendHomeFrom(state, province.id);
     pushEvent(state, { tick: state.tick, type: 'conquered', nation: army.owner, from, province: province.id });
     const loser = state.nations[from];
     if (loser && loser.alive) afterLoss(state, loser);

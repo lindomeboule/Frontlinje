@@ -23,7 +23,7 @@ test('round trip keeps the state and the game continues identically', () => {
   expect(serialize(b)).toBe(serialize(a));
 });
 
-test.each(['', 'not json', '{}', '{"version":2}', '{"version":1,"provinces":"x"}', 'null', '[]', '{"version":1,"provinces":[],"nations":[],"armies":[],"tick":1.5}'])(
+test.each(['', 'not json', '{}', '{"version":3}', '{"version":1,"provinces":"x"}', 'null', '[]', '{"version":1,"provinces":[],"nations":[],"armies":[],"tick":1.5}'])(
   'rejects %j',
   (s) => {
     expect(() => deserialize(s)).toThrow();
@@ -81,6 +81,27 @@ describe('saves that parse but are damaged inside', () => {
     ['battle event without nations', (s) => s.events.push({ tick: 1, type: 'battle', province: 0 })],
     ['map without a size', (s) => (s.width = 'wide')],
     ['a save from the first version', (s) => (s.version = 1)],
+    ['a save from the second version', (s) => (s.version = 2)],
+    ['relations missing', (s) => delete s.relations],
+    ['one relation too few', (s) => s.relations.pop()],
+    ['an unknown relation', (s) => (s.relations[0] = 'feud')],
+    ['peace days missing', (s) => delete s.peaceMade],
+    ['one peace day too few', (s) => s.peaceMade.pop()],
+    ['a peace made in the future', (s) => (s.peaceMade[0] = s.tick + 1)],
+    ['a fractional peace day', (s) => (s.peaceMade[0] = 0.5)],
+    ['opinions missing a row', (s) => s.opinion.pop()],
+    ['an opinion above 100', (s) => (s.opinion[0][1] = 101)],
+    ['a fractional opinion', (s) => (s.opinion[0][1] = 0.5)],
+    ['a proposal to a nation that does not exist', (s) => s.proposals.push({ id: 0, from: 0, to: 9, kind: 'peace', trade: null, expires: 5, rejected: false })],
+    ['a proposal to itself', (s) => s.proposals.push({ id: 0, from: 1, to: 1, kind: 'peace', trade: null, expires: 5, rejected: false })],
+    ['a proposal of an unknown kind', (s) => s.proposals.push({ id: 0, from: 0, to: 1, kind: 'feast', trade: null, expires: 5, rejected: false })],
+    ['a trade without terms', (s) => s.proposals.push({ id: 0, from: 0, to: 1, kind: 'trade', trade: null, expires: 5, rejected: false })],
+    ['a trade of an unknown good', (s) => s.proposals.push({ id: 0, from: 0, to: 1, kind: 'trade', trade: { give: 'gold', giveAmount: 1, get: 'food', getAmount: 1 }, expires: 5, rejected: false })],
+    ['a proposal id not below nextProposalId', (s) => s.proposals.push({ id: 0, from: 0, to: 1, kind: 'peace', trade: null, expires: 5, rejected: false })],
+    ['a victory event without allies', (s) => s.events.push({ tick: 1, type: 'victory', nation: 0 })],
+    ['a war event against nobody known', (s) => s.events.push({ tick: 1, type: 'warDeclared', nation: 0, target: 50 })],
+    ['morale above 100', (s) => (s.provinces[0].morale = 1e9)],
+    ['fractional morale', (s) => (s.provinces[0].morale = 50.5)],
     ['nation without a stock', (s) => delete s.nations[0].stock],
     ['negative stock', (s) => (s.nations[0].stock.food = -1)],
     ['fractional stock', (s) => (s.nations[0].stock.money = 1.5)],

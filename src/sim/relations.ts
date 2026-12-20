@@ -1,6 +1,77 @@
-import type { GameState, NationId } from './types';
+import { OPINION_MAX } from './balance';
+import type { GameState, NationId, ProvinceId, Relation } from './types';
 
-/** Stage 1: every nation is at war with every other. Diplomacy (stage 3) changes this one function. */
-export function areAtWar(_state: GameState, a: NationId, b: NationId): boolean {
-  return a !== b;
+/** Place of the pair a, b (a !== b) in GameState.relations. */
+export function pairIndex(count: number, a: NationId, b: NationId): number {
+  const x = Math.min(a, b), y = Math.max(a, b);
+  return x * count - (x * (x + 1)) / 2 + (y - x - 1);
+}
+
+/** Number of pairs among `count` nations. */
+export const pairCount = (count: number): number => (count * (count - 1)) / 2;
+
+export function relationOf(state: GameState, a: NationId, b: NationId): Relation | null {
+  if (a === b) return null;
+  return state.relations[pairIndex(state.nations.length, a, b)] ?? null;
+}
+
+export function setRelation(state: GameState, a: NationId, b: NationId, relation: Relation): void {
+  if (a !== b) state.relations[pairIndex(state.nations.length, a, b)] = relation;
+}
+
+/** The tick a and b last made peace, -1 if never. */
+export function peaceMadeAt(state: GameState, a: NationId, b: NationId): number {
+  if (a === b) return -1;
+  return state.peaceMade[pairIndex(state.nations.length, a, b)] ?? -1;
+}
+
+/** Only nations at war fight, block each other's marches and take each other's provinces. */
+export function areAtWar(state: GameState, a: NationId, b: NationId): boolean {
+  return relationOf(state, a, b) === 'war';
+}
+
+/** A nation's armies may enter its own land, enemy land and the land of nations that let them through. */
+export function canEnter(state: GameState, nation: NationId, province: ProvinceId): boolean {
+  const owner = state.provinces[province].owner;
+  return owner === nation || relationOf(state, nation, owner) !== 'peace';
+}
+
+export function alliesOf(state: GameState, nation: NationId): NationId[] {
+  const allies: NationId[] = [];
+  for (const n of state.nations) if (n.alive && relationOf(state, nation, n.id) === 'alliance') allies.push(n.id);
+  return allies;
+}
+
+/** Change what `a` thinks of `b`, kept within -100..100. */
+export function remember(state: GameState, a: NationId, b: NationId, change: number): void {
+  if (a === b) return;
+  const row = state.opinion[a];
+  row[b] = Math.max(-OPINION_MAX, Math.min(OPINION_MAX, row[b] + change));
+}
+
+/**
+ * When the border between a and b closes, armies of each standing in or heading into the other's
+ * land are sent back to their own capital.
+ */
+/** Armies standing in a province that their nation may no longer enter go back to their own capital. */
+export function sendHomeFrom(state: GameState, province: ProvinceId): void {
+  for (const army of state.armies) {
+    if (army.at !== province || army.path.length || canEnter(state, army.owner, province)) continue;
+    army.at = state.nations[army.owner].capital;
+    army.progressM = 0;
+    army.inBattle = false;
+  }
+}
+
+export function sendHome(state: GameState, a: NationId, b: NationId): void {
+  for (const army of state.armies) {
+    const other = army.owner === a ? b : army.owner === b ? a : -1;
+    if (other === -1) continue;
+    const inside = state.provinces[army.at].owner === other || (army.path.length > 0 && state.provinces[army.path[0]].owner === other);
+    if (!inside) continue;
+    army.at = state.nations[army.owner].capital;
+    army.path = [];
+    army.progressM = 0;
+    army.inBattle = false;
+  }
 }

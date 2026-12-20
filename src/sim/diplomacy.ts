@@ -1,0 +1,170 @@
+import {
+  DAYS_PROPOSAL_LASTS, OPINION_COMMON_ENEMY_PER_DAY, OPINION_REJECTED, OPINION_TRADE, OPINION_TREATY_BROKEN,
+  OPINION_WAR_DECLARED, STEPS_PER_DAY, TRADE_MAX,
+} from './balance';
+import { pushEvent } from './movement';
+import { pairIndex, relationOf, remember, sendHome, setRelation } from './relations';
+import { PROPOSAL_KINDS, STOCK_KEYS, type GameState, type Nation, type Order, type OrderResult, type ProposalKind, type Relation, type Trade } from './types';
+
+const OK: OrderResult = { ok: true };
+const no = (reason: string): OrderResult => ({ ok: false, reason });
+const isId = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0;
+const isAmount = (v: unknown): v is number => isId(v) && v >= 1 && v <= TRADE_MAX;
+
+type DiplomacyOrder = Extract<Order, { type: 'declareWar' | 'propose' | 'respond' | 'cancelTreaty' }>;
+
+/** Which relations a proposal of each kind can be made from, and what it turns them into. */
+const ALLOWED_FROM: Record<ProposalKind, Relation[]> = {
+  peace: ['war'],
+  passage: ['peace'],
+  alliance: ['peace', 'passage'],
+  trade: ['peace', 'passage', 'alliance'],
+};
+const NOT_NOW: Record<ProposalKind, string> = {
+  peace: 'Ni är inte i krig.',
+  passage: 'Genomfartsrätt kan bara föreslås i fred.',
+  alliance: 'Allians kan inte föreslås nu.',
+  trade: 'Man handlar inte med en fiende.',
+};
+
+function validTrade(t: unknown): t is Trade {
+  if (t === null || typeof t !== 'object') return false;
+  const x = t as Record<string, unknown>;
+  return (
+    STOCK_KEYS.includes(x.give as Trade['give']) && STOCK_KEYS.includes(x.get as Trade['get']) &&
+    x.give !== x.get && isAmount(x.giveAmount) && isAmount(x.getAmount)
+  );
+}
+
+/** The other nation of an order, checked. */
+function other(state: GameState, nation: Nation, target: unknown): Nation | string {
+  if (!isId(target)) return 'Ogiltig order.';
+  const t = state.nations[target];
+  if (!t) return 'Okänd nation.';
+  if (t.id === nation.id) return 'Det är din egen nation.';
+  if (!t.alive) return 'Nationen är utslagen.';
+  return t;
+}
+
+/** Declaring war, proposing, answering and ending treaties. Called by applyOrder for a living nation. */
+export function applyDiplomacy(state: GameState, nation: Nation, order: DiplomacyOrder): OrderResult {
+  if (order.type === 'respond') return respond(state, nation, order);
+  const target = other(state, nation, order.target);
+  if (typeof target === 'string') return no(target);
+  const relation = relationOf(state, nation.id, target.id)!;
+
+  if (order.type === 'declareWar') {
+    if (relation === 'war') return no('Ni är redan i krig.');
+    if (relation === 'passage' || relation === 'alliance') remember(state, target.id, nation.id, OPINION_TREATY_BROKEN);
+    remember(state, target.id, nation.id, OPINION_WAR_DECLARED);
+    setRelation(state, nation.id, target.id, 'war');
+    state.proposals = state.proposals.filter((p) => !between(p, nation.id, target.id));
+    pushEvent(state, { tick: state.tick, type: 'warDeclared', nation: nation.id, target: target.id });
+    return OK;
+  }
+
+  if (order.type === 'cancelTreaty') {
+    if (relation !== 'passage' && relation !== 'alliance') return no('Ni har inget avtal att säga upp.');
+    setRelation(state, nation.id, target.id, 'peace');
+    sendHome(state, nation.id, target.id);
+    remember(state, target.id, nation.id, OPINION_TREATY_BROKEN);
+    pushEvent(state, { tick: state.tick, type: 'treatyBroken', nation: nation.id, target: target.id, kind: relation });
+    return OK;
+  }
+
+  // propose
+  const kind = order.kind;
+  if (!PROPOSAL_KINDS.includes(kind)) return no('Okänt förslag.');
+  if (!ALLOWED_FROM[kind].includes(relation)) return no(NOT_NOW[kind]);
+  let trade: Trade | null = null;
+  if (kind === 'trade') {
+    if (!validTrade(order.trade)) return no('Ogiltiga villkor för handeln.');
+    const t = order.trade;
+    trade = { give: t.give, giveAmount: t.giveAmount, get: t.get, getAmount: t.getAmount };
+    if (nation.stock[trade.give] < trade.giveAmount) return no('Du har inte så mycket att ge.');
+  }
+  if (state.proposals.some((p) => p.from === nation.id && p.to === target.id && p.kind === kind))
+    return no('Du har redan lagt ett sådant förslag.');
+  state.proposals.push({
+    id: state.nextProposalId++,
+    from: nation.id,
+    to: target.id,
+    kind,
+    trade,
+    expires: state.tick + DAYS_PROPOSAL_LASTS * STEPS_PER_DAY,
+    rejected: false,
+  });
+  pushEvent(state, { tick: state.tick, type: 'proposed', nation: nation.id, target: target.id, kind });
+  return OK;
+}
+
+const between = (p: { from: number; to: number }, a: number, b: number) =>
+  (p.from === a && p.to === b) || (p.from === b && p.to === a);
+
+function respond(state: GameState, nation: Nation, order: Extract<Order, { type: 'respond' }>): OrderResult {
+  if (!isId(order.proposal) || typeof order.accept !== 'boolean') return no('Ogiltig order.');
+  const p = state.proposals.find((x) => x.id === order.proposal);
+  if (!p || p.to !== nation.id) return no('Förslaget finns inte.');
+  if (p.rejected) return no('Förslaget är redan avböjt.');
+  if (p.expires <= state.tick) return no('Förslaget har gått ut.');
+  const from = state.nations[p.from];
+  if (!from.alive) return no('Nationen är utslagen.');
+
+  if (!order.accept) {
+    p.rejected = true;
+    remember(state, p.from, p.to, OPINION_REJECTED);
+    pushEvent(state, { tick: state.tick, type: 'rejected', nation: nation.id, target: p.from, kind: p.kind });
+    return OK;
+  }
+  const relation = relationOf(state, p.from, p.to)!;
+  if (!ALLOWED_FROM[p.kind].includes(relation)) return no('Förslaget passar inte längre.');
+  if (p.kind === 'trade') {
+    const t = p.trade!;
+    if (from.stock[t.give] < t.giveAmount || nation.stock[t.get] < t.getAmount) return no('Någon av er har inte råd längre.');
+    from.stock[t.give] -= t.giveAmount;
+    nation.stock[t.give] += t.giveAmount;
+    nation.stock[t.get] -= t.getAmount;
+    from.stock[t.get] += t.getAmount;
+    remember(state, p.from, p.to, OPINION_TRADE);
+    remember(state, p.to, p.from, OPINION_TRADE);
+  } else {
+    setRelation(state, p.from, p.to, p.kind);
+    if (p.kind === 'peace') {
+      sendHome(state, p.from, p.to);
+      state.peaceMade[pairIndex(state.nations.length, p.from, p.to)] = state.tick;
+    }
+  }
+  state.proposals.splice(state.proposals.indexOf(p), 1);
+  pushEvent(state, { tick: state.tick, type: 'treaty', nation: nation.id, target: p.from, kind: p.kind });
+  return OK;
+}
+
+/** Every step: proposals that ran out or whose nations are out disappear. */
+export function cleanProposals(state: GameState): void {
+  if (state.proposals.length === 0) return;
+  state.proposals = state.proposals.filter(
+    (p) => p.expires > state.tick && state.nations[p.from].alive && state.nations[p.to].alive,
+  );
+}
+
+/** Once per game day: a shared enemy brings nations closer, then every opinion drifts one step towards zero. */
+export function dailyDiplomacy(state: GameState): void {
+  const count = state.nations.length;
+  const enemies: number[][] = state.nations.map(() => []);
+  for (let a = 0; a < count; a++)
+    for (let b = a + 1; b < count; b++)
+      if (state.nations[a].alive && state.nations[b].alive && relationOf(state, a, b) === 'war') {
+        enemies[a].push(b);
+        enemies[b].push(a);
+      }
+  const mark = new Array<number>(count).fill(-1);
+  for (let a = 0; a < count; a++) {
+    if (enemies[a].length === 0) continue;
+    for (const e of enemies[a]) mark[e] = a;
+    for (let b = 0; b < count; b++)
+      if (b !== a && relationOf(state, a, b) !== 'war' && enemies[b].some((e) => mark[e] === a))
+        remember(state, a, b, OPINION_COMMON_ENEMY_PER_DAY);
+  }
+  for (const row of state.opinion)
+    for (let b = 0; b < row.length; b++) row[b] += row[b] > 0 ? -1 : row[b] < 0 ? 1 : 0;
+}

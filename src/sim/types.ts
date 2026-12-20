@@ -10,6 +10,32 @@ export type Building = 'barracks' | 'factory' | 'fortress' | 'railway';
 /** what a nation keeps in store: the five resources and money */
 export type Stock = Record<Resource | 'money', number>;
 
+/** how two nations stand to each other; passage and alliance both open the border */
+export type Relation = 'war' | 'peace' | 'passage' | 'alliance';
+export type ProposalKind = 'peace' | 'passage' | 'alliance' | 'trade';
+export const RELATIONS: Relation[] = ['war', 'peace', 'passage', 'alliance'];
+export const PROPOSAL_KINDS: ProposalKind[] = ['peace', 'passage', 'alliance', 'trade'];
+
+/** goods the proposer gives in exchange for goods it gets */
+export interface Trade {
+  give: Resource | 'money';
+  giveAmount: number;
+  get: Resource | 'money';
+  getAmount: number;
+}
+
+export interface Proposal {
+  id: number;
+  from: NationId;
+  to: NationId;
+  kind: ProposalKind;
+  /** only for kind 'trade' */
+  trade: Trade | null;
+  /** the tick it runs out; a turned-down proposal stays (rejected) until then, so it is not made again at once */
+  expires: number;
+  rejected: boolean;
+}
+
 export const UNIT_TYPES: UnitType[] = ['infantry', 'cavalry', 'artillery', 'armored'];
 export const RESOURCES: Resource[] = ['food', 'wood', 'iron', 'coal', 'oil'];
 export const BUILDINGS: Building[] = ['barracks', 'factory', 'fortress', 'railway'];
@@ -79,10 +105,16 @@ export type GameEvent =
   | { tick: number; type: 'starving'; nation: NationId; deserted: number }
   | { tick: number; type: 'uprising'; nation: NationId; province: ProvinceId }
   | { tick: number; type: 'eliminated'; nation: NationId }
-  | { tick: number; type: 'victory'; nation: NationId };
+  | { tick: number; type: 'victory'; nation: NationId; allies: NationId[] }
+  | { tick: number; type: 'warDeclared'; nation: NationId; target: NationId }
+  | { tick: number; type: 'treatyBroken'; nation: NationId; target: NationId; kind: 'passage' | 'alliance' }
+  | { tick: number; type: 'proposed'; nation: NationId; target: NationId; kind: ProposalKind }
+  | { tick: number; type: 'rejected'; nation: NationId; target: NationId; kind: ProposalKind }
+  /** `nation` accepted what `target` proposed */
+  | { tick: number; type: 'treaty'; nation: NationId; target: NationId; kind: ProposalKind };
 
 export interface GameState {
-  version: 2;
+  version: 3;
   seed: number;
   rng: number;
   tick: number;
@@ -95,6 +127,14 @@ export interface GameState {
   nextArmyId: number;
   events: GameEvent[];
   winner: NationId | null;
+  /** one entry per pair of nations a < b, in the order (0,1), (0,2) … (1,2) …; see relations.ts */
+  relations: Relation[];
+  /** per pair as in relations: the tick the pair last made peace, -1 if never */
+  peaceMade: number[];
+  proposals: Proposal[];
+  nextProposalId: number;
+  /** opinion[a][b]: what nation a thinks of nation b, -100..100 */
+  opinion: number[][];
 }
 
 export type Order =
@@ -103,7 +143,11 @@ export type Order =
   | { type: 'merge'; nation: NationId; army: ArmyId; into: ArmyId }
   | { type: 'split'; nation: NationId; army: ArmyId; units: number }
   | { type: 'build'; nation: NationId; province: ProvinceId; building: Building }
-  | { type: 'recruit'; nation: NationId; province: ProvinceId; unit: UnitType };
+  | { type: 'recruit'; nation: NationId; province: ProvinceId; unit: UnitType }
+  | { type: 'declareWar'; nation: NationId; target: NationId }
+  | { type: 'propose'; nation: NationId; target: NationId; kind: ProposalKind; trade?: Trade }
+  | { type: 'respond'; nation: NationId; proposal: number; accept: boolean }
+  | { type: 'cancelTreaty'; nation: NationId; target: NationId };
 
 export type OrderResult = { ok: true } | { ok: false; reason: string };
 

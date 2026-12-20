@@ -3,9 +3,13 @@ import type { Province, ProvinceId } from './types';
 /**
  * Shortest route in km. Returns the provinces after `from` up to and including `to`,
  * [] when from === to, null when there is no route. Ties go to the lower province id.
+ * With `open`, the route only goes through (and to) provinces it allows; `from` is always allowed.
  */
-export function findPath(provinces: Province[], from: ProvinceId, to: ProvinceId): ProvinceId[] | null {
+export function findPath(
+  provinces: Province[], from: ProvinceId, to: ProvinceId, open?: (p: ProvinceId) => boolean,
+): ProvinceId[] | null {
   if (!provinces[from] || !provinces[to]) return null;
+  if (open && from !== to && !open(to)) return null;
   if (from === to) return [];
   const dist = new Array<number>(provinces.length).fill(Infinity);
   const prev = new Array<number>(provinces.length).fill(-1);
@@ -48,6 +52,7 @@ export function findPath(provinces: Province[], from: ProvinceId, to: ProvinceId
     done[id] = true;
     if (id === to) break;
     for (const e of provinces[id].neighbors) {
+      if (open && !open(e.to)) continue;
       const nd = d + e.km;
       if (nd < dist[e.to] || (nd === dist[e.to] && !done[e.to] && id < prev[e.to])) {
         dist[e.to] = nd;

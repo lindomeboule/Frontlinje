@@ -1,9 +1,11 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { applyOrder, createGame, step } from '../../src/sim';
+import { allAtWar } from './helpers';
 
 function run(seed: number): string {
   const g = createGame({ seed, nations: 6, humanNation: null });
+  allAtWar(g);
   for (let t = 0; t < 2000; t++) {
     if (t % 50 === 0)
       for (const a of [...g.armies]) {

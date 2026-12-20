@@ -1,5 +1,5 @@
 import { MAX_EVENTS, RAILWAY_SPEED, SPEED_M_PER_STEP } from './balance';
-import { areAtWar } from './relations';
+import { areAtWar, canEnter } from './relations';
 import { UNIT_TYPES, type Army, type GameEvent, type GameState } from './types';
 
 export function pushEvent(state: GameState, e: GameEvent): void {
@@ -23,6 +23,13 @@ export function roadM(state: GameState, from: number, to: number): number {
 export function moveArmies(state: GameState): void {
   for (const army of state.armies) {
     if (army.inBattle || army.path.length === 0) continue;
+    // the land ahead has closed (changed owner or relation) since the march began: stop on this side
+    if (!canEnter(state, army.owner, army.path[0])) {
+      army.path = [];
+      army.progressM = 0;
+      pushEvent(state, { tick: state.tick, type: 'arrived', nation: army.owner, army: army.id, province: army.at });
+      continue;
+    }
     const from = state.provinces[army.at];
     const rail = from.owner === army.owner && from.buildings.includes('railway') ? RAILWAY_SPEED : 1;
     army.progressM += armySpeed(army) * rail;
@@ -32,6 +39,8 @@ export function moveArmies(state: GameState): void {
     // an enemy army standing here blocks the way: stop and fight
     if (state.armies.some((o) => o.at === army.at && o.path.length === 0 && areAtWar(state, o.owner, army.owner)))
       army.path = [];
+    // the border ahead has closed since the march began: stop here
+    if (army.path.length && !canEnter(state, army.owner, army.path[0])) army.path = [];
     if (army.path.length === 0)
       pushEvent(state, { tick: state.tick, type: 'arrived', nation: army.owner, army: army.id, province: army.at });
   }

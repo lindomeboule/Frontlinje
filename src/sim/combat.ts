@@ -14,11 +14,6 @@ interface Battle {
   armies: Army[];
 }
 
-function hasEnemies(state: GameState, armies: Army[]): boolean {
-  for (const a of armies) for (const b of armies) if (areAtWar(state, a.owner, b.owner)) return true;
-  return false;
-}
-
 /** All places where armies of nations at war are in contact, in a fixed order. */
 function findBattles(state: GameState): Battle[] {
   const standing = new Map<ProvinceId, Army[]>();
@@ -40,7 +35,9 @@ function findBattles(state: GameState): Battle[] {
   const battles: Battle[] = [];
   for (const province of [...standing.keys()].sort((x, y) => x - y)) {
     const armies = standing.get(province)!;
-    if (hasEnemies(state, armies)) battles.push({ province, inProvince: true, armies });
+    // only armies with an enemy here take part; a nation at peace with everyone present stands aside
+    const fighters = armies.filter((x) => armies.some((y) => areAtWar(state, x.owner, y.owner)));
+    if (fighters.length) battles.push({ province, inProvince: true, armies: fighters });
   }
   const roads = [...onRoad.values()].sort((x, y) => x.a - y.a || x.b - y.b);
   for (const road of roads) {
