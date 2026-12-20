@@ -73,7 +73,7 @@ function makeGroup(scores: ScoreCard[], members: NationId[]): ScoreGroup {
 }
 
 /**
- * Every nation alone (threshold 800) and every set of 2–4 alive, pairwise allied nations (threshold 1500).
+ * Every nation alone (threshold 800) and every set of 2-4 alive, pairwise allied nations (threshold 1500).
  * With `requirePlayer` (default) only nations/groups with at least one player count.
  */
 export function candidateGroups(state: GameState, scores: ScoreCard[], opts?: { requirePlayer?: boolean }): ScoreGroup[] {
