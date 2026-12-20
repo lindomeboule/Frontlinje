@@ -1,6 +1,6 @@
 // The game screen: the world map with its armies, the top bar, the country panel and the start screen.
 // It reads the game only through viewFor and changes it only through orders given to the loop.
-import { Menu } from 'lucide-react';
+import { Menu, Trophy } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { GameLoop, UI_SPEEDS } from '../app/loop';
 import { clearOldMapNotice, clearSave, loadFromBrowser, readOldMapNotice, saveToBrowser } from '../app/save';
@@ -18,13 +18,14 @@ import { StartScreen } from './StartScreen';
 import { calendarDate, stateContext, TERRAIN_NAME } from './text';
 import { trackMarchOrders } from './map/routeOrders';
 import {
-  CLICK_TO_MARCH, END_LABEL, endBody, endTitle, GAME_BROKE, HINT_DESKTOP, HINT_PHONE, LOOK_AT_MAP, MENU, NEW_GAME, PAUSED, provinceHint, provincesToChoose, relationText, YOU_LEAD,
+  CLICK_TO_MARCH, END_LABEL, endBody, endTitle, GAME_BROKE, HINT_DESKTOP, HINT_PHONE, LOOK_AT_MAP, MENU, NEW_GAME, PAUSED, provinceHint, provincesToChoose, relationText, SCOREBOARD, YOU_LEAD,
 } from './screenText';
 import { theNation } from '../sim/names';
 import { ViewThrottle } from './refresh';
 import { ArmyCard } from './ui/ArmyCard';
 import { CountryPanel, type CountryInfo } from './ui/CountryPanel';
 import { Inbox } from './ui/Inbox';
+import { ScoreBody, ScorePanel } from './ui/ScorePanel';
 import { TopBar, type GameSpeed } from './ui/TopBar';
 import { WorldMap, type ArmyMarker, type WorldMapProps } from './WorldMap';
 import { armyMarker, provinceMarks, provinceMarksKey } from './map/marks';
@@ -74,6 +75,7 @@ export function App({ onPlayWithFriends }: { onPlayWithFriends?(): void } = {}) 
   const [note, setNote] = useState<string | null>(null);
   const [dayProgress, setDayProgress] = useState(0);
   const [endSeen, setEndSeen] = useState(false);
+  const [scoreOpen, setScoreOpen] = useState(false);
   const phone = useIsPhone();
 
   const flash = useCallback((text: string) => {
@@ -90,6 +92,7 @@ export function App({ onPlayWithFriends }: { onPlayWithFriends?(): void } = {}) 
       setSelection(NONE);
       setGear(0);
       setEndSeen(false);
+      setScoreOpen(false);
       setPhase('play');
       setFocus((f) => f + 1);
     },
@@ -215,6 +218,7 @@ export function App({ onPlayWithFriends }: { onPlayWithFriends?(): void } = {}) 
       return;
     }
     setSelection(p === null ? NONE : { army: null, province: p });
+    if (p !== null) setScoreOpen(false);
   };
 
   /** a click on a track line: march to the province at its far end, the first new step by the track */
@@ -315,6 +319,7 @@ export function App({ onPlayWithFriends }: { onPlayWithFriends?(): void } = {}) 
   };
   const onFocusHome = () => {
     setFocus((f) => f + 1);
+    setScoreOpen(false);
     if (me) setSelection({ army: null, province: me.capital });
   };
   const onPolicy = (p: Policy) => order({ type: 'setPolicy', nation: view.me, ...p });
@@ -387,6 +392,13 @@ export function App({ onPlayWithFriends }: { onPlayWithFriends?(): void } = {}) 
           onFocusHome,
         }}
         tabs={['map', 'armies', 'realm', 'post']}
+        extraTabs={{
+          realmExtra: (
+            <div className="space-y-4 pt-3 font-body">
+              <ScoreBody view={view} />
+            </div>
+          ),
+        }}
         overlay={
           <>
             <div className="group-data-[sheet=full]:hidden">{ribbon}</div>
@@ -425,9 +437,24 @@ export function App({ onPlayWithFriends }: { onPlayWithFriends?(): void } = {}) 
         onSpeed={onSpeed}
         onFocusHome={onFocusHome}
         right={
-          <button type="button" onClick={toMenu} aria-label={MENU} title={MENU} className="flex h-11 w-11 items-center justify-center rounded-sm text-amber-100/90 hover:bg-wood-light">
-            <Menu className="h-5 w-5" aria-hidden />
-          </button>
+          <>
+            <button
+              type="button"
+              onClick={() => {
+                setScoreOpen((o) => !o);
+                setSelection(NONE);
+              }}
+              aria-label={SCOREBOARD}
+              title={SCOREBOARD}
+              aria-pressed={scoreOpen}
+              className={`flex h-11 w-11 items-center justify-center rounded-sm hover:bg-wood-light ${scoreOpen ? 'text-amber-400' : 'text-amber-100/90'}`}
+            >
+              <Trophy className="h-5 w-5" aria-hidden />
+            </button>
+            <button type="button" onClick={toMenu} aria-label={MENU} title={MENU} className="flex h-11 w-11 items-center justify-center rounded-sm text-amber-100/90 hover:bg-wood-light">
+              <Menu className="h-5 w-5" aria-hidden />
+            </button>
+          </>
         }
       />
       <main className="relative min-h-0 flex-1 overflow-hidden">
@@ -440,6 +467,7 @@ export function App({ onPlayWithFriends }: { onPlayWithFriends?(): void } = {}) 
           onReform={onReform}
           onDiplomacy={onDiplomacy}
         />
+        {scoreOpen && selection.province === null && <ScorePanel view={view} onClose={() => setScoreOpen(false)} />}
         {selectedArmy && (
           <div className="absolute bottom-4 left-20 z-20">
             <ArmyCard
