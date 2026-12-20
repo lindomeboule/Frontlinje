@@ -1,0 +1,238 @@
+import { decideOrders } from '../src/ai/simpleAi';
+import { AI_INTERVAL_STEPS } from '../src/app/loop';
+import type { AwaySummary, MatchInfo } from '../src/match/protocol';
+import { makeNewspaper, type Newspaper } from '../src/match/newspaper';
+import { SCORE_RULES, STEPS_PER_DAY } from '../src/sim/balance';
+import { applyOrder } from '../src/sim/orders';
+import { step } from '../src/sim/step';
+import type { GameEvent, GameState, NationId, Order, OrderResult, ScoreCard } from '../src/sim/types';
+import { eventFilterFor, viewFor } from '../src/sim/view';
+import { createWorldGame } from '../src/sim/worldSetup';
+import { WORLD } from '../src/world/world';
+import { newCode } from './keys';
+
+/** the last game day a player may join (day 20 yes, day 21 no) */
+export const JOIN_LAST_DAY = 20;
+export const MAX_PLAYERS = 100;
+/** a player unseen this long is played by the computer */
+export const AWAY_MS = 24 * 3600 * 1000;
+export const NAME_MAX = 24;
+const MATCH_NAME_MAX = 40;
+
+export interface Player {
+  id: number;
+  nation: NationId;
+  name: string;
+  /** epoch ms of the last contact */
+  lastSeen: number;
+  /** the game tick of the last contact */
+  lastSeenTick: number;
+}
+
+/** what a stored player is rebuilt from; without a tick the player counts as seen now */
+export type PlayerInit = Omit<Player, 'lastSeenTick'> & { lastSeenTick?: number };
+
+export type MatchStatus = 'waiting' | 'running' | 'over';
+
+export interface StepResult {
+  events: GameEvent[];
+  paper: Newspaper | null;
+  over: boolean;
+}
+
+export type JoinResult = { ok: true; player: Player } | { ok: false; reason: string };
+
+const CLOSED = 'Matchen tar inte emot fler spelare.';
+const refuse = (reason: string): { ok: false; reason: string } => ({ ok: false, reason });
+
+/**
+ * One match: owns its GameState and its players. No timers, no database, no network;
+ * whoever drives it passes the time in as `now` (epoch ms).
+ */
+export class Match {
+  readonly code: string;
+  name: string;
+  readonly state: GameState;
+  readonly players: Player[];
+  /** id of the player who made the match */
+  creator: number;
+  status: MatchStatus;
+  private nextPlayerId: number;
+  /** the newest event seen at the end of the last step; what comes after it is new */
+  private lastEvent: GameEvent | undefined;
+  /** the events of the game day in progress, for the newspaper */
+  private dayEvents: GameEvent[] = [];
+
+  constructor(init: { code: string; name: string; state: GameState; players: PlayerInit[]; creator: number; status?: MatchStatus }) {
+    this.code = init.code;
+    this.name = init.name;
+    this.state = init.state;
+    this.players = init.players.map((p) => ({ ...p, lastSeenTick: p.lastSeenTick ?? init.state.tick }));
+    this.creator = init.creator;
+    this.nextPlayerId = this.players.reduce((max, p) => Math.max(max, p.id), 0) + 1;
+    this.status = init.status ?? 'waiting';
+    if (this.state.winner !== null) this.status = 'over';
+    this.lastEvent = this.state.events.at(-1);
+  }
+
+  /** the game day, counted from 0 */
+  get day(): number {
+    return Math.floor(this.state.tick / STEPS_PER_DAY);
+  }
+
+  player(id: number): Player | undefined {
+    return this.players.find((p) => p.id === id);
+  }
+
+  start(): void {
+    if (this.status === 'waiting') this.status = 'running';
+  }
+
+  join(name: string, nation: NationId, now: number): JoinResult {
+    if (this.closed() || this.players.length >= MAX_PLAYERS) return refuse(CLOSED);
+    const clean = this.cleanName(name);
+    if (clean === null) return refuse('Skriv ett namn.');
+    const why = this.cannotTake(nation);
+    if (why) return refuse(why);
+    const player: Player = { id: this.nextPlayerId++, nation, name: clean, lastSeen: now, lastSeenTick: this.state.tick };
+    this.players.push(player);
+    this.state.nations[nation].isHuman = true;
+    return { ok: true, player };
+  }
+
+  /** A player whose nation was eliminated takes another one. */
+  rejoin(playerId: number, nation: NationId, now: number): JoinResult {
+    const player = this.player(playerId);
+    if (!player) return refuse('Okänd spelare.');
+    if (this.closed()) return refuse(CLOSED);
+    if (this.state.nations[player.nation]?.alive) return refuse('Du har redan ett land.');
+    const why = this.cannotTake(nation);
+    if (why) return refuse(why);
+    player.nation = nation;
+    this.state.nations[nation].isHuman = true;
+    this.touch(playerId, now);
+    return { ok: true, player };
+  }
+
+  /** Marks a player as present now. */
+  touch(playerId: number, now: number): void {
+    const p = this.player(playerId);
+    if (!p) return;
+    p.lastSeen = now;
+    p.lastSeenTick = this.state.tick;
+  }
+
+  /** Applies an order for this player's own nation, whatever nation the order names. */
+  submit(playerId: number, order: Order, now: number): OrderResult {
+    const p = this.player(playerId);
+    if (!p) return refuse('Okänd spelare.');
+    this.touch(playerId, now);
+    if (this.status === 'over') return refuse('Spelet är slut.');
+    if (typeof order !== 'object' || order === null || Array.isArray(order)) return refuse('Ogiltig order.');
+    // a fresh object: the caller's order is not changed, and an own "__proto__" key stays a plain property
+    return applyOrder(this.state, { ...order, nation: p.nation });
+  }
+
+  isAway(p: Player, now: number): boolean {
+    return now - p.lastSeen >= AWAY_MS;
+  }
+
+  /** One step of game time: the computer's orders, the step itself, and the newspaper at a day change. */
+  runStep(now: number): StepResult {
+    if (this.status === 'over') return { events: [], paper: null, over: true };
+    if (this.status === 'waiting') return { events: [], paper: null, over: false };
+    const state = this.state;
+
+    const playerOf = new Map<NationId, Player>();
+    for (const p of this.players) playerOf.set(p.nation, p);
+    for (const nation of state.nations) {
+      if (!nation.alive || (state.tick + nation.id) % AI_INTERVAL_STEPS !== 0) continue;
+      const player = playerOf.get(nation.id);
+      if (nation.isHuman && player && !this.isAway(player, now)) continue;
+      for (const order of decideOrders(viewFor(state, nation.id))) applyOrder(state, order);
+    }
+
+    const tickBefore = state.tick;
+    const crossesDay = (tickBefore + 1) % STEPS_PER_DAY === 0;
+    const yesterday: ScoreCard[] = crossesDay ? state.scores.map((c) => ({ ...c })) : [];
+    step(state);
+
+    // Events carry the tick they happened on, which is the old tick for most of a step, so
+    // "newer than tickBefore" would miss them; take everything after the last event we saw.
+    const events = this.eventsAfterLast(tickBefore);
+    this.lastEvent = state.events.at(-1);
+    for (const e of events) this.dayEvents.push(e);
+
+    let paper: Newspaper | null = null;
+    if (state.tick % STEPS_PER_DAY === 0) {
+      paper = makeNewspaper(state, this.dayEvents, yesterday);
+      this.dayEvents = [];
+    }
+    const over = state.winner !== null || (state.rules.lastDay !== null && this.day >= state.rules.lastDay);
+    if (over) this.status = 'over';
+    return { events, paper, over };
+  }
+
+  /** What happened while a player was away, as far as that player's nation may know. */
+  awaySummary(p: Player, events: GameEvent[]): AwaySummary {
+    const sees = eventFilterFor(this.state, p.nation);
+    return { since: p.lastSeenTick, events: events.filter((e) => e.tick >= p.lastSeenTick && sees(e)) };
+  }
+
+  info(viewer: number | null): MatchInfo {
+    return {
+      code: this.code,
+      name: this.name,
+      status: this.status,
+      creator: viewer !== null && viewer === this.creator,
+      players: this.players.map((p) => ({ name: p.name, nation: p.nation })),
+      joinUntilDay: JOIN_LAST_DAY,
+    };
+  }
+
+  private closed(): boolean {
+    return this.status === 'over' || this.day > JOIN_LAST_DAY;
+  }
+
+  private cleanName(name: string): string | null {
+    if (typeof name !== 'string') return null;
+    const clean = name.trim();
+    return clean.length >= 1 && clean.length <= NAME_MAX ? clean : null;
+  }
+
+  /** why a nation cannot be taken, or null */
+  private cannotTake(nation: NationId): string | null {
+    const n = Number.isInteger(nation) ? this.state.nations[nation] : undefined;
+    if (!n) return 'Landet finns inte.';
+    if (!n.alive) return 'Landet är utslaget.';
+    if (this.players.some((p) => p.nation === nation)) return 'Landet är redan taget.';
+    return null;
+  }
+
+  private eventsAfterLast(tickBefore: number): GameEvent[] {
+    const all = this.state.events;
+    const at = this.lastEvent ? all.lastIndexOf(this.lastEvent) : -1;
+    if (at >= 0) return all.slice(at + 1);
+    // no earlier event, or it was trimmed away by the cap
+    return this.lastEvent ? all.filter((e) => e.tick >= tickBefore) : all.slice();
+  }
+}
+
+/** Starts a new waiting match on the real world map, with its creator on `nation`. */
+export function createMatch(
+  name: string,
+  creatorName: string,
+  nation: NationId,
+  seed: number,
+  now: number,
+): { ok: true; match: Match; player: Player } | { ok: false; reason: string } {
+  const clean = typeof name === 'string' ? name.trim() : '';
+  if (clean.length === 0) return refuse('Skriv ett namn på matchen.');
+  if (clean.length > MATCH_NAME_MAX) return refuse('Matchens namn är för långt.');
+  const state = createWorldGame(WORLD, { seed, human: null, rules: SCORE_RULES });
+  const match = new Match({ code: newCode(), name: clean, state, players: [], creator: 0 });
+  const joined = match.join(creatorName, nation, now);
+  if (!joined.ok) return joined;
+  match.creator = joined.player.id;
+  return { ok: true, match, player: joined.player };
+}

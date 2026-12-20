@@ -81,12 +81,8 @@ export interface NationView {
   scores: ScoreCard[];
 }
 
-/**
- * What one nation is allowed to know. The interface and the AI read only this, never the
- * full state; on a server this is what gets sent to that player.
- */
-export function viewFor(state: GameState, nation: NationId): NationView {
-  // a nation sees its own land, the land next to it and where its armies are; allies share what they see
+/** a nation sees its own land, the land next to it and where its armies are; allies share what they see */
+function visibleProvinces(state: GameState, nation: NationId): boolean[] {
   const seers = new Array<boolean>(state.nations.length).fill(false);
   if (state.nations[nation]) {
     seers[nation] = true;
@@ -103,6 +99,38 @@ export function viewFor(state: GameState, nation: NationId): NationView {
       visible[a.at] = true;
       if (a.path.length) visible[a.path[0]] = true;
     }
+  return visible;
+}
+
+function eventSeer(nation: NationId, visible: boolean[]): (e: GameEvent) => boolean {
+  return (e) => {
+    if (e.type === 'eliminated' || e.type === 'victory' || e.type === 'warDeclared' || e.type === 'treatyBroken') return true;
+    if (e.type === 'treaty') return e.kind !== 'trade' || e.nation === nation || e.target === nation;
+    if (e.type === 'proposed' || e.type === 'rejected') return e.nation === nation || e.target === nation;
+    if (e.type === 'battle') return e.nations.includes(nation) || visible[e.province];
+    if (e.type === 'starving') return e.nation === nation;
+    if (e.type === 'built' || e.type === 'recruited') return e.nation === nation;
+    if (e.nation === nation || visible[e.province]) return true;
+    return e.type === 'conquered' && e.from === nation;
+  };
+}
+
+/** Whether `viewFor(state, nation)` would show this event (that list is capped; this is not). Builds the sight map on every call. */
+export function eventVisibleTo(state: GameState, nation: NationId, event: GameEvent): boolean {
+  return eventSeer(nation, visibleProvinces(state, nation))(event);
+}
+
+/** The same test for many events: builds the sight map once. */
+export function eventFilterFor(state: GameState, nation: NationId): (event: GameEvent) => boolean {
+  return eventSeer(nation, visibleProvinces(state, nation));
+}
+
+/**
+ * What one nation is allowed to know. The interface and the AI read only this, never the
+ * full state; on a server this is what gets sent to that player.
+ */
+export function viewFor(state: GameState, nation: NationId): NationView {
+  const visible = visibleProvinces(state, nation);
   const count = state.nations.length;
   const atWarWith: NationId[][] = state.nations.map(() => []);
   const alliedWith: NationId[][] = state.nations.map(() => []);
@@ -117,16 +145,7 @@ export function viewFor(state: GameState, nation: NationId): NationView {
   const owned = new Array<number>(state.nations.length).fill(0);
   for (const p of state.provinces) if (owned[p.owner] !== undefined) owned[p.owner]++;
 
-  const sees = (e: GameEvent): boolean => {
-    if (e.type === 'eliminated' || e.type === 'victory' || e.type === 'warDeclared' || e.type === 'treatyBroken') return true;
-    if (e.type === 'treaty') return e.kind !== 'trade' || e.nation === nation || e.target === nation;
-    if (e.type === 'proposed' || e.type === 'rejected') return e.nation === nation || e.target === nation;
-    if (e.type === 'battle') return e.nations.includes(nation) || visible[e.province];
-    if (e.type === 'starving') return e.nation === nation;
-    if (e.type === 'built' || e.type === 'recruited') return e.nation === nation;
-    if (e.nation === nation || visible[e.province]) return true;
-    return e.type === 'conquered' && e.from === nation;
-  };
+  const sees = eventSeer(nation, visible);
 
   const self = state.nations[nation];
   const stock = zeroStock();
