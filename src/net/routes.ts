@@ -13,7 +13,7 @@ export function parseRoute(pathname: string, hash: string): Route {
   const path = pathname.split('?')[0].replace(/\/+$/, '');
   let m = new RegExp(`^/m/${CODE}$`).exec(path);
   if (m) return { kind: 'invite', code: m[1].toUpperCase() };
-  m = new RegExp(`^/m/${CODE}/spela$`).exec(path);
+  m = new RegExp(`^/m/${CODE}/(?:play|spela)$`).exec(path); // swedish-ok: /spela is the old name of /play, kept for old links
   if (m) return { kind: 'play', code: m[1].toUpperCase(), key: keyFromHash(hash) };
   // the address a push notice opens: the key comes from this browser's storage
   m = new RegExp(`^/match/${CODE}$`).exec(path);
@@ -32,7 +32,7 @@ export function inviteLink(origin: string, code: string): string {
 
 /** The player's own link: whoever has it plays that player's country. */
 export function personalLink(origin: string, code: string, key: string): string {
-  return `${origin}/m/${code}/spela#k=${key}`;
+  return `${origin}/m/${code}/play#k=${key}`;
 }
 
 export interface KeyStorage {

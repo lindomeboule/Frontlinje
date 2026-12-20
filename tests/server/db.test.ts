@@ -9,7 +9,7 @@ import { openDb, type Db } from '../../server/db';
 import { hashKey, newCode, newKey } from '../../server/keys';
 
 const paper = (day: number): Newspaper => ({
-  day, headline: 'Lugn dag i världen', news: [], wars: [], leaders: [], alliances: [], risers: [], fallers: [], richest: [], topIncome: [],
+  day, headline: 'A quiet day across the world', news: [], wars: [], leaders: [], alliances: [], risers: [], fallers: [], richest: [], topIncome: [],
 });
 
 let db: Db;
@@ -18,7 +18,7 @@ afterEach(() => { db.close(); });
 
 const makeMatch = (code = 'ABC234') => {
   const state = createGame({ seed: 7, nations: 6 });
-  db.createMatch({ code, name: 'Testvärlden', creator: 0, status: 'running', state, created: 1000, papersFrom: 1 });
+  db.createMatch({ code, name: 'Testworld', creator: 0, status: 'running', state, created: 1000, papersFrom: 1 });
   return state;
 };
 
@@ -30,7 +30,7 @@ test('a match with state saved and loaded equals the original', () => {
   expect(skipped).toEqual([]);
   expect(matches).toHaveLength(1);
   expect(matches[0].state).toEqual(state);
-  expect(matches[0]).toMatchObject({ code: 'ABC234', name: 'Testvärlden', creator: 0, status: 'running', created: 1000, ended: null, papersFrom: 1 });
+  expect(matches[0]).toMatchObject({ code: 'ABC234', name: 'Testworld', creator: 0, status: 'running', created: 1000, ended: null, papersFrom: 1 });
   expect(db.loadMatches('waiting').matches).toEqual([]);
 });
 

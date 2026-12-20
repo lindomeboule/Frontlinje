@@ -7,7 +7,7 @@ const T0 = 1_000_000;
 
 /** a waiting match from the real world, creator "Anna" on `nation` */
 function fresh(nation: NationId = 0, seed = 3): Match {
-  const r = createMatch('Testvärlden', 'Anna', nation, seed, T0);
+  const r = createMatch('Testworld', 'Anna', nation, seed, T0);
   if (!r.ok) throw new Error(r.reason);
   return r.match;
 }
@@ -29,10 +29,10 @@ const recruitingNation = (m: Match, nation: NationId) => m.state.provinces.some(
 
 describe('createMatch', () => {
   test('creates a waiting score match where the creator holds the nation', () => {
-    const r = createMatch('  Testvärlden ', ' Anna ', 4, 3, T0);
+    const r = createMatch('  Testworld ', ' Anna ', 4, 3, T0);
     expect(r.ok).toBe(true);
     if (!r.ok) return;
-    expect(r.match.name).toBe('Testvärlden');
+    expect(r.match.name).toBe('Testworld');
     expect(r.match.code).toMatch(/^[A-Z2-9]{6}$/);
     expect(r.match.status).toBe('waiting');
     expect(r.match.state.rules).toEqual(SCORE_RULES);
@@ -43,22 +43,22 @@ describe('createMatch', () => {
   });
 
   test('refuses an empty match name and a bad creator', () => {
-    expect(createMatch('   ', 'Anna', 0, 3, T0)).toEqual({ ok: false, reason: 'Skriv ett namn på matchen.' });
-    expect(createMatch('Värld', '', 0, 3, T0)).toEqual({ ok: false, reason: 'Skriv ett namn.' });
-    expect(createMatch('Värld', 'Anna', 9999, 3, T0).ok).toBe(false);
+    expect(createMatch('   ', 'Anna', 0, 3, T0)).toEqual({ ok: false, reason: 'Enter a name for the match.' });
+    expect(createMatch('World', '', 0, 3, T0)).toEqual({ ok: false, reason: 'Enter a name.' });
+    expect(createMatch('World', 'Anna', 9999, 3, T0).ok).toBe(false);
   });
 });
 
 describe('join', () => {
   test('refuses a taken nation', () => {
     const m = fresh(0);
-    expect(m.join('Bo', 0, T0)).toEqual({ ok: false, reason: 'Landet är redan taget.' });
+    expect(m.join('Bo', 0, T0)).toEqual({ ok: false, reason: 'That country is already taken.' });
   });
 
   test('refuses an eliminated nation', () => {
     const m = fresh(0);
     m.state.nations[7].alive = false;
-    expect(m.join('Bo', 7, T0)).toEqual({ ok: false, reason: 'Landet är utslaget.' });
+    expect(m.join('Bo', 7, T0)).toEqual({ ok: false, reason: 'That country has fallen.' });
   });
 
   test('refuses an unknown nation', () => {
@@ -68,9 +68,9 @@ describe('join', () => {
 
   test('refuses an empty, blank or too long name', () => {
     const m = fresh(0);
-    expect(m.join('', 1, T0)).toEqual({ ok: false, reason: 'Skriv ett namn.' });
-    expect(m.join('   ', 1, T0)).toEqual({ ok: false, reason: 'Skriv ett namn.' });
-    expect(m.join('x'.repeat(NAME_MAX + 1), 1, T0)).toEqual({ ok: false, reason: 'Skriv ett namn.' });
+    expect(m.join('', 1, T0)).toEqual({ ok: false, reason: 'Enter a name.' });
+    expect(m.join('   ', 1, T0)).toEqual({ ok: false, reason: 'Enter a name.' });
+    expect(m.join('x'.repeat(NAME_MAX + 1), 1, T0)).toEqual({ ok: false, reason: 'Enter a name.' });
     expect(m.join(' ' + 'x'.repeat(NAME_MAX) + ' ', 1, T0).ok).toBe(true);
   });
 
@@ -81,14 +81,14 @@ describe('join', () => {
     const r = m.join('Bo', 1, T0);
     expect(r.ok).toBe(true);
     m.state.tick = JOIN_LAST_DAY * STEPS_PER_DAY;
-    expect(m.join('Cy', 2, T0)).toEqual({ ok: false, reason: 'Matchen tar inte emot fler spelare.' });
+    expect(m.join('Cy', 2, T0)).toEqual({ ok: false, reason: 'The match is not taking more players.' });
   });
 
   test('refuses the 101st player', () => {
     const m = fresh(0);
     for (let i = 1; i < MAX_PLAYERS; i++) expect(m.join(`P${i}`, i, T0).ok).toBe(true);
     expect(m.players).toHaveLength(MAX_PLAYERS);
-    expect(m.join('För mycket', MAX_PLAYERS, T0)).toEqual({ ok: false, reason: 'Matchen tar inte emot fler spelare.' });
+    expect(m.join('Too much', MAX_PLAYERS, T0)).toEqual({ ok: false, reason: 'The match is not taking more players.' });
   });
 
   test('refuses everybody once the match is over', () => {
@@ -98,7 +98,7 @@ describe('join', () => {
     m.runStep(T0);
     expect(m.status).toBe('over');
     m.state.tick = 0;
-    expect(m.join('Bo', 1, T0)).toEqual({ ok: false, reason: 'Matchen tar inte emot fler spelare.' });
+    expect(m.join('Bo', 1, T0)).toEqual({ ok: false, reason: 'The match is not taking more players.' });
   });
 
   test('marks the nation human and gives each player a distinct id', () => {
@@ -116,7 +116,7 @@ describe('rejoin', () => {
   test('only for a player whose nation is eliminated, before displayed day 21', () => {
     const m = running(0);
     const p = m.players[0];
-    expect(m.rejoin(p.id, 5, T0)).toEqual({ ok: false, reason: 'Du har redan ett land.' });
+    expect(m.rejoin(p.id, 5, T0)).toEqual({ ok: false, reason: 'You already have a country.' });
     m.state.nations[0].alive = false;
     const r = m.rejoin(p.id, 5, T0 + 10);
     expect(r.ok).toBe(true);
@@ -131,15 +131,15 @@ describe('rejoin', () => {
     const bo = m.join('Bo', 1, T0);
     if (!bo.ok) throw new Error(bo.reason);
     m.state.nations[0].alive = false;
-    expect(m.rejoin(m.players[0].id, 1, T0)).toEqual({ ok: false, reason: 'Landet är redan taget.' });
+    expect(m.rejoin(m.players[0].id, 1, T0)).toEqual({ ok: false, reason: 'That country is already taken.' });
     m.state.nations[2].alive = false;
-    expect(m.rejoin(m.players[0].id, 2, T0)).toEqual({ ok: false, reason: 'Landet är utslaget.' });
-    expect(m.rejoin(12345, 3, T0)).toEqual({ ok: false, reason: 'Okänd spelare.' });
+    expect(m.rejoin(m.players[0].id, 2, T0)).toEqual({ ok: false, reason: 'That country has fallen.' });
+    expect(m.rejoin(12345, 3, T0)).toEqual({ ok: false, reason: 'Unknown player.' });
     m.state.tick = (JOIN_LAST_DAY - 1) * STEPS_PER_DAY + STEPS_PER_DAY - 1;
     expect(m.rejoin(m.players[0].id, 3, T0).ok).toBe(true);
     m.state.nations[3].alive = false;
     m.state.tick = JOIN_LAST_DAY * STEPS_PER_DAY;
-    expect(m.rejoin(m.players[0].id, 4, T0)).toEqual({ ok: false, reason: 'Matchen tar inte emot fler spelare.' });
+    expect(m.rejoin(m.players[0].id, 4, T0)).toEqual({ ok: false, reason: 'The match is not taking more players.' });
   });
 });
 
@@ -184,7 +184,7 @@ describe('submit', () => {
     const target = peaceWith(m, 2);
     const before = JSON.stringify(m.state);
     const r = m.submit(m.players[0].id, { type: 'declareWar', nation: 2, target }, T0 + 1);
-    expect(r).toEqual({ ok: false, reason: 'Matchen har inte börjat än.' });
+    expect(r).toEqual({ ok: false, reason: 'The match has not started yet.' });
     expect(JSON.stringify(m.state)).toBe(before);
   });
 
@@ -193,7 +193,7 @@ describe('submit', () => {
     m.state.tick = 80 * STEPS_PER_DAY - 1;
     m.runStep(T0);
     expect(m.status).toBe('over');
-    expect(m.submit(m.players[0].id, { type: 'halt', nation: 0, army: 0 }, T0)).toEqual({ ok: false, reason: 'Spelet är slut.' });
+    expect(m.submit(m.players[0].id, { type: 'halt', nation: 0, army: 0 }, T0)).toEqual({ ok: false, reason: 'The game is over.' });
   });
 });
 
@@ -360,7 +360,7 @@ describe('info', () => {
     if (!bo.ok) throw new Error(bo.reason);
     const mine = m.info(m.creator);
     expect(mine).toEqual({
-      code: m.code, name: 'Testvärlden', status: 'running', creator: true,
+      code: m.code, name: 'Testworld', status: 'running', creator: true,
       players: [{ name: 'Anna', nation: 0 }, { name: 'Bo', nation: 1 }], joinUntilDay: JOIN_LAST_DAY,
     });
     expect(m.info(bo.player.id).creator).toBe(false);

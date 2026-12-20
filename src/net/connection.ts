@@ -50,11 +50,11 @@ export const CLOSE_UNKNOWN = 4003;
 export const CLOSE_GONE = 4004;
 /** the client's own text for each final close; the server's close reason is not shown */
 const FINAL: Record<number, string> = {
-  [CLOSE_REPLACED]: 'Matchen spelas nu från en annan enhet.',
-  [CLOSE_UNKNOWN]: 'Okänd nyckel.',
-  [CLOSE_GONE]: 'Matchen har tagits bort.',
+  [CLOSE_REPLACED]: 'The match is now being played from another device.',
+  [CLOSE_UNKNOWN]: 'Unknown key.',
+  [CLOSE_GONE]: 'The match has been removed.',
 };
-const NO_LINE: OrderResult = { ok: false, reason: 'Ingen kontakt med servern just nu.' };
+const NO_LINE: OrderResult = { ok: false, reason: 'No contact with the server right now.' };
 
 let worldBase: Province[] | null = null;
 /** any game of the world has the same province geometry */

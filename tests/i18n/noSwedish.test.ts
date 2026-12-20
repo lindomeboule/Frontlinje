@@ -31,6 +31,10 @@ describe('findSwedish', () => {
     expect(findSwedish("'Fred'")).toEqual([])
     expect(findSwedish("'Your army'")).toEqual([])
   })
+  it('lets a line marked swedish-ok through', () => {
+    expect(findSwedish("const a = 'spela' // swedish-ok: old link")).toEqual([])
+    expect(findSwedish("const a = 'spela'")).toHaveLength(1)
+  })
   it('matches whole words only', () => {
     expect(findSwedish('"Cancel"')).toEqual([])
     expect(findSwedish('const spelare = 1; const second = 2;')).toEqual([])

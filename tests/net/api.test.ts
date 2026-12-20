@@ -17,12 +17,12 @@ test('an ok answer that is not JSON is a failure, not null', async () => {
   answer(200, '<html>proxy page</html>');
   const r = getMatch('K7Q2ZP', null);
   await expect(r).rejects.toBeInstanceOf(ApiError);
-  await expect(r).rejects.toMatchObject({ status: 200, message: 'Ingen kontakt med servern. Försök igen.' });
+  await expect(r).rejects.toMatchObject({ status: 200, message: 'No contact with the server. Try again.' });
 });
 
 test('a refusal carries the server text and status', async () => {
-  answer(401, JSON.stringify({ error: 'Okänd nyckel.' }));
-  await expect(getMatch('K7Q2ZP', 'abc')).rejects.toMatchObject({ status: 401, message: 'Okänd nyckel.' });
+  answer(401, JSON.stringify({ error: 'Unknown key.' }));
+  await expect(getMatch('K7Q2ZP', 'abc')).rejects.toMatchObject({ status: 401, message: 'Unknown key.' });
 });
 
 test('the key goes only in the x-player-key header', async () => {
@@ -44,6 +44,6 @@ test('rejoin posts the new nation with the key in the header', async () => {
 });
 
 test('a refused rejoin carries the server text', async () => {
-  answer(400, JSON.stringify({ error: 'Landet är redan taget.' }));
-  await expect(rejoin('K7Q2ZP', 'SecretKey_1', 12)).rejects.toMatchObject({ status: 400, message: 'Landet är redan taget.' });
+  answer(400, JSON.stringify({ error: 'That country is already taken.' }));
+  await expect(rejoin('K7Q2ZP', 'SecretKey_1', 12)).rejects.toMatchObject({ status: 400, message: 'That country is already taken.' });
 });

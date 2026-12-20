@@ -39,19 +39,20 @@ function load(windows: { url: string; focus(): Promise<unknown> }[] = []) {
 
 test('a push shows its text under the title Frontlinje, carrying the match link', async () => {
   const sw = load();
-  await sw.fire('push', { data: { json: () => ({ text: 'Krig! Frankrike förklarar dig krig', url: '/match/ABC' }) } });
+  await sw.fire('push', { data: { json: () => ({ text: 'War! The Empire of France declares war on you', url: '/match/ABC' }) } });
   expect(sw.shown).toHaveLength(1);
   expect(sw.shown[0].title).toBe('Frontlinje');
-  expect(sw.shown[0].options.body).toBe('Krig! Frankrike förklarar dig krig');
+  expect(sw.shown[0].options.body).toBe('War! The Empire of France declares war on you');
   expect(sw.shown[0].options.data).toEqual({ url: '/match/ABC' });
 });
 
 test('a push that is not our JSON still shows something, and never a foreign link', async () => {
   const sw = load();
   await sw.fire('push', { data: { json: () => { throw new Error('not json'); } } });
-  await sw.fire('push', { data: { json: () => ({ text: 'Hej', url: 'https://evil.example/' }) } });
+  await sw.fire('push', { data: { json: () => ({ text: 'Hello', url: 'https://evil.example/' }) } });
   expect(sw.shown.map((s) => s.options.data)).toEqual([{ url: '/' }, { url: '/' }]);
-  expect(sw.shown[1].options.body).toBe('Hej');
+  expect(sw.shown[0].options.body).toBe('Something has happened in your match.');
+  expect(sw.shown[1].options.body).toBe('Hello');
 });
 
 test('a click focuses an open window of the match, or opens one', async () => {
@@ -89,4 +90,13 @@ test('a click focuses the open match tab even though its address carries the key
   await sw.fire('notificationclick', { notification: { data: { url: '/match/ABC' }, close: () => undefined } });
   expect(focused).toBe(1);
   expect(sw.opened).toEqual([]);
+});
+
+test('the manifest is English', () => {
+  const manifest = JSON.parse(readFileSync(resolve(__dirname, '../../public/manifest.webmanifest'), 'utf8'));
+  expect(manifest.lang).toBe('en');
+  expect(manifest.name).toBe('Frontlinje');
+  expect(manifest.short_name).toBe('Frontlinje');
+  expect(typeof manifest.description).toBe('string');
+  expect(manifest.description).toMatch(/strategy/i);
 });

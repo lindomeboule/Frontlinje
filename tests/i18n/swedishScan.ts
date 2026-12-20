@@ -7,9 +7,6 @@ import { join, relative, sep } from 'node:path'
  * last task leaves it empty.
  */
 export const STILL_SWEDISH: string[] = [
-  'public/sw.js',
-  'server/app.ts',
-  'server/match.ts',
   'src/game/App.tsx',
   'src/game/MatchApp.tsx',
   'src/game/StartScreen.tsx',
@@ -44,11 +41,6 @@ export const STILL_SWEDISH: string[] = [
   'src/game/ui/TopBar.tsx',
   'src/game/ui/parts.tsx',
   'src/game/words.ts',
-  'src/match/newspaper.ts',
-  'src/match/notices.ts',
-  'src/net/api.ts',
-  'src/net/connection.ts',
-  'src/net/routes.ts',
 ]
 
 const SWEDISH_WORDS = [
@@ -63,6 +55,7 @@ const SWEDISH_WORDS = [
 // Whole-word match that also works next to non-ASCII letters.
 const WORD_RE = new RegExp(`(?<![\\p{L}\\p{N}_])(?:${SWEDISH_WORDS.join('|')})(?![\\p{L}\\p{N}_])`, 'iu')
 const LETTER_RE = /[åäöÅÄÖ]/
+const ALLOW_MARK = 'swedish-ok'
 
 /**
  * Blanks out `//` and block/JSDoc comments, keeping every newline so line
@@ -117,7 +110,10 @@ export interface SwedishHit {
 
 export function scanText(text: string): SwedishHit[] {
   const hits: SwedishHit[] = []
+  const raw = text.split(/\r?\n/)
   stripComments(text).split(/\r?\n/).forEach((line, idx) => {
+    // a line marked `swedish-ok` in a comment is kept on purpose (an old link that must keep working)
+    if (raw[idx]?.includes(ALLOW_MARK)) return
     if (LETTER_RE.test(line) || WORD_RE.test(line)) hits.push({ line: idx + 1, text: line.trim() })
   })
   return hits

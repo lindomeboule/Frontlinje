@@ -112,10 +112,10 @@ test('replaced by another device (4001): the Swedish text is shown with the code
   const { sockets, errors, codes, statuses } = setup();
   sockets[0].open();
   sockets[0].receive(welcome);
-  sockets[0].drop(4001, 'Du anslöt från en annan enhet.');
+  sockets[0].drop(4001, 'You connected from another device.');
   vi.advanceTimersByTime(10 * 60_000);
   expect(sockets).toHaveLength(1);
-  expect(errors).toEqual(['Matchen spelas nu från en annan enhet.']);
+  expect(errors).toEqual(['The match is now being played from another device.']);
   expect(codes).toEqual([4001]);
   expect(statuses.at(-1)).toBe('closed');
 });
@@ -125,13 +125,13 @@ test('4001 without a reason gets the same text', () => {
   sockets[0].drop(4001);
   vi.advanceTimersByTime(60_000);
   expect(sockets).toHaveLength(1);
-  expect(errors).toEqual(['Matchen spelas nu från en annan enhet.']);
+  expect(errors).toEqual(['The match is now being played from another device.']);
 });
 
 test('an unknown key (4003) and a removed match (4004) are final too', () => {
   for (const [code, text] of [
-    [4003, 'Okänd nyckel.'],
-    [4004, 'Matchen har tagits bort.'],
+    [4003, 'Unknown key.'],
+    [4004, 'The match has been removed.'],
   ] as const) {
     const { sockets, errors, codes } = setup();
     sockets[0].open();
@@ -146,8 +146,8 @@ test('an unknown key (4003) and a removed match (4004) are final too', () => {
 test('an error message from the server is not final', () => {
   const { sockets, errors, codes } = setup();
   sockets[0].open();
-  sockets[0].receive({ t: 'error', message: 'Det finns ingen tidning för den dagen.' });
-  expect(errors).toEqual(['Det finns ingen tidning för den dagen.']);
+  sockets[0].receive({ t: 'error', message: 'There is no paper for that day.' });
+  expect(errors).toEqual(['There is no paper for that day.']);
   expect(codes).toEqual([null]);
 });
 

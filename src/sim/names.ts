@@ -26,3 +26,18 @@ export function makeNames(s: RngState, count: number): string[] {
   }
   return all.slice(0, count);
 }
+
+/**
+ * A nation's name inside a sentence. Titled names ("Kingdom of Westwick") take "the" ("the Kingdom of
+ * Westwick"); plain ones ("Poland") stand as they are. `capital` is for the start of a sentence.
+ */
+export function theNation(name: string, capital = false): string {
+  const titled = /^[A-Z][a-z]+ of /.test(name);
+  if (!titled) return name;
+  return (capital ? 'The ' : 'the ') + name;
+}
+
+/** "A", "A and B", "A, B and C" */
+export function joinNames(list: string[]): string {
+  return list.length <= 1 ? (list[0] ?? '') : `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}`;
+}

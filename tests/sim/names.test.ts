@@ -1,4 +1,4 @@
-import { makeNames } from '../../src/sim/names';
+import { joinNames, makeNames, theNation } from '../../src/sim/names';
 
 test('makeNames gives 875 unique readable English names', () => {
   const names = makeNames({ rng: 7 }, 875);
@@ -25,3 +25,18 @@ test('no generated name is a real country', () => {
   const all = makeNames({ rng: 1 }, 1100);
   for (const n of all) expect(countries.has(n.toLowerCase())).toBe(false);
 });
+
+describe('theNation and joinNames', () => {
+  test('titled names take "the", plain ones do not', () => {
+    expect(theNation('Kingdom of North Sweden')).toBe('the Kingdom of North Sweden')
+    expect(theNation('Republic of East USA', true)).toBe('The Republic of East USA')
+    expect(theNation('Poland')).toBe('Poland')
+    expect(theNation('Poland', true)).toBe('Poland')
+  })
+  test('lists join with commas and "and"', () => {
+    expect(joinNames([])).toBe('')
+    expect(joinNames(['A'])).toBe('A')
+    expect(joinNames(['A', 'B'])).toBe('A and B')
+    expect(joinNames(['A', 'B', 'C'])).toBe('A, B and C')
+  })
+})

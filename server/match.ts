@@ -43,7 +43,7 @@ export interface StepResult {
 
 export type JoinResult = { ok: true; player: Player } | { ok: false; reason: string };
 
-const CLOSED = 'Matchen tar inte emot fler spelare.';
+const CLOSED = 'The match is not taking more players.';
 const refuse = (reason: string): { ok: false; reason: string } => ({ ok: false, reason });
 
 /**
@@ -92,7 +92,7 @@ export class Match {
   join(name: string, nation: NationId, now: number): JoinResult {
     if (this.closed() || this.players.length >= MAX_PLAYERS) return refuse(CLOSED);
     const clean = this.cleanName(name);
-    if (clean === null) return refuse('Skriv ett namn.');
+    if (clean === null) return refuse('Enter a name.');
     const why = this.cannotTake(nation);
     if (why) return refuse(why);
     const player: Player = { id: this.nextPlayerId++, nation, name: clean, lastSeen: now, lastSeenTick: this.state.tick };
@@ -104,9 +104,9 @@ export class Match {
   /** A player whose nation was eliminated takes another one. */
   rejoin(playerId: number, nation: NationId, now: number): JoinResult {
     const player = this.player(playerId);
-    if (!player) return refuse('Okänd spelare.');
+    if (!player) return refuse('Unknown player.');
     if (this.closed()) return refuse(CLOSED);
-    if (this.state.nations[player.nation]?.alive) return refuse('Du har redan ett land.');
+    if (this.state.nations[player.nation]?.alive) return refuse('You already have a country.');
     const why = this.cannotTake(nation);
     if (why) return refuse(why);
     player.nation = nation;
@@ -126,11 +126,11 @@ export class Match {
   /** Applies an order for this player's own nation, whatever nation the order names. */
   submit(playerId: number, order: Order, now: number): OrderResult {
     const p = this.player(playerId);
-    if (!p) return refuse('Okänd spelare.');
+    if (!p) return refuse('Unknown player.');
     this.touch(playerId, now);
-    if (this.status === 'over') return refuse('Spelet är slut.');
-    if (this.status === 'waiting') return refuse('Matchen har inte börjat än.');
-    if (typeof order !== 'object' || order === null || Array.isArray(order)) return refuse('Ogiltig order.');
+    if (this.status === 'over') return refuse('The game is over.');
+    if (this.status === 'waiting') return refuse('The match has not started yet.');
+    if (typeof order !== 'object' || order === null || Array.isArray(order)) return refuse('Invalid order.');
     // a fresh object: the caller's order is not changed, and an own "__proto__" key stays a plain property
     return applyOrder(this.state, { ...order, nation: p.nation });
   }
@@ -206,9 +206,9 @@ export class Match {
   /** why a nation cannot be taken, or null */
   private cannotTake(nation: NationId): string | null {
     const n = Number.isInteger(nation) ? this.state.nations[nation] : undefined;
-    if (!n) return 'Landet finns inte.';
-    if (!n.alive) return 'Landet är utslaget.';
-    if (this.players.some((p) => p.nation === nation)) return 'Landet är redan taget.';
+    if (!n) return 'No such country.';
+    if (!n.alive) return 'That country has fallen.';
+    if (this.players.some((p) => p.nation === nation)) return 'That country is already taken.';
     return null;
   }
 
@@ -230,8 +230,8 @@ export function createMatch(
   now: number,
 ): { ok: true; match: Match; player: Player } | { ok: false; reason: string } {
   const clean = typeof name === 'string' ? name.trim() : '';
-  if (clean.length === 0) return refuse('Skriv ett namn på matchen.');
-  if (clean.length > MATCH_NAME_MAX) return refuse('Matchens namn är för långt.');
+  if (clean.length === 0) return refuse('Enter a name for the match.');
+  if (clean.length > MATCH_NAME_MAX) return refuse('The match name is too long.');
   const state = createWorldGame(WORLD, { seed, human: null, rules: SCORE_RULES });
   const match = new Match({ code: newCode(), name: clean, state, players: [], creator: 0 });
   const joined = match.join(creatorName, nation, now);
