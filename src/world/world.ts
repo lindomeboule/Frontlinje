@@ -15,7 +15,7 @@ export interface WorldLink {
 
 export interface WorldProvince {
   id: number;
-  /** Swedish, unique: "Norra Sverige", or the country's name when it is a single province */
+  /** English, unique: "North Sweden", or the country's name when it is a single province */
   name: string;
   nation: number;
   center: Point;
@@ -26,7 +26,7 @@ export interface WorldProvince {
 }
 
 export interface WorldNation {
-  /** Swedish country name */
+  /** English country name */
   name: string;
   /** ISO 3166 numeric code from the source map, or the source name when the country has none */
   code: string;

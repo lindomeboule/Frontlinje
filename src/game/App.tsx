@@ -24,7 +24,7 @@ import { TopBar, type GameSpeed } from './ui/TopBar';
 import { WorldMap, type ArmyMarker, type WorldMapProps } from './WorldMap';
 import { STOCK_NAME } from './words';
 
-const SWEDEN = Math.max(0, WORLD.nations.findIndex((n) => n.name === 'Sverige'));
+const SWEDEN = Math.max(0, WORLD.nations.findIndex((n) => n.name === 'Sweden'));
 /** the screen is redrawn at most this often while time runs; orders and clicks redraw at once */
 const VIEW_EVERY_MS = 150;
 const NONE: Selection = { army: null, province: null };

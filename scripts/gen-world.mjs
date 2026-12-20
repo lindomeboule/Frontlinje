@@ -7,22 +7,16 @@ import { feature } from 'topojson-client';
 import { geoNaturalEarth1 } from 'd3-geo';
 import { Delaunay } from 'd3-delaunay';
 import pc from 'polygon-clipping';
+import { ALPHA2, NO_ISO, englishNationName, DIRS, CENTRAL } from './world-names.mjs';
 
 const [, , src, out] = process.argv;
 const topo = JSON.parse(readFileSync(src, 'utf8'));
 const countries = feature(topo, topo.objects.countries).features;
 
 const EARTH_KM = 6371;
-// ISO 3166 numeric -> alpha-2, for Swedish country names from Intl
-const ALPHA2 = Object.fromEntries('242FJ 834TZ 732EH 124CA 840US 398KZ 860UZ 598PG 360ID 032AR 152CL 180CD 706SO 404KE 729SD 148TD 332HT 214DO 643RU 044BS 238FK 578NO 304GL 626TL 710ZA 426LS 484MX 858UY 076BR 068BO 604PE 170CO 591PA 188CR 558NI 340HN 222SV 320GT 084BZ 862VE 328GY 740SR 250FR 218EC 630PR 388JM 192CU 716ZW 072BW 516NA 686SN 466ML 478MR 204BJ 562NE 566NG 120CM 768TG 288GH 384CI 324GN 624GW 430LR 694SL 854BF 140CF 178CG 266GA 226GQ 894ZM 454MW 508MZ 748SZ 024AO 108BI 376IL 422LB 450MG 275PS 270GM 788TN 012DZ 400JO 784AE 634QA 414KW 368IQ 512OM 548VU 116KH 764TH 418LA 104MM 704VN 408KP 410KR 496MN 356IN 050BD 064BT 524NP 586PK 004AF 762TJ 417KG 795TM 364IR 760SY 051AM 752SE 112BY 804UA 616PL 040AT 348HU 498MD 642RO 440LT 428LV 233EE 276DE 100BG 300GR 792TR 008AL 191HR 756CH 442LU 056BE 528NL 620PT 724ES 372IE 540NC 090SB 554NZ 036AU 144LK 156CN 158TW 380IT 208DK 826GB 352IS 031AZ 268GE 608PH 458MY 096BN 705SI 246FI 703SK 203CZ 232ER 392JP 600PY 887YE 682SA 196CY 504MA 818EG 434LY 231ET 262DJ 800UG 646RW 070BA 807MK 688RS 499ME 780TT 728SS'.split(' ').map((t) => [t.slice(0, 3), t.slice(3)]));
-const NO_ISO = { Kosovo: 'Kosovo', 'N. Cyprus': 'Nordcypern', Somaliland: 'Somaliland', Palestine: 'Palestina', Myanmar: 'Myanmar' };
-const sv = new Intl.DisplayNames(['sv'], { type: 'region' });
 const en = new Intl.DisplayNames(['en'], { type: 'region' });
-function swedishName(c) {
-  if (NO_ISO[c.properties.name]) return NO_ISO[c.properties.name];
-  const a2 = ALPHA2[c.id];
-  if (!a2) throw new Error('no ISO code for ' + c.id + ' ' + c.properties.name);
-  return sv.of(a2);
+function nationName(c) {
+  return englishNationName(NO_ISO[c.properties.name] ? c.properties.name : c.id ?? c.properties.name);
 }
 const SKIP = new Set(['010', '260']); // Antarctica, Fr. S. Antarctic Lands: nobody lives there
 const PROVINCES_PER_NATION = 5;
@@ -172,7 +166,7 @@ for (const c of countries) {
   // a sliver cut off by the antimeridian (Russia east of 180°) is dropped; a country split evenly keeps its larger side
   { const total = multiArea(shape); const box0 = bbox(shape); if (box0[2] - box0[0] > 20000) { const mid = (box0[0] + box0[2]) / 2; const left = shape.filter((p) => bbox([p])[0] < mid), right = shape.filter((p) => bbox([p])[0] >= mid); shape = multiArea(left) >= multiArea(right) ? left : right; } }
   const box = bbox(shape);
-  const nation = { code, name: swedishName(c), atlasName: c.properties.name, provinces: [] };
+  const nation = { code, name: nationName(c), atlasName: c.properties.name, provinces: [] };
   nations.push(nation);
 
   // every nation gets the same number of provinces; a split where a cell comes out empty or too small
@@ -266,7 +260,6 @@ for (let guard = 0; guard < 300; guard++) {
 
 // ---- province names: the country's name, with a compass direction when it has several -----------
 // counter-clockwise from east, as atan2(-dy, dx) runs on a map whose y grows downward
-const DIRS = ['Östra', 'Nordöstra', 'Norra', 'Nordvästra', 'Västra', 'Sydvästra', 'Södra', 'Sydöstra'];
 const ROMAN = ['', ' I', ' II', ' III', ' IV', ' V'];
 for (const n of nations) {
   const own = n.provinces.map((id) => provinces[id]);
@@ -279,7 +272,7 @@ for (const n of nations) {
   for (const p of own) {
     const dx = p.center[0] - cx, dy = p.center[1] - cy;
     const dist = Math.hypot(dx, dy);
-    const dir = dist < radius * 0.3 ? 'Centrala' : DIRS[(Math.round(Math.atan2(-dy, dx) / (Math.PI / 4)) + 8) % 8];
+    const dir = dist < radius * 0.3 ? CENTRAL : DIRS[(Math.round(Math.atan2(-dy, dx) / (Math.PI / 4)) + 8) % 8];
     if (!groups.has(dir)) groups.set(dir, []);
     groups.get(dir).push({ p, dist });
   }

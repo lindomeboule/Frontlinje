@@ -1,16 +1,16 @@
 import { nextU32, type RngState } from './rng';
 
 const FIRST = [
-  'Väst', 'Öst', 'Norr', 'Söder', 'Grå', 'Svart', 'Vit', 'Röd', 'Gyllen', 'Silver',
-  'Järn', 'Sten', 'Björk', 'Ek', 'Gran', 'Tall', 'Asp', 'Lind', 'Hassel', 'Rönn',
-  'Varg', 'Björn', 'Örn', 'Korp', 'Hjort', 'Räv', 'Falk', 'Trast', 'Lax', 'Säl',
-  'Storm', 'Dimm', 'Frost', 'Sol', 'Mån', 'Stjärn', 'Glim', 'Brand', 'Ås', 'Klipp',
-  'Hög', 'Djup', 'Lång', 'Bred', 'Mörk', 'Ljus',
+  'West', 'East', 'North', 'South', 'Grey', 'Black', 'White', 'Red', 'Gold', 'Silver',
+  'Iron', 'Stone', 'Birch', 'Oak', 'Pine', 'Ash', 'Elm', 'Alder', 'Hazel', 'Rowan',
+  'Wolf', 'Bear', 'Eagle', 'Raven', 'Stag', 'Fox', 'Hawk', 'Thrush', 'Salmon', 'Seal',
+  'Storm', 'Mist', 'Frost', 'Sun', 'Moon', 'Star', 'Ember', 'Flint', 'Crag', 'High',
+  'Deep', 'Long', 'Broad', 'Dark', 'Bright',
 ];
 const LAST = [
-  'mark', 'vik', 'holm', 'berg', 'dal', 'fors', 'hed', 'lund', 'näs', 'ö',
-  'strand', 'by', 'torp', 'borg', 'hamn', 'sjö', 'å', 'ås', 'ryd', 'sund',
-  'fält', 'skog', 'kulle', 'bro', 'gård', 'slätt',
+  'mark', 'wick', 'holm', 'berg', 'dale', 'force', 'heath', 'grove', 'ness', 'isle',
+  'strand', 'by', 'thorpe', 'burg', 'haven', 'mere', 'brook', 'ridge', 'sound', 'field',
+  'wood', 'hill', 'bridge', 'ford', 'moor', 'fell',
 ];
 
 /** `count` unique invented place names. */

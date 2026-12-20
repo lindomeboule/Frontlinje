@@ -9,7 +9,7 @@ import { WorldMap } from '../WorldMap';
 const NAMES = WORLD.nations.map((n) => n.name);
 const PROVINCES = WORLD.nations.map((n) => n.provinces.length);
 const OWNERS = WORLD.provinces.map((p) => p.nation);
-const SWEDEN = Math.max(0, NAMES.indexOf('Sverige'));
+const SWEDEN = Math.max(0, NAMES.indexOf('Sweden'));
 
 export const nationName = (id: number): string => NAMES[id] ?? 'Okänt land';
 

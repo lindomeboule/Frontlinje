@@ -2,7 +2,7 @@ import { CONQUEST_RULES } from '../../src/sim/balance';
 import { createWorldGame } from '../../src/sim/worldSetup';
 import { WORLD } from '../../src/world/world';
 
-const sweden = WORLD.nations.findIndex((n) => n.name === 'Sverige');
+const sweden = WORLD.nations.findIndex((n) => n.name === 'Sweden');
 const game = createWorldGame(WORLD, { seed: 42, human: sweden });
 
 test('every country of the world is a nation, owning exactly its own provinces', () => {

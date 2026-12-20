@@ -50,11 +50,9 @@ export const STILL_SWEDISH: string[] = [
   'src/net/connection.ts',
   'src/net/routes.ts',
   'src/sim/diplomacy.ts',
-  'src/sim/names.ts',
   'src/sim/orders.ts',
   'src/sim/setup.ts',
   'src/sim/statecraft.ts',
-  'src/world/worldData.json',
 ]
 
 const SWEDISH_WORDS = [
