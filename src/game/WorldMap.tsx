@@ -3,6 +3,7 @@ import 'd3-transition';
 import { zoom, zoomIdentity, type ZoomBehavior } from 'd3-zoom';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import type { World } from '../world/world';
+import { TapTracker } from './mobile/rules';
 import { insideShapes, interiorPoints, labelAxis, outlineOf, svgPath, visibleLabels } from './mapModel';
 
 export interface WorldMapProps {
@@ -27,6 +28,10 @@ export interface WorldMapProps {
   armies?: ArmyMarker[];
   selectedArmy?: number | null;
   onArmyClick?(id: number): void;
+  /** touch screen: taps go through a TapTracker (pan and pinch stay with d3-zoom), no hover tooltip, no zoom buttons, bigger army hit areas */
+  touch?: boolean;
+  /** touch only: a tap on sea or outside land */
+  onTapEmpty?(): void;
   /** provinces hidden from the player: drawn under a veil of fog */
   fogged?: ReadonlySet<number>;
 }
@@ -47,7 +52,7 @@ export interface ArmyMarker {
 const STANCE_RIM: Record<ArmyMarker['stance'], string> = { mine: '#f0c75e', enemy: '#c0392b', ally: '#9fb35a', neutral: '#1a1209' };
 
 /** Army pills: a little flag in the owner's colour and the number of units, the same size on screen at any zoom. */
-const ArmyLayer = memo(function ArmyLayer({ armies, k, selected, onClick }: { armies: ArmyMarker[]; k: number; selected: number | null; onClick?(id: number): void }) {
+const ArmyLayer = memo(function ArmyLayer({ armies, k, selected, onClick, touch }: { armies: ArmyMarker[]; k: number; selected: number | null; onClick?(id: number): void; touch?: boolean }) {
   const px = 1 / k; // km per screen pixel is folded into the group's own scale below
   const stack = new Map<string, number>();
   return (
@@ -75,12 +80,18 @@ const ArmyLayer = memo(function ArmyLayer({ armies, k, selected, onClick }: { ar
             data-army={a.id}
             transform={`translate(${a.x} ${a.y}) scale(${px}) translate(0 ${-n * 22})`}
             className="cursor-pointer"
-            onClick={(e) => {
-              e.stopPropagation();
-              onClick?.(a.id);
-            }}
+            onClick={
+              touch
+                ? undefined // a tap is resolved by the map's TapTracker through data-army
+                : (e) => {
+                    e.stopPropagation();
+                    onClick?.(a.id);
+                  }
+            }
           >
             <title>{a.title}</title>
+            {/* touch: an invisible hit area of 22 screen px radius (the group is already scaled by 1/k) */}
+            {touch && <circle r={22} fill="transparent" pointerEvents="all" />}
             {sel && <rect x={-w / 2 - 4} y={-14} width={w + 8} height={28} rx={5} fill="none" stroke="#fff3cf" strokeWidth={2} />}
             <rect x={-w / 2} y={-10} width={w} height={20} rx={3} fill="#15100b" fillOpacity={0.92} stroke={STANCE_RIM[a.stance]} strokeWidth={a.stance === 'neutral' ? 1 : 1.8} />
             <rect x={-w / 2 + 4} y={-6} width={13} height={12} fill={a.color} stroke="#000" strokeOpacity={0.6} strokeWidth={0.8} />
@@ -133,6 +144,7 @@ export function WorldMap(props: WorldMapProps) {
   const [hover, setHover] = useState<{ province: number; x: number; y: number } | null>(null);
   const [zoomK, setZoomK] = useState(1);
   const zoomFrame = useRef(0);
+  const tracker = useRef(new TapTracker());
 
   const viewBox = [-MARGIN, -MARGIN, world.width + 2 * MARGIN, world.height + 2 * MARGIN];
   const provincePaths = useMemo(() => world.provinces.map((p) => svgPath(p.shape)), [world]);
@@ -311,6 +323,12 @@ export function WorldMap(props: WorldMapProps) {
     return p === null || p === undefined ? null : Number(p);
   };
 
+  const armyAt = (target: EventTarget | null): number | null => {
+    const g = (target as Element | null)?.closest?.('[data-army]');
+    const id = g?.getAttribute('data-army');
+    return id === null || id === undefined ? null : Number(id);
+  };
+
   const hoverNation = hover ? owners[hover.province] : null;
   const description = hover && props.describe ? props.describe(hover.province) : undefined;
 
@@ -323,13 +341,29 @@ export function WorldMap(props: WorldMapProps) {
         preserveAspectRatio="xMidYMid meet"
         role="img"
         aria-label="Världskarta"
+        onPointerDown={props.touch ? (e) => tracker.current.down(e.pointerId, e.clientX, e.clientY) : undefined}
+        onPointerCancel={props.touch ? () => tracker.current.cancel() : undefined}
+        onPointerUp={
+          props.touch
+            ? (e) => {
+                if (!tracker.current.up(e.pointerId, e.clientX, e.clientY)) return;
+                const army = armyAt(e.target);
+                if (army !== null) return props.onArmyClick?.(army);
+                const p = provinceAt(e.target);
+                if (p !== null) return onSelect(p);
+                if (props.onTapEmpty) props.onTapEmpty();
+                else onSelect(null);
+              }
+            : undefined
+        }
         onPointerMove={(e) => {
+          if (props.touch) return tracker.current.move(e.pointerId, e.clientX, e.clientY);
           const p = provinceAt(e.target);
           if (p === null) setHover(null);
           else setHover({ province: p, x: e.clientX, y: e.clientY });
         }}
-        onPointerLeave={() => setHover(null)}
-        onClick={(e) => onSelect(provinceAt(e.target))}
+        onPointerLeave={props.touch ? undefined : () => setHover(null)}
+        onClick={props.touch ? undefined : (e) => onSelect(provinceAt(e.target))}
       >
         <defs>
           <radialGradient id="sea" cx="50%" cy="45%" r="70%">
@@ -416,7 +450,7 @@ export function WorldMap(props: WorldMapProps) {
               </text>
             ))}
           </g>
-          {props.armies && <ArmyLayer armies={props.armies} k={zoomK * kmPerPxNow()} selected={props.selectedArmy ?? null} onClick={props.onArmyClick} />}
+          {props.armies && <ArmyLayer armies={props.armies} k={zoomK * kmPerPxNow()} selected={props.selectedArmy ?? null} onClick={props.onArmyClick} touch={props.touch} />}
         </g>
       </svg>
 
@@ -437,6 +471,7 @@ export function WorldMap(props: WorldMapProps) {
         </div>
       )}
 
+      {!props.touch && (
       <div className="absolute bottom-4 left-4 z-20 flex flex-col overflow-hidden rounded-sm border border-amber-500/40 bg-wood/90 shadow-lg">
         {[
           ['+', 'Zooma in', () => zoomBy(1.6)],
@@ -455,6 +490,7 @@ export function WorldMap(props: WorldMapProps) {
           </button>
         ))}
       </div>
+      )}
     </div>
   );
 }
