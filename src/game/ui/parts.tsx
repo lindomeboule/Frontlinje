@@ -28,7 +28,7 @@ export function Meter(props: { label: string; value: number; target?: number; to
           <span className="absolute -top-0.5 h-4 w-0.5 bg-ink" style={{ left: `calc(${target}% - 1px)` }} title={`På väg mot ${target}`} />
         )}
       </div>
-      {props.hint && <p className="font-body text-[13px] italic text-ink/70">{props.hint}</p>}
+      {props.hint && <p className="copy font-body text-[13px] italic text-ink/70">{props.hint}</p>}
     </div>
   );
 }
@@ -68,7 +68,7 @@ export function Slider(props: {
         onChange={(e) => props.onChange(Number(e.target.value))}
         className="ledger-range w-full"
       />
-      {props.effect && <div className="font-body text-[13px] leading-snug text-ink/75">{props.effect}</div>}
+      {props.effect && <div className="copy font-body text-[13px] leading-snug text-ink/75">{props.effect}</div>}
     </div>
   );
 }

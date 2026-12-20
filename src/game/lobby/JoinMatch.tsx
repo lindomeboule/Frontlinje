@@ -63,7 +63,7 @@ export function JoinMatch({ code }: { code: string }) {
           )}
           {info && closed && <ErrorText>{CLOSED}</ErrorText>}
           {info && !closed && (
-            <form onSubmit={submit} className="flex min-h-0 flex-col gap-3">
+            <form onSubmit={submit} className="flex shrink-0 flex-col gap-3">
               {info.players.length > 0 && (
                 <p className="font-body text-[14px] text-ink/75">
                   Med i matchen: {info.players.map((p) => `${p.name} (${nationName(p.nation)})`).join(', ')}

@@ -1,0 +1,59 @@
+// Pure helpers for the phone shell: army list rows, the home province, and where a map tap goes.
+import type { ArmyId, ArmyView, NationView, Order, ProvinceId } from '../../sim';
+import type { Selection } from '../input';
+import type { SheetStop } from './sheet';
+import { targetStep, type TargetMode } from './rules';
+
+export type ArmyStatus = 'Marscherar' | 'I strid' | 'Står still';
+
+export const armyStatus = (a: ArmyView): ArmyStatus => (a.inBattle ? 'I strid' : a.path.length ? 'Marscherar' : 'Står still');
+
+export interface ArmyRow { id: ArmyId; units: number; color: string; place: string; status: ArmyStatus }
+
+/** The player's own armies, in id order, as the Arméer tab lists them. */
+export function armyRows(view: NationView): ArmyRow[] {
+  return view.armies
+    .filter((a) => a.owner === view.me)
+    .sort((a, b) => a.id - b.id)
+    .map((a) => ({
+      id: a.id,
+      units: a.units,
+      color: view.nations[a.owner]?.color ?? '#888',
+      place: view.provinces[a.at]?.name ?? '',
+      status: armyStatus(a),
+    }));
+}
+
+/** The province the Rike tab opens: the capital while it is held, otherwise the first own province. */
+export function homeProvince(view: NationView): ProvinceId {
+  const capital = view.nations[view.me]?.capital ?? 0;
+  if (view.provinces[capital]?.owner === view.me) return capital;
+  const first = view.provinces.find((p) => p.owner === view.me);
+  return first ? first.id : capital;
+}
+
+/** 'Välj mål' is offered only for an own army that is not in battle, while orders are allowed. */
+export const mayChooseTarget = (view: NationView, army: ArmyView, canOrder: boolean): boolean =>
+  canOrder && army.owner === view.me && !army.inBattle;
+
+export type MapTap = { kind: 'province'; province: ProvinceId } | { kind: 'army'; army: ArmyId } | { kind: 'sea' };
+
+/**
+ * Where a map tap goes. With target mode off a tap selects what was tapped and opens the card at peek
+ * (sea lets go and closes it); with target mode on every tap goes through targetStep.
+ */
+export function routeTap(
+  mode: TargetMode, tap: MapTap, view: NationView,
+): { mode: TargetMode; select?: Selection; order?: Order; sheet?: SheetStop } {
+  if (mode.kind === 'off') {
+    if (tap.kind === 'province') return { mode, select: { army: null, province: tap.province }, sheet: 'peek' };
+    if (tap.kind === 'army') return { mode, select: { army: tap.army, province: null }, sheet: 'peek' };
+    return { mode, select: { army: null, province: null }, sheet: 'closed' };
+  }
+  const r = targetStep(
+    mode,
+    tap.kind === 'province' ? { kind: 'tapProvince', province: tap.province } : tap.kind === 'army' ? { kind: 'tapArmy', army: tap.army } : { kind: 'tapSea' },
+    view,
+  );
+  return r.select ? { ...r, sheet: 'peek' } : r;
+}

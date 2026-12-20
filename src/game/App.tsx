@@ -6,12 +6,14 @@ import { GameLoop, UI_SPEEDS } from '../app/loop';
 import { clearSave, loadFromBrowser, saveToBrowser } from '../app/save';
 import {
   createWorldGame, colorNations, project, STEPS_PER_DAY, viewFor,
-  type GameState, type NationView, type Order, type Trade,
+  type GameState, type Government, type NationView, type Order, type Policy, type Trade,
 } from '../sim';
 import { WORLD } from '../world/world';
 import { countryInfo, diplomacyOrder } from './countryInfo';
 import { armyStance, type DiplomacyAction } from './diplomacy';
 import { armyClicked, type Selection } from './input';
+import { MobileShell } from './mobile/MobileShell';
+import { useIsPhone } from './mobile/useIsPhone';
 import { StartScreen } from './StartScreen';
 import { armyPoint, calendarDate, stateContext, TERRAIN_NAME } from './text';
 import { ViewThrottle } from './refresh';
@@ -19,7 +21,7 @@ import { ArmyCard } from './ui/ArmyCard';
 import { CountryPanel, type CountryInfo } from './ui/CountryPanel';
 import { Inbox } from './ui/Inbox';
 import { TopBar, type GameSpeed } from './ui/TopBar';
-import { WorldMap, type ArmyMarker } from './WorldMap';
+import { WorldMap, type ArmyMarker, type WorldMapProps } from './WorldMap';
 import { STOCK_NAME } from './words';
 
 const SWEDEN = Math.max(0, WORLD.nations.findIndex((n) => n.name === 'Sverige'));
@@ -53,6 +55,7 @@ export function App({ onPlayWithFriends }: { onPlayWithFriends?(): void } = {}) 
   const [note, setNote] = useState<string | null>(null);
   const [dayProgress, setDayProgress] = useState(0);
   const [endSeen, setEndSeen] = useState(false);
+  const phone = useIsPhone();
 
   const flash = useCallback((text: string) => {
     setNote(text);
@@ -154,7 +157,7 @@ export function App({ onPlayWithFriends }: { onPlayWithFriends?(): void } = {}) 
           if (g !== 0) lastGear.current = g;
           return g === 0 ? lastGear.current : 0;
         });
-      } else if (e.code === 'Escape') setSelection(NONE);
+      } else if (e.code === 'Escape' && !e.defaultPrevented) setSelection(NONE); // an open phone sheet takes Escape first
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -252,6 +255,7 @@ export function App({ onPlayWithFriends }: { onPlayWithFriends?(): void } = {}) 
               setStartFocus((f) => f + 1);
             }}
             focusPlayer={startFocus}
+            touch={phone}
             describe={(p) => `${WORLD.nations[WORLD.provinces[p].nation].provinces.length} provinser · klicka för att välja`}
           />
           <StartScreen
@@ -288,6 +292,119 @@ export function App({ onPlayWithFriends }: { onPlayWithFriends?(): void } = {}) 
   const sc = view.statecraft;
   const proj = sc ? project(sc, stateContext(view)) : null;
   const over = view.winner !== null || !me?.alive;
+  const onSpeed = (g: GameSpeed) => {
+    if (g !== 0) lastGear.current = g;
+    setGear(g);
+  };
+  const onFocusHome = () => {
+    setFocus((f) => f + 1);
+    if (me) setSelection({ army: null, province: me.capital });
+  };
+  const onPolicy = (p: Policy) => order({ type: 'setPolicy', nation: view.me, ...p });
+  const onReform = (government: Government) => order({ type: 'reform', nation: view.me, government });
+  const mapProps: WorldMapProps = {
+    world: WORLD,
+    owners,
+    colors,
+    player: view.me,
+    enemies,
+    fogged,
+    selectedNation: selection.province === null ? null : owners[selection.province],
+    selectedProvince: selection.province,
+    onSelect: onProvince,
+    focusPlayer: focus,
+    describe,
+    nationNames: view.nations.map((n) => n.name),
+    armies: markers,
+    selectedArmy: selection.army,
+    onArmyClick: onArmy,
+  };
+  const ribbon = gear === 0 && !over && (
+    <div className="pointer-events-none absolute left-1/2 top-3 z-20 -translate-x-1/2" role="status">
+      <div className="pause-ribbon px-10 py-1 font-display text-[17px] font-semibold tracking-[0.2em] text-amber-50">PAUSAT</div>
+    </div>
+  );
+  const firstHint = gear === 0 && view.tick === 0 && selection.province === null && selection.army === null;
+  const endDialog = over && !endSeen && (
+    <div className="pointer-events-auto absolute inset-0 z-40 flex items-center justify-center bg-black/45 p-4">
+      <section role="dialog" aria-label="Spelet är slut" className="wood-frame max-h-full w-[min(92vw,420px)] overflow-y-auto rounded-sm border border-amber-500/50 p-1.5 shadow-2xl">
+        <div className="parchment rounded-[2px] p-5 text-center text-ink">
+          <h2 className="font-display text-[28px] font-bold">
+            {view.winner === null ? 'Du är utslagen' : view.winner === view.me || me?.alliedWith.includes(view.winner) ? 'Seger!' : `${view.nations[view.winner].name} har vunnit`}
+          </h2>
+          <p className="mt-2 font-body text-[16px]">
+            {view.winner === null ? 'Ditt rike finns inte längre.' : `${view.nations[view.winner].name} äger ${view.nations[view.winner].provinces} av ${view.provinces.length} provinser.`}
+          </p>
+          <div className="mt-4 flex gap-2">
+            <button type="button" onClick={() => setEndSeen(true)} className="h-11 flex-1 rounded-sm border border-ink/40 font-display text-[14px] font-semibold hover:bg-ink/10">
+              Titta på kartan
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                clearSave();
+                loopRef.current = null;
+                setSaved(null);
+                setPhase('start');
+              }}
+              className="h-11 flex-1 rounded-sm bg-[#7a231d] font-display text-[14px] font-semibold text-amber-50 hover:bg-[#8e2a22]"
+            >
+              Nytt spel
+            </button>
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+
+  if (phone) {
+    return (
+      <MobileShell
+        view={view}
+        world={WORLD}
+        mapProps={mapProps}
+        selection={selection}
+        onSelection={setSelection}
+        order={order}
+        canOrder={canOrder}
+        countryInfo={countryInfo}
+        onDiplomacy={onDiplomacy}
+        onPolicy={onPolicy}
+        onReform={onReform}
+        topBar={{
+          date: calendarDate(view.tick),
+          dayProgress,
+          gold: view.stock.money,
+          stability: sc?.stability ?? 0,
+          influence: sc?.influence ?? 0,
+          speed: gear,
+          onSpeed,
+          onMenu: toMenu,
+          onFocusHome,
+        }}
+        tabs={['map', 'armies', 'realm', 'post']}
+        overlay={
+          <>
+            <div className="group-data-[sheet=full]:hidden">{ribbon}</div>
+            <div className="absolute inset-x-0 top-14 z-20 flex flex-col items-center gap-2 px-3">
+              {firstHint && (
+                <div className="parchment w-full group-data-[sheet=full]:hidden max-w-[480px] rounded-sm border border-amber-600/50 px-4 py-3 font-body text-[15px] text-ink shadow-xl">
+                  Du styr <b>{me?.name}</b>. Tryck på din armé och på Välj mål för att marschera. Tryck på ett land för att öppna dess akt. Starta tiden med ▶.
+                </div>
+              )}
+              {note && (
+                <div role="status" className="rounded-sm border border-amber-500/50 bg-wood/95 px-4 py-2 font-body text-[15px] text-amber-50 shadow-lg">
+                  {note}
+                </div>
+              )}
+            </div>
+            {endDialog}
+          </>
+        }
+      />
+    );
+  }
+
   return (
     <div className="flex h-full flex-col">
       <TopBar
@@ -301,14 +418,8 @@ export function App({ onPlayWithFriends }: { onPlayWithFriends?(): void } = {}) 
         influence={sc?.influence ?? 0}
         influencePerDay={proj?.influence ?? 0}
         speed={gear}
-        onSpeed={(g) => {
-          if (g !== 0) lastGear.current = g;
-          setGear(g);
-        }}
-        onFocusHome={() => {
-          setFocus((f) => f + 1);
-          if (me) setSelection({ army: null, province: me.capital });
-        }}
+        onSpeed={onSpeed}
+        onFocusHome={onFocusHome}
         right={
           <button type="button" onClick={toMenu} aria-label="Meny" title="Meny" className="flex h-11 w-11 items-center justify-center rounded-sm text-amber-100/90 hover:bg-wood-light">
             <Menu className="h-5 w-5" aria-hidden />
@@ -316,29 +427,13 @@ export function App({ onPlayWithFriends }: { onPlayWithFriends?(): void } = {}) 
         }
       />
       <main className="relative min-h-0 flex-1">
-        <WorldMap
-          world={WORLD}
-          owners={owners}
-          colors={colors}
-          player={view.me}
-          enemies={enemies}
-          fogged={fogged}
-          selectedNation={selection.province === null ? null : owners[selection.province]}
-          selectedProvince={selection.province}
-          onSelect={onProvince}
-          focusPlayer={focus}
-          describe={describe}
-          nationNames={view.nations.map((n) => n.name)}
-          armies={markers}
-          selectedArmy={selection.army}
-          onArmyClick={onArmy}
-        />
+        <WorldMap {...mapProps} />
         <Inbox view={view} onRespond={(proposal, accept) => order({ type: 'respond', nation: view.me, proposal, accept })} />
         <CountryPanel
           info={info}
           onClose={() => setSelection(NONE)}
-          onPolicy={(p) => order({ type: 'setPolicy', nation: view.me, ...p })}
-          onReform={(government) => order({ type: 'reform', nation: view.me, government })}
+          onPolicy={onPolicy}
+          onReform={onReform}
           onDiplomacy={onDiplomacy}
         />
         {selectedArmy && (
@@ -356,12 +451,8 @@ export function App({ onPlayWithFriends }: { onPlayWithFriends?(): void } = {}) 
             />
           </div>
         )}
-        {gear === 0 && !over && (
-          <div className="pointer-events-none absolute left-1/2 top-3 z-20 -translate-x-1/2" role="status">
-            <div className="pause-ribbon px-10 py-1 font-display text-[17px] font-semibold tracking-[0.2em] text-amber-50">PAUSAT</div>
-          </div>
-        )}
-        {gear === 0 && view.tick === 0 && selection.province === null && selection.army === null && (
+        {ribbon}
+        {firstHint && (
           <div className="parchment absolute bottom-6 left-1/2 z-20 w-[min(92vw,480px)] -translate-x-1/2 rounded-sm border border-amber-600/50 px-4 py-3 font-body text-[15px] text-ink shadow-xl">
             Du styr <b>{me?.name}</b>. Klicka på din armé och sedan på en provins för att marschera. Klicka på ett land för att öppna dess akt. Starta tiden med ▶ eller mellanslag.
           </div>
@@ -371,37 +462,7 @@ export function App({ onPlayWithFriends }: { onPlayWithFriends?(): void } = {}) 
             {note}
           </div>
         )}
-        {over && !endSeen && (
-          <div className="absolute inset-0 z-40 flex items-center justify-center bg-black/45 p-4">
-            <section role="dialog" aria-label="Spelet är slut" className="wood-frame w-[min(92vw,420px)] rounded-sm border border-amber-500/50 p-1.5 shadow-2xl">
-              <div className="parchment rounded-[2px] p-5 text-center text-ink">
-                <h2 className="font-display text-[28px] font-bold">
-                  {view.winner === null ? 'Du är utslagen' : view.winner === view.me || me?.alliedWith.includes(view.winner) ? 'Seger!' : `${view.nations[view.winner].name} har vunnit`}
-                </h2>
-                <p className="mt-2 font-body text-[16px]">
-                  {view.winner === null ? 'Ditt rike finns inte längre.' : `${view.nations[view.winner].name} äger ${view.nations[view.winner].provinces} av ${view.provinces.length} provinser.`}
-                </p>
-                <div className="mt-4 flex gap-2">
-                  <button type="button" onClick={() => setEndSeen(true)} className="h-11 flex-1 rounded-sm border border-ink/40 font-display text-[14px] font-semibold hover:bg-ink/10">
-                    Titta på kartan
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      clearSave();
-                      loopRef.current = null;
-                      setSaved(null);
-                      setPhase('start');
-                    }}
-                    className="h-11 flex-1 rounded-sm bg-[#7a231d] font-display text-[14px] font-semibold text-amber-50 hover:bg-[#8e2a22]"
-                  >
-                    Nytt spel
-                  </button>
-                </div>
-              </div>
-            </section>
-          </div>
-        )}
+        {endDialog}
       </main>
     </div>
   );

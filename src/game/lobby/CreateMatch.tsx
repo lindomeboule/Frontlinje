@@ -34,7 +34,7 @@ export function CreateMatch({ onBack }: { onBack(): void }) {
       <main className="relative min-h-0 flex-1">
         <LobbyMap choice={nation} onChoose={setNation} taken={NOBODY} />
         <LobbyPanel label="Ny match" title="Ny match" lead="Skapa en match och bjud in dina vänner. Alla länder utan spelare styrs av datorn.">
-          <form onSubmit={submit} className="flex min-h-0 flex-col gap-3">
+          <form onSubmit={submit} className="flex shrink-0 flex-col gap-3">
             <Field label="Matchens namn">
               <input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} required className={inputClass} placeholder="T.ex. Fredagsligan" />
             </Field>

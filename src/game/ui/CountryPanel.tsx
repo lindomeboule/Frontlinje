@@ -69,7 +69,7 @@ export interface CountryPanelProps {
   onDiplomacy(action: DiplomacyAction, nation: number, trade?: Trade): void;
 }
 
-type Tab = 'overview' | 'economy' | 'politics' | 'diplomacy';
+export type Tab = 'overview' | 'economy' | 'politics' | 'diplomacy';
 const TABS: { id: Tab; label: string; icon: ReactNode }[] = [
   { id: 'overview', label: 'Översikt', icon: <ScrollText className="h-4 w-4" aria-hidden /> },
   { id: 'economy', label: 'Ekonomi', icon: <Coins className="h-4 w-4" aria-hidden /> },
@@ -104,6 +104,56 @@ const ACTION_ICON: Record<DiplomacyAction, ReactNode> = {
   cancelTreaty: <X className="h-4 w-4" aria-hidden />,
 };
 
+/** The panel's content without a frame: the four tabs and what each shows. */
+export function CountryPanelBody({ info, onPolicy, onReform, onDiplomacy, tab: controlled, onTab }: Omit<CountryPanelProps, 'onClose'> & {
+  /** Pass both to keep the chosen tab outside the body (the desktop frame does); otherwise the body keeps it. */
+  tab?: Tab;
+  onTab?(tab: Tab): void;
+}) {
+  const [own, setOwn] = useState<Tab>('overview');
+  const tab = controlled ?? own;
+  const setTab = onTab ?? setOwn;
+  if (!info) return null;
+  return (
+    <>
+      <nav className="flex border-b border-ink/25 px-2" role="tablist" aria-label="Flikar">
+        {TABS.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            role="tab"
+            aria-selected={tab === t.id}
+            onClick={() => setTab(t.id)}
+            className={`-mb-px flex h-11 min-w-0 flex-1 items-center justify-center gap-1 border-b-2 font-display text-[13px] font-semibold transition-colors ${tab === t.id ? 'border-[#7a231d] text-ink' : 'border-transparent text-ink/55 hover:text-ink'}`}
+          >
+            {/* icons only from sm up: a 375 px phone needs the room for the labels */}
+            <span className="hidden sm:inline-flex">{t.icon}</span>
+            {t.label}
+          </button>
+        ))}
+      </nav>
+
+      <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 py-4">
+        {tab === 'overview' && <Overview info={info} />}
+        {tab === 'economy' && <Economy info={info} onPolicy={onPolicy} />}
+        {tab === 'politics' && <Politics info={info} onReform={onReform} />}
+        {tab === 'diplomacy' && <Diplomacy info={info} onDiplomacy={onDiplomacy} />}
+      </div>
+    </>
+  );
+}
+
+/** The line under the country's name: its government, and what it is to the player. */
+export function countrySubtitle(info: CountryInfo): string {
+  const gov = info.alive ? GOVERNMENTS[info.government].name : 'Utslaget';
+  return gov + (info.isPlayer ? ' · ditt rike' : info.relationToPlayer ? ` · ${RELATION_NAME[info.relationToPlayer].toLowerCase()} med dig` : '');
+}
+
+/** The country's flag: a shield in its colour. */
+export function CountryFlag({ color, className = '' }: { color: string; className?: string }) {
+  return <span className={`shrink-0 rounded-b-full border-2 border-ink/60 shadow-inner ${className}`} style={{ background: color }} aria-hidden />;
+}
+
 export function CountryPanel({ info, onClose, onPolicy, onReform, onDiplomacy }: CountryPanelProps) {
   const [tab, setTab] = useState<Tab>('overview');
   const open = info !== null;
@@ -123,41 +173,17 @@ export function CountryPanel({ info, onClose, onPolicy, onReform, onDiplomacy }:
         <div className="wood-frame flex min-h-0 flex-1 flex-col rounded-sm border border-amber-500/50 p-1.5 shadow-[0_10px_40px_rgba(0,0,0,0.6)]">
           <div className="parchment flex min-h-0 flex-1 flex-col rounded-[2px] border border-amber-600/40 text-ink">
             <header className="flex items-start gap-3 border-b border-ink/20 px-4 pb-3 pt-4">
-              <span className="mt-1 h-9 w-7 shrink-0 rounded-b-full border-2 border-ink/60 shadow-inner" style={{ background: info.color }} aria-hidden />
+              <CountryFlag color={info.color} className="mt-1 h-9 w-7" />
               <div className="min-w-0 flex-1">
                 <h2 className="font-display text-[26px] font-bold leading-[1.05] tracking-wide">{info.name}</h2>
-                <p className="font-body text-[15px] italic text-ink/75">
-                  {info.alive ? GOVERNMENTS[info.government].name : 'Utslaget'}
-                  {info.isPlayer ? ' · ditt rike' : info.relationToPlayer ? ` · ${RELATION_NAME[info.relationToPlayer].toLowerCase()} med dig` : ''}
-                </p>
+                <p className="font-body text-[15px] italic text-ink/75">{countrySubtitle(info)}</p>
               </div>
               <button type="button" onClick={onClose} aria-label="Stäng" className="-mr-1 flex h-11 w-11 items-center justify-center rounded-sm hover:bg-ink/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-700">
                 <X className="h-5 w-5" aria-hidden />
               </button>
             </header>
 
-            <nav className="flex border-b border-ink/25 px-2" role="tablist" aria-label="Flikar">
-              {TABS.map((t) => (
-                <button
-                  key={t.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={tab === t.id}
-                  onClick={() => setTab(t.id)}
-                  className={`-mb-px flex h-11 min-w-0 flex-1 items-center justify-center gap-1 border-b-2 font-display text-[13px] font-semibold transition-colors ${tab === t.id ? 'border-[#7a231d] text-ink' : 'border-transparent text-ink/55 hover:text-ink'}`}
-                >
-                  {t.icon}
-                  {t.label}
-                </button>
-              ))}
-            </nav>
-
-            <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 py-4">
-              {tab === 'overview' && <Overview info={info} />}
-              {tab === 'economy' && <Economy info={info} onPolicy={onPolicy} />}
-              {tab === 'politics' && <Politics info={info} onReform={onReform} />}
-              {tab === 'diplomacy' && <Diplomacy info={info} onDiplomacy={onDiplomacy} />}
-            </div>
+            <CountryPanelBody info={info} onPolicy={onPolicy} onReform={onReform} onDiplomacy={onDiplomacy} tab={tab} onTab={setTab} />
           </div>
         </div>
       )}
@@ -209,7 +235,7 @@ function Economy({ info, onPolicy }: { info: CountryInfo; onPolicy(p: Policy): v
           </div>
         ))}
       </div>
-      <p className="font-body text-[13px] italic text-ink/70">Per dygn. Provinserna ger {context.baseMoney} guld i grund; skatteeffektivitet {now.efficiency} %.</p>
+      <p className="copy font-body text-[13px] italic text-ink/70">Per dygn. Provinserna ger {context.baseMoney} guld i grund; skatteeffektivitet {now.efficiency} %.</p>
 
       <Section title="Förråd">
         <ul className="grid grid-cols-2 gap-x-4 gap-y-1 font-body text-[15px]">
@@ -225,7 +251,7 @@ function Economy({ info, onPolicy }: { info: CountryInfo; onPolicy(p: Policy): v
             </li>
           ))}
         </ul>
-        <p className="font-body text-[13px] italic text-ink/70">Per dygn. Arméerna äter {upkeep} mat om dagen.</p>
+        <p className="copy font-body text-[13px] italic text-ink/70">Per dygn. Arméerna äter {upkeep} mat om dagen.</p>
       </Section>
 
       <Section title="Skatter">
@@ -254,7 +280,7 @@ function Economy({ info, onPolicy }: { info: CountryInfo; onPolicy(p: Policy): v
             effect={AREA_HELP[a]}
           />
         ))}
-        <div className="grid grid-cols-2 gap-2 font-body text-[14px]">
+        <div className="copy grid grid-cols-2 gap-2 font-body text-[14px]">
           <div>Produktion: <span className="font-semibold">{now.production} %</span></div>
           <div>Stridsstyrka: <span className="font-semibold">{now.combat} %</span></div>
           <div>Missnöje mot: <span className="font-semibold">{now.discontentTarget}</span></div>
@@ -304,7 +330,7 @@ function Politics({ info, onReform }: { info: CountryInfo; onReform(g: Governmen
                   {GOVERNMENTS[g].name}
                   {g === info.government && <span className="ml-2 text-[13px] font-normal italic text-ink/65">nuvarande</span>}
                 </span>
-                <span className="block text-[13px] leading-snug text-ink/75">{GOVERNMENTS[g].help}</span>
+                <span className="copy block text-[13px] leading-snug text-ink/75">{GOVERNMENTS[g].help}</span>
               </span>
             </label>
           ))}
@@ -319,7 +345,7 @@ function Politics({ info, onReform }: { info: CountryInfo; onReform(g: Governmen
             >
               Genomför reform ({REFORM_INFLUENCE} inflytande)
             </button>
-            <p className="font-body text-[13px] italic text-ink/70">{refusal ?? 'En reform skakar riket: stabiliteten sjunker med 15.'}</p>
+            <p className="copy font-body text-[13px] italic text-ink/70">{refusal ?? 'En reform skakar riket: stabiliteten sjunker med 15.'}</p>
           </div>
         )}
       </Section>
@@ -343,7 +369,7 @@ function Diplomacy({ info, onDiplomacy }: { info: CountryInfo; onDiplomacy: Coun
               </span>
             )}
           </p>
-          {!info.actions.length && <p className="font-body text-[14px] italic text-ink/70">Inget att göra just nu.</p>}
+          {!info.actions.length && <p className="copy font-body text-[14px] italic text-ink/70">Inget att göra just nu.</p>}
           <div className="grid gap-2">
             {info.actions.map((a) => (
               <div key={a.action}>
@@ -357,7 +383,7 @@ function Diplomacy({ info, onDiplomacy }: { info: CountryInfo; onDiplomacy: Coun
                   {ACTION_ICON[a.action]}
                   {a.label}
                 </button>
-                <p className="mt-0.5 font-body text-[13px] italic text-ink/65">{a.disabled ?? a.help}</p>
+                <p className="copy mt-0.5 font-body text-[13px] italic text-ink/65">{a.disabled ?? a.help}</p>
                 {a.action === 'trade' && trading && a.disabled === null && info.own && (
                   <TradeForm
                     stock={info.own.stock}
@@ -383,7 +409,7 @@ function TradeForm({ stock, onSend }: { stock: Stock; onSend(t: Trade): void }) 
   const [get, setGet] = useState<keyof Stock>('food');
   const [giveAmount, setGiveAmount] = useState(20);
   const [getAmount, setGetAmount] = useState(20);
-  const field = 'h-10 rounded-sm border border-ink/30 bg-parchment-light px-2 font-body text-[15px]';
+  const field = 'h-11 rounded-sm border border-ink/30 bg-parchment-light px-2 font-body text-[16px]';
   const ok = give !== get && giveAmount > 0 && getAmount > 0 && giveAmount <= stock[give];
   return (
     <form
@@ -407,8 +433,8 @@ function TradeForm({ stock, onSend }: { stock: Stock; onSend(t: Trade): void }) 
           {STOCK_KEYS.map((k) => <option key={k} value={k}>{STOCK_NAME[k]}</option>)}
         </select>
       </div>
-      {giveAmount > stock[give] && <p className="text-[13px] italic text-[#7a231d]">Du har bara {stock[give]} {STOCK_NAME[give]}.</p>}
-      <button type="submit" disabled={!ok} className="h-10 w-full rounded-sm border border-ink/40 font-display text-[14px] font-semibold hover:bg-ink/10 disabled:opacity-50">
+      {giveAmount > stock[give] && <p className="copy text-[13px] italic text-[#7a231d]">Du har bara {stock[give]} {STOCK_NAME[give]}.</p>}
+      <button type="submit" disabled={!ok} className="h-11 w-full rounded-sm border border-ink/40 font-display text-[14px] font-semibold hover:bg-ink/10 disabled:opacity-50">
         Skicka förslaget
       </button>
     </form>
@@ -418,7 +444,7 @@ function TradeForm({ stock, onSend }: { stock: Stock; onSend(t: Trade): void }) 
 function RelationList({ rows, title }: { rows: DiplomacyRow[]; title: string }) {
   return (
     <Section title={title}>
-      {!rows.length && <p className="font-body text-[14px] italic text-ink/70">Inga grannar.</p>}
+      {!rows.length && <p className="copy font-body text-[14px] italic text-ink/70">Inga grannar.</p>}
       <ul className="divide-y divide-ink/10">
         {rows.map((r) => (
           <li key={r.nation} className="flex items-center gap-3 py-2 font-body">

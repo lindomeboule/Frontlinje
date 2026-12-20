@@ -37,7 +37,7 @@ export function EliminatedBanner({
             aria-label="Nytt land"
             value={choice ?? ''}
             onChange={(e) => setPicked(Number(e.target.value))}
-            className="h-11 min-w-0 flex-1 rounded-sm border border-amber-500/50 bg-parchment-light px-2 text-[15px] text-ink"
+            className="h-11 min-w-0 flex-1 rounded-sm border border-amber-500/50 bg-parchment-light px-2 text-[16px] text-ink"
           >
             {choices.map((c) => (
               <option key={c.id} value={c.id}>

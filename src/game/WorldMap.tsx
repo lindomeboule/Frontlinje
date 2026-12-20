@@ -1,8 +1,9 @@
 import { select } from 'd3-selection';
 import 'd3-transition';
-import { zoom, zoomIdentity, type ZoomBehavior } from 'd3-zoom';
+import { zoom, zoomIdentity, zoomTransform, type ZoomBehavior } from 'd3-zoom';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import type { World } from '../world/world';
+import { TapTracker } from './mobile/rules';
 import { insideShapes, interiorPoints, labelAxis, outlineOf, svgPath, visibleLabels } from './mapModel';
 
 export interface WorldMapProps {
@@ -23,10 +24,16 @@ export interface WorldMapProps {
   describe?(province: number): string | undefined;
   /** a counter: when it changes the map flies to the player's land */
   focusPlayer?: number;
+  /** a counter: when it changes the map flies to the selected army */
+  focusArmy?: number;
   /** armies to draw, in map km */
   armies?: ArmyMarker[];
   selectedArmy?: number | null;
   onArmyClick?(id: number): void;
+  /** touch screen: taps go through a TapTracker (pan and pinch stay with d3-zoom), no hover tooltip, no zoom buttons, bigger army hit areas */
+  touch?: boolean;
+  /** touch only: a tap on sea or outside land */
+  onTapEmpty?(): void;
   /** provinces hidden from the player: drawn under a veil of fog */
   fogged?: ReadonlySet<number>;
 }
@@ -47,7 +54,7 @@ export interface ArmyMarker {
 const STANCE_RIM: Record<ArmyMarker['stance'], string> = { mine: '#f0c75e', enemy: '#c0392b', ally: '#9fb35a', neutral: '#1a1209' };
 
 /** Army pills: a little flag in the owner's colour and the number of units, the same size on screen at any zoom. */
-const ArmyLayer = memo(function ArmyLayer({ armies, k, selected, onClick }: { armies: ArmyMarker[]; k: number; selected: number | null; onClick?(id: number): void }) {
+const ArmyLayer = memo(function ArmyLayer({ armies, k, selected, onClick, touch }: { armies: ArmyMarker[]; k: number; selected: number | null; onClick?(id: number): void; touch?: boolean }) {
   const px = 1 / k; // km per screen pixel is folded into the group's own scale below
   const stack = new Map<string, number>();
   return (
@@ -73,14 +80,20 @@ const ArmyLayer = memo(function ArmyLayer({ armies, k, selected, onClick }: { ar
           <g
             key={a.id}
             data-army={a.id}
-            transform={`translate(${a.x} ${a.y}) scale(${px}) translate(0 ${-n * 22})`}
+            transform={`translate(${a.x} ${a.y}) scale(${px}) translate(0 ${-n * (touch ? 44 : 22)})`}
             className="cursor-pointer"
-            onClick={(e) => {
-              e.stopPropagation();
-              onClick?.(a.id);
-            }}
+            onClick={
+              touch
+                ? undefined // a tap is resolved by the map's TapTracker through data-army
+                : (e) => {
+                    e.stopPropagation();
+                    onClick?.(a.id);
+                  }
+            }
           >
             <title>{a.title}</title>
+            {/* touch: an invisible hit area of 22 screen px radius (the group is already scaled by 1/k) */}
+            {touch && <circle r={22} fill="transparent" pointerEvents="all" />}
             {sel && <rect x={-w / 2 - 4} y={-14} width={w + 8} height={28} rx={5} fill="none" stroke="#fff3cf" strokeWidth={2} />}
             <rect x={-w / 2} y={-10} width={w} height={20} rx={3} fill="#15100b" fillOpacity={0.92} stroke={STANCE_RIM[a.stance]} strokeWidth={a.stance === 'neutral' ? 1 : 1.8} />
             <rect x={-w / 2 + 4} y={-6} width={13} height={12} fill={a.color} stroke="#000" strokeOpacity={0.6} strokeWidth={0.8} />
@@ -133,6 +146,10 @@ export function WorldMap(props: WorldMapProps) {
   const [hover, setHover] = useState<{ province: number; x: number; y: number } | null>(null);
   const [zoomK, setZoomK] = useState(1);
   const zoomFrame = useRef(0);
+  const tracker = useRef<TapTracker | null>(null);
+  const taps = () => (tracker.current ??= new TapTracker());
+  // the svg's size: a resize re-renders, so the army pills get the right screen scale
+  const [, setBox] = useState('');
 
   const viewBox = [-MARGIN, -MARGIN, world.width + 2 * MARGIN, world.height + 2 * MARGIN];
   const provincePaths = useMemo(() => world.provinces.map((p) => svgPath(p.shape)), [world]);
@@ -269,10 +286,20 @@ export function WorldMap(props: WorldMapProps) {
     zoomRef.current = z;
     select(svg).call(z).on('dblclick.zoom', null);
     updateLabels();
-    const ro = new ResizeObserver(updateLabels);
-    ro.observe(svg);
+    const measure = () => {
+      const r = svg.getBoundingClientRect();
+      setBox(Math.round(r.width) + 'x' + Math.round(r.height));
+    };
+    measure(); // the first render had no svg to measure yet
+    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => {
+      updateLabels();
+      measure();
+    });
+    ro?.observe(svg);
+    window.addEventListener('resize', measure); // also covers browsers without ResizeObserver
     return () => {
-      ro.disconnect();
+      ro?.disconnect();
+      window.removeEventListener('resize', measure);
       select(svg).on('.zoom', null);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -297,6 +324,20 @@ export function WorldMap(props: WorldMapProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [props.focusPlayer]);
 
+  // fly to the selected army, keeping the zoom if it is already close enough
+  useEffect(() => {
+    if (props.focusArmy === undefined || !zoomRef.current || !svgRef.current) return;
+    const a = props.armies?.find((m) => m.id === props.selectedArmy);
+    if (!a) return;
+    const k = Math.max(zoomTransform(svgRef.current).k, Math.min(4, MAX_ZOOM * 0.6));
+    const cx = viewBox[0] + viewBox[2] / 2, cy = viewBox[1] + viewBox[3] / 2;
+    const t = zoomIdentity.translate(cx, cy).scale(k).translate(-a.x, -a.y);
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const sel = select(svgRef.current);
+    (reduce ? sel : sel.transition().duration(700)).call(zoomRef.current.transform as never, t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [props.focusArmy]);
+
   const zoomBy = (f: number) => {
     if (!svgRef.current || !zoomRef.current) return;
     select(svgRef.current).transition().duration(300).call(zoomRef.current.scaleBy as never, f);
@@ -311,6 +352,12 @@ export function WorldMap(props: WorldMapProps) {
     return p === null || p === undefined ? null : Number(p);
   };
 
+  const armyAt = (target: EventTarget | null): number | null => {
+    const g = (target as Element | null)?.closest?.('[data-army]');
+    const id = g?.getAttribute('data-army');
+    return id === null || id === undefined ? null : Number(id);
+  };
+
   const hoverNation = hover ? owners[hover.province] : null;
   const description = hover && props.describe ? props.describe(hover.province) : undefined;
 
@@ -322,14 +369,33 @@ export function WorldMap(props: WorldMapProps) {
         viewBox={viewBox.join(' ')}
         preserveAspectRatio="xMidYMid meet"
         role="img"
+        style={props.touch ? { touchAction: 'none' } : undefined}
         aria-label="Världskarta"
+        onPointerDown={props.touch ? (e) => taps().down(e.pointerId, e.clientX, e.clientY) : undefined}
+        onPointerCancel={props.touch ? () => taps().cancel() : undefined}
+        // a release outside the svg or a lost capture would leave a dangling pointer: forget it
+        onLostPointerCapture={props.touch ? () => taps().cancel() : undefined}
+        onPointerUp={
+          props.touch
+            ? (e) => {
+                if (!taps().up(e.pointerId, e.clientX, e.clientY)) return;
+                const army = armyAt(e.target);
+                if (army !== null) return props.onArmyClick?.(army);
+                const p = provinceAt(e.target);
+                if (p !== null) return onSelect(p);
+                if (props.onTapEmpty) props.onTapEmpty();
+                else onSelect(null);
+              }
+            : undefined
+        }
         onPointerMove={(e) => {
+          if (props.touch) return taps().move(e.pointerId, e.clientX, e.clientY);
           const p = provinceAt(e.target);
           if (p === null) setHover(null);
           else setHover({ province: p, x: e.clientX, y: e.clientY });
         }}
-        onPointerLeave={() => setHover(null)}
-        onClick={(e) => onSelect(provinceAt(e.target))}
+        onPointerLeave={props.touch ? () => taps().cancel() : () => setHover(null)}
+        onClick={props.touch ? undefined : (e) => onSelect(provinceAt(e.target))}
       >
         <defs>
           <radialGradient id="sea" cx="50%" cy="45%" r="70%">
@@ -416,7 +482,7 @@ export function WorldMap(props: WorldMapProps) {
               </text>
             ))}
           </g>
-          {props.armies && <ArmyLayer armies={props.armies} k={zoomK * kmPerPxNow()} selected={props.selectedArmy ?? null} onClick={props.onArmyClick} />}
+          {props.armies && <ArmyLayer armies={props.armies} k={zoomK * kmPerPxNow()} selected={props.selectedArmy ?? null} onClick={props.onArmyClick} touch={props.touch} />}
         </g>
       </svg>
 
@@ -437,24 +503,26 @@ export function WorldMap(props: WorldMapProps) {
         </div>
       )}
 
-      <div className="absolute bottom-4 left-4 z-20 flex flex-col overflow-hidden rounded-sm border border-amber-500/40 bg-wood/90 shadow-lg">
-        {[
-          ['+', 'Zooma in', () => zoomBy(1.6)],
-          ['−', 'Zooma ut', () => zoomBy(1 / 1.6)],
-          ['⤢', 'Visa hela världen', zoomReset],
-        ].map(([label, title, fn]) => (
-          <button
-            key={title as string}
-            type="button"
-            title={title as string}
-            aria-label={title as string}
-            onClick={fn as () => void}
-            className="h-11 w-11 font-display text-lg text-amber-100/90 hover:bg-wood-light focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400"
-          >
-            {label as string}
-          </button>
-        ))}
-      </div>
+      {!props.touch && (
+        <div className="absolute bottom-4 left-4 z-20 flex flex-col overflow-hidden rounded-sm border border-amber-500/40 bg-wood/90 shadow-lg">
+          {[
+            ['+', 'Zooma in', () => zoomBy(1.6)],
+            ['−', 'Zooma ut', () => zoomBy(1 / 1.6)],
+            ['⤢', 'Visa hela världen', zoomReset],
+          ].map(([label, title, fn]) => (
+            <button
+              key={title as string}
+              type="button"
+              title={title as string}
+              aria-label={title as string}
+              onClick={fn as () => void}
+              className="h-11 w-11 font-display text-lg text-amber-100/90 hover:bg-wood-light focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400"
+            >
+              {label as string}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

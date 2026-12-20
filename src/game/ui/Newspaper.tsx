@@ -24,129 +24,146 @@ function Progress({ share }: { share: number }) {
   );
 }
 
-/**
- * The daily paper as a parchment front page. Only what the paper carries is shown: public news,
- * scores and rankings - never anyone's stock or income numbers.
- */
-export function Newspaper(props: {
+export interface NewspaperBodyProps {
   paper: Paper;
   nameOf(id: NationId): string;
   /** the newest day there is a paper for */
   latestDay: number;
   loading: boolean;
   onDay(day: number): void;
-  onClose(): void;
-}) {
-  const { paper, nameOf, latestDay, loading, onDay, onClose } = props;
+  /** Shown at the end of the day-navigation row; the desktop frame puts its close button here. */
+  trailing?: ReactNode;
+}
+
+/**
+ * The paper's content without a frame: day navigation, then the front page. Only what the paper
+ * carries is shown: public news, scores and rankings - never anyone's stock or income numbers.
+ */
+export function NewspaperBody({ paper, nameOf, latestDay, loading, onDay, trailing }: NewspaperBodyProps) {
+  const names = (ids: NationId[]): string => ids.map(nameOf).join(', ');
+  const navButton = 'flex h-11 items-center gap-1 rounded-sm px-3 font-display text-[13px] font-semibold hover:bg-ink/10 disabled:cursor-default disabled:opacity-35 disabled:hover:bg-transparent';
+
+  return (
+    <>
+      <div className="flex items-center justify-between border-b border-ink/25 px-2 py-1">
+        <button type="button" className={navButton} disabled={loading || paper.day <= 0} onClick={() => onDay(paper.day - 1)} aria-label="Föregående dag">
+          <ChevronLeft className="h-4 w-4" aria-hidden /> Föregående
+        </button>
+        <button type="button" className={navButton} disabled={loading || paper.day >= latestDay} onClick={() => onDay(paper.day + 1)} aria-label="Nästa dag">
+          Nästa <ChevronRight className="h-4 w-4" aria-hidden />
+        </button>
+        {trailing}
+      </div>
+
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4 pt-3 font-body sm:px-7">
+        <header className="border-b-4 border-double border-ink/70 pb-2 text-center">
+          <h2 className="font-display text-[30px] font-bold tracking-[0.08em] sm:text-[40px]">Frontlinje-Tidningen</h2>
+          <p className="flex items-center justify-center gap-3 border-t border-ink/40 pt-1 text-[14px] uppercase tracking-[0.2em] text-ink/75">
+            <span>{paperDayText(paper.day)}</span>
+            <span aria-hidden>✦</span>
+            <span>Världens nyheter</span>
+          </p>
+        </header>
+
+        <h1 className="mt-4 text-center font-display text-[26px] font-bold leading-tight sm:text-[34px]">{paper.headline}</h1>
+        {paper.news.length > 0 && (
+          <ul className="mx-auto mt-3 max-w-[60ch] list-none space-y-1 border-b border-ink/30 pb-3 text-center text-[16px] italic">
+            {paper.news.map((line, i) => (
+              <li key={i}>{line}</li>
+            ))}
+          </ul>
+        )}
+
+        <div className="mt-4 gap-6 sm:columns-2">
+          <Column title="Krig">
+            {paper.wars.length === 0 ? <Quiet>Fred råder i världen.</Quiet> : paper.wars.map(([a, b]) => <p key={`${a}-${b}`}>{nameOf(a)} mot {nameOf(b)}</p>)}
+          </Column>
+
+          <Column title="Ledare">
+            {paper.leaders.length === 0 ? (
+              <Quiet>Inga poäng än.</Quiet>
+            ) : (
+              paper.leaders.map((l) => (
+                <div key={l.nation}>
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="font-semibold">{nameOf(l.nation)}</span>
+                    <span className="text-[13px] text-ink/75">{toGoal(l.total, SOLO_WIN)}</span>
+                  </div>
+                  <Progress share={l.share} />
+                </div>
+              ))
+            )}
+          </Column>
+
+          <Column title="Allianser">
+            {paper.alliances.length === 0 ? (
+              <Quiet>Inga allianser.</Quiet>
+            ) : (
+              paper.alliances.map((a) => (
+                <div key={a.members.join('+')}>
+                  <p>{names(a.members)}</p>
+                  <p className="text-right text-[13px] text-ink/75">{toGoal(a.total, ALLIANCE_WIN)}</p>
+                  <Progress share={a.share} />
+                </div>
+              ))
+            )}
+          </Column>
+
+          <Column title="Bäst resurser">
+            <p>
+              <span className="font-semibold">Rikast: </span>
+              {paper.richest.length ? names(paper.richest) : '–'}
+            </p>
+            <p>
+              <span className="font-semibold">Störst inkomst: </span>
+              {paper.topIncome.length ? names(paper.topIncome) : '–'}
+            </p>
+          </Column>
+
+          <Column title="Stigare och fallare">
+            {paper.risers.length === 0 && paper.fallers.length === 0 && <Quiet>Ingen förändring sedan i går.</Quiet>}
+            {paper.risers.map((r) => (
+              <p key={`r${r.nation}`}>
+                <span className="text-[#3f5a1f]">▲</span> {nameOf(r.nation)} <span className="text-ink/70">+{r.change} poäng</span>
+              </p>
+            ))}
+            {paper.fallers.map((f) => (
+              <p key={`f${f.nation}`}>
+                <span className="text-[#7a231d]">▼</span> {nameOf(f.nation)} <span className="text-ink/70">{f.change} poäng</span>
+              </p>
+            ))}
+          </Column>
+        </div>
+      </div>
+    </>
+  );
+}
+
+/** The daily paper as a parchment front page in its desktop frame. */
+export function Newspaper({ onClose, ...body }: NewspaperBodyProps & { onClose(): void }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
-  const names = (ids: NationId[]): string => ids.map(nameOf).join(', ');
-  const navButton = 'flex h-11 items-center gap-1 rounded-sm px-3 font-display text-[13px] font-semibold hover:bg-ink/10 disabled:cursor-default disabled:opacity-35 disabled:hover:bg-transparent';
 
   return (
     <div className="absolute inset-0 z-[35] flex items-center justify-center bg-black/50 p-2 sm:p-4" onClick={onClose}>
       <article
         role="dialog"
-        aria-label={`Frontlinje-Tidningen, ${paperDayText(paper.day)}`}
+        aria-label={`Frontlinje-Tidningen, ${paperDayText(body.paper.day)}`}
         onClick={(e) => e.stopPropagation()}
         className="wood-frame flex max-h-full w-[min(96vw,760px)] flex-col rounded-sm border border-amber-500/50 p-1.5 shadow-2xl"
       >
         <div className="parchment flex min-h-0 flex-1 flex-col rounded-[2px] text-ink">
-          <div className="flex items-center justify-between border-b border-ink/25 px-2 py-1">
-            <button type="button" className={navButton} disabled={loading || paper.day <= 0} onClick={() => onDay(paper.day - 1)} aria-label="Föregående dag">
-              <ChevronLeft className="h-4 w-4" aria-hidden /> Föregående
-            </button>
-            <button type="button" className={navButton} disabled={loading || paper.day >= latestDay} onClick={() => onDay(paper.day + 1)} aria-label="Nästa dag">
-              Nästa <ChevronRight className="h-4 w-4" aria-hidden />
-            </button>
-            <button type="button" onClick={onClose} aria-label="Stäng tidningen" className="flex h-11 w-11 items-center justify-center rounded-sm hover:bg-ink/10">
-              <X className="h-5 w-5" aria-hidden />
-            </button>
-          </div>
-
-          <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4 pt-3 font-body sm:px-7">
-            <header className="border-b-4 border-double border-ink/70 pb-2 text-center">
-              <h2 className="font-display text-[30px] font-bold tracking-[0.08em] sm:text-[40px]">Frontlinje-Tidningen</h2>
-              <p className="flex items-center justify-center gap-3 border-t border-ink/40 pt-1 text-[14px] uppercase tracking-[0.2em] text-ink/75">
-                <span>{paperDayText(paper.day)}</span>
-                <span aria-hidden>✦</span>
-                <span>Världens nyheter</span>
-              </p>
-            </header>
-
-            <h1 className="mt-4 text-center font-display text-[26px] font-bold leading-tight sm:text-[34px]">{paper.headline}</h1>
-            {paper.news.length > 0 && (
-              <ul className="mx-auto mt-3 max-w-[60ch] list-none space-y-1 border-b border-ink/30 pb-3 text-center text-[16px] italic">
-                {paper.news.map((line, i) => (
-                  <li key={i}>{line}</li>
-                ))}
-              </ul>
-            )}
-
-            <div className="mt-4 gap-6 sm:columns-2">
-              <Column title="Krig">
-                {paper.wars.length === 0 ? <Quiet>Fred råder i världen.</Quiet> : paper.wars.map(([a, b]) => <p key={`${a}-${b}`}>{nameOf(a)} mot {nameOf(b)}</p>)}
-              </Column>
-
-              <Column title="Ledare">
-                {paper.leaders.length === 0 ? (
-                  <Quiet>Inga poäng än.</Quiet>
-                ) : (
-                  paper.leaders.map((l) => (
-                    <div key={l.nation}>
-                      <div className="flex items-baseline justify-between gap-2">
-                        <span className="font-semibold">{nameOf(l.nation)}</span>
-                        <span className="text-[13px] text-ink/75">{toGoal(l.total, SOLO_WIN)}</span>
-                      </div>
-                      <Progress share={l.share} />
-                    </div>
-                  ))
-                )}
-              </Column>
-
-              <Column title="Allianser">
-                {paper.alliances.length === 0 ? (
-                  <Quiet>Inga allianser.</Quiet>
-                ) : (
-                  paper.alliances.map((a) => (
-                    <div key={a.members.join('+')}>
-                      <p>{names(a.members)}</p>
-                      <p className="text-right text-[13px] text-ink/75">{toGoal(a.total, ALLIANCE_WIN)}</p>
-                      <Progress share={a.share} />
-                    </div>
-                  ))
-                )}
-              </Column>
-
-              <Column title="Bäst resurser">
-                <p>
-                  <span className="font-semibold">Rikast: </span>
-                  {paper.richest.length ? names(paper.richest) : '–'}
-                </p>
-                <p>
-                  <span className="font-semibold">Störst inkomst: </span>
-                  {paper.topIncome.length ? names(paper.topIncome) : '–'}
-                </p>
-              </Column>
-
-              <Column title="Stigare och fallare">
-                {paper.risers.length === 0 && paper.fallers.length === 0 && <Quiet>Ingen förändring sedan i går.</Quiet>}
-                {paper.risers.map((r) => (
-                  <p key={`r${r.nation}`}>
-                    <span className="text-[#3f5a1f]">▲</span> {nameOf(r.nation)} <span className="text-ink/70">+{r.change} poäng</span>
-                  </p>
-                ))}
-                {paper.fallers.map((f) => (
-                  <p key={`f${f.nation}`}>
-                    <span className="text-[#7a231d]">▼</span> {nameOf(f.nation)} <span className="text-ink/70">{f.change} poäng</span>
-                  </p>
-                ))}
-              </Column>
-            </div>
-          </div>
+          <NewspaperBody
+            {...body}
+            trailing={
+              <button type="button" onClick={onClose} aria-label="Stäng tidningen" className="flex h-11 w-11 items-center justify-center rounded-sm hover:bg-ink/10">
+                <X className="h-5 w-5" aria-hidden />
+              </button>
+            }
+          />
         </div>
       </article>
     </div>
