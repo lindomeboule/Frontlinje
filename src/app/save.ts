@@ -51,6 +51,7 @@ function read(json: string, versions: number[]): GameState {
   check(isObj(s), 'not a saved game');
   check(versions.includes(s.version as number), 'unknown version');
   check(Array.isArray(s.provinces) && Array.isArray(s.nations) && Array.isArray(s.armies) && Array.isArray(s.events), 'lists');
+  check(s.mapVersion === undefined || isNat(s.mapVersion), 'map version');
   check(isNat(s.tick) && isNat(s.rng) && isNat(s.seed) && isNat(s.nextArmyId), 'counters');
   check(isNum(s.width) && isNum(s.height) && s.width > 0 && s.height > 0, 'map size');
   const provinces = s.provinces.length, nations = s.nations.length;

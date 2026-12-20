@@ -147,6 +147,8 @@ export interface ScoreCard {
 
 export interface GameState {
   version: 7;
+  /** the world map this game was made on (WORLD_MAP_VERSION); missing in games from before it was stored */
+  mapVersion?: number;
   seed: number;
   rng: number;
   tick: number;

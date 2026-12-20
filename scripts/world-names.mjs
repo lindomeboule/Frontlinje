@@ -35,7 +35,10 @@ export const SWEDISH_DIRS = {
 
 // the adjective form a direction takes in front of a nation whose own name starts with that word
 // ("Southern South Africa", not "South South Africa")
-export const ADJECTIVE = { East: 'Eastern', West: 'Western', North: 'Northern', South: 'Southern', Central: 'Inner' };
+export const ADJECTIVE = {
+  East: 'Eastern', West: 'Western', North: 'Northern', South: 'Southern', Central: 'Inner',
+  Northeast: 'Northeastern', Northwest: 'Northwestern', Southeast: 'Southeastern', Southwest: 'Southwestern',
+};
 
 /** A province's direction word in front of its nation's name: the adjective where the name would repeat it. */
 export function provinceDirection(dir, nationName) {
@@ -44,22 +47,25 @@ export function provinceDirection(dir, nationName) {
 
 // ---- names for the provinces of one nation ----------------------------------------------------------------
 // A nation's provinces are named by where they lie inside it, not by a number: seventeen places on a grid that is
-// stretched to the nation's own extent - the middle, eight "<direction> Central" places a little way out, and the
+// stretched to the nation's own extent - the middle, eight "Inner <direction>" places a little way out, and the
 // eight plain directions at the edge. Each province takes the nearest place that is still free, so no two share a name.
 const PLACES = (() => {
-  const out = [{ name: [CENTRAL], at: [0, 0] }];
+  const out = [{ dir: CENTRAL, inner: false, at: [0, 0] }];
   DIRS.forEach((dir, i) => {
     const a = (i * Math.PI) / 4; // counter-clockwise from east; y grows downward on the map
-    out.push({ name: [dir, CENTRAL], at: [0.45 * Math.cos(a), -0.45 * Math.sin(a)] });
-    out.push({ name: [dir], at: [0.9 * Math.cos(a), -0.9 * Math.sin(a)] });
+    out.push({ dir, inner: true, at: [0.45 * Math.cos(a), -0.45 * Math.sin(a)] });
+    out.push({ dir, inner: false, at: [0.9 * Math.cos(a), -0.9 * Math.sin(a)] });
   });
   return out;
 })();
+const BASE_WORDS = new Set([...DIRS, CENTRAL]);
+const ADJECTIVE_WORDS = new Set(Object.values(ADJECTIVE));
 
 /**
- * Names for the provinces of one nation, in the order of `centres`: "North Sweden", "North Central Sweden", "Central Sweden".
- * A nation with one province is just its name. A nation whose name starts with a direction word ("South Africa") gets
- * the adjective in front ("Southern Central South Africa"); one that starts with "Central" says "Inner North Central ...".
+ * Names for the provinces of one nation, in the order of `centres`: "North Sweden" at the edge, "Inner North Sweden"
+ * a little way in, "Central Sweden" in the middle. A nation with one province is just its name. A nation whose name
+ * starts with a direction word ("South Africa", "Central African Republic") never gets a plain direction glued on
+ * front: it takes the adjective ("Western South Africa", "Inner Northern Central African Republic").
  */
 export function provinceNames(nationName, centres) {
   if (centres.length === 1) return [nationName];
@@ -79,12 +85,12 @@ export function provinceNames(nationName, centres) {
     used.add(k);
   }
   const first = nationName.split(' ')[0];
+  const glued = BASE_WORDS.has(first) || ADJECTIVE_WORDS.has(first);
   return place.map((k) => {
-    const words = PLACES[k].name;
-    let label;
-    if (words.length === 1) label = provinceDirection(words[0], nationName);
-    else if (first === CENTRAL) label = 'Inner ' + words[0];
-    else label = provinceDirection(words[0], nationName) + ' ' + CENTRAL;
-    return label + ' ' + nationName;
+    const { dir, inner } = PLACES[k];
+    // the word in front: the adjective when the nation's own name starts with a direction word
+    let word = glued && ADJECTIVE[dir] !== first ? ADJECTIVE[dir] : dir;
+    if (dir === CENTRAL) word = glued ? 'Inner' : CENTRAL;
+    return (inner ? 'Inner ' : '') + word + ' ' + nationName;
   });
 }

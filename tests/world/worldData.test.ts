@@ -83,7 +83,7 @@ test('nation names are the English names the script produces, and no province na
   for (const n of nations) expect(n.name).toBe(englishNationName(n.code));
   const swedish = /^(Norra|Södra|Östra|Västra|Nordöstra|Nordvästra|Sydöstra|Sydvästra|Centrala)\b/;
   for (const p of provinces) expect(p.name).not.toMatch(swedish);
-  const english = /^(East|Northeast|North|Northwest|West|Southwest|South|Southeast|Central|Eastern|Northern|Western|Southern|Inner) /;
+  const english = /^(East|Northeast|North|Northwest|West|Southwest|South|Southeast|Central|Eastern|Northeastern|Northern|Northwestern|Western|Southwestern|Southern|Southeastern|Inner) /;
   for (const n of nations) for (const id of n.provinces) {
     const name = provinces[id].name;
     expect(name === n.name || (english.test(name) && name.includes(' ' + n.name))).toBe(true);
@@ -133,7 +133,8 @@ test('no province name repeats a direction word: "Southern South Africa", not "S
     expect([p.name, new Set(words).size === words.length]).toEqual([p.name, true]);
   }
   const names = provinces.map((p) => p.name);
-  for (const n of ['Northern North Korea', 'Southern South Korea', 'Inner Northwest Central African Republic'])
+  for (const n of ['Northern North Korea', 'Southern South Korea', 'Inner Northwestern Central African Republic', 'Western South Africa'])
     expect(names).toContain(n);
-  for (const n of ['Central Central African Republic', 'North North Korea', 'South South Africa', 'South South Korea']) expect(names).not.toContain(n);
+  for (const n of ['Central Central African Republic', 'North North Korea', 'South South Africa', 'South South Korea', 'East Central African Republic', 'West South Africa'])
+    expect(names).not.toContain(n);
 });

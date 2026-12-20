@@ -4,7 +4,8 @@ import { join } from 'node:path';
 import { WebSocket } from 'ws';
 import { startServer } from '../../server/app';
 import { openDb } from '../../server/db';
-import { clearOldMapNotice, deserialize, loadFromBrowser, readOldMapNotice, SAVE_KEY, serialize } from '../../src/app/save';
+import { createGame } from '../../src/sim';
+import { clearOldMapNotice, deserialize, deserializeStored, loadFromBrowser, readOldMapNotice, SAVE_KEY, serialize } from '../../src/app/save';
 import { OLD_MAP_TEXT, WORLD, WORLD_MAP_VERSION } from '../../src/world';
 import { fullLand, scoreNation } from '../../src/sim/score';
 import { SOLO_WIN, ALLIANCE_WIN } from '../../src/sim/balance';
@@ -39,6 +40,21 @@ test('provincesAreEnglishAndUnique: no Swedish, no doubled direction words, all 
   }
 });
 
+test('a nation named for a direction never gets a plain direction glued on front', () => {
+  const base = ['East', 'West', 'North', 'South', 'Central', 'Northeast', 'Northwest', 'Southeast', 'Southwest'];
+  let checked = 0;
+  for (const n of nations) {
+    if (!base.includes(n.name.split(' ')[0])) continue;
+    checked++;
+    for (const id of n.provinces) for (const d of base) expect(provinces[id].name.startsWith(`${d} ${n.name}`) || provinces[id].name.startsWith(`Inner ${d} ${n.name}`)).toBe(false);
+  }
+  expect(checked).toBeGreaterThanOrEqual(4); // South Africa, South Korea, North Korea, South Sudan, Central African Republic ...
+  const names = provinces.map((p) => p.name);
+  for (const bad of ['East Central African Republic', 'West South Africa', 'North North Korea', 'Inner East South Africa']) expect(names).not.toContain(bad);
+  // every nation keeps plain edge names and the names stay short where they can
+  expect(provinces.filter((p) => p.name.length > 32).length).toBeLessThan(30);
+});
+
 test('names say where a province lies in its nation: north of south, east of west', () => {
   for (const n of nations) {
     const at = (name: string) => provinces.find((p) => p.nation === nations.indexOf(n) && p.name === name)?.center;
@@ -64,6 +80,7 @@ test('tracksAboutHalfOnNewMap: exactly half the land links carry a track, never 
       expect(!!provinces[l.to].links.find((b) => b.to === p.id)!.track).toBe(!!l.track);
     }
   expect(tracks).toBe(Math.round(land / 2));
+  expect([land, tracks]).toEqual([3566, 1783]); // the tracks did not move when the names were redone
 });
 
 test('landScoreStillReachable: the same share of the world scores the same land points as on the old map', () => {
@@ -126,6 +143,24 @@ describe('old games are closed', () => {
     expect(isOldMap(g)).toBe(false);
     expect(isOldMap({ ...g, version: 6 } as never)).toBe(true);
     expect(isOldMap({ ...g, provinces: g.provinces.slice(0, 875) })).toBe(true);
+  });
+
+  test('the map version is stored in a new game, and a missing one is old only by its counts', () => {
+    const g = createWorldGame(WORLD, { seed: 1, human: 0 });
+    expect(g.mapVersion).toBe(WORLD_MAP_VERSION);
+    expect(deserialize(serialize(g)).mapVersion).toBe(2);
+    expect(isOldMap({ ...g, mapVersion: 1 })).toBe(true);
+    const { mapVersion, ...live } = g;
+    expect(isOldMap(live as typeof g)).toBe(false); // a live version 7 match from before the field was stored
+  });
+
+  test('a real small-count version 6 state read by deserializeStored is old', () => {
+    const small = JSON.parse(serialize(createGame({ seed: 4, nations: 6 })));
+    small.version = 6;
+    const state = deserializeStored(JSON.stringify(small));
+    expect(state.provinces.length).toBeLessThan(WORLD.provinces.length);
+    expect(isOldMap(state)).toBe(true);
+    expect(() => deserialize(JSON.stringify(small))).toThrow(/unknown version/);
   });
 
   test('oldMatchIsClosed: a stored match from before is ended, says why, and takes no orders', async () => {
