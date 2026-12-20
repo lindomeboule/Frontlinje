@@ -136,7 +136,7 @@ export const TownLayer = memo(function TownLayer({
         <image key={im.key} href={im.href} x={im.x} y={im.y} width={im.w} height={im.w} />
       ))}
       {names.length > 0 && (
-        <g className="font-body" textAnchor="middle" dominantBaseline="middle" fontStyle="italic">
+        <g className="map-names font-body" textAnchor="middle" dominantBaseline="middle" fontStyle="italic">
           {names.map((n) => (
             <text
               key={n.id}

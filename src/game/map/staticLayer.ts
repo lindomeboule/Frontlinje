@@ -313,3 +313,44 @@ export function paintStatic(ctx: CanvasRenderingContext2D, spec: StaticSpec, env
   ctx.globalAlpha = 1;
   toScreen();
 }
+
+// ---- coverage of the canvas while the view moves ----
+
+/** how a canvas was painted: css px per km and the map origin's place on the screen (margin not counted), and the margin round the screen */
+export interface Painted {
+  scale: number;
+  bx: number;
+  by: number;
+  margin: number;
+}
+export interface View {
+  scale: number;
+  bx: number;
+  by: number;
+}
+
+/** the canvas reaches half the screen's short side beyond each edge */
+export const overscan = (w: number, h: number): number => Math.round(Math.min(w, h) * 0.5);
+
+/** margin and pixel ratio for a screen, keeping the canvas within `maxPixels` device pixels (the margin never below a fifth of the short side) */
+export function canvasBudget(w: number, h: number, dpr: number, maxPixels: number): { margin: number; dpr: number } {
+  let margin = overscan(w, h);
+  let d = dpr;
+  const px = (mg: number, r: number) => (w + 2 * mg) * r * ((h + 2 * mg) * r);
+  while (px(margin, d) > maxPixels && margin > Math.round(Math.min(w, h) * 0.2)) margin = Math.max(Math.round(Math.min(w, h) * 0.2), margin - Math.round(Math.min(w, h) * 0.05));
+  while (px(margin, d) > maxPixels && d > 1) d = Math.max(1, d - 0.25);
+  return { margin, dpr: d };
+}
+
+/** does the painted canvas, moved and scaled to the present view, still cover the screen? */
+export function canvasCovers(p: Painted, v: View, w: number, h: number): boolean {
+  const r = v.scale / p.scale;
+  const cx = v.bx - r * p.bx, cy = v.by - r * p.by;
+  return r * -p.margin + cx <= 0.5 && r * (w + p.margin) + cx >= w - 0.5 && r * -p.margin + cy <= 0.5 && r * (h + p.margin) + cy >= h - 0.5;
+}
+
+/** repaint mid-gesture: the canvas no longer covers the screen, or has been scaled so far that it is blurry (or coarse) */
+export function needsRepaint(p: Painted, v: View, w: number, h: number): boolean {
+  const r = v.scale / p.scale;
+  return !canvasCovers(p, v, w, h) || r > 2 || r < 0.5;
+}

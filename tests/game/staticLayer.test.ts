@@ -1,5 +1,5 @@
 import { insideShapes } from '../../src/game/mapModel';
-import { landColor, opsForZoom, roadLayerSpec, ROAD_STYLE, SEA_COLOR, staticLayerSpec, type DrawOp } from '../../src/game/map/staticLayer';
+import { canvasBudget, canvasCovers, landColor, needsRepaint, opsForZoom, overscan, roadLayerSpec, ROAD_STYLE, SEA_COLOR, staticLayerSpec, type DrawOp } from '../../src/game/map/staticLayer';
 import { lodFor } from '../../src/game/map/lod';
 import { WORLD } from '../../src/world/world';
 import type { Terrain } from '../../src/sim/types';
@@ -122,5 +122,48 @@ describe('roads layer', () => {
 
   test('aWorldWithoutLinesDrawsNothing', () => {
     expect(roadLayerSpec({ roads: '', tracks: '', sea: '' }).drawOps).toEqual([]);
+  });
+});
+
+describe('canvas coverage', () => {
+  // a 375 x 667 screen, a canvas painted with 50 % of the short side beyond each edge
+  const W = 375, H = 667;
+  const m = overscan(W, H);
+  const drawn = { scale: 1, bx: 0, by: 0, margin: m };
+  const now = (scale: number, bx: number, by: number) => ({ scale, bx, by });
+
+  test('overscanIsHalfTheShortSideWithinAPixelCap', () => {
+    expect(m).toBe(Math.round(W * 0.5));
+    // a big hidpi screen: the canvas stays within the pixel cap, the margin never below a fifth
+    const big = canvasBudget(2560, 1440, 2, 8e6);
+    expect(Math.round((2560 + 2 * big.margin) * big.dpr) * Math.round((1440 + 2 * big.margin) * big.dpr)).toBeLessThanOrEqual(8.2e6);
+    expect(big.margin).toBeGreaterThanOrEqual(Math.round(1440 * 0.2));
+  });
+
+  test('stillOrSmallPanIsCovered', () => {
+    expect(canvasCovers(drawn, now(1, 0, 0), W, H)).toBe(true);
+    expect(canvasCovers(drawn, now(1, 100, -100), W, H)).toBe(true);
+    expect(needsRepaint(drawn, now(1, 100, -100), W, H)).toBe(false);
+  });
+
+  test('panBeyondTheMarginIsNotCovered', () => {
+    expect(canvasCovers(drawn, now(1, m + 20, 0), W, H)).toBe(false);
+    expect(canvasCovers(drawn, now(1, 0, -(m + 20)), W, H)).toBe(false);
+    expect(needsRepaint(drawn, now(1, m + 20, 0), W, H)).toBe(true);
+  });
+
+  test('pinchOutLeavesBareSeaPinchInStaysCoveredUntilBlurry', () => {
+    // zoomed out about the screen's middle by 0.5: the canvas shrinks to 0.5 x (375 + 375) = 375 wide, short of the screen in height
+    const out = now(0.5, W / 2 - 0.5 * (W / 2), H / 2 - 0.5 * (H / 2));
+    expect(canvasCovers(drawn, out, W, H)).toBe(false);
+    expect(needsRepaint(drawn, out, W, H)).toBe(true);
+    // zoomed in 1.5x about the middle: still covered, nothing to do
+    const inn = now(1.5, W / 2 - 1.5 * (W / 2), H / 2 - 1.5 * (H / 2));
+    expect(canvasCovers(drawn, inn, W, H)).toBe(true);
+    expect(needsRepaint(drawn, inn, W, H)).toBe(false);
+    // far in it is covered but blurry: repaint
+    const far = now(3, W / 2 - 3 * (W / 2), H / 2 - 3 * (H / 2));
+    expect(canvasCovers(drawn, far, W, H)).toBe(true);
+    expect(needsRepaint(drawn, far, W, H)).toBe(true);
   });
 });

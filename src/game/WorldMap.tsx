@@ -98,7 +98,7 @@ const ProvinceLayer = memo(function ProvinceLayer({ paths }: { paths: string[] }
 /** The nation names along gentle arcs: memoised, so a zoom step does not rebuild its hundreds of elements. */
 const NationLabels = memo(function NationLabels({ labels, names, gref }: { labels: Label[]; names: string[]; gref: RefObject<SVGGElement> }) {
   return (
-    <g ref={gref} pointerEvents="none" className="font-display" textAnchor="middle" dominantBaseline="middle">
+    <g ref={gref} pointerEvents="none" className="map-names font-display" textAnchor="middle" dominantBaseline="middle">
       <defs>
         {labels.map((l) => {
           const h = l.span / 2, bend = l.span * 0.07;
@@ -326,13 +326,13 @@ export function WorldMap(props: WorldMapProps) {
         canvasRef.current?.follow(e.transform);
         roadCanvasRef.current?.follow(e.transform);
         sizeArmies();
-        // a frame of a gesture moves what is drawn and nothing else. Svg text is laid out again whenever the scale changes, so the names
+        // a frame of a gesture moves what is drawn and nothing else. Svg text is laid out again whenever the scale changes, so the map's names
         // wait while it does (a pan keeps them); the towns, symbols and names follow the zoom once the gesture has settled, and every
         // half second of a long one
         const now = performance.now();
         if (e.transform.k !== lastK.current) {
           lastK.current = e.transform.k;
-          svg.classList.add('zooming');
+          if (props.touch) svg.classList.add('zooming'); // a desktop wheel step would only make them flicker
         }
         window.clearTimeout(textBack.current);
         textBack.current = window.setTimeout(() => catchUp(true), 150);
@@ -458,7 +458,7 @@ export function WorldMap(props: WorldMapProps) {
   return (
     <div className="relative h-full w-full overflow-hidden select-none" style={{ background: SEA_COLOR }}>
       <StaticCanvas ref={canvasRef} world={world} spec={spec} provincePaths={provincePaths} nationPaths={nationShapes} landPath={landPath} viewBox={viewBox} svg={svgRef.current} size={sizeRef} sizeKey={box} background={SEA_COLOR} />
-      <StaticCanvas ref={roadCanvasRef} world={world} spec={roadSpec} provincePaths={NO_PATHS} nationPaths={NO_PATHS} landPath="" viewBox={viewBox} svg={svgRef.current} size={sizeRef} sizeKey={box} />
+      <StaticCanvas ref={roadCanvasRef} world={world} spec={roadSpec} provincePaths={NO_PATHS} nationPaths={NO_PATHS} landPath="" viewBox={viewBox} svg={svgRef.current} size={sizeRef} sizeKey={box} maxDpr={1} />
       <svg
         ref={svgRef}
         className="relative block h-full w-full cursor-grab active:cursor-grabbing"

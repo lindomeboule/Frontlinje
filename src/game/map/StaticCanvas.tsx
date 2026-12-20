@@ -2,7 +2,7 @@ import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
 import { zoomTransform, type ZoomTransform } from 'd3-zoom';
 import type { World } from '../../world/world';
 import { loadSprites, type SpriteName } from '../art/sprites';
-import { paintStatic, provinceBoxes, type PaintEnv, type StaticSpec } from './staticLayer';
+import { canvasBudget, needsRepaint, paintStatic, provinceBoxes, type Painted, type PaintEnv, type StaticSpec } from './staticLayer';
 
 export interface StaticCanvasHandle {
   /** the zoom moved: scale and shift the finished canvas to match (cheap), and paint it again when the view has settled */
@@ -11,17 +11,11 @@ export interface StaticCanvasHandle {
 
 const DECOR: SpriteName[] = ['forest', 'mountains', 'hills'];
 /** the canvas is painted again this long after the last pan or zoom event */
-const SETTLE_MS = 140;
-/** it reaches this much of the screen's short side beyond each edge, so a pan does not show bare sea at once */
-const MARGIN = 0.3;
-
-interface Drawn {
-  /** css px per km, and the map origin's place on the screen (without the margin), when it was painted */
-  scale: number;
-  bx: number;
-  by: number;
-  margin: number;
-}
+const SETTLE_MS = 300;
+/** during a gesture the canvas is repainted at most this often, when it no longer covers the screen */
+const MID_GESTURE_MS = 120;
+/** the canvas' largest size in device pixels */
+const MAX_PIXELS = 7e6;
 
 /**
  * The still map (sea, land, lines, terrain decoration) on one canvas under the live SVG. It is painted from the spec when that changes,
@@ -36,6 +30,8 @@ export const StaticCanvas = forwardRef<StaticCanvasHandle, {
   landPath: string;
   /** css background while the canvas is still blank or short of the screen's edge */
   background?: string;
+  /** the highest pixel ratio the canvas is painted at (the road lines need no more than 1) */
+  maxDpr?: number;
   viewBox: number[];
   /** the svg the map is drawn under: the canvas takes its size and its zoom */
   svg: SVGSVGElement | null;
@@ -43,9 +39,10 @@ export const StaticCanvas = forwardRef<StaticCanvasHandle, {
   size: { current: { w: number; h: number } };
   /** changes when the svg's size does */
   sizeKey: string;
-}>(function StaticCanvas({ world, spec, provincePaths, nationPaths, landPath, background, viewBox, svg, size, sizeKey }, ref) {
+}>(function StaticCanvas({ world, spec, provincePaths, nationPaths, landPath, background, maxDpr = 2, viewBox, svg, size, sizeKey }, ref) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const drawn = useRef<Drawn | null>(null);
+  const drawn = useRef<Painted | null>(null);
+  const lastPaint = useRef(0);
   const timer = useRef(0);
   const latest = useRef({ spec, svg, viewBox });
   latest.current = { spec, svg, viewBox };
@@ -94,8 +91,7 @@ export const StaticCanvas = forwardRef<StaticCanvasHandle, {
     const canvas = canvasRef.current;
     const g = geometry();
     if (!canvas || !g || !paths.current) return;
-    const margin = Math.round(Math.min(g.w, g.h) * MARGIN);
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const { margin, dpr } = canvasBudget(g.w, g.h, Math.min(maxDpr, window.devicePixelRatio || 1), MAX_PIXELS);
     const w = Math.round(g.w + 2 * margin), h = Math.round(g.h + 2 * margin);
     if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
       canvas.width = Math.round(w * dpr);
@@ -110,6 +106,7 @@ export const StaticCanvas = forwardRef<StaticCanvasHandle, {
     if (!ctx) return;
     paintStatic(ctx, latest.current.spec, { width: w, height: h, dpr, scale: g.s, originX: g.bx + margin, originY: g.by + margin, paths: paths.current, sprites: sprites.current });
     drawn.current = { scale: g.s, bx: g.bx, by: g.by, margin };
+    lastPaint.current = performance.now();
   }
 
   useImperativeHandle(ref, () => ({
@@ -121,6 +118,8 @@ export const StaticCanvas = forwardRef<StaticCanvasHandle, {
       canvas.style.transform = `translate(${ex}px, ${ey}px) scale(${r})`;
       window.clearTimeout(timer.current);
       timer.current = window.setTimeout(paint, SETTLE_MS);
+      // the canvas has left the screen bare (a long pan, a pinch out): paint it again now, but not on every event
+      if (needsRepaint(d, { scale: g.s, bx: g.bx, by: g.by }, g.w, g.h) && performance.now() - lastPaint.current > MID_GESTURE_MS) paint();
     },
   }));
 
