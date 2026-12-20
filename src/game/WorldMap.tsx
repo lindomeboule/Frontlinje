@@ -54,7 +54,12 @@ const ArmyLayer = memo(function ArmyLayer({ armies, k, selected, onClick }: { ar
     <g className="armies">
       {armies.map((a) =>
         a.route && a.route.length > 1 ? (
-          <polyline key={'r' + a.id} points={a.route.map((p) => p.join(',')).join(' ')} fill="none" stroke="#f6d27a" strokeWidth={2.2} strokeDasharray="7 5" vectorEffect="non-scaling-stroke" pointerEvents="none" />
+          <g key={'r' + a.id} pointerEvents="none">
+            <polyline points={a.route.map((p) => p.join(',')).join(' ')} fill="none" stroke="#1a1209" strokeOpacity={0.7} strokeWidth={4.5} strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+            <polyline points={a.route.map((p) => p.join(',')).join(' ')} fill="none" stroke="#f6d27a" strokeWidth={2.4} strokeDasharray="7 5" vectorEffect="non-scaling-stroke" />
+            {/* the goal: a ring of the same screen size at any zoom */}
+            <circle cx={a.route[a.route.length - 1][0]} cy={a.route[a.route.length - 1][1]} r={7 * px} fill="none" stroke="#f6d27a" strokeWidth={2.4} vectorEffect="non-scaling-stroke" />
+          </g>
         ) : null,
       )}
       {armies.map((a) => {

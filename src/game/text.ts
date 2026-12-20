@@ -100,3 +100,22 @@ export function describeEvent(view: NationView, e: GameEvent): string | null {
       return `${cap(nation(e.nation))} och ${nation(e.target)} har slutit ${TREATY_NAME[e.kind]}.`;
   }
 }
+
+/** Nations whose land borders the player's, by land or by sea. */
+export function nearbyNations(view: NationView): Set<number> {
+  const near = new Set<number>();
+  for (const p of view.provinces)
+    if (p.owner === view.me) for (const e of p.neighbors) if (view.provinces[e.to].owner !== view.me) near.add(view.provinces[e.to].owner);
+  return near;
+}
+
+/** Whether a piece of news belongs in the player's chronicle: it is about the player or a neighbour, or someone has won. */
+export function concernsMe(view: NationView, e: GameEvent, near: ReadonlySet<number>): boolean {
+  if (e.type === 'victory') return true;
+  const who: number[] = [];
+  if ('nation' in e) who.push(e.nation);
+  if ('target' in e) who.push(e.target);
+  if ('from' in e) who.push(e.from);
+  if ('nations' in e) who.push(...e.nations);
+  return who.some((n) => n === view.me || near.has(n));
+}

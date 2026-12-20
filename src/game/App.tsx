@@ -134,11 +134,11 @@ export function App() {
   }, [phase]);
 
   const canOrder = !!view && view.winner === null && !!view.nations[view.me]?.alive;
-  const order = useCallback((o: Order) => {
+  const order = useCallback((o: Order): boolean => {
     const loop = loopRef.current;
-    if (!loop) return;
-    loop.submit(o);
+    if (!loop) return false;
     dirty.current = true;
+    return loop.submit(o).ok;
   }, []);
 
   // keys: space pauses and resumes, Escape lets go of what is selected
@@ -197,7 +197,8 @@ export function App() {
   const onProvince = (p: number | null) => {
     if (!view) return;
     if (p !== null && selectedArmy && selectedArmy.owner === view.me && canOrder) {
-      order({ type: 'move', nation: view.me, army: selectedArmy.id, to: p });
+      // a march order given is done with: let go of the army, so the next click opens a country again
+      if (order({ type: 'move', nation: view.me, army: selectedArmy.id, to: p })) setSelection(NONE);
       return;
     }
     setSelection(p === null ? NONE : { army: null, province: p });
@@ -206,8 +207,9 @@ export function App() {
   const onArmy = (id: number) => {
     if (!view) return;
     const r = armyClicked(view, selection, id, canOrder);
-    setSelection(r.selection);
-    if (r.order) order(r.order);
+    if (r.order) {
+      if (order(r.order)) setSelection(NONE);
+    } else setSelection(r.selection);
   };
 
   const describe = (p: number): string | undefined => {

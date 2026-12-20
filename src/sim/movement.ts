@@ -1,10 +1,11 @@
-import { MAX_EVENTS, RAILWAY_SPEED, SPEED_M_PER_STEP } from './balance';
+import { EVENTS_PER_NATION, MAX_EVENTS, RAILWAY_SPEED, SPEED_M_PER_STEP } from './balance';
 import { areAtWar, canEnter } from './relations';
 import { UNIT_TYPES, type Army, type GameEvent, type GameState } from './types';
 
 export function pushEvent(state: GameState, e: GameEvent): void {
   state.events.push(e);
-  if (state.events.length > MAX_EVENTS) state.events.splice(0, state.events.length - MAX_EVENTS);
+  const cap = Math.max(MAX_EVENTS, state.nations.length * EVENTS_PER_NATION);
+  if (state.events.length > cap) state.events.splice(0, state.events.length - cap);
 }
 
 /** An army moves at the pace of its slowest unit type. */

@@ -38,3 +38,18 @@ test('hours of marching left and events in words still work', () => {
   expect(hoursLeft(v, v.armies.find((a) => a.id === 0)!)).toBe(8);
   expect(describeEvent(v, { tick: 0, type: 'warDeclared', nation: 1, target: 0 })).toBe('Ett förklarade krig mot dig.');
 });
+
+test('the chronicle keeps news about the player and its neighbours, and leaves out far-away quarrels', async () => {
+  const { concernsMe, nearbyNations } = await import('../../src/game/text');
+  const g = tiny();
+  g.nations.push({ ...g.nations[1], id: 2, name: 'Två', capital: 3, stock: { ...g.nations[1].stock }, statecraft: { ...g.nations[1].statecraft } });
+  g.nations.push({ ...g.nations[1], id: 3, name: 'Tre', capital: 3, stock: { ...g.nations[1].stock }, statecraft: { ...g.nations[1].statecraft } });
+  const v = viewFor(g, 0);
+  const near = nearbyNations(v); // nation 1 owns province 2, next to the player's province 1
+  expect([...near]).toEqual([1]);
+  expect(concernsMe(v, { tick: 0, type: 'warDeclared', nation: 2, target: 0 }, near)).toBe(true);
+  expect(concernsMe(v, { tick: 0, type: 'warDeclared', nation: 1, target: 3 }, near)).toBe(true);
+  expect(concernsMe(v, { tick: 0, type: 'warDeclared', nation: 2, target: 3 }, near)).toBe(false);
+  expect(concernsMe(v, { tick: 0, type: 'eliminated', nation: 3 }, near)).toBe(false);
+  expect(concernsMe(v, { tick: 0, type: 'victory', nation: 3, allies: [] }, near)).toBe(true);
+});

@@ -84,3 +84,12 @@ test('a railway doubles the pace out of your own province, but not out of anybod
   expect(rail).toBe(23);
   expect(foreign).toBe(45);
 });
+
+test("a world of many nations keeps more events, so a player's own news is not pushed out by everyone else's", async () => {
+  const { EVENTS_PER_NATION, createWorldGame } = await import('../../src/sim');
+  const { WORLD } = await import('../../src/world/world');
+  const { pushEvent } = await import('../../src/sim/movement');
+  const g = createWorldGame(WORLD, { seed: 1, human: 0 });
+  for (let i = 0; i < 5000; i++) pushEvent(g, { tick: 0, type: 'arrived', nation: 1, army: 0, province: 0 });
+  expect(g.events.length).toBe(g.nations.length * EVENTS_PER_NATION);
+});

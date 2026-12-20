@@ -23,6 +23,8 @@ export const VICTORY_PERCENT = 60;
 /** a nation winning together with allies must itself hold at least this percent */
 export const VICTORY_OWN_PERCENT = 30;
 export const MAX_EVENTS = 200;
+/** a game of many nations keeps this many events per nation instead, if that is more */
+export const EVENTS_PER_NATION = 8;
 export const PROVINCE_SPACING_KM = 60;
 
 // ---- economy ----

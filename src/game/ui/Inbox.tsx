@@ -2,7 +2,7 @@ import { Check, ScrollText, X } from 'lucide-react';
 import { useState } from 'react';
 import type { NationView } from '../../sim';
 import { proposalText } from '../diplomacy';
-import { calendarDate, describeEvent } from '../text';
+import { calendarDate, concernsMe, describeEvent, nearbyNations } from '../text';
 
 const LOG_LINES = 8;
 
@@ -11,7 +11,9 @@ export function Inbox({ view, onRespond }: { view: NationView; onRespond(proposa
   const [chronicle, setChronicle] = useState(true);
   const waiting = view.proposals.filter((p) => p.to === view.me && !p.rejected);
   const lines: { key: string; when: string; text: string }[] = [];
+  const near = nearbyNations(view);
   for (let i = view.events.length - 1; i >= 0 && lines.length < LOG_LINES; i--) {
+    if (!concernsMe(view, view.events[i], near)) continue;
     const text = describeEvent(view, view.events[i]);
     if (text) lines.push({ key: `${i}-${view.events[i].tick}`, when: calendarDate(view.events[i].tick), text });
   }
