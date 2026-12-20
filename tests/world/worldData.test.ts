@@ -1,0 +1,72 @@
+import { WORLD } from '../../src/world/world';
+
+const { nations, provinces } = WORLD;
+
+test('the world has about 175 nations split into some 500 provinces', () => {
+  expect(nations.length).toBeGreaterThan(160);
+  expect(provinces.length).toBeGreaterThan(400);
+  expect(provinces.length).toBeLessThan(700);
+});
+
+test('every nation owns its provinces and every province belongs to exactly one nation', () => {
+  const seen = new Set<number>();
+  nations.forEach((n, id) => {
+    expect(n.provinces.length).toBeGreaterThan(0);
+    for (const p of n.provinces) {
+      expect(provinces[p].nation).toBe(id);
+      expect(seen.has(p)).toBe(false);
+      seen.add(p);
+    }
+  });
+  expect(seen.size).toBe(provinces.length);
+});
+
+test('provinces are numbered in order, with whole-km centres and outlines', () => {
+  provinces.forEach((p, i) => {
+    expect(p.id).toBe(i);
+    expect(p.center.every(Number.isInteger)).toBe(true);
+    expect(p.shape.length).toBeGreaterThan(0);
+    for (const poly of p.shape) for (const ring of poly) {
+      expect(ring.length).toBeGreaterThanOrEqual(4);
+      expect(ring.every(([x, y]) => Number.isInteger(x) && Number.isInteger(y) && x >= 0 && y >= 0)).toBe(true);
+    }
+  });
+});
+
+test('links go both ways with the same length, and sea links are marked on both sides', () => {
+  for (const p of provinces)
+    for (const l of p.links) {
+      expect(Number.isInteger(l.km) && l.km > 0).toBe(true);
+      const back = provinces[l.to].links.find((b) => b.to === p.id);
+      expect(back).toEqual({ to: p.id, km: l.km, ...(l.sea ? { sea: true } : {}) });
+    }
+});
+
+test('every province can be reached from every other', () => {
+  const seen = new Set([0]);
+  const queue = [0];
+  while (queue.length) for (const l of provinces[queue.pop()!].links) if (!seen.has(l.to)) (seen.add(l.to), queue.push(l.to));
+  expect(seen.size).toBe(provinces.length);
+});
+
+test('islands need the sea: Britain reaches the continent only by sea, Germany and France by land', () => {
+  const nation = (name: string) => nations.findIndex((n) => n.name === name);
+  const touches = (a: number, b: number, sea: boolean) =>
+    nations[a].provinces.some((p) => provinces[p].links.some((l) => provinces[l.to].nation === b && !!l.sea === sea));
+  expect(touches(nation('Storbritannien'), nation('Frankrike'), true)).toBe(true);
+  expect(touches(nation('Storbritannien'), nation('Frankrike'), false)).toBe(false);
+  expect(touches(nation('Tyskland'), nation('Frankrike'), false)).toBe(true);
+});
+
+test('names are Swedish and no two provinces share a name', () => {
+  const names = ['Sverige', 'Norge', 'Finland', 'Tyskland', 'Frankrike', 'Ryssland', 'Kina', 'USA', 'Brasilien'];
+  for (const n of names) expect(nations.map((x) => x.name)).toContain(n);
+  expect(new Set(provinces.map((p) => p.name)).size).toBe(provinces.length);
+  const sweden = nations.find((n) => n.name === 'Sverige')!;
+  expect(sweden.provinces.map((p) => provinces[p].name).every((s) => s.includes('Sverige'))).toBe(true);
+});
+
+test('the map is wider than tall, like a world map', () => {
+  expect(WORLD.width).toBeGreaterThan(WORLD.height * 1.8);
+  for (const p of provinces) expect(p.center[0] <= WORLD.width && p.center[1] <= WORLD.height).toBe(true);
+});
