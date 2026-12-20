@@ -1,0 +1,211 @@
+# Map Table Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** Tracks that armies can choose (slow, hidden, surprise), army figures, goods and buildings on the map, an illustrated side panel and a 1910 war-table look, without slowing phones.
+
+**Architecture:** Rules first in the pure sim (`src/sim/tracks.ts`, movement, orders, combat, view), then a shared art kit of code-drawn SVG components (`src/game/art/`) used by both the map and the panels, then map layers split out of `WorldMap.tsx` into `src/game/map/`, with static layers drawn once to a canvas.
+
+**Tech Stack:** TypeScript strict, React 18, SVG + canvas, d3-zoom, Tailwind, Vitest (node env; render components with `react-dom/server` `renderToStaticMarkup` where a test needs markup).
+
+**Spec:** `docs/superpowers/specs/2026-12-20-frontlinje-map-table-design.md`
+
+**Base:** start only after branch `english` is merged to master. Then `git rebase master` on branch `karta` (it holds only the spec and this plan) and run the suite once to record the baseline.
+
+## Global Constraints
+
+- All player-facing text English, plain 1910 tone; British spelling ("armoured"). Exact copy: `'Main road'`, `'Track'`, `'Prefer tracks'`, `'Goods'`, missing cost as `needs ${n} more ${good}`, unlock text `'Build barracks'` / `'Build a factory'`.
+- About 50 % of land links carry a track; sea links never. Same tracks in every match on the world map.
+- Track speed = half road speed for every unit type; a railway never speeds a track.
+- An army on a track is seen only by owner and allies until it has covered 3/4 of the track; after that also by whoever sees its destination province. Standing armies are seen as today.
+- An army that arrives by track and fights in that province gets +25 % strength in its first battle round only.
+- Two moving armies only meet on the way if they use the same route between the same two provinces.
+- Enemy and neutral armies: no composition in the view sent to them; allies get it.
+- Track kind is derived from the match's terrain: `'mountain'` if either end is mountain, else `'forest'`.
+- Old saves and running matches load: a missing route means road.
+- Art is made in code (SVG/canvas); no image files downloaded or committed except screenshots in the scratchpad.
+- Phone 375×667: pan/zoom ≥ 30 fps with Chrome 4× CPU throttle; key numbers visible without scrolling in the sheet.
+- Friend and foe: enemy (war) red, allies blue, own gold, neutral (peace, passage) unchanged; map modes `'nations' | 'relations' | 'goods'` labelled `'Nations'`, `'Friends & foes'`, `'Goods'`.
+- Never copy another game's look: no photoreal soldiers, no uppercase town names with drop shadows.
+
+## Review Focus
+
+1. An army ordered onto a track whose destination changes owner mid-march — expect it stops as on roads, and its hidden state ends (it is standing).
+2. A save from before this change with armies on the move — expect it loads and those armies keep using roads.
+3. An ally viewing a friendly army on a track — expect they see it the whole way, with composition.
+4. Zoomed fully out on a phone — expect no towns, symbols or goods icons drawn and no frame drops.
+5. A province with all four buildings and a construction under way — expect drawings do not overlap the army piece or the name.
+
+Each line has its test in the owning task (Tasks 2, 2, 3, 7, 6).
+
+---
+
+### Task 1: Tracks in the data
+
+**Files:**
+- Create: `src/sim/tracks.ts`, `scripts/add-tracks.mjs`
+- Modify: `src/sim/types.ts` (Edge), `src/world/world.ts` (WorldLink), `src/world/worldData.json` (links only), `src/sim/worldSetup.ts`, `src/sim/mapgen.ts`, `tests/world/worldData.test.ts` (geometry hash ignores `track`)
+- Test: `tests/sim/tracks.test.ts`
+
+**Interfaces:**
+- Produces: `Edge.track?: true`; `WorldLink.track?: true`; `type Route = 'road' | 'track'`; `type TrackKind = 'forest' | 'mountain'`; `hasTrack(state: GameState, a: ProvinceId, b: ProvinceId): boolean`; `trackKind(state: GameState, a: ProvinceId, b: ProvinceId): TrackKind | null`.
+
+- [ ] **Step 1: Write failing tests** `tests/sim/tracks.test.ts`:
+  - `worldTracksAreAboutHalf`: share of land links in WORLD with `track` is between 0.45 and 0.55; no sea link has one; every track is symmetric (a→b and b→a).
+  - `sameTracksEveryMatch`: `createWorldGame(WORLD,{seed:1})` and `{seed:99}` give identical `hasTrack` for every edge.
+  - `trackKindFollowsTerrain`: with terrain set to mountain at one end → `'mountain'`; forest/plain → `'forest'`; no track → `null`.
+  - `mapgenHasTracks`: `generateMap(rng(7), 60)` gives a track share in 0.35–0.65, symmetric, deterministic for the same seed.
+- [ ] **Step 2: Run** `npx vitest run tests/sim/tracks.test.ts` — Expected: FAIL.
+- [ ] **Step 3:** Write `scripts/add-tracks.mjs`: picks tracks once over WORLD land links with a fixed seed (mulberry32 or the sim's rng with seed 1910), picks uniformly so the share is 50 %; writes `track: true` on both directions; plain `JSON.stringify` as before; geometry and names untouched. Run it once. Copy `track` into `Edge` in `worldSetup.ts`; in `mapgen.ts` mark ~50 % of land edges from the map's own rng stream (after existing draws, so existing maps keep their shape). Implement `hasTrack`/`trackKind` in `src/sim/tracks.ts`.
+- [ ] **Step 4:** Update the geometry-hash test to strip `track` as well as `name`; run the full suite — Expected: PASS.
+- [ ] **Step 5: Commit** "Tracks in the world data".
+
+### Task 2: Marching by track and surprise
+
+**Files:**
+- Modify: `src/sim/types.ts` (Army, Order), `src/sim/orders.ts`, `src/sim/movement.ts`, `src/sim/combat.ts`, `src/sim/messages.ts`
+- Test: `tests/sim/trackMarch.test.ts`
+
+**Interfaces:**
+- Consumes: `hasTrack`, `Route` (Task 1).
+- Produces: `Army.routes?: Route[]` (same length as `path`; missing = all road); `Army.surprise?: true` (set on arrival by track, cleared after its first battle round or when it moves on); order `{ type: 'move'; nation; army; to; tracks?: boolean }` (`tracks: true` = prefer tracks); new order `{ type: 'route'; nation; army; step: number; route: Route }`; `stepM(state, army, from, to, route): number` (metres a step needs) and `stepSpeed(state, army, route): number` exported from `movement.ts`; `MSG.noTrack` = "There is no track there.".
+
+- [ ] **Step 1: Write failing tests** `tests/sim/trackMarch.test.ts`:
+  - `trackIsHalfSpeed`: same army, same link; road arrives in N ticks, track in 2N (±1).
+  - `railwayDoesNotHelpTrack`: own railway at start; road speeds up, track does not.
+  - `preferTracksPicksTrackWhereThereIsOne`: `move` with `tracks: true` → `routes[i] === 'track'` exactly where `hasTrack`.
+  - `routeOrderSwitchesOneStep`; `routeOrderRefusesWithoutTrack` → reason "There is no track there.".
+  - `oldSaveWithoutRoutesMarchesByRoad`: army with `path` and no `routes` moves at road speed.
+  - `armiesMeetOnlyOnSameRoute`: two enemies crossing the same link opposite ways, one by road one by track → no road battle; both by track → battle.
+  - `surpriseGivesFirstRoundOnly`: arrival by track into an enemy-held province with a defender → first round attacker strength ×1.25 (compare to same setup by road with fixed rng), second round equal.
+  - `ownerChangeMidTrackStops`: destination becomes closed mid-track → army stops at `at`, `routes` empty, no `surprise`.
+- [ ] **Step 2: Run** — Expected: FAIL.
+- [ ] **Step 3:** Implement. `routes` follows every change to `path` (shift together, halt keeps the first). Speed on track: `Math.floor(armySpeed(army) / 2)`, no railway. Road-battle key includes the route. Surprise: in `fightRound`, an army with `surprise` that arrived this battle contributes `×125/100`; clear `surprise` after the round.
+- [ ] **Step 4: Run full suite** — Expected: PASS.
+- [ ] **Step 5: Commit** "Marching by track".
+
+### Task 3: Who sees what
+
+**Files:**
+- Modify: `src/sim/view.ts`, `src/match/compact.ts` (if types need it), `src/game/ui/ArmyCard.tsx` (enemy card shows total only)
+- Test: `tests/sim/trackSight.test.ts`
+
+**Interfaces:**
+- Consumes: Task 2 fields.
+- Produces: `ArmyView.composition?: Record<UnitType, number>` (absent for non-own, non-ally); `ArmyView.routes?: Route[]` (own and allies only); `ArmyView.onTrack: boolean`.
+
+- [ ] **Step 1: Write failing tests**:
+  - `trackArmyHiddenFromNeighbour`: a neighbour that sees `at` does not see the army while progress < 3/4 of the track.
+  - `trackArmyShowsInLastQuarter`: at ≥ 3/4 it appears to whoever sees the destination.
+  - `allySeesTrackArmyAllTheWay` with composition.
+  - `enemyGetsNoComposition`: enemy and neutral views have no `composition` key at all (also after `compactView`/JSON).
+  - `standingArmySeenAsToday`.
+- [ ] **Step 2: Run** — Expected: FAIL.
+- [ ] **Step 3:** Implement in `viewFor`; ArmyCard renders total units only when `composition` is absent.
+- [ ] **Step 4: Run full suite + tsc** — Expected: PASS.
+- [ ] **Step 5: Commit** "Track armies hidden; enemy composition private".
+
+### Task 4: The art kit
+
+**Files:**
+- Create: `src/game/art/units.tsx`, `src/game/art/buildings.tsx`, `src/game/art/goods.tsx`, `src/game/art/scenes.tsx`, `src/game/art/palette.ts`
+- Test: `tests/game/art.test.ts`
+
+**Interfaces:**
+- Produces (all return an `<svg>` or `<g>` with a `viewBox`, sized by `size` px, coloured by `tint`):
+  - `UnitFigure({ type: UnitType; tint: string; size: number; muted?: boolean })`
+  - `BuildingDrawing({ building: Building; tint: string; size: number; stage?: 'pencil' | number /* 0..1 progress */ })`
+  - `GoodsIcon({ good: Resource | 'money'; size: number })`
+  - `TerrainScene({ terrain: Terrain; good: Resource; buildings: Building[]; tint: string; width: number; height: number })` (province landscape strip)
+  - `TabVignette({ tab: 'overview' | 'economy' | 'politics' | 'diplomacy'; tint: string; width: number; height: number })`
+  - `PaperEngraving({ kind: 'battle' | 'treaty' | 'conquest' | 'war'; width: number })`
+  - `INK`, `PAPER`, `PENCIL` colours in `palette.ts`.
+
+- [ ] **Step 1: Write failing tests**: each component renders via `renderToStaticMarkup` to markup containing `viewBox`, no `<image`, no `href="http`, for every enum value; `muted` adds the grey filter; `stage: 'pencil'` renders dashed strokes.
+- [ ] **Step 2: Run** — Expected: FAIL.
+- [ ] **Step 3:** Draw them: ink outlines (`INK`), watercolour fill from `tint` softened, style of a 1910 field sketch — tin-soldier infantryman, horseman, field gun, armoured car; hut with pennant, brick hall with chimney and smoke curl, star earthwork, rails with ties; wheat sheaf, log, iron bar, coal heap, oil barrel, coin stack. Keep each under ~40 path elements.
+- [ ] **Step 4: Run** — Expected: PASS. Screenshot a sheet of all art (a throwaway dev page is fine, not committed) to the scratchpad as `art-sheet.png`.
+- [ ] **Step 5: Commit** "Art kit".
+
+### Task 5: Roads, tracks, sea lines, towns and route choice on the map
+
+**Files:**
+- Create: `src/game/map/roads.ts` (pure geometry), `src/game/map/RoadLayer.tsx`, `src/game/map/towns.ts`, `src/game/map/TownLayer.tsx`, `src/game/map/lod.ts`
+- Modify: `src/game/WorldMap.tsx` (mount layers; click on a track line), `src/game/App.tsx` and `src/game/MatchApp.tsx` (send `route` / `tracks` orders)
+- Test: `tests/game/mapRoads.test.ts`
+
+**Interfaces:**
+- Consumes: `hasTrack` (Task 1); orders (Task 2); `ArmyView.routes` (Task 3).
+- Produces: `roadCurve(a: [number,number], b: [number,number]): string` (SVG path, gentle bend); `trackCurve(a, b): string` (bent to the other side); `townSpots(province: { polygon: number[][][]; center: [number,number]; id: number }): [number,number][]` (2 points, inside the polygon, deterministic by id); `lodFor(kmPerPx: number): { towns: boolean; capitals: boolean; symbols: boolean; goods: boolean; split: boolean }`.
+
+- [ ] **Step 1: Write failing tests**: `townSpotsInsidePolygon` for 50 world provinces (point-in-polygon) and stable across calls; `roadAndTrackCurvesDiffer`; `lodHidesDetailAtWorldZoom`: at the world view's kmPerPx every flag is false; towns are true only at the closest level.
+- [ ] **Step 2: Run** — Expected: FAIL.
+- [ ] **Step 3:** Implement. Roads brown ink lines between visible neighbours; tracks thin dashed; sea links dashed blue; selected army route lit, track steps dashed. Desktop: with an army selected, hovering a neighbour with a track highlights both lines; clicking a line sends the move with that route for the first step (`route` order after `move`). Town names from `makeNames` seeded by province id, small hand-lettered serif with a paper halo, capitals at middle zoom, towns only close.
+- [ ] **Step 4: Run full suite; browser check** 1280×800: roads visible, a track march chosen by click shows dashed. Screenshot `map-roads.png`.
+- [ ] **Step 5: Commit** "Roads, tracks and towns on the map".
+
+### Task 6: Army pieces, goods, buildings and friend-or-foe on the map
+
+**Files:**
+- Create: `src/game/map/ArmyPieces.tsx`, `src/game/map/ProvinceMarks.tsx`, `src/game/map/marks.ts`, `src/game/map/RelationLayer.tsx`, `src/game/map/relations.ts`
+- Modify: `src/game/WorldMap.tsx` (replace ArmyLayer pills; Goods mode toggle), `src/game/mapModel.ts` (ArmyMarker gets `lead: UnitType`, `split?: Record<UnitType, number>`, `marching?: [number,number]`)
+- Test: `tests/game/mapMarks.test.ts`
+
+**Interfaces:**
+- Consumes: art kit (Task 4), `lodFor` (Task 5), `ArmyView.composition` (Task 3).
+- Produces: `leadType(composition: Record<UnitType, number> | undefined, units: number): UnitType` (largest type; ties in UNIT_TYPES order; `'infantry'` when unknown); `markSlots(center: [number,number], buildings: Building[], hasConstruction: boolean): { goods: [number,number]; buildings: [number,number][]; construction?: [number,number] }` (no slot overlaps the army anchor or the name anchor); `type MapMode = 'nations' | 'relations' | 'goods'`; `type Side = 'self' | 'ally' | 'enemy' | 'neutral'`; `sideOf(viewer: NationId, owner: NationId, relation: Relation | null): Side` (alliance → ally, war → enemy, peace/passage/null → neutral, viewer → self); `SIDE_COLOR: Record<Side, string>` (red, blue, gold, wood/parchment).
+
+- [ ] **Step 1: Write failing tests**: `sideOfMapsRelations` (each Relation and self); `relationsModeUsesFourWashes` (fill per province in `'relations'` mode is one of the four SIDE_COLOR values); `sideUpdatesWhenRelationChanges` (same province, relation war → alliance gives enemy → ally); `leadTypePicksLargest`, `leadTypeUnknownIsInfantry`; `markSlotsNeverOverlap` for all four buildings plus construction (Review Focus 5); `goodsModeFadesNations` (pure function returning fill opacity per mode).
+- [ ] **Step 2: Run** — Expected: FAIL.
+- [ ] **Step 3:** Implement. Piece = `UnitFigure` of `leadType` with pennant (owner colour, total), fixed screen size, short shadow lower right; split row `8 · 3 · 1 · 0` only when `lodFor().split` and composition known; crossed swords in battle; pencil arrow toward next step. Goods icon by capital dot; owned factory province shows "+50%". Buildings via `BuildingDrawing`, construction as pencil with progress; at world zoom only fortresses as a thick ring. Map mode switch `'Nations' / 'Friends & foes' / 'Goods'` next to the zoom buttons. RelationLayer (live SVG, memoised on owners + relations): enemy land red pencil hatching + red border, allies blue wash + blue border, own thin gold edge; in `'relations'` mode flat washes instead of nation colours. Each piece stands on a round base in its SIDE_COLOR; the pennant stays the owner's colour.
+- [ ] **Step 4: Run full suite; browser check** 1280×800 zoomed out and in; screenshots `map-pieces.png`, `map-goods.png`, `map-friends-foes.png` (a game with one war and one alliance set up).
+- [ ] **Step 5: Commit** "Army pieces, goods and buildings on the map".
+
+### Task 7: The table look and phone speed
+
+**Files:**
+- Create: `src/game/map/staticLayer.ts` (draw table, sea, land fills, relief, symbols once to a canvas; return an object URL or canvas), `src/game/map/SeaWaves.ts`
+- Modify: `src/game/WorldMap.tsx` (use the static image under the live SVG; pen borders strong between nations, thin between provinces; table shadow)
+- Test: `tests/game/staticLayer.test.ts`
+
+**Interfaces:**
+- Consumes: art kit, `lodFor`.
+- Produces: `staticLayerSpec(world, owners, colors): { drawOps: DrawOp[] }` (pure, testable list of what to draw) and `paintStatic(ctx: CanvasRenderingContext2D, spec): void`; redraw only when owners change (conquest), never on pan/zoom.
+
+- [ ] **Step 1: Write failing tests**: `staticSpecDeterministic`; `staticSpecChangesOnlyWithOwners` (pan/zoom inputs are not parameters); `mountainAndTreeSymbolsFollowTerrainOnly`; `noDetailOpsAtWorldZoomPass` (symbols drawn in a separate op group the renderer skips under `lodFor`) — covers Review Focus 4 at the data level.
+- [ ] **Step 2: Run** — Expected: FAIL.
+- [ ] **Step 3:** Implement: wood table colour around the sheet, soft sheet shadow, watercolour fills with paper grain, painted sea with small wave marks and darker coast band, ink mountain/tree symbols by terrain, one light from upper left.
+- [ ] **Step 4:** Full suite; browser check at 375×667 with Chrome DevTools 4× CPU throttle (via the browser tools' performance or a frame counter in the console): pan and pinch for 5 s, record fps ≥ 30. Before/after screenshots `table-desktop.png`, `table-phone.png`.
+- [ ] **Step 5: Commit** "The war-table look".
+
+### Task 8: Phone: route buttons, goods bar, Goods mode
+
+**Files:**
+- Modify: `src/game/mobile/MobileShell.tsx`, `src/game/mobile/rules.ts`, `src/game/mobile/MobileTopBar.tsx`, `src/game/mobile/TabBar.tsx` (or the Map tab menu)
+- Test: `tests/game/mobileRoutes.test.ts`
+
+**Interfaces:**
+- Consumes: orders (Task 2), `stepSpeed`/`stepM` (Task 2), GoodsIcon (Task 4), map mode (Task 6).
+- Produces: `routeChoices(view, army, target): { route: Route; label: 'Main road' | 'Track'; hours: number }[]` (one entry when no track); `shortAmount(n: number): string` ("950", "8.4k", "12k", "1.2M").
+
+- [ ] **Step 1: Write failing tests**: `routeChoicesOneWithoutTrack`, `routeChoicesTwoWithTrackTrackSlower`; `shortAmountFormats` (0, 950, 8400 → "8.4k", 12000 → "12k", 1_200_000 → "1.2M").
+- [ ] **Step 2: Run** — Expected: FAIL.
+- [ ] **Step 3:** Target mode shows "Main road" and "Track" buttons with hours when the target has a track; top bar shows money and the five goods with icons and `shortAmount`, red under one day's upkeep, tap opens the economy tab; Map tab menu gets "Nations", "Friends & foes" and "Goods".
+- [ ] **Step 4: Full suite; browser** 375×667 and 667×375: buttons fit, top bar fits without wrapping. Screenshot `phone-route.png`.
+- [ ] **Step 5: Commit** "Phone: route choice and goods bar".
+
+### Task 9: The illustrated side panel
+
+**Files:**
+- Modify: `src/game/ui/CountryPanel.tsx`, `src/game/ui/parts.tsx`, `src/game/ui/ArmyCard.tsx`, `src/game/ui/Newspaper.tsx`, `src/game/costText.ts` (or the existing cost helper)
+- Test: `tests/game/panelArt.test.ts`
+
+**Interfaces:**
+- Consumes: art kit (Task 4).
+- Produces: `missingFor(cost: Partial<Stock>, stock: Stock): { good: Resource | 'money'; amount: number }[]`; `missingText(m): string` → `needs 20 more iron` (first missing; "and more" when several); `unlockText(unit: UnitType): 'Build barracks' | 'Build a factory'`.
+
+- [ ] **Step 1: Write failing tests**: `missingForListsShortfalls`, `missingTextFormat` ("needs 20 more iron"), `unlockTextByUnit`; `overviewMarkupHasPictures` (renderToStaticMarkup of the overview body contains a TerrainScene, four BuildingDrawings and four UnitFigures).
+- [ ] **Step 2: Run** — Expected: FAIL.
+- [ ] **Step 3:** Implement per spec: tab vignettes; province landscape strip with chips (place, terrain, food/day, morale); Build as a 2×2 grid of picture tiles (drawing, name, cost as goods icons, time, missing goods in red, check when built, progress when building); Recruit 2×2 tiles (figure, attack/defence/speed bars from balance values, cost, time; locked = muted figure + padlock + unlock text); provinces/armies tiles with small pictures; army card shows figures with counts; paper headlines get a small `PaperEngraving` by event type. Phone sheet uses the same pieces; at 375×667 the province chips and the build grid's first row are visible without scrolling.
+- [ ] **Step 4: Full suite; browser** 1280×800 and 375×667 screenshots `panel-desktop.png`, `panel-phone.png`.
+- [ ] **Step 5: Commit** "Illustrated side panel".

@@ -12,6 +12,7 @@ The user finds the map "very flat and boring": roads are invisible, an army is "
 2. **Army figures.** Each army shows what it mostly consists of and how many units it has; zoomed in, how many of each type.
 3a. **Buildings on the map.** A province's finished buildings show as small drawings by its capital; construction shows too.
 3b. **An illustrated side panel.** The country panel, province card and army card get pictures in the same drawn style, so the side menu stops looking like a plain form.
+3c. **Friend and foe at a glance.** You see at once which countries you are at war with and which are your allies, on the land and on every army.
 3. **Goods on the map.** Each province's existing resource (food, wood, iron, coal or oil — five, unchanged) is shown on the map, with a map mode that highlights goods.
 4. **The map table look.** A 1910 general-staff war table: watercolour countries with pen borders, ink roads and town dots with hand-lettered names, painted sea with little drawn waves, ink symbols for mountains and forest, tin/wood game pieces for armies, pencil-drawn march arrows, soft shadow giving depth.
 
@@ -65,6 +66,14 @@ For the look: real 3D was ruled out (weight, rebuild); the user approved the map
 - **Enemies and neutrals** show only figure and total — never the split, neither on the map nor in the army card, and the split is not sent to them at all (`view.ts` drops it for armies that are not the viewer's own or an ally's). Allies see the split. (Spies, a later stage, may reveal it.) *(my call: fairness in multiplayer)*
 - In battle: two small crossed swords over the piece. Marching: a pencil arrow toward the next step.
 - Pieces keep a fixed screen size at any zoom, like today's pills, and keep big touch targets on phones.
+
+### Friend and foe at a glance
+
+The user showed a desktop screenshot of another genre game where allies are blue and enemies red, and wants the same clarity. Ours, in the war-table style *(my calls on the drawing)*:
+- **Always on, over the nation colours:** land of nations you are at war with gets red pencil hatching and a red ink border; allies' land a light blue wash with a blue border; your own land a thin gold edge. Neutral (peace, passage) land is unchanged.
+- **Armies:** each piece stands on a small round base — red for enemies, blue for allies, gold for your own, plain wood for neutrals — so a piece reads as friend or foe even where the land around it belongs to someone else. The pennant keeps the owner's colour.
+- **Map mode "Friends & foes"** (next to "Nations" and "Goods"): nation colours give way to four flat washes — gold (you), blue (allies), red (at war), pale parchment (everyone else) — for a quick look at the front.
+- Relations come from what the view already sends (`relation` per nation); when a relation changes, the map updates within the same refresh.
 
 ### Sea links
 
