@@ -42,6 +42,8 @@ export interface ArmyCardBodyProps extends Omit<ArmyCardProps, 'onClose'> {
 /** The army's content without a frame or close button: owner, status, composition and orders. */
 export function ArmyCardBody({ view, army, onHalt, onSplit, onMerge, onChooseTarget, trailing, hint }: ArmyCardBodyProps) {
   const mine = army.owner === view.me;
+  // enemies and neutrals show only the total, in the header
+  const composition = army.composition;
   const owner = view.nations[army.owner];
   const where = view.provinces[army.at].name;
   const goal = army.path.length ? view.provinces[army.path[army.path.length - 1]].name : null;
@@ -63,9 +65,11 @@ export function ArmyCardBody({ view, army, onHalt, onSplit, onMerge, onChooseTar
         </div>
         {trailing}
       </header>
-      <p className="copy mb-2 text-[14px] text-amber-50/85">
-        {UNIT_TYPES.filter((t) => army.composition[t] > 0).map((t) => unitNamed(t, army.composition[t])).join(', ')}
-      </p>
+      {composition && (
+        <p className="copy mb-2 text-[14px] text-amber-50/85">
+          {UNIT_TYPES.filter((t) => composition[t] > 0).map((t) => unitNamed(t, composition[t])).join(', ')}
+        </p>
+      )}
       {mine && (
         <>
           {hint !== null && (

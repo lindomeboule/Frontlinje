@@ -1,6 +1,7 @@
 import { UNIT_HP } from './balance';
 import { dailyYield } from './economy';
-import { armySpeed } from './movement';
+import { armySpeed, roadM, routeAt } from './movement';
+import type { Route } from './tracks';
 import { peaceMadeAt, relationOf } from './relations';
 import { dailyProjection } from './score';
 import { type Government, type Projection, type Statecraft } from './statecraft';
@@ -16,12 +17,17 @@ export interface ArmyView {
   id: ArmyId;
   owner: NationId;
   units: number;
-  /** units of each type */
-  composition: Record<UnitType, number>;
+  /** units of each type; only for the viewer's own armies and its allies' */
+  composition?: Record<UnitType, number>;
   /** metres per step on an ordinary road */
   speedM: number;
   at: ProvinceId;
+  /** the whole march for own and allied armies; only the next step for anyone else's */
   path: ProvinceId[];
+  /** how each step of `path` is marched; own and allied armies only, missing = all by road */
+  routes?: Route[];
+  /** the step it is on goes by a track */
+  onTrack: boolean;
   progressM: number;
   inBattle: boolean;
 }
@@ -90,12 +96,16 @@ export interface NationView {
 }
 
 /** a nation sees its own land, the land next to it and where its armies are; allies share what they see */
-function visibleProvinces(state: GameState, nation: NationId): boolean[] {
+function seersOf(state: GameState, nation: NationId): boolean[] {
   const seers = new Array<boolean>(state.nations.length).fill(false);
   if (state.nations[nation]) {
     seers[nation] = true;
     for (const n of state.nations) if (n.alive && relationOf(state, nation, n.id) === 'alliance') seers[n.id] = true;
   }
+  return seers;
+}
+
+function visibleProvinces(state: GameState, nation: NationId, seers = seersOf(state, nation)): boolean[] {
   const visible = new Array<boolean>(state.provinces.length).fill(false);
   for (const p of state.provinces)
     if (seers[p.owner]) {
@@ -123,6 +133,20 @@ function eventSeer(nation: NationId, visible: boolean[]): (e: GameEvent) => bool
   };
 }
 
+/**
+ * Whether the viewer sees an army: its own and its allies' always; otherwise by the land it stands in
+ * or is leaving. An army on a track is hidden from everyone else until it has covered three quarters
+ * of it, and after that is seen only by whoever sees the province it is heading for.
+ */
+function armySeen(state: GameState, a: GameState['armies'][number], seers: boolean[], visible: boolean[]): boolean {
+  if (seers[a.owner]) return true;
+  if (a.path.length > 0 && routeAt(a, 0) === 'track') {
+    const length = roadM(state, a.at, a.path[0]);
+    return a.progressM * 4 >= length * 3 && visible[a.path[0]];
+  }
+  return visible[a.at] || (a.path.length > 0 && visible[a.path[0]]);
+}
+
 /** Whether `viewFor(state, nation)` would show this event (that list is capped; this is not). Builds the sight map on every call. */
 export function eventVisibleTo(state: GameState, nation: NationId, event: GameEvent): boolean {
   return eventSeer(nation, visibleProvinces(state, nation))(event);
@@ -138,7 +162,8 @@ export function eventFilterFor(state: GameState, nation: NationId): (event: Game
  * full state; on a server this is what gets sent to that player.
  */
 export function viewFor(state: GameState, nation: NationId): NationView {
-  const visible = visibleProvinces(state, nation);
+  const seers = seersOf(state, nation);
+  const visible = visibleProvinces(state, nation, seers);
   const count = state.nations.length;
   const atWarWith: NationId[][] = state.nations.map(() => []);
   const alliedWith: NationId[][] = state.nations.map(() => []);
@@ -219,19 +244,26 @@ export function viewFor(state: GameState, nation: NationId): NationView {
       recruiting: p.owner === nation && p.recruiting ? { ...p.recruiting } : null,
       visible: visible[p.id],
     })),
-    armies: state.armies
-      .filter((a) => a.owner === nation || visible[a.at] || (a.path.length > 0 && visible[a.path[0]]))
-      .map((a) => ({
+    armies: state.armies.filter((a) => armySeen(state, a, seers, visible)).map((a) => {
+      const friend = seers[a.owner];
+      const army: ArmyView = {
         id: a.id,
         owner: a.owner,
         units: unitCount(a),
-        composition: composition(a.hp),
         speedM: armySpeed(a),
         at: a.at,
-        path: a.owner === nation ? [...a.path] : a.path.slice(0, 1),
+        path: friend ? [...a.path] : a.path.slice(0, 1),
+        onTrack: a.path.length > 0 && routeAt(a, 0) === 'track',
         progressM: a.progressM,
         inBattle: a.inBattle,
-      })),
+      };
+      // an enemy or neutral army shows neither what it is made of nor where it means to go
+      if (friend) {
+        army.composition = composition(a.hp);
+        if (a.routes) army.routes = [...a.routes];
+      }
+      return army;
+    }),
     events: state.events
       .filter(sees)
       .map((e) => (e.type === 'battle' ? { ...e, nations: [...e.nations] } : e.type === 'victory' ? { ...e, allies: [...e.allies] } : { ...e })),
