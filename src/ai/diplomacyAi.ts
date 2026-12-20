@@ -1,0 +1,132 @@
+import { STEPS_PER_DAY, type NationSummary, type NationView, type Order, type Proposal, type Stock, type Trade } from '../sim';
+
+/** No computer nation starts a war during the first days of a game. */
+export const AI_PEACEFUL_DAYS = 3;
+/** Days of food a computer nation keeps for its units before it trades food away. */
+export const AI_TRADE_FOOD_DAYS = 3;
+/** Money a computer nation always keeps. */
+export const AI_TRADE_MONEY_FLOOR = 40;
+/** What the computer thinks each good is worth, in money. */
+export const AI_VALUE: Record<keyof Stock, number> = { food: 2, wood: 2, iron: 3, coal: 3, oil: 4, money: 1 };
+/** A trade must give the computer this many percent of what it gives away. */
+export const AI_TRADE_GAIN_PERCENT = 110;
+/** Food a hungry computer nation asks for in one trade. */
+export const AI_FOOD_ORDER = 20;
+/** A nation holding more than this percent of all provinces is a threat others ally against. */
+export const AI_THREAT_PERCENT = 30;
+
+const tradeValue = (good: keyof Stock, amount: number) => AI_VALUE[good] * amount;
+
+/** Goods the nation must keep. */
+function reserve(view: NationView, good: keyof Stock): number {
+  if (good === 'food') return (view.upkeep + 1) * AI_TRADE_FOOD_DAYS;
+  if (good === 'money') return AI_TRADE_MONEY_FLOOR;
+  return 0;
+}
+
+/**
+ * Declaring war, answering proposals, seeking allies and food. Pure: the same view gives the same
+ * orders. Every order fits the relations in the view, so the game accepts them. `budget` is the
+ * stock left for building and recruiting; accepted trades and open trade offers are taken from it.
+ */
+export function diplomacyOrders(view: NationView, budget: Stock): Order[] {
+  const me = view.me;
+  const self = view.nations[me];
+  const orders: Order[] = [];
+  const total = view.provinces.length;
+  const others = view.nations.filter((n) => n.alive && n.id !== me);
+  const enemies = others.filter((n) => n.relation === 'war');
+  const friendly = new Set<number>();
+  const sharesEnemy = (n: NationSummary) => n.atWarWith.some((e) => self.atWarWith.includes(e));
+  const biggest = others.reduce<NationSummary | null>((b, n) => (!b || n.provinces > b.provinces ? n : b), null);
+  const threat = biggest && biggest.provinces > self.provinces && biggest.provinces * 100 > total * AI_THREAT_PERCENT ? biggest : null;
+
+  // goods promised in my own open trade offers stay in store
+  for (const p of view.proposals)
+    if (p.from === me && p.kind === 'trade' && !p.rejected && p.trade) budget[p.trade.give] -= p.trade.giveAmount;
+
+  // 1. answer what others proposed
+  for (const p of view.proposals) {
+    if (p.to !== me || p.rejected || p.expires <= view.tick) continue;
+    const from = view.nations[p.from];
+    const accept = from.alive && wants(view, p, from, budget, threat, sharesEnemy(from));
+    orders.push({ type: 'respond', nation: me, proposal: p.id, accept });
+    if (accept) {
+      friendly.add(p.from);
+      if (p.kind === 'trade') {
+        const t = p.trade!;
+        budget[t.get] -= t.getAmount;
+        budget[t.give] += t.giveAmount;
+      }
+    }
+  }
+
+  const proposed = (target: number, kind: Proposal['kind']) =>
+    view.proposals.some((p) => p.from === me && p.to === target && p.kind === kind);
+
+  // 2. war on a neighbour that is no stronger, when at war with nobody
+  const borders = new Set<number>();
+  for (const p of view.provinces)
+    if (p.owner === me) for (const e of p.neighbors) if (view.provinces[e.to].owner !== me) borders.add(view.provinces[e.to].owner);
+  let target: NationSummary | null = null;
+  if (enemies.length === 0 && view.tick >= AI_PEACEFUL_DAYS * STEPS_PER_DAY)
+    for (const n of others) {
+      if (!borders.has(n.id) || n.relation !== 'peace' || friendly.has(n.id) || n.provinces > self.provinces) continue;
+      if (proposed(n.id, 'alliance') || proposed(n.id, 'passage') || proposed(n.id, 'trade')) continue;
+      if (!target || n.provinces < target.provinces || (n.provinces === target.provinces && n.myOpinion < target.myOpinion)) target = n;
+    }
+  if (target) orders.push({ type: 'declareWar', nation: me, target: target.id });
+
+  // 3. ask for peace from an enemy that is clearly stronger
+  for (const e of enemies)
+    if (e.provinces * 5 > self.provinces * 6 && !friendly.has(e.id) && !proposed(e.id, 'peace'))
+      orders.push({ type: 'propose', nation: me, target: e.id, kind: 'peace' });
+
+  // 4. seek allies: against a nation grown too big, or against a shared enemy (one offer at a time)
+  const partner = others.find(
+    (n) =>
+      n !== target && n !== threat && !friendly.has(n.id) && (n.relation === 'peace' || n.relation === 'passage') && n.myOpinion >= 0 &&
+      ((threat && (n.atWarWith.includes(threat.id) || self.atWarWith.includes(threat.id))) || sharesEnemy(n)) &&
+      !proposed(n.id, 'alliance'),
+  );
+  if (partner) orders.push({ type: 'propose', nation: me, target: partner.id, kind: 'alliance' });
+
+  // 5. short of food: offer money for it
+  const hungry = view.income.food < view.upkeep && view.stock.food < reserve(view, 'food') * 2;
+  if (hungry) {
+    const pay = Math.ceil((tradeValue('food', AI_FOOD_ORDER) * (AI_TRADE_GAIN_PERCENT + 10)) / 100 / AI_VALUE.money);
+    const seller = others.find((n) => n !== target && n.relation !== 'war' && n.myOpinion >= 0 && !proposed(n.id, 'trade'));
+    if (seller && budget.money >= pay + reserve(view, 'money')) {
+      const trade: Trade = { give: 'money', giveAmount: pay, get: 'food', getAmount: AI_FOOD_ORDER };
+      orders.push({ type: 'propose', nation: me, target: seller.id, kind: 'trade', trade });
+      budget.money -= pay;
+    }
+  }
+  return orders;
+}
+
+/** Whether to accept a proposal; only what still fits the relation is accepted. */
+function wants(
+  view: NationView, p: Proposal, from: NationSummary, budget: Stock, threat: NationSummary | null, sharesEnemy: boolean,
+): boolean {
+  const self = view.nations[view.me];
+  const like = from.myOpinion;
+  switch (p.kind) {
+    case 'peace':
+      return from.relation === 'war' && like > -50 && (self.provinces * 5 <= from.provinces * 6 || self.atWarWith.length >= 2);
+    case 'passage':
+      return from.relation === 'peace' && like >= 10;
+    case 'alliance':
+      return (
+        (from.relation === 'peace' || from.relation === 'passage') &&
+        (like >= 25 || (like > -20 && (sharesEnemy || (threat !== null && threat.id !== from.id))))
+      );
+    case 'trade': {
+      const t = p.trade;
+      if (!t || from.relation === 'war' || like <= -20) return false;
+      // the proposer gives t.give and gets t.get from me
+      if (budget[t.get] - t.getAmount < reserve(view, t.get)) return false;
+      return tradeValue(t.give, t.giveAmount) * 100 >= tradeValue(t.get, t.getAmount) * AI_TRADE_GAIN_PERCENT;
+    }
+  }
+}

@@ -1,7 +1,8 @@
 import {
   BUILDING_COST, canAfford, pay, UNIT_COST, UNIT_NEEDS,
-  type ArmyView, type Building, type NationView, type Order, type ProvinceId, type UnitType,
+  type ArmyView, type Building, type NationView, type Order, type ProvinceId, type Stock, type UnitType,
 } from '../sim';
+import { diplomacyOrders } from './diplomacyAi';
 
 /** Units the capital always keeps at home. */
 export const AI_GARRISON = 3;
@@ -17,10 +18,9 @@ export const AI_BUILD_MONEY_FLOOR = 40;
 const AI_UNIT_PREFERENCE: UnitType[] = ['armored', 'artillery', 'cavalry', 'infantry'];
 
 /** What to recruit and build: spend on the strongest units it can feed, then on one building. */
-function economyOrders(view: NationView): Order[] {
+function economyOrders(view: NationView, budget: Stock): Order[] {
   const me = view.me;
   const orders: Order[] = [];
-  const budget = { ...view.stock };
   const mine = view.provinces.filter((p) => p.owner === me);
   let mouths = view.upkeep + mine.filter((p) => p.recruiting).length;
 
@@ -67,14 +67,18 @@ function economyOrders(view: NationView): Order[] {
   return orders;
 }
 
-/** Steps (in provinces) from `from` to every province. */
-function hops(view: NationView, from: ProvinceId): number[] {
+/** Steps (in provinces) from `from` to every province its armies may enter; -1 where they may not go. */
+function hops(view: NationView, from: ProvinceId, closed: Set<number>): number[] {
+  const open = (p: ProvinceId) => {
+    const owner = view.provinces[p].owner;
+    return owner === view.me || (view.nations[owner]?.relation !== 'peace' && !closed.has(owner));
+  };
   const dist = new Array<number>(view.provinces.length).fill(-1);
   dist[from] = 0;
   const queue = [from];
   for (let i = 0; i < queue.length; i++)
     for (const e of view.provinces[queue[i]].neighbors)
-      if (dist[e.to] === -1) {
+      if (dist[e.to] === -1 && open(e.to)) {
         dist[e.to] = dist[queue[i]] + 1;
         queue.push(e.to);
       }
@@ -90,13 +94,23 @@ export function decideOrders(view: NationView): Order[] {
   const me = view.me;
   const self = view.nations[me];
   if (!self || !self.alive || view.winner !== null) return [];
-  const orders: Order[] = economyOrders(view);
+  const budget = { ...view.stock };
+  const orders: Order[] = diplomacyOrders(view, budget);
+  orders.push(...economyOrders(view, budget));
+  // peace accepted in this same batch already closes that border
+  const madePeace = new Set<number>();
+  for (const o of orders)
+    if (o.type === 'respond' && o.accept) {
+      const p = view.proposals.find((x) => x.id === o.proposal);
+      if (p && p.kind === 'peace') madePeace.add(p.from);
+    }
+  const atWar = (n: number) => n !== me && view.nations[n]?.relation === 'war' && !madePeace.has(n);
   const capital = self.capital;
 
   // visible enemy units standing in, or heading for, each province
   const enemyUnits = new Array<number>(view.provinces.length).fill(0);
   for (const a of view.armies)
-    if (a.owner !== me) enemyUnits[a.path.length ? a.path[0] : a.at] += a.units;
+    if (atWar(a.owner)) enemyUnits[a.path.length ? a.path[0] : a.at] += a.units;
 
   const ready = view.armies
     .filter((a) => a.owner === me && a.path.length === 0 && !a.inBattle)
@@ -136,10 +150,10 @@ export function decideOrders(view: NationView): Order[] {
   let threat = enemyUnits[capital];
   for (const e of view.provinces[capital].neighbors) threat += enemyUnits[e.to];
   if (threat > garrisonUnits) {
-    const fromCapital = hops(view, capital);
+    const fromCapital = hops(view, capital, madePeace);
     let nearest: ArmyView | null = null;
     for (const army of ready) {
-      if (used.has(army.id) || army.at === capital) continue;
+      if (used.has(army.id) || army.at === capital || fromCapital[army.at] < 0) continue;
       if (!nearest || fromCapital[army.at] < fromCapital[nearest.at]) nearest = army;
     }
     if (nearest) {
@@ -153,7 +167,7 @@ export function decideOrders(view: NationView): Order[] {
     // weakest enemy province next door
     let target = -1;
     for (const e of view.provinces[army.at].neighbors) {
-      if (view.provinces[e.to].owner === me) continue;
+      if (!atWar(view.provinces[e.to].owner)) continue;
       if (target === -1 || enemyUnits[e.to] < enemyUnits[target]) target = e.to;
     }
     if (target !== -1) {
@@ -161,11 +175,11 @@ export function decideOrders(view: NationView): Order[] {
         orders.push({ type: 'move', nation: me, army: army.id, to: target });
       continue;
     }
-    // nothing next door: head for the nearest province that is not ours
-    const dist = hops(view, army.at);
+    // nothing next door: head for the nearest enemy province it can reach
+    const dist = hops(view, army.at, madePeace);
     let goal = -1;
     for (const p of view.provinces)
-      if (p.owner !== me && dist[p.id] > 0 && (goal === -1 || dist[p.id] < dist[goal])) goal = p.id;
+      if (atWar(p.owner) && dist[p.id] > 0 && (goal === -1 || dist[p.id] < dist[goal])) goal = p.id;
     if (goal !== -1) orders.push({ type: 'move', nation: me, army: army.id, to: goal });
   }
 
