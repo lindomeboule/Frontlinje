@@ -212,3 +212,20 @@ Each line has its test in the owning task (Tasks 2, 2, 3, 7, 6).
 - [ ] **Step 3:** Implement per spec: tab vignettes; province landscape strip with chips (place, terrain, food/day, morale); Build as a 2×2 grid of picture tiles (drawing, name, cost as goods icons, time, missing goods in red, check when built, progress when building); Recruit 2×2 tiles (figure, attack/defence/speed bars from balance values, cost, time; locked = muted figure + padlock + unlock text); provinces/armies tiles with small pictures; army card shows figures with counts; paper headlines get a small `PaperEngraving` by event type. Phone sheet uses the same pieces; at 375×667 the province chips and the build grid's first row are visible without scrolling.
 - [ ] **Step 4: Full suite; browser** 1280×800 and 375×667 screenshots `panel-desktop.png`, `panel-phone.png`.
 - [ ] **Step 5: Commit** "Illustrated side panel".
+
+### Task 10: Points win the game against the computer too
+
+The user: "det är poäng som gäller för att vinna" and "alltid poäng" — single player wins by score like matches, not by holding 60 % of provinces. *(Calls: computer nations can still win by points in single player, as they could by conquest before, so the player can lose; no last day; alliances up to 4 members as in matches; old saves switch to points on load.)*
+
+**Files:**
+- Modify: `src/sim/balance.ts` (new `SOLO_RULES`), `src/app/` where a single-player game is created, `src/app/save.ts` (old saves → points), `src/sim/score.ts` (`scoreDay` honours an `aiCanWin` rule), `src/sim/types.ts` (`MatchRules.aiCanWin?: boolean`), `src/game/screenText.ts` (`HOW_TO_WIN`)
+- Test: `tests/sim/soloScore.test.ts`
+
+**Interfaces:**
+- Produces: `SOLO_RULES: MatchRules = { victory: 'score', lastDay: null, maxAllies: 3, aiCanWin: true }`; matches keep `SCORE_RULES` (players only).
+
+- [ ] **Step 1: Write failing tests**: `newSoloGameUsesPoints` (rules.victory === 'score', lastDay null); `aiCanWinSolo` (a computer nation at 800 points wins in a SOLO_RULES game; in SCORE_RULES it does not); `holding60PercentNoLongerWinsSolo`; `oldConquestSaveLoadsAsPoints`; `howToWinText` = "Win by reaching 800 points alone, or 1500 together with allies." (numbers from SOLO_WIN / ALLIANCE_WIN).
+- [ ] **Step 2: Run** — Expected: FAIL.
+- [ ] **Step 3:** Implement. In `scoreDay`, with `aiCanWin` the winner is the group member with most points, human or not; the existing 'victory' event and end screens handle a computer winner as conquest did.
+- [ ] **Step 4: Full suite + tsc** — Expected: PASS. Browser: start screen shows the new line.
+- [ ] **Step 5: Commit** "Points win against the computer too".
