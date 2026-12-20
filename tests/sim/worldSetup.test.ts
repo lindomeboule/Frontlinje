@@ -1,5 +1,6 @@
 import { CONQUEST_RULES } from '../../src/sim/balance';
-import { createWorldGame } from '../../src/sim/worldSetup';
+import { createWorldGame, refreshWorldNames } from '../../src/sim/worldSetup';
+import { createGame } from '../../src/sim';
 import { WORLD } from '../../src/world/world';
 
 const sweden = WORLD.nations.findIndex((n) => n.name === 'Sweden');
@@ -61,4 +62,25 @@ test('defaults to conquest rules', () => {
   expect(g.rules).toEqual(CONQUEST_RULES);
   expect(g.scores).toEqual([]);
   expect(g.version).toBe(6);
+});
+
+describe('refreshWorldNames', () => {
+  test('an old world state with Swedish names gets the current names, ids unchanged', () => {
+    const old = createWorldGame(WORLD, { seed: 1, human: null });
+    old.nations[sweden].name = 'Sverige';
+    const p = old.provinces.find((q) => q.owner === sweden)!;
+    const oldName = p.name;
+    p.name = 'Norra Sverige';
+    refreshWorldNames(old);
+    expect(old.nations[sweden].name).toBe('Sweden');
+    expect(old.provinces[p.id].name).toBe(oldName);
+    expect(old.provinces[p.id].id).toBe(p.id);
+  });
+
+  test('a generated-map state is left untouched', () => {
+    const g = createGame({ seed: 4, nations: 6, humanNation: null });
+    const before = JSON.stringify(g);
+    refreshWorldNames(g);
+    expect(JSON.stringify(g)).toBe(before);
+  });
 });
