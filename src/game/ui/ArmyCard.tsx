@@ -1,9 +1,9 @@
 import { Crosshair, Merge, Split, Square, X } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { UNIT_TYPES, unitsAtLeast, type ArmyView, type NationView } from '../../sim';
-import { hoursLeft } from '../text';
+import { hoursLeft } from '../map/marks';
 import { theNation } from '../../sim/names';
-import { sizeText, UNKNOWN_NATION } from '../screenText';
+import { PREFER_TRACKS, sizeText, UNKNOWN_NATION } from '../screenText';
 import { Sprite, unitSprite } from '../art/sprites';
 import { unitNamed, unitsText } from '../words';
 
@@ -19,6 +19,8 @@ const SELECTED_ARMY = 'Selected army';
 const armyOf = (nation: string): string => `Army of ${theNation(nation)}`;
 const inBattleAt = (where: string): string => `In battle at ${where}.`;
 const marchingTo = (goal: string, hours: number | null): string => `Marching to ${goal}${hours === null ? '' : `, arriving in ${hours} h`}.`;
+/** the card's time left in whole hours, counting every step by its own way (track, railway) like the map's flag does */
+const wholeHours = (h: number | null): number | null => (h === null ? null : Math.max(1, Math.ceil(h)));
 const standingIn = (where: string): string => `Standing in ${where}.`;
 const mergeWith = (units: number): string => `Merge with the army of ${unitsText(units)} here`;
 
@@ -29,6 +31,9 @@ export interface ArmyCardProps {
   onSplit(units: number): void;
   onMerge(into: number): void;
   onClose(): void;
+  /** The "Prefer tracks" toggle for the next march; shown only when `onPreferTracks` is given (the phone keeps it in its target sheet). */
+  preferTracks?: boolean;
+  onPreferTracks?(on: boolean): void;
 }
 
 export interface ArmyCardBodyProps extends Omit<ArmyCardProps, 'onClose'> {
@@ -41,7 +46,7 @@ export interface ArmyCardBodyProps extends Omit<ArmyCardProps, 'onClose'> {
 }
 
 /** The army's content without a frame or close button: owner, status, composition and orders. */
-export function ArmyCardBody({ view, army, onHalt, onSplit, onMerge, onChooseTarget, trailing, hint }: ArmyCardBodyProps) {
+export function ArmyCardBody({ view, army, onHalt, onSplit, onMerge, onChooseTarget, preferTracks, onPreferTracks, trailing, hint }: ArmyCardBodyProps) {
   const mine = army.owner === view.me;
   // enemies and neutrals show only the total, in the header
   const composition = army.composition;
@@ -61,7 +66,7 @@ export function ArmyCardBody({ view, army, onHalt, onSplit, onMerge, onChooseTar
             {mine ? YOUR_ARMY : armyOf(owner?.name ?? UNKNOWN_NATION)}{army.units === undefined ? '' : ` · ${unitsText(army.units)}`}
           </h3>
           <p className="copy text-[14px] text-amber-50/80">
-            {army.inBattle ? inBattleAt(where) : goal ? marchingTo(goal, mine ? hoursLeft(view, army) : null) : standingIn(where)}
+            {army.inBattle ? inBattleAt(where) : goal ? marchingTo(goal, mine ? wholeHours(hoursLeft(view, army)) : null) : standingIn(where)}
           </p>
         </div>
         {trailing}
@@ -90,6 +95,12 @@ export function ArmyCardBody({ view, army, onHalt, onSplit, onMerge, onChooseTar
             <p className="copy mb-2 text-[13px] italic text-amber-50/65">
               {hint ?? (army.inBattle ? HINT_BATTLE : HINT_ORDERS)}
             </p>
+          )}
+          {onPreferTracks && !army.inBattle && (
+            <label className="mb-2 flex min-h-11 cursor-pointer items-center gap-2 font-display text-[13px] font-semibold tracking-wide text-amber-50">
+              <input type="checkbox" className="h-4 w-4 accent-amber-500" checked={!!preferTracks} onChange={(e) => onPreferTracks(e.target.checked)} />
+              {PREFER_TRACKS}
+            </label>
           )}
           <div className="flex flex-wrap gap-2">
             {onChooseTarget && !army.inBattle && (

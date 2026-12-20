@@ -16,7 +16,7 @@ import { MobileShell } from './mobile/MobileShell';
 import { useIsPhone } from './mobile/useIsPhone';
 import { StartScreen } from './StartScreen';
 import { calendarDate, stateContext, TERRAIN_NAME } from './text';
-import { trackMarchOrders } from './map/routeOrders';
+import { marchOrders, trackMarchOrders } from './map/routeOrders';
 import {
   CLICK_TO_MARCH, END_LABEL, endBody, endTitle, GAME_BROKE, HINT_DESKTOP, HINT_PHONE, LOOK_AT_MAP, MENU, NEW_GAME, PAUSED, provinceHint, provincesToChoose, relationText, SCOREBOARD, YOU_LEAD,
 } from './screenText';
@@ -76,6 +76,7 @@ export function App({ onPlayWithFriends }: { onPlayWithFriends?(): void } = {}) 
   const [dayProgress, setDayProgress] = useState(0);
   const [endSeen, setEndSeen] = useState(false);
   const [scoreOpen, setScoreOpen] = useState(false);
+  const [preferTracks, setPreferTracks] = useState(false);
   const phone = useIsPhone();
 
   const flash = useCallback((text: string) => {
@@ -214,7 +215,7 @@ export function App({ onPlayWithFriends }: { onPlayWithFriends?(): void } = {}) 
     if (!view) return;
     if (p !== null && selectedArmy && selectedArmy.owner === view.me && canOrder) {
       // a march order given is done with: let go of the army, so the next click opens a country again
-      if (order({ type: 'move', nation: view.me, army: selectedArmy.id, to: p })) setSelection(NONE);
+      if (order(marchOrders(view.me, selectedArmy, p, preferTracks)[0])) setSelection(NONE);
       return;
     }
     setSelection(p === null ? NONE : { army: null, province: p });
@@ -224,7 +225,7 @@ export function App({ onPlayWithFriends }: { onPlayWithFriends?(): void } = {}) 
   /** a click on a track line: march to the province at its far end, the first new step by the track */
   const onTrack = (to: number) => {
     if (!view || !selectedArmy || selectedArmy.owner !== view.me || !canOrder || selectedArmy.inBattle) return;
-    const [move, route] = trackMarchOrders(view.me, selectedArmy, to);
+    const [move, route] = trackMarchOrders(view.me, selectedArmy, to, preferTracks);
     if (!order(move)) return;
     order(route);
     setSelection(NONE);
@@ -473,6 +474,8 @@ export function App({ onPlayWithFriends }: { onPlayWithFriends?(): void } = {}) 
             <ArmyCard
               view={view}
               army={selectedArmy}
+              preferTracks={preferTracks}
+              onPreferTracks={setPreferTracks}
               onHalt={() => order({ type: 'halt', nation: view.me, army: selectedArmy.id })}
               onSplit={(units) => order({ type: 'split', nation: view.me, army: selectedArmy.id, units })}
               onMerge={(into) => {

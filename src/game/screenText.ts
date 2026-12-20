@@ -75,6 +75,8 @@ export const CONNECTING_MATCH = 'Connecting to the match…';
 export const CONNECTION_LOST = 'Lost contact with the server – trying again…';
 export const KEEP_PLAYING = 'Keep playing';
 export const SCOREBOARD = 'Scoreboard';
+/** the whole-path toggle: march by the track wherever there is one */
+export const PREFER_TRACKS = 'Prefer tracks';
 export const THE_PAPER = 'The paper';
 export const NO_PAPER_THAT_DAY = 'There is no paper for that day.';
 export const FIRST_PAPER_COMES = 'The first paper comes when the first day is over.';

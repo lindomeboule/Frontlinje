@@ -104,15 +104,36 @@ export function routeChoices(view: NationView, army: ArmyView, target: ProvinceI
   const route = newRoute(view, army, target) ?? [];
   const { from } = marchStart(army);
   const edge = route.length ? view.provinces[from].neighbors.find((e) => e.to === route[0]) : undefined;
-  const hours = (first: Route): number => {
-    // the planned march as the sim will hold it: the step under way (if any) as it is, then the new steps, the first by `first`
-    const marching = army.path.length > 0;
-    const path = marching ? [army.path[0], ...route] : route;
-    const routes: Route[] = marching ? [army.routes?.[0] ?? 'road', first, ...route.slice(1).map((): Route => 'road')] : [first, ...route.slice(1).map((): Route => 'road')];
-    return hoursLeft(view, { ...army, path, routes: routes.slice(0, path.length), progressM: marching ? army.progressM : 0 }) ?? 0;
-  };
-  const road: RouteChoice = { route: 'road', label: 'Main road', hours: hours('road') };
-  return edge?.track && route.length ? [road, { route: 'track', label: 'Track', hours: hours('track') }] : [road];
+  const road: RouteChoice = { route: 'road', label: 'Main road', hours: plannedHours(view, army, route, () => 'road') };
+  return edge?.track && route.length
+    ? [road, { route: 'track', label: 'Track', hours: plannedHours(view, army, route, (i) => (i === 0 ? 'track' : 'road')) }]
+    : [road];
+}
+
+/** the hours a march along `route` (the new steps) takes from now, each new step by the way `wayOf` gives; the step under way stays as it is */
+function plannedHours(view: NationView, army: ArmyView, route: ProvinceId[], wayOf: (newStep: number) => Route): number {
+  const marching = army.path.length > 0;
+  const path = marching ? [army.path[0], ...route] : route;
+  const fresh = route.map((_, i) => wayOf(i));
+  const routes: Route[] = marching ? [army.routes?.[0] ?? 'road', ...fresh] : fresh;
+  return hoursLeft(view, { ...army, path, routes: routes.slice(0, path.length), progressM: marching ? army.progressM : 0 }) ?? 0;
+}
+
+/**
+ * "Prefer tracks": the whole march by track wherever a new step has one. Offered only when at least one new step has a track
+ * (the step being walked never counts: it keeps its way). Null when there is nothing to prefer, or the army cannot go there.
+ */
+export function preferTracksChoice(view: NationView, army: ArmyView, target: ProvinceId): { hours: number } | null {
+  if (!canEnter(view, army.id, target)) return null;
+  const route = newRoute(view, army, target) ?? [];
+  let at = marchStart(army).from;
+  const tracks = route.map((to) => {
+    const t = !!view.provinces[at].neighbors.find((e) => e.to === to)?.track;
+    at = to;
+    return t;
+  });
+  if (!tracks.some(Boolean)) return null;
+  return { hours: plannedHours(view, army, route, (i) => (tracks[i] ? 'track' : 'road')) };
 }
 
 /** "950", "8.4k", "12k", "1.2M": an amount short enough for the phone's top bar */

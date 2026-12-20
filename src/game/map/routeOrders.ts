@@ -45,11 +45,16 @@ export function marchStart(army: { at: number; path: number[] }): { from: number
   return army.path.length ? { from: army.path[0], step: 1 } : { from: army.at, step: 0 };
 }
 
+/** the march order; with `preferTracks` the sim takes the track on every new step that has one (the step under way keeps its way) */
+export function marchOrders(me: number, army: { id: number }, to: number, preferTracks: boolean): Order[] {
+  return [preferTracks ? { type: 'move', nation: me, army: army.id, to, tracks: true } : { type: 'move', nation: me, army: army.id, to }];
+}
+
 /** the orders for "march to `to` by the track on the first new step": a move, then the route of that step */
-export function trackMarchOrders(me: number, army: { id: number; at: number; path: number[] }, to: number): Order[] {
+export function trackMarchOrders(me: number, army: { id: number; at: number; path: number[] }, to: number, preferTracks = false): Order[] {
   const { step } = marchStart(army);
   return [
-    { type: 'move', nation: me, army: army.id, to },
+    ...marchOrders(me, army, to, preferTracks),
     { type: 'route', nation: me, army: army.id, step, route: 'track' },
   ];
 }

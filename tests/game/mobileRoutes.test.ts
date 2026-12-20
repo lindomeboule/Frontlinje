@@ -1,5 +1,7 @@
 import { viewFor } from '../../src/sim';
-import { routeChoices, shortAmount, lowGoods } from '../../src/game/mobile/rules';
+import { routeChoices, preferTracksChoice, shortAmount, lowGoods } from '../../src/game/mobile/rules';
+import { marchOrders } from '../../src/game/map/routeOrders';
+import { applyOrder } from '../../src/sim';
 import { armyRows } from '../../src/game/mobile/shell';
 import { tiny } from '../sim/helpers';
 
@@ -83,4 +85,51 @@ test('match clock keeps room beside the stores at 600, 667 and 767 px', () => {
     expect(STORES_ROW_W).toBeGreaterThanOrEqual(330);
     expect(clockRoom(w)).toBeGreaterThanOrEqual(90);
   }
+});
+
+// ---- Prefer tracks: the whole path by track wherever one exists ----
+
+test('preferTracksChoice: nothing to offer when no new step has a track', () => {
+  const v = viewFor(tiny(), 0);
+  expect(preferTracksChoice(v, v.armies.find((a) => a.id === 0)!, 3)).toBeNull();
+});
+
+test('preferTracksChoice: a track on a later step is offered, and the march by it takes longer than by road', () => {
+  const v = viewFor(withTrack(1, 2), 0);
+  const a = v.armies.find((x) => x.id === 0)!;
+  const c = preferTracksChoice(v, a, 3)!;
+  expect(c).not.toBeNull();
+  expect(c.hours).toBeGreaterThan(routeChoices(v, a, 3)[0].hours);
+});
+
+test('preferTracksChoice never offers a change of the step being walked', () => {
+  const g = withTrack(0, 1);
+  const a = g.armies.find((x) => x.id === 0)!;
+  a.path = [1];
+  a.progressM = 5000;
+  const v = viewFor(g, 0);
+  // the track 0-1 is the step under way; nothing after it has one
+  expect(preferTracksChoice(v, v.armies.find((x) => x.id === 0)!, 3)).toBeNull();
+});
+
+test('marchOrders: the move asks for tracks only when preferred', () => {
+  const army = { id: 0, at: 0, path: [] as number[] };
+  expect(marchOrders(0, army, 3, false)).toEqual([{ type: 'move', nation: 0, army: 0, to: 3 }]);
+  expect(marchOrders(0, army, 3, true)).toEqual([{ type: 'move', nation: 0, army: 0, to: 3, tracks: true }]);
+});
+
+test('marchOrders with tracks: the sim takes the track on every step that has one, and keeps the step under way', () => {
+  const g = withTrack(1, 2);
+  g.provinces[3].neighbors.find((e) => e.to === 2)!.track = true;
+  g.provinces[2].neighbors.find((e) => e.to === 3)!.track = true;
+  const army = g.armies.find((a) => a.id === 0)!;
+  const [move] = marchOrders(0, army, 3, true);
+  expect(applyOrder(g, move).ok).toBe(true);
+  expect(army.routes).toEqual(['road', 'track', 'track']);
+  // a march under way: the step it is on keeps its way, the rest follows the preference
+  army.path = [1, 2, 3];
+  army.progressM = 5000;
+  army.routes = ['road', 'road', 'road'];
+  expect(applyOrder(g, marchOrders(0, army, 3, true)[0]).ok).toBe(true);
+  expect(army.routes?.[0]).toBe('road');
 });

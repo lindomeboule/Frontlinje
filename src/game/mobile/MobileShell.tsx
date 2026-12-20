@@ -12,12 +12,13 @@ import { InboxList } from '../ui/Inbox';
 import { inboxCount, postBadgeCount } from '../ui/inboxCount';
 import { etaLabel } from '../map/marks';
 import { MAP_MODE_LABEL, MAP_MODES, type MapMode } from '../map/relations';
-import { trackMarchOrders } from '../map/routeOrders';
+import { marchOrders, trackMarchOrders } from '../map/routeOrders';
+import { PREFER_TRACKS } from '../screenText';
 import { WorldMap, type WorldMapProps } from '../WorldMap';
 import { ArmyList } from './ArmyList';
 import { BottomSheet } from './BottomSheet';
 import { MobileTopBar, topBarHeight, type MobileTopBarProps } from './MobileTopBar';
-import { lowGoods, routeChoices, targetStep, type TargetMode } from './rules';
+import { lowGoods, preferTracksChoice, routeChoices, targetStep, type TargetMode } from './rules';
 import { peekFor, sheetHeights, TARGET_PEEK_H, type SheetStop } from './sheet';
 import { homeProvince, mayChooseTarget, routeTap, type MapTap } from './shell';
 import { TAB_BAR_H, TabBar, type MobileTab } from './TabBar';
@@ -80,6 +81,7 @@ function useSafeBottom(): [number, ReactNode] {
 export function MobileShell(p: MobileShellProps) {
   const { view, selection, onSelection, order, canOrder } = p;
   const [tab, setTab] = useState<MobileTab>('map');
+  const [preferTracks, setPreferTracks] = useState(false);
   const [stop, setStop] = useState<SheetStop>(selection.army !== null || selection.province !== null ? 'peek' : 'closed');
   const [target, setTarget] = useState<TargetMode>(OFF);
   const [focusArmy, setFocusArmy] = useState(0);
@@ -176,6 +178,8 @@ export function MobileShell(p: MobileShellProps) {
   const btn = 'flex h-11 flex-1 items-center justify-center rounded-sm font-display text-[15px] font-semibold';
   const choosing = target.kind === 'confirm' ? view.armies.find((a) => a.id === target.army) : undefined;
   const choices = target.kind === 'confirm' && choosing ? routeChoices(view, choosing, target.to) : [];
+  // "Prefer tracks" is offered when some new step has a track; on, it is one march by track wherever there is one
+  const prefer = target.kind === 'confirm' && choosing ? preferTracksChoice(view, choosing, target.to) : null;
   if (target.kind !== 'off') {
     title = SHEET.chooseTarget;
     const cancel = (
@@ -191,29 +195,50 @@ export function MobileShell(p: MobileShellProps) {
     ) : (
       <div className="space-y-2 pt-1">
         <p className="text-[16px]">{SHEET.target}: <b>{view.provinces[target.to]?.name}</b></p>
+        {prefer && (
+          <label className="flex min-h-11 cursor-pointer items-center gap-2 text-[16px]">
+            <input type="checkbox" className="h-5 w-5 accent-[#7a231d]" checked={preferTracks} onChange={(e) => setPreferTracks(e.target.checked)} />
+            {PREFER_TRACKS}
+          </label>
+        )}
         <div className="flex gap-2">
-          {choices.map((c, i) => (
+          {prefer && preferTracks ? (
             <button
-              key={c.route}
               type="button"
               onClick={() => {
                 const army = view.armies.find((a) => a.id === target.army);
                 setTarget(OFF);
-                if (!army) return;
-                if (c.route === 'track') {
-                  const [move, route] = trackMarchOrders(view.me, army, target.to);
-                  if (order(move)) order(route);
-                } else {
-                  const r = targetStep(target, { kind: 'march' }, view);
-                  if (r.order) order(r.order);
-                }
+                if (army) order(marchOrders(view.me, army, target.to, true)[0]);
               }}
-              className={`${btn} h-12 flex-col leading-tight ${i === 0 ? 'bg-[#7a231d] text-amber-50 hover:bg-[#8e2a22]' : 'bg-wood text-amber-50 hover:bg-wood-light'}`}
+              className={`${btn} h-12 flex-col bg-[#7a231d] leading-tight text-amber-50 hover:bg-[#8e2a22]`}
             >
-              <span>{choices.length === 1 ? SHEET.march : c.label}</span>
-              <span className="text-[13px] font-normal opacity-90">{etaLabel(c.hours)}</span>
+              <span>{SHEET.march}</span>
+              <span className="text-[13px] font-normal opacity-90">{etaLabel(prefer.hours)}</span>
             </button>
-          ))}
+          ) : (
+            choices.map((c, i) => (
+              <button
+                key={c.route}
+                type="button"
+                onClick={() => {
+                  const army = view.armies.find((a) => a.id === target.army);
+                  setTarget(OFF);
+                  if (!army) return;
+                  if (c.route === 'track') {
+                    const [move, route] = trackMarchOrders(view.me, army, target.to);
+                    if (order(move)) order(route);
+                  } else {
+                    const r = targetStep(target, { kind: 'march' }, view);
+                    if (r.order) order(r.order);
+                  }
+                }}
+                className={`${btn} h-12 flex-col leading-tight ${i === 0 ? 'bg-[#7a231d] text-amber-50 hover:bg-[#8e2a22]' : 'bg-wood text-amber-50 hover:bg-wood-light'}`}
+              >
+                <span>{choices.length === 1 ? SHEET.march : c.label}</span>
+                <span className="text-[13px] font-normal opacity-90">{etaLabel(c.hours)}</span>
+              </button>
+            ))
+          )}
           <button type="button" onClick={() => setTarget(targetStep(target, { kind: 'cancel' }, view).mode)} className={`${btn} h-12 max-w-[88px] border border-ink/40 hover:bg-ink/10`}>
             {SHEET.cancel}
           </button>

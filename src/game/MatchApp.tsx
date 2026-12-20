@@ -17,7 +17,7 @@ import { eliminatedText, rejoinChoices } from './rejoin';
 import { MobileShell } from './mobile/MobileShell';
 import { useIsPhone } from './mobile/useIsPhone';
 import { calendarDate, stateContext, TERRAIN_NAME } from './text';
-import { trackMarchOrders } from './map/routeOrders';
+import { marchOrders, trackMarchOrders } from './map/routeOrders';
 import { AwaySummary as AwayDialog, AwaySummaryBody } from './ui/AwaySummary';
 import { ArmyCard } from './ui/ArmyCard';
 import { CountryPanel, type CountryInfo } from './ui/CountryPanel';
@@ -78,6 +78,7 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
   const paperTimer = useRef<number | null>(null);
   const [away, setAway] = useState<AwaySummary | null>(null);
   const [scoreOpen, setScoreOpen] = useState(false);
+  const [preferTracks, setPreferTracks] = useState(false);
   const [over, setOver] = useState<{ winner: NationId | null; allies: NationId[] } | null>(null);
   const [attempt, setAttempt] = useState(0);
   const phone = useIsPhone();
@@ -255,7 +256,7 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
     if (!view) return;
     if (p !== null && selectedArmy && selectedArmy.owner === view.me && canOrder) {
       const army = selectedArmy.id;
-      void order({ type: 'move', nation: view.me, army, to: p }).then((ok) => ok && setSelection((s) => (s.army === army ? NONE : s)));
+      void order(marchOrders(view.me, selectedArmy, p, preferTracks)[0]).then((ok) => ok && setSelection((s) => (s.army === army ? NONE : s)));
       return;
     }
     setSelection(p === null ? NONE : { army: null, province: p });
@@ -266,7 +267,7 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
   const onTrack = (to: number) => {
     if (!view || !selectedArmy || selectedArmy.owner !== view.me || !canOrder || selectedArmy.inBattle) return;
     const army = selectedArmy.id;
-    const [move, route] = trackMarchOrders(view.me, selectedArmy, to);
+    const [move, route] = trackMarchOrders(view.me, selectedArmy, to, preferTracks);
     void order(move).then(async (ok) => {
       if (!ok) return;
       await order(route);
@@ -558,6 +559,8 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
             <ArmyCard
               view={view}
               army={selectedArmy}
+              preferTracks={preferTracks}
+              onPreferTracks={setPreferTracks}
               onHalt={() => void order({ type: 'halt', nation: view.me, army: selectedArmy.id })}
               onSplit={(units) => void order({ type: 'split', nation: view.me, army: selectedArmy.id, units })}
               onMerge={(into) => {
