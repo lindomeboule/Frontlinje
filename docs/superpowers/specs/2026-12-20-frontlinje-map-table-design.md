@@ -10,6 +10,8 @@ The user finds the map "very flat and boring": roads are invisible, an army is "
 
 1. **Tracks (gameplay).** Besides the main road between neighbouring provinces, some neighbours are also joined by a track (forest or mountain). An army chooses main road or track when ordered to march.
 2. **Army figures.** Each army shows what it mostly consists of and how many units it has; zoomed in, how many of each type.
+3a. **Buildings on the map.** A province's finished buildings show as small drawings by its capital; construction shows too.
+3b. **An illustrated side panel.** The country panel, province card and army card get pictures in the same drawn style, so the side menu stops looking like a plain form.
 3. **Goods on the map.** Each province's existing resource (food, wood, iron, coal or oil — five, unchanged) is shown on the map, with a map mode that highlights goods.
 4. **The map table look.** A 1910 general-staff war table: watercolour countries with pen borders, ink roads and town dots with hand-lettered names, painted sea with little drawn waves, ink symbols for mountains and forest, tin/wood game pieces for armies, pencil-drawn march arrows, soft shadow giving depth.
 
@@ -73,6 +75,26 @@ Sea crossings (links over water, already in the world data) are drawn as thin da
 - A small ink icon by each province's capital dot: wheat sheaf (food), log (wood), iron bar (iron), coal heap (coal), oil barrel (oil).
 - Provinces you own that have a factory show a small "×2"-style mark (whatever the factory multiplier is).
 - **Map mode "Goods"** (a toggle next to the zoom buttons; in the phone's Map tab menu): country colours fade, goods icons grow and glow, so you see at once where oil or iron is.
+
+### Buildings on the map
+
+Drawn by the province's capital dot in the same ink-and-watercolour style, small at middle zoom and clearer close up *(my call on the drawings)*:
+- **Barracks:** a low hut with a pennant in the owner's colour.
+- **Factory:** a brick hall with a chimney and a thin curl of smoke.
+- **Fortress:** a star-shaped earthwork drawn around the capital dot.
+- **Railway:** railway lines (ink line with cross-ties) along the roads leaving the province.
+- **Under construction:** the outline in pencil with a little scaffold, filling in as it nears completion.
+- Visible to whoever sees the province (a fortress you can see is information about defence). At world zoom only fortresses show, as a thickened ring.
+
+### The illustrated side panel
+
+The side panel (desktop) and the bottom sheet (phone) get pictures drawn in code in the same style as the map, so panel and map look like one game *(my call)*:
+- **Country panel:** a header vignette per tab — overview: the nation's capital with its flag; economy: a market and warehouse; politics: a council hall; diplomacy: a desk with sealed letters. The nation colour tints each vignette.
+- **Goods and money:** each figure gets its goods icon (the same as on the map), larger, with the day's change beside it.
+- **Province card:** a small landscape picture by terrain (plain, forest, mountain, coast) with its goods icon and its buildings drawn in, like a view of that province; buildable buildings shown as cards with their drawing, cost and time.
+- **Army card:** the unit figures (the same as on the map) in a row with their counts, larger, instead of a text list; recruiting shows the figure being trained.
+- **Paper:** keeps its newspaper look; headlines may get a small engraving-style picture by event type (battle, treaty, conquest).
+- Panels keep today's layout, tabs and phone sizes; pictures must not push key numbers below the fold on a 375×667 phone.
 
 ### The map table look
 
