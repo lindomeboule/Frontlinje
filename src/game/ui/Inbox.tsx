@@ -3,13 +3,16 @@ import { useState } from 'react';
 import type { NationView } from '../../sim';
 import { proposalText } from '../diplomacy';
 import { calendarDate, concernsMe, describeEvent, nearbyNations } from '../text';
+import { waitingProposals } from './inboxCount';
+
+export { inboxCount } from './inboxCount';
 
 const LOG_LINES = 8;
 
-/** Proposals waiting for the player's answer, and a short chronicle of what has happened. */
-export function Inbox({ view, onRespond }: { view: NationView; onRespond(proposal: number, accept: boolean): void }) {
+/** The inbox content: proposals waiting for an answer, and a short chronicle. No frame or positioning. */
+export function InboxList({ view, onRespond }: { view: NationView; onRespond(proposal: number, accept: boolean): void }) {
   const [chronicle, setChronicle] = useState(true);
-  const waiting = view.proposals.filter((p) => p.to === view.me && !p.rejected);
+  const waiting = waitingProposals(view);
   const lines: { key: string; when: string; text: string }[] = [];
   const near = nearbyNations(view);
   for (let i = view.events.length - 1; i >= 0 && lines.length < LOG_LINES; i--) {
@@ -18,7 +21,7 @@ export function Inbox({ view, onRespond }: { view: NationView; onRespond(proposa
     if (text) lines.push({ key: `${i}-${view.events[i].tick}`, when: calendarDate(view.events[i].tick), text });
   }
   return (
-    <div className="pointer-events-none absolute left-3 top-3 z-10 flex w-[min(88vw,340px)] flex-col gap-2">
+    <>
       {waiting.map((p) => (
         <section key={p.id} role="alert" className="parchment pointer-events-auto rounded-sm border border-amber-600/60 px-3 py-2 font-body text-ink shadow-xl">
           <p className="text-[15px]">{proposalText(view, p)}</p>
@@ -50,6 +53,15 @@ export function Inbox({ view, onRespond }: { view: NationView; onRespond(proposa
           )}
         </section>
       )}
+    </>
+  );
+}
+
+/** Proposals waiting for the player's answer, and a short chronicle of what has happened. */
+export function Inbox({ view, onRespond }: { view: NationView; onRespond(proposal: number, accept: boolean): void }) {
+  return (
+    <div className="pointer-events-none absolute left-3 top-3 z-10 flex w-[min(88vw,340px)] flex-col gap-2">
+      <InboxList view={view} onRespond={onRespond} />
     </div>
   );
 }

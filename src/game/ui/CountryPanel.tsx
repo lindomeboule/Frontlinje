@@ -69,7 +69,7 @@ export interface CountryPanelProps {
   onDiplomacy(action: DiplomacyAction, nation: number, trade?: Trade): void;
 }
 
-type Tab = 'overview' | 'economy' | 'politics' | 'diplomacy';
+export type Tab = 'overview' | 'economy' | 'politics' | 'diplomacy';
 const TABS: { id: Tab; label: string; icon: ReactNode }[] = [
   { id: 'overview', label: 'Översikt', icon: <ScrollText className="h-4 w-4" aria-hidden /> },
   { id: 'economy', label: 'Ekonomi', icon: <Coins className="h-4 w-4" aria-hidden /> },
@@ -104,6 +104,44 @@ const ACTION_ICON: Record<DiplomacyAction, ReactNode> = {
   cancelTreaty: <X className="h-4 w-4" aria-hidden />,
 };
 
+/** The panel's content without a frame: the four tabs and what each shows. */
+export function CountryPanelBody({ info, onPolicy, onReform, onDiplomacy, tab: controlled, onTab }: Omit<CountryPanelProps, 'onClose'> & {
+  /** Pass both to keep the chosen tab outside the body (the desktop frame does); otherwise the body keeps it. */
+  tab?: Tab;
+  onTab?(tab: Tab): void;
+}) {
+  const [own, setOwn] = useState<Tab>('overview');
+  const tab = controlled ?? own;
+  const setTab = onTab ?? setOwn;
+  if (!info) return null;
+  return (
+    <>
+      <nav className="flex border-b border-ink/25 px-2" role="tablist" aria-label="Flikar">
+        {TABS.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            role="tab"
+            aria-selected={tab === t.id}
+            onClick={() => setTab(t.id)}
+            className={`-mb-px flex h-11 min-w-0 flex-1 items-center justify-center gap-1 border-b-2 font-display text-[13px] font-semibold transition-colors ${tab === t.id ? 'border-[#7a231d] text-ink' : 'border-transparent text-ink/55 hover:text-ink'}`}
+          >
+            {t.icon}
+            {t.label}
+          </button>
+        ))}
+      </nav>
+
+      <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 py-4">
+        {tab === 'overview' && <Overview info={info} />}
+        {tab === 'economy' && <Economy info={info} onPolicy={onPolicy} />}
+        {tab === 'politics' && <Politics info={info} onReform={onReform} />}
+        {tab === 'diplomacy' && <Diplomacy info={info} onDiplomacy={onDiplomacy} />}
+      </div>
+    </>
+  );
+}
+
 export function CountryPanel({ info, onClose, onPolicy, onReform, onDiplomacy }: CountryPanelProps) {
   const [tab, setTab] = useState<Tab>('overview');
   const open = info !== null;
@@ -136,28 +174,7 @@ export function CountryPanel({ info, onClose, onPolicy, onReform, onDiplomacy }:
               </button>
             </header>
 
-            <nav className="flex border-b border-ink/25 px-2" role="tablist" aria-label="Flikar">
-              {TABS.map((t) => (
-                <button
-                  key={t.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={tab === t.id}
-                  onClick={() => setTab(t.id)}
-                  className={`-mb-px flex h-11 min-w-0 flex-1 items-center justify-center gap-1 border-b-2 font-display text-[13px] font-semibold transition-colors ${tab === t.id ? 'border-[#7a231d] text-ink' : 'border-transparent text-ink/55 hover:text-ink'}`}
-                >
-                  {t.icon}
-                  {t.label}
-                </button>
-              ))}
-            </nav>
-
-            <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 py-4">
-              {tab === 'overview' && <Overview info={info} />}
-              {tab === 'economy' && <Economy info={info} onPolicy={onPolicy} />}
-              {tab === 'politics' && <Politics info={info} onReform={onReform} />}
-              {tab === 'diplomacy' && <Diplomacy info={info} onDiplomacy={onDiplomacy} />}
-            </div>
+            <CountryPanelBody info={info} onPolicy={onPolicy} onReform={onReform} onDiplomacy={onDiplomacy} tab={tab} onTab={setTab} />
           </div>
         </div>
       )}
