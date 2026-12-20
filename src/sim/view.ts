@@ -4,7 +4,7 @@ import { armySpeed } from './movement';
 import { peaceMadeAt, relationOf } from './relations';
 import { dailyProjection } from './score';
 import { type Government, type Projection, type Statecraft } from './statecraft';
-import { noUnits, STOCK_KEYS, UNIT_TYPES, unitCount, type Stock, type UnitType, type ArmyId, type GameEvent, type GameState, type NationId, type Proposal, type Province, type ProvinceId, type Relation } from './types';
+import { noUnits, STOCK_KEYS, UNIT_TYPES, unitCount, type Stock, type UnitType, type ArmyId, type GameEvent, type GameState, type MatchRules, type NationId, type Proposal, type Province, type ProvinceId, type Relation, type ScoreCard } from './types';
 
 export interface ProvinceView extends Omit<Province, 'morale'> {
   /** null when the province is out of sight */
@@ -76,6 +76,9 @@ export interface NationView {
   /** how the viewer runs its nation, and what that brings per day; null for an unknown nation */
   statecraft: Statecraft | null;
   projection: Projection | null;
+  /** the match rules and every nation's score are public */
+  rules: MatchRules;
+  scores: ScoreCard[];
 }
 
 /**
@@ -211,5 +214,7 @@ export function viewFor(state: GameState, nation: NationId): NationView {
       .map((p) => ({ ...p, trade: p.trade ? { ...p.trade } : null })),
     statecraft: self ? { ...self.statecraft, budget: { ...self.statecraft.budget } } : null,
     projection,
+    rules: { ...state.rules },
+    scores: state.scores.map((c) => ({ ...c })),
   };
 }

@@ -1,4 +1,8 @@
 import { viewFor } from '../../src/sim';
+import { SCORE_RULES } from '../../src/sim/balance';
+import { scoreDay } from '../../src/sim/score';
+import { createWorldGame } from '../../src/sim/worldSetup';
+import { WORLD } from '../../src/world/world';
 import { place, tiny } from './helpers';
 
 test('sees own and adjacent provinces, not distant ones', () => {
@@ -110,4 +114,21 @@ test('armies show what they are made of, their speed and what the nation eats an
   expect(v.armies.find((a) => a.id === 0)).toMatchObject({ units: 4, composition: { infantry: 3, cavalry: 0, artillery: 1, armored: 0 }, speedM: 500 });
   expect(v.upkeep).toBe(4);
   expect(v.income).toEqual({ food: 16, wood: 0, iron: 0, coal: 0, oil: 0, money: 16 });
+});
+
+test('every nation sees every score', () => {
+  const g = createWorldGame(WORLD, { seed: 1, human: 0, rules: SCORE_RULES });
+  scoreDay(g);
+  expect(g.scores.length).toBe(g.nations.length);
+  const before = JSON.parse(JSON.stringify(g.scores));
+  const v = viewFor(g, 3);
+  expect(v.scores).toEqual(g.scores);
+  expect(v.scores[0]).not.toBe(g.scores[0]);
+  v.scores[0].total += 100;
+  v.scores.pop();
+  expect(g.scores).toEqual(before);
+  expect(v.rules).toEqual(g.rules);
+  expect(v.rules).not.toBe(g.rules);
+  v.rules.lastDay = 1;
+  expect(g.rules).toEqual(SCORE_RULES);
 });
