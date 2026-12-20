@@ -7,7 +7,7 @@ import { feature } from 'topojson-client';
 import { geoNaturalEarth1 } from 'd3-geo';
 import { Delaunay } from 'd3-delaunay';
 import pc from 'polygon-clipping';
-import { ALPHA2, NO_ISO, englishNationName, DIRS, CENTRAL } from './world-names.mjs';
+import { ALPHA2, NO_ISO, englishNationName, DIRS, CENTRAL, provinceDirection } from './world-names.mjs';
 
 const [, , src, out] = process.argv;
 const topo = JSON.parse(readFileSync(src, 'utf8'));
@@ -278,7 +278,7 @@ for (const n of nations) {
   }
   for (const [dir, list] of groups) {
     list.sort((a, b) => a.dist - b.dist || a.p.id - b.p.id);
-    list.forEach(({ p }, i) => (p.name = dir + ' ' + n.name + (list.length > 1 ? (ROMAN[i + 1] ?? ' ' + (i + 1)) : '')));
+    list.forEach(({ p }, i) => (p.name = provinceDirection(dir, n.name) + ' ' + n.name + (list.length > 1 ? (ROMAN[i + 1] ?? ' ' + (i + 1)) : '')));
   }
 }
 

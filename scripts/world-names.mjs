@@ -32,3 +32,12 @@ export const SWEDISH_DIRS = {
   Östra: 'East', Nordöstra: 'Northeast', Norra: 'North', Nordvästra: 'Northwest', Västra: 'West',
   Sydvästra: 'Southwest', Södra: 'South', Sydöstra: 'Southeast', Centrala: 'Central',
 };
+
+// the adjective form a direction takes in front of a nation whose own name starts with that word
+// ("Southern South Africa", not "South South Africa")
+export const ADJECTIVE = { East: 'Eastern', West: 'Western', North: 'Northern', South: 'Southern', Central: 'Inner' };
+
+/** A province's direction word in front of its nation's name: the adjective where the name would repeat it. */
+export function provinceDirection(dir, nationName) {
+  return ADJECTIVE[dir] && nationName.split(' ')[0] === dir ? ADJECTIVE[dir] : dir;
+}

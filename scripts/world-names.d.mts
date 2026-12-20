@@ -5,3 +5,5 @@ export function englishNationName(code: string): string;
 export const DIRS: string[];
 export const CENTRAL: string;
 export const SWEDISH_DIRS: Record<string, string>;
+export const ADJECTIVE: Record<string, string>;
+export function provinceDirection(dir: string, nationName: string): string;
