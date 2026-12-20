@@ -1,10 +1,10 @@
 import {
   FACTORY_BONUS, FOOD_PER_UNIT_PER_DAY, MONEY_PER_DAY, MORALE_CAP, MORALE_PER_DAY, RESOURCE_PER_DAY,
-  STARVING_MORALE_LOSS, UNIT_HP, UPRISING_BELOW_MORALE, UPRISING_CHANCE,
+  DESERTING_PERCENT, STARVING_MORALE_FLOOR, STARVING_MORALE_LOSS, UNIT_HP, UPRISING_BELOW_MORALE, UPRISING_CHANCE,
 } from './balance';
 import { pushEvent } from './movement';
 import { randInt } from './rng';
-import { BUILDINGS, noUnits, STOCK_KEYS, unitCount, type GameState, type Stock } from './types';
+import { BUILDINGS, noUnits, STOCK_KEYS, UNIT_TYPES, unitCount, type GameState, type NationId, type Stock } from './types';
 
 export function canAfford(stock: Stock, cost: Partial<Stock>): boolean {
   for (const k of STOCK_KEYS) if ((cost[k] ?? 0) > stock[k]) return false;
@@ -50,6 +50,20 @@ export function dailyYield(p: { morale: number; buildings: string[] }): [number,
   return [Math.floor((RESOURCE_PER_DAY * p.morale * bonus) / 10000), Math.floor((MONEY_PER_DAY * p.morale) / 100)];
 }
 
+/** Units leave a nation that cannot feed them: the cheapest kinds first, oldest armies first. */
+function desert(state: GameState, nation: NationId, units: number): number {
+  let left = units;
+  const armies = state.armies.filter((a) => a.owner === nation).sort((x, y) => x.id - y.id);
+  for (const t of UNIT_TYPES)
+    for (const a of armies)
+      while (left > 0 && a.hp[t] > 0) {
+        a.hp[t] -= a.hp[t] % UNIT_HP || UNIT_HP;
+        left--;
+      }
+  state.armies = state.armies.filter((a) => UNIT_TYPES.some((t) => a.hp[t] > 0));
+  return units - left;
+}
+
 /** Once per game day: provinces produce, units eat, and morale moves. */
 export function dailyUpdate(state: GameState): void {
   for (const p of state.provinces) {
@@ -73,14 +87,18 @@ export function dailyUpdate(state: GameState): void {
     if (!nation.alive) continue;
     if (nation.stock.food >= hungry[nation.id]) nation.stock.food -= hungry[nation.id];
     else {
+      const unfed = Math.ceil((hungry[nation.id] - nation.stock.food) / FOOD_PER_UNIT_PER_DAY);
       nation.stock.food = 0;
       starving[nation.id] = true;
-      pushEvent(state, { tick: state.tick, type: 'starving', nation: nation.id });
+      const deserted = desert(state, nation.id, Math.max(1, Math.ceil((unfed * DESERTING_PERCENT) / 100)));
+      pushEvent(state, { tick: state.tick, type: 'starving', nation: nation.id, deserted });
     }
   }
 
   for (const p of state.provinces) {
-    if (starving[p.owner]) p.morale = Math.max(0, p.morale - STARVING_MORALE_LOSS);
+    if (starving[p.owner]) {
+      if (p.morale > STARVING_MORALE_FLOOR) p.morale = Math.max(STARVING_MORALE_FLOOR, p.morale - STARVING_MORALE_LOSS);
+    }
     else if (p.morale < MORALE_CAP) p.morale = Math.min(MORALE_CAP, p.morale + MORALE_PER_DAY);
   }
 }

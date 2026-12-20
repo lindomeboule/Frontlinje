@@ -130,3 +130,16 @@ test('does not build what it cannot pay for, or where something is already being
   g.provinces[0].construction = { building: 'railway', done: 900 };
   expect(econ(g).filter((o) => o.type === 'build' && o.province === 0)).toEqual([]);
 });
+
+test('keeps a food margin: recruits only while food income covers its units by a quarter more', () => {
+  const g = tiny();
+  g.provinces[0].buildings = ['barracks'];
+  g.nations[0].stock = { food: 40, wood: 0, iron: 0, coal: 0, oil: 0, money: 1000 };
+  g.provinces[0].resource = 'food';
+  g.provinces[1].resource = 'wood';
+  g.provinces[0].morale = 70; // 7 food a day; 5 units eat 5
+  const recruits = () => decideOrders(viewFor(g, 0)).filter((o) => o.type === 'recruit');
+  expect(recruits()).toEqual([]); // 6 units would want 7.5
+  g.provinces[1].resource = 'food'; // 16 a day
+  expect(recruits().length).toBe(1);
+});

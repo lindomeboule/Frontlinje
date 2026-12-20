@@ -82,7 +82,9 @@ export function describeEvent(view: NationView, e: GameEvent): string | null {
     case 'recruited':
       return `Ny enhet (${UNIT_NAME[e.unit]}) i ${province(e.province)}.`;
     case 'starving':
-      return 'Maten är slut! Dina enheter svälter och moralen sjunker i hela landet.';
+      return e.nation === view.me
+        ? `Maten är slut! ${e.deserted} ${e.deserted === 1 ? 'enhet deserterade' : 'enheter deserterade'}, och moralen sjunker i hela landet.`
+        : null;
     case 'uprising':
       return e.nation === view.me
         ? `Uppror i ${province(e.province)}: ingen produktion i dag, och bygge och rekrytering avbröts.`

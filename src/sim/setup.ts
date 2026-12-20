@@ -170,6 +170,10 @@ export function createGame(opts: NewGameOptions): GameState {
   const capitals = pickCapitals(map.provinces, count);
   growTerritories(map.provinces, capitals);
   evenOut(map.provinces, capitals);
+  // nobody starts unable to feed an army: a start area without food grows it in the capital
+  capitals.forEach((capital, nation) => {
+    if (!map.provinces.some((p) => p.owner === nation && p.resource === 'food')) map.provinces[capital].resource = 'food';
+  });
 
   const nations: Nation[] = capitals.map((capital, id) => ({
     id,

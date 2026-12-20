@@ -76,7 +76,7 @@ export type GameEvent =
   | { tick: number; type: 'conquered'; nation: NationId; from: NationId; province: ProvinceId }
   | { tick: number; type: 'built'; nation: NationId; province: ProvinceId; building: Building }
   | { tick: number; type: 'recruited'; nation: NationId; province: ProvinceId; unit: UnitType }
-  | { tick: number; type: 'starving'; nation: NationId }
+  | { tick: number; type: 'starving'; nation: NationId; deserted: number }
   | { tick: number; type: 'uprising'; nation: NationId; province: ProvinceId }
   | { tick: number; type: 'eliminated'; nation: NationId }
   | { tick: number; type: 'victory'; nation: NationId };

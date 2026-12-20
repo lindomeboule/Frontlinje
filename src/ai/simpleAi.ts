@@ -31,7 +31,8 @@ function economyOrders(view: NationView): Order[] {
       if (!p.buildings.includes(UNIT_NEEDS[unit]) || !canAfford(budget, cost)) continue;
       const left = budget.food - (cost.food ?? 0);
       const fed =
-        left >= (mouths + 1) * AI_FOOD_RESERVE_DAYS && (view.income.food > mouths || left >= (mouths + 1) * AI_FOOD_RESERVE_DAYS * 4);
+        left >= (mouths + 1) * AI_FOOD_RESERVE_DAYS &&
+        (view.income.food * 4 >= (mouths + 1) * 5 || left >= (mouths + 1) * AI_FOOD_RESERVE_DAYS * 4);
       if (!fed) continue;
       pay(budget, cost);
       mouths++;

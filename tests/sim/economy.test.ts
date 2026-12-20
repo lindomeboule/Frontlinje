@@ -63,7 +63,9 @@ test('a nation that cannot feed its units starves: food stays at zero and morale
   expect(g.provinces[2].morale).toBe(80);
   expect(g.events.some((e) => e.type === 'starving' && e.nation === 0)).toBe(true);
   for (let i = 0; i < 20; i++) day(g);
-  expect(g.provinces[0].morale).toBe(0);
+  // starvation lowers morale only down to 40; the units that could not be fed have deserted
+  expect(g.armies.filter((a) => a.owner === 0)).toEqual([]);
+  expect(g.provinces[0].morale).toBeGreaterThanOrEqual(40);
 });
 
 test('a province in uproar yields nothing and its work is cancelled', () => {
@@ -115,28 +117,35 @@ test('buildings are kept in a fixed order', () => {
   expect(g.provinces[0].buildings).toEqual(['barracks', 'railway']);
 });
 
-test.each([
-  ['another nation\'s province', (g: GameState) => build(g, 2, 'barracks')],
-  ['a province that does not exist', (g: GameState) => build(g, 99, 'barracks')],
-  ['an unknown building', (g: GameState) => build(g, 1, 'castle')],
-  ['a building it already has', (g: GameState) => (g.provinces[1].buildings = ['barracks'], build(g, 1, 'barracks'))],
-  ['a province already building', (g: GameState) => (build(g, 1, 'barracks'), build(g, 1, 'factory'))],
-  ['a nation that cannot pay', (g: GameState) => (g.nations[0].stock.wood = 39, build(g, 1, 'barracks'))],
-  ['a missing province field', (g: GameState) => applyOrder(g, { type: 'build', nation: 0, building: 'barracks' } as unknown as Order)],
-  ['recruiting without the building', (g: GameState) => recruit(g, 1, 'infantry')],
-  ['recruiting an unknown unit', (g: GameState) => (g.provinces[1].buildings = ['barracks'], recruit(g, 1, 'dragon'))],
-  ['recruiting tanks in a barracks', (g: GameState) => (g.provinces[1].buildings = ['barracks'], recruit(g, 1, 'armored'))],
-  ['recruiting what it cannot pay', (g: GameState) => (g.provinces[1].buildings = ['barracks'], (g.nations[0].stock.money = 19), recruit(g, 1, 'infantry'))],
-  ['recruiting in another nation\'s province', (g: GameState) => (g.provinces[2].buildings = ['barracks'], recruit(g, 2, 'infantry'))],
-])('refuses %s and leaves everything as it was', (_name, act) => {
+type Prep = (g: GameState) => unknown;
+const none: Prep = () => {};
+const refusals: [string, Prep, (g: GameState) => { ok: boolean }][] = [
+  ['another nation\'s province', none, (g) => build(g, 2, 'barracks')],
+  ['a province that does not exist', none, (g) => build(g, 99, 'barracks')],
+  ['a fractional province', none, (g) => build(g, 1.5, 'barracks')],
+  ['an unknown building', none, (g) => build(g, 1, 'castle')],
+  ['a building called __proto__', none, (g) => build(g, 1, '__proto__')],
+  ['a building called constructor', none, (g) => build(g, 1, 'constructor')],
+  ['a building it already has', (g) => (g.provinces[1].buildings = ['barracks']), (g) => build(g, 1, 'barracks')],
+  ['a province already building', (g) => build(g, 1, 'barracks'), (g) => build(g, 1, 'factory')],
+  ['a nation that cannot pay', (g) => (g.nations[0].stock.wood = 39), (g) => build(g, 1, 'barracks')],
+  ['a missing province field', none, (g) => applyOrder(g, { type: 'build', nation: 0, building: 'barracks' } as unknown as Order)],
+  ['recruiting without the building', none, (g) => recruit(g, 1, 'infantry')],
+  ['recruiting an unknown unit', (g) => (g.provinces[1].buildings = ['barracks']), (g) => recruit(g, 1, 'dragon')],
+  ['recruiting a unit called null', (g) => (g.provinces[1].buildings = ['barracks']), (g) => applyOrder(g, { type: 'recruit', nation: 0, province: 1, unit: null } as unknown as Order)],
+  ['recruiting tanks in a barracks', (g) => (g.provinces[1].buildings = ['barracks']), (g) => recruit(g, 1, 'armored')],
+  ['recruiting what it cannot pay', (g) => ((g.provinces[1].buildings = ['barracks']), (g.nations[0].stock.money = 19)), (g) => recruit(g, 1, 'infantry')],
+  ['recruiting twice in one province', (g) => ((g.provinces[1].buildings = ['barracks']), recruit(g, 1, 'infantry')), (g) => recruit(g, 1, 'cavalry')],
+  ['recruiting in another nation\'s province', (g) => (g.provinces[2].buildings = ['barracks']), (g) => recruit(g, 2, 'infantry')],
+];
+test.each(refusals)('refuses %s and leaves everything as it was', (_name, prep, act) => {
   const g = tiny();
+  prep(g);
+  const before = JSON.stringify(g);
   const result = act(g);
-  const after = JSON.stringify(g);
   expect(result.ok).toBe(false);
-  expect((result as { reason: string }).reason.length).toBeGreaterThan(3);
-  // the refused order itself changed nothing (set-up before it is part of `after`)
-  const again = act(JSON.parse(after));
-  expect(again.ok).toBe(false);
+  expect((result as unknown as { reason: string }).reason.length).toBeGreaterThan(3);
+  expect(JSON.stringify(g)).toBe(before);
 });
 
 test('a refused order does not take any resources', () => {
@@ -203,4 +212,46 @@ test('long games with the computer playing: stocks stay whole and never negative
     }
     expect(g.winner).not.toBeNull();
   }
+});
+
+// ---- review fixes: starvation is not a trap ----
+
+test('units a starving nation cannot feed desert: half of the unfed ones each day, at least one', () => {
+  const g = tiny();
+  g.nations[0].stock = { ...poor(), food: 0 };
+  g.provinces[0].resource = 'wood';
+  g.provinces[1].resource = 'wood';
+  g.armies[0].hp = { infantry: 30, cavalry: 0, artillery: 20, armored: 0 }; // 5 units, nothing to eat
+  day(g);
+  // 5 unfed -> 3 desert; the cheapest units go first
+  expect(g.armies[0].hp).toEqual({ infantry: 0, cavalry: 0, artillery: 20, armored: 0 });
+  const starving = g.events.find((e) => e.type === 'starving');
+  expect(starving).toMatchObject({ nation: 0, deserted: 3 });
+  day(g); // 2 unfed -> 1 deserts
+  expect(g.armies[0].hp).toEqual({ infantry: 0, cavalry: 0, artillery: 10, armored: 0 });
+  day(g); // 1 unfed -> 1 deserts, the army is gone
+  expect(g.armies.filter((a) => a.owner === 0)).toEqual([]);
+  day(g); // nobody left to feed: no longer starving, morale recovers
+  expect(g.provinces[0].morale).toBe(55);
+});
+
+test('a starving nation can recover once desertions bring the army down to what it can feed', () => {
+  const g = tiny();
+  g.nations[0].stock = { ...poor(), food: 0 };
+  g.provinces[0].resource = 'food'; // 8 food a day at morale 80
+  g.provinces[1].resource = 'wood';
+  g.armies[0].hp = { infantry: 200, cavalry: 0, artillery: 0, armored: 0 }; // 20 units
+  for (let d = 0; d < 30; d++) day(g);
+  expect(g.events.filter((e) => e.type === 'starving').length).toBeLessThan(10);
+  expect(g.provinces[0].morale).toBeGreaterThan(40);
+  expect(unitCount(g.armies[0])).toBeGreaterThan(0);
+});
+
+test('every nation starts with at least one province that yields food', () => {
+  for (const [nations, per, seeds] of [[2, 2, 40], [2, 7, 40], [6, 7, 40], [20, 7, 10], [100, 6, 2]])
+    for (let seed = 1; seed <= seeds; seed++) {
+      const g = createGame({ seed, nations, provincesPerNation: per });
+      for (const n of g.nations)
+        expect([nations, seed, n.id, g.provinces.some((p) => p.owner === n.id && p.resource === 'food')]).toEqual([nations, seed, n.id, true]);
+    }
 });

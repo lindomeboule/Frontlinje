@@ -67,6 +67,7 @@ export function deserialize(json: string): GameState {
     check(isObj(e) && isNat(e.tick) && EVENT_TYPES.includes(e.type), 'event');
     if (e.type === 'battle') check(Array.isArray(e.nations) && e.nations.every(isNation), 'battle event');
     if (e.type === 'built') check(BUILDINGS.includes(e.building), 'built event');
+    if (e.type === 'starving') check(isNat(e.deserted), 'starving event');
     if (e.type === 'recruited') check(UNITS.includes(e.unit), 'recruited event');
   }
   return s as unknown as GameState;

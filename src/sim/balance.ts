@@ -34,6 +34,10 @@ export const FACTORY_BONUS = 50;
 export const FOOD_PER_UNIT_PER_DAY = 1;
 /** morale lost per day in every province of a nation that cannot feed its units */
 export const STARVING_MORALE_LOSS = 10;
+/** starvation alone never pushes morale below this */
+export const STARVING_MORALE_FLOOR = 40;
+/** percent of the units a nation cannot feed that desert each day (at least one) */
+export const DESERTING_PERCENT = 50;
 export const UPRISING_BELOW_MORALE = 20;
 export const UPRISING_CHANCE = 25;
 export const BUILDING_COST: Record<Building, Cost> = {
