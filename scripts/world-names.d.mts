@@ -7,3 +7,4 @@ export const CENTRAL: string;
 export const SWEDISH_DIRS: Record<string, string>;
 export const ADJECTIVE: Record<string, string>;
 export function provinceDirection(dir: string, nationName: string): string;
+export function provinceNames(nationName: string, centres: [number, number][]): string[];

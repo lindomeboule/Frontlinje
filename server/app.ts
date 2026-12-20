@@ -9,7 +9,7 @@ import { endedNotice, nearWinKeys, noticesFor, Throttle, type Notice } from '../
 import { parseClientMessage, type ClientMessage, type ServerMessage } from '../src/match/protocol';
 import type { NationId } from '../src/sim/types';
 import { viewFor } from '../src/sim/view';
-import { refreshFromWorld } from '../src/sim/worldSetup';
+import { isOldMap, refreshFromWorld } from '../src/sim/worldSetup';
 import type { Db, MatchStatus as DbStatus, StoredPlayer } from './db';
 import { hashKey, newKey } from './keys';
 import { createMatch, Match, type MatchStatus, type Player } from './match';
@@ -233,11 +233,14 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
     const { matches, skipped } = db.loadMatches(status);
     for (const code of skipped) console.error(`Match ${code} could not be loaded: its saved state is damaged`);
     for (const m of matches) {
-      refreshFromWorld(m.state);
+      const old = isOldMap(m.state);
+      if (!old) refreshFromWorld(m.state);
       const players = db.playersOf(m.code).map((p) => ({
         id: p.id, nation: p.nation, name: p.name, lastSeen: p.lastSeen, lastSeenTick: p.lastSeenTick ?? undefined,
       }));
       const match = new Match({ code: m.code, name: m.name, state: m.state, players, creator: m.creator, status: fromDbStatus(m.status) });
+      // a match from an older map is ended: it stays visible as ended, with the reason, and is never stepped
+      if (old) match.closeAsOldMap();
       const live = addLive(match);
       if (match.status === 'over' && m.status !== 'finished') db.setStatus(m.code, 'finished', now());
       for (const p of match.players) if (match.isAway(p, now())) live.away.add(p.id);
@@ -384,6 +387,8 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
     const live = conn.live;
     const p = connPlayer(conn);
     if (!live || !p) return;
+    // a match from an older map has no view: this map cannot show it
+    if (live.match.oldMap) return;
     const state = live.match.state;
     send(conn.ws, {
       t: 'view',
@@ -443,7 +448,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
 
     const m = live.match;
     // the summary first: touch() moves the last-seen tick
-    const summary = m.awaySummary(p, db.eventsSince(m.code, p.lastSeenTick - 1));
+    const summary = m.oldMap ? { since: p.lastSeenTick, events: [] } : m.awaySummary(p, db.eventsSince(m.code, p.lastSeenTick - 1));
     const t = now();
     m.touch(p.id, t);
     db.touch(p.id, t, p.lastSeenTick);
@@ -451,7 +456,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
 
     send(conn.ws, { t: 'welcome', match: m.info(p.id), nation: p.nation, away: summary.events.length > 0 ? summary : null });
     sendView(conn);
-    if (m.day >= 1) {
+    if (m.day >= 1 && !m.oldMap) {
       const paper = db.paper(m.code, m.day - 1);
       if (paper) send(conn.ws, { t: 'paper', paper });
     }

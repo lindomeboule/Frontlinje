@@ -156,7 +156,7 @@ describe('saves from the old map', () => {
   };
 
   test('the save key is new, so the browser never reads an old-map save as the current one', () => {
-    expect(SAVE_KEY).toBe('frontlinje.save.v6');
+    expect(SAVE_KEY).toBe('frontlinje.save.v7');
   });
 
   test('a game saved under the old key is not offered for loading, and saving removes it', () => {

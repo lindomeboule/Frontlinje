@@ -5,10 +5,10 @@ import { englishNationName } from '../../scripts/world-names.mjs';
 
 const { nations, provinces } = WORLD;
 
-test('the world has 175 nations of exactly five provinces each', () => {
+test('the world has 175 nations of exactly eight provinces each', () => {
   expect(nations.length).toBe(175);
-  expect(provinces.length).toBe(875);
-  for (const n of nations) expect([n.name, n.provinces.length]).toEqual([n.name, 5]);
+  expect(provinces.length).toBe(1400);
+  for (const n of nations) expect([n.name, n.provinces.length]).toEqual([n.name, 8]);
 });
 
 test('every nation owns its provinces and every province belongs to exactly one nation', () => {
@@ -90,7 +90,7 @@ test('nation names are the English names the script produces, and no province na
   }
 });
 
-test('the geometry is exactly what it was before the rename (the file with every name and track removed)', () => {
+test('the geometry is exactly what gen-world makes (the file with every name and track removed)', () => {
   const w = data as { nations: Record<string, unknown>[]; provinces: Record<string, unknown>[] };
   const strip = ({ name, ...rest }: Record<string, unknown>) => rest;
   const stripProvince = (p: Record<string, unknown>) => ({
@@ -99,7 +99,7 @@ test('the geometry is exactly what it was before the rename (the file with every
   });
   const bare = { ...w, nations: w.nations.map(strip), provinces: w.provinces.map(stripProvince) };
   const hash = createHash('sha256').update(JSON.stringify(bare)).digest('hex');
-  expect(hash).toBe('f18815787adfdd78144bfce7b5b3dffc9bec1f7f1a9c24f0d99a6d0dffbd8c11');
+  expect(hash).toBe('e37ae6b6d8d79215fbd005a5d0ee6af77e7b2965e02c9a0f58f49e9dc990513e');
 });
 
 test('the map is wider than tall, like a world map', () => {
@@ -117,10 +117,10 @@ test('each nation comes with its outline and the world with its coastline, for d
 
 test('compass names point the right way: north is up on the map (smaller y)', () => {
   const at = (name: string) => provinces.find((p) => p.name === name)!.center;
-  expect(at('North Sweden')[1]).toBeLessThan(at('South Sweden')[1]);
-  expect(at('Northeast Fiji II')[1]).toBeLessThan(at('Southwest Fiji II')[1]);
+  expect(at('North Chile')[1]).toBeLessThan(at('Southeast Chile')[1]);
+  expect(at('Northeast Sweden')[1]).toBeLessThan(at('Southwest Sweden')[1]);
   const usa = provinces.filter((p) => p.name.endsWith('USA') || p.name.includes('USA '));
-  const east = usa.filter((p) => p.name.startsWith('East')), west = usa.filter((p) => /^(Northwest|Southwest|West) /.test(p.name));
+  const east = usa.filter((p) => p.name === 'East USA'), west = usa.filter((p) => p.name === 'Northwest USA');
   expect(east.length).toBeGreaterThan(0);
   expect(west.length).toBeGreaterThan(0);
   expect(east[0].center[0]).toBeGreaterThan(west[0].center[0]);
@@ -133,7 +133,7 @@ test('no province name repeats a direction word: "Southern South Africa", not "S
     expect([p.name, new Set(words).size === words.length]).toEqual([p.name, true]);
   }
   const names = provinces.map((p) => p.name);
-  for (const n of ['Inner Central African Republic', 'Northern North Korea', 'Southern South Africa', 'Southern South Korea'])
+  for (const n of ['Northern North Korea', 'Southern South Korea', 'Inner Northwest Central African Republic'])
     expect(names).toContain(n);
   for (const n of ['Central Central African Republic', 'North North Korea', 'South South Africa', 'South South Korea']) expect(names).not.toContain(n);
 });

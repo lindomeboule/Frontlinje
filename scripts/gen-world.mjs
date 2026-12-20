@@ -7,7 +7,7 @@ import { feature } from 'topojson-client';
 import { geoNaturalEarth1 } from 'd3-geo';
 import { Delaunay } from 'd3-delaunay';
 import pc from 'polygon-clipping';
-import { ALPHA2, NO_ISO, englishNationName, DIRS, CENTRAL, provinceDirection } from './world-names.mjs';
+import { ALPHA2, NO_ISO, englishNationName, provinceNames } from './world-names.mjs';
 
 const [, , src, out] = process.argv;
 const topo = JSON.parse(readFileSync(src, 'utf8'));
@@ -19,7 +19,7 @@ function nationName(c) {
   return englishNationName(NO_ISO[c.properties.name] ? c.properties.name : c.id ?? c.properties.name);
 }
 const SKIP = new Set(['010', '260']); // Antarctica, Fr. S. Antarctic Lands: nobody lives there
-const PROVINCES_PER_NATION = 5;
+const PROVINCES_PER_NATION = 8;
 const SPLIT_ATTEMPTS = 200;
 const LLOYD_ROUNDS = 3;
 const SEA_LINK_KM = 260; // coasts this close get a sea crossing
@@ -258,28 +258,10 @@ for (let guard = 0; guard < 300; guard++) {
   link(best.a, best.b, true);
 }
 
-// ---- province names: the country's name, with a compass direction when it has several -----------
-// counter-clockwise from east, as atan2(-dy, dx) runs on a map whose y grows downward
-const ROMAN = ['', ' I', ' II', ' III', ' IV', ' V'];
+// ---- province names: where the province lies in its nation (see provinceNames in world-names.mjs) ----------
 for (const n of nations) {
   const own = n.provinces.map((id) => provinces[id]);
-  if (own.length === 1) { own[0].name = n.name; continue; }
-  const total = own.reduce((s, p) => s + p.areaKm2, 0);
-  const cx = own.reduce((s, p) => s + p.center[0] * p.areaKm2, 0) / total;
-  const cy = own.reduce((s, p) => s + p.center[1] * p.areaKm2, 0) / total;
-  const radius = Math.sqrt(total / Math.PI);
-  const groups = new Map();
-  for (const p of own) {
-    const dx = p.center[0] - cx, dy = p.center[1] - cy;
-    const dist = Math.hypot(dx, dy);
-    const dir = dist < radius * 0.3 ? CENTRAL : DIRS[(Math.round(Math.atan2(-dy, dx) / (Math.PI / 4)) + 8) % 8];
-    if (!groups.has(dir)) groups.set(dir, []);
-    groups.get(dir).push({ p, dist });
-  }
-  for (const [dir, list] of groups) {
-    list.sort((a, b) => a.dist - b.dist || a.p.id - b.p.id);
-    list.forEach(({ p }, i) => (p.name = provinceDirection(dir, n.name) + ' ' + n.name + (list.length > 1 ? (ROMAN[i + 1] ?? ' ' + (i + 1)) : '')));
-  }
+  provinceNames(n.name, own.map((p) => p.center)).forEach((name, i) => (own[i].name = name));
 }
 
 // ---- move everything to start at 0,0 and write ---------------------------------------------------

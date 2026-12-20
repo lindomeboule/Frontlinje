@@ -8,7 +8,7 @@ import { step } from '../src/sim/step';
 import type { GameEvent, GameState, NationId, Order, OrderResult, ScoreCard } from '../src/sim/types';
 import { eventFilterFor, viewFor } from '../src/sim/view';
 import { createWorldGame } from '../src/sim/worldSetup';
-import { WORLD } from '../src/world/world';
+import { OLD_MAP_TEXT, WORLD } from '../src/world/world';
 import { JOIN_LAST_DAY, joinOpen } from '../src/match/joinWindow';
 import { newCode } from './keys';
 
@@ -58,6 +58,8 @@ export class Match {
   /** id of the player who made the match */
   creator: number;
   status: MatchStatus;
+  /** a match from an older map: ended, shown with a notice, never stepped or played */
+  oldMap = false;
   private nextPlayerId: number;
   /** the newest event seen at the end of the last step; what comes after it is new */
   private lastEvent: GameEvent | undefined;
@@ -101,6 +103,12 @@ export class Match {
     return { ok: true, player };
   }
 
+  /** Ends a match that belongs to an older map. */
+  closeAsOldMap(): void {
+    this.oldMap = true;
+    this.status = 'over';
+  }
+
   /** A player whose nation was eliminated takes another one. */
   rejoin(playerId: number, nation: NationId, now: number): JoinResult {
     const player = this.player(playerId);
@@ -128,6 +136,7 @@ export class Match {
     const p = this.player(playerId);
     if (!p) return refuse('Unknown player.');
     this.touch(playerId, now);
+    if (this.oldMap) return refuse(OLD_MAP_TEXT);
     if (this.status === 'over') return refuse('The match is over.');
     if (this.status === 'waiting') return refuse('The match has not started yet.');
     if (typeof order !== 'object' || order === null || Array.isArray(order)) return refuse('Invalid order.');
@@ -190,6 +199,7 @@ export class Match {
       creator: viewer !== null && viewer === this.creator,
       players: this.players.map((p) => ({ name: p.name, nation: p.nation })),
       joinUntilDay: JOIN_LAST_DAY,
+      ...(this.oldMap ? { note: OLD_MAP_TEXT } : {}),
     };
   }
 

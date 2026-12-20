@@ -273,7 +273,7 @@ describe('runStep', () => {
       if (r.paper) papers.push(m.state.tick);
     }
     expect(papers).toEqual([STEPS_PER_DAY, 2 * STEPS_PER_DAY]);
-  });
+  }, 30000); // two days of the whole world with the computer playing: a second or two alone, more while the suite runs in parallel
 
   test('the paper is made from the day\'s events and yesterday\'s scores', () => {
     const m = running(1);

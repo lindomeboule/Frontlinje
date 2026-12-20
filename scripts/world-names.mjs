@@ -41,3 +41,50 @@ export const ADJECTIVE = { East: 'Eastern', West: 'Western', North: 'Northern', 
 export function provinceDirection(dir, nationName) {
   return ADJECTIVE[dir] && nationName.split(' ')[0] === dir ? ADJECTIVE[dir] : dir;
 }
+
+// ---- names for the provinces of one nation ----------------------------------------------------------------
+// A nation's provinces are named by where they lie inside it, not by a number: seventeen places on a grid that is
+// stretched to the nation's own extent - the middle, eight "<direction> Central" places a little way out, and the
+// eight plain directions at the edge. Each province takes the nearest place that is still free, so no two share a name.
+const PLACES = (() => {
+  const out = [{ name: [CENTRAL], at: [0, 0] }];
+  DIRS.forEach((dir, i) => {
+    const a = (i * Math.PI) / 4; // counter-clockwise from east; y grows downward on the map
+    out.push({ name: [dir, CENTRAL], at: [0.45 * Math.cos(a), -0.45 * Math.sin(a)] });
+    out.push({ name: [dir], at: [0.9 * Math.cos(a), -0.9 * Math.sin(a)] });
+  });
+  return out;
+})();
+
+/**
+ * Names for the provinces of one nation, in the order of `centres`: "North Sweden", "North Central Sweden", "Central Sweden".
+ * A nation with one province is just its name. A nation whose name starts with a direction word ("South Africa") gets
+ * the adjective in front ("Southern Central South Africa"); one that starts with "Central" says "Inner North Central ...".
+ */
+export function provinceNames(nationName, centres) {
+  if (centres.length === 1) return [nationName];
+  const cx = centres.reduce((s, c) => s + c[0], 0) / centres.length;
+  const cy = centres.reduce((s, c) => s + c[1], 0) / centres.length;
+  const hx = Math.max(1, ...centres.map((c) => Math.abs(c[0] - cx)));
+  const hy = Math.max(1, ...centres.map((c) => Math.abs(c[1] - cy)));
+  const unit = centres.map((c) => [(c[0] - cx) / hx, (c[1] - cy) / hy]);
+  const pairs = [];
+  unit.forEach((u, i) => PLACES.forEach((pl, k) => pairs.push({ i, k, d: Math.hypot(u[0] - pl.at[0], u[1] - pl.at[1]) })));
+  pairs.sort((a, b) => a.d - b.d || a.i - b.i || a.k - b.k);
+  const place = new Array(centres.length).fill(-1);
+  const used = new Set();
+  for (const { i, k } of pairs) {
+    if (place[i] !== -1 || used.has(k)) continue;
+    place[i] = k;
+    used.add(k);
+  }
+  const first = nationName.split(' ')[0];
+  return place.map((k) => {
+    const words = PLACES[k].name;
+    let label;
+    if (words.length === 1) label = provinceDirection(words[0], nationName);
+    else if (first === CENTRAL) label = 'Inner ' + words[0];
+    else label = provinceDirection(words[0], nationName) + ' ' + CENTRAL;
+    return label + ' ' + nationName;
+  });
+}

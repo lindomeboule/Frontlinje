@@ -191,7 +191,7 @@ export function createGame(opts: NewGameOptions): GameState {
   for (const capital of capitals) map.provinces[capital].buildings = ['barracks'];
 
   return {
-    version: 6,
+    version: 7,
     seed,
     rng: rngState.rng,
     tick: 0,

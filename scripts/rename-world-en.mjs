@@ -18,6 +18,8 @@ for (const n of world.nations) {
   if (own.length === 1) own[0].name = name;
   else
     for (const p of own) {
+      // a name made by gen-world.mjs ends with the English nation name and needs nothing
+      if (p.name.endsWith(' ' + name)) continue;
       // "Nordöstra Fiji II" -> "Northeast Fiji II": the old name is "<direction> <Swedish nation name><suffix>"
       const dir = p.name.split(' ')[0];
       const suffix = p.name.slice(dir.length + 1 + n.name.length);

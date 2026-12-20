@@ -140,7 +140,7 @@ export function createWorldGame(world: World, opts: WorldGameOptions): GameState
 
   const count = nations.length;
   return {
-    version: 6,
+    version: 7,
     seed,
     rng: rng.rng,
     tick: 0,
@@ -168,6 +168,14 @@ export function createWorldGame(world: World, opts: WorldGameOptions): GameState
     rules: { ...(opts.rules ?? CONQUEST_RULES) },
     scores: [],
   };
+}
+
+/**
+ * True for a game made on an older map: its version is older, or it has a different number of provinces or
+ * nations than the world has now. Such a game cannot be shown on this map and is not played on.
+ */
+export function isOldMap(state: GameState, world: World = WORLD): boolean {
+  return (state.version as number) !== 7 || state.provinces.length !== world.provinces.length || state.nations.length !== world.nations.length;
 }
 
 /**

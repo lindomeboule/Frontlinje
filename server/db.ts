@@ -1,5 +1,5 @@
 import { DatabaseSync } from 'node:sqlite';
-import { deserialize, serialize } from '../src/app/save';
+import { deserializeStored, serialize } from '../src/app/save';
 import type { Newspaper } from '../src/match/newspaper';
 import type { GameEvent, GameState } from '../src/sim/types';
 
@@ -210,7 +210,7 @@ export function openDb(path: string): Db {
       for (const r of q.byStatus.all(status) as unknown as MatchRow[]) {
         try {
           matches.push({
-            code: r.code, name: r.name, creator: r.creator, status: r.status, state: deserialize(r.state),
+            code: r.code, name: r.name, creator: r.creator, status: r.status, state: deserializeStored(r.state),
             created: r.created, ended: r.ended, papersFrom: r.papers_from,
           });
         } catch {

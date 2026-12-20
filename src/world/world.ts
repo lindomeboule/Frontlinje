@@ -49,3 +49,9 @@ export interface World {
 
 /** The fixed world map, built by scripts/gen-world.mjs from data/countries-110m.json. */
 export const WORLD = data as World;
+
+/** 2: eight provinces per nation (1 was five). Saves and stored matches made on another map are closed. */
+export const WORLD_MAP_VERSION = 2;
+
+/** what a person is told about a game that was played on an older map */
+export const OLD_MAP_TEXT = 'This game was played on an older map.';

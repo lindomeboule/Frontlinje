@@ -1,9 +1,11 @@
 import { refreshFromWorld } from '../sim/worldSetup';
 import { checkPolicy, GOVERNMENTS, INFLUENCE_MAX, STEPS_PER_DAY, type Budget, type GameState } from '../sim';
 
-export const SAVE_KEY = 'frontlinje.save.v6';
+export const SAVE_KEY = 'frontlinje.save.v7';
 /** keys of older versions, removed when a game is saved */
-const OLD_KEYS = ['frontlinje.save.v1', 'frontlinje.save.v2', 'frontlinje.save.v3', 'frontlinje.save.v4', 'frontlinje.save.v5'];
+const OLD_KEYS = ['frontlinje.save.v1', 'frontlinje.save.v2', 'frontlinje.save.v3', 'frontlinje.save.v4', 'frontlinje.save.v5', 'frontlinje.save.v6'];
+/** set while the start screen still has to tell the player that a game on an older map was closed */
+const OLD_MAP_NOTICE_KEY = 'frontlinje.notice.oldmap';
 
 export function serialize(state: GameState): string {
   return JSON.stringify(state);
@@ -33,9 +35,21 @@ const isPoint = (v: unknown) => Array.isArray(v) && v.length === 2 && isNum(v[0]
  * relies on is checked here, so a damaged save is refused at the door instead of crashing mid-game.
  */
 export function deserialize(json: string): GameState {
+  return read(json, [7]);
+}
+
+/**
+ * A game as the server stored it: also version 6, from before the map had eight provinces per nation. Those are
+ * read only so that the match can be closed with a notice (isOldMap); they are never played on.
+ */
+export function deserializeStored(json: string): GameState {
+  return read(json, [6, 7]);
+}
+
+function read(json: string, versions: number[]): GameState {
   const s: unknown = JSON.parse(json);
   check(isObj(s), 'not a saved game');
-  check(s.version === 6, 'unknown version');
+  check(versions.includes(s.version as number), 'unknown version');
   check(Array.isArray(s.provinces) && Array.isArray(s.nations) && Array.isArray(s.armies) && Array.isArray(s.events), 'lists');
   check(isNat(s.tick) && isNat(s.rng) && isNat(s.seed) && isNat(s.nextArmyId), 'counters');
   check(isNum(s.width) && isNum(s.height) && s.width > 0 && s.height > 0, 'map size');
@@ -158,6 +172,34 @@ export function loadFromBrowser(): GameState | null {
   } catch {
     clearSave();
     return null;
+  }
+}
+
+/**
+ * Whether the start screen should say that a game on an older map was closed. A save found under a key of an older
+ * version is removed here and the notice is left to be shown; asking again gives the same answer until it is cleared.
+ */
+export function readOldMapNotice(): boolean {
+  try {
+    let found = false;
+    for (const key of OLD_KEYS) {
+      if (localStorage.getItem(key) === null) continue;
+      found = true;
+      localStorage.removeItem(key);
+    }
+    if (found) localStorage.setItem(OLD_MAP_NOTICE_KEY, '1');
+    return localStorage.getItem(OLD_MAP_NOTICE_KEY) !== null;
+  } catch {
+    return false;
+  }
+}
+
+/** the notice has been shown: it is not shown again */
+export function clearOldMapNotice(): void {
+  try {
+    localStorage.removeItem(OLD_MAP_NOTICE_KEY);
+  } catch {
+    // ignore
   }
 }
 

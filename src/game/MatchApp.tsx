@@ -336,6 +336,23 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
     </div>
   );
 
+  if (match?.note && !view) {
+    // a match from an older map: nothing to draw on this map, only the reason
+    return (
+      <div className="relative flex h-full flex-col items-center justify-center gap-3 bg-wood p-4">
+        <section role="dialog" aria-label={match.name} className="wood-frame w-[min(92vw,420px)] rounded-sm border border-amber-500/50 p-1.5 shadow-2xl">
+          <div className="parchment rounded-[2px] p-5 text-center text-ink">
+            <h2 className="font-display text-[24px] font-bold">{match.name}</h2>
+            <p className="mt-2 font-body text-[16px]">{match.note}</p>
+            <a href="/" className="mt-4 flex h-11 w-full items-center justify-center rounded-sm bg-[#7a231d] font-display text-[15px] font-semibold text-amber-50 hover:bg-[#8e2a22]">
+              {TO_START}
+            </a>
+          </div>
+        </section>
+      </div>
+    );
+  }
+
   if (phone && !view) {
     // before the first view there is nothing to put in the shell
     return (

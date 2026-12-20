@@ -3,12 +3,12 @@
 import { Menu } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { GameLoop, UI_SPEEDS } from '../app/loop';
-import { clearSave, loadFromBrowser, saveToBrowser } from '../app/save';
+import { clearOldMapNotice, clearSave, loadFromBrowser, readOldMapNotice, saveToBrowser } from '../app/save';
 import {
   createWorldGame, colorNations, project, STEPS_PER_DAY, viewFor,
   type GameState, type Government, type NationView, type Order, type Policy, type Trade,
 } from '../sim';
-import { WORLD } from '../world/world';
+import { OLD_MAP_TEXT, WORLD } from '../world/world';
 import { countryInfo, diplomacyOrder } from './countryInfo';
 import { armyStance, type DiplomacyAction } from './diplomacy';
 import { armyClicked, type Selection } from './input';
@@ -46,7 +46,9 @@ export function App({ onPlayWithFriends }: { onPlayWithFriends?(): void } = {}) 
   const [saved, setSaved] = useState<GameState | null>(readSave);
   const [choice, setChoice] = useState(SWEDEN);
   const [startFocus, setStartFocus] = useState(0);
-  const [message, setMessage] = useState<string | null>(null);
+  const [message, setMessage] = useState<string | null>(() => (readOldMapNotice() ? OLD_MAP_TEXT : null));
+  // the notice about a closed game is shown once: gone from the store as soon as the screen has it
+  useEffect(() => clearOldMapNotice(), []);
 
   const loopRef = useRef<GameLoop | null>(null);
   const meRef = useRef(0);

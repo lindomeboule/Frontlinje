@@ -15,6 +15,8 @@ export interface MatchInfo {
   creator: boolean;
   players: { name: string; nation: NationId }[];
   joinUntilDay: number;
+  /** why the match is closed, when it is (a match from an older map) */
+  note?: string;
 }
 
 export interface Clock {
