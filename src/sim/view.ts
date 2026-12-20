@@ -1,8 +1,9 @@
 import { UNIT_HP } from './balance';
 import { dailyYield } from './economy';
 import { armySpeed } from './movement';
-import { areAtWar, peaceMadeAt, relationOf } from './relations';
-import { project, type Government, type Projection, type Statecraft } from './statecraft';
+import { peaceMadeAt, relationOf } from './relations';
+import { dailyProjection } from './score';
+import { type Government, type Projection, type Statecraft } from './statecraft';
 import { noUnits, STOCK_KEYS, UNIT_TYPES, unitCount, type Stock, type UnitType, type ArmyId, type GameEvent, type GameState, type NationId, type Proposal, type Province, type ProvinceId, type Relation } from './types';
 
 export interface ProvinceView extends Omit<Province, 'morale'> {
@@ -138,11 +139,11 @@ export function viewFor(state: GameState, nation: NationId): NationView {
   for (const a of state.armies) if (a.owner === nation) upkeep += unitCount(a);
   let projection: Projection | null = null;
   if (self) {
-    let wars = 0;
-    for (const n of state.nations) if (n.alive && n.id !== nation && areAtWar(state, nation, n.id)) wars++;
-    projection = project(self.statecraft, { baseMoney: income.money, wars, starving: false });
-    income.money = projection.net;
-    for (const k of STOCK_KEYS) if (k !== 'money') income[k] = Math.floor((income[k] * projection.production) / 100);
+    projection = dailyProjection(state, nation);
+    if (projection) {
+      income.money = projection.net;
+      for (const k of STOCK_KEYS) if (k !== 'money') income[k] = Math.floor((income[k] * projection.production) / 100);
+    }
   }
   const composition = (hp: Record<UnitType, number>) => {
     const c = noUnits();

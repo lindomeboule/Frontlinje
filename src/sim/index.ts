@@ -9,3 +9,4 @@ export * from './economy';
 export { areAtWar, canEnter, relationOf } from './relations';
 export { createWorldGame, colorNations, NATION_PALETTE, type WorldGameOptions } from './worldSetup';
 export * from './statecraft';
+export { fullLand, scoreNation, scoreAll, dailyNet } from './score';
