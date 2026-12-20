@@ -1,0 +1,145 @@
+import { ALLIANCE_WIN, FULL_LAND_PERCENT, SCORE_ARMY_UNITS, SCORE_BUILDINGS_PER_PROVINCE, SCORE_INCOME, SCORE_PART_MAX, SOLO_WIN, STEPS_PER_DAY } from './balance';
+import { dailyYield } from './economy';
+import { pushEvent } from './movement';
+import { areAtWar, relationOf } from './relations';
+import { project, type Projection } from './statecraft';
+import { unitCount, type GameState, type NationId, type ScoreCard } from './types';
+
+/** provinces that give a full land score: 10 % of all, rounded up */
+export function fullLand(provinceCount: number): number {
+  return Math.ceil((provinceCount * FULL_LAND_PERCENT) / 100);
+}
+
+const part = (value: number, goal: number): number => Math.min(SCORE_PART_MAX, Math.floor((SCORE_PART_MAX * Math.max(0, value)) / goal));
+
+/** the nation's projected daily money from its provinces, tax, budget, government and wars (as in viewFor) */
+export function dailyProjection(state: GameState, nation: NationId): Projection | null {
+  const self = state.nations[nation];
+  if (!self) return null;
+  let baseMoney = 0;
+  for (const p of state.provinces) if (p.owner === nation) baseMoney += dailyYield(p)[1];
+  let wars = 0;
+  for (const n of state.nations) if (n.alive && n.id !== nation && areAtWar(state, nation, n.id)) wars++;
+  return project(self.statecraft, { baseMoney, wars, starving: false });
+}
+
+/** the nation's net money a day */
+export function dailyNet(state: GameState, nation: NationId): number {
+  return dailyProjection(state, nation)?.net ?? 0;
+}
+
+export function scoreNation(state: GameState, nation: NationId): ScoreCard {
+  const self = state.nations[nation];
+  if (!self || !self.alive) return { land: 0, building: 0, army: 0, morale: 0, rule: 0, economy: 0, total: 0 };
+  const m = fullLand(state.provinces.length);
+  let owned = 0;
+  let buildings = 0;
+  let morale = 0;
+  for (const p of state.provinces)
+    if (p.owner === nation) {
+      owned++;
+      buildings += p.buildings.length;
+      morale += p.morale;
+    }
+  let units = 0;
+  for (const a of state.armies) if (a.owner === nation) units += unitCount(a);
+  const { stability, discontent } = self.statecraft;
+  const land = part(owned, m);
+  const building = part(buildings, SCORE_BUILDINGS_PER_PROVINCE * m);
+  const army = part(units, SCORE_ARMY_UNITS);
+  const moraleScore = part(morale, m * 80);
+  const rule = Math.min(SCORE_PART_MAX, Math.floor((SCORE_PART_MAX * Math.max(0, stability - discontent) * Math.min(owned, m)) / (100 * m)));
+  const economy = part(dailyNet(state, nation), SCORE_INCOME);
+  return { land, building, army, morale: moraleScore, rule, economy, total: land + building + army + moraleScore + rule + economy };
+}
+
+export function scoreAll(state: GameState): ScoreCard[] {
+  return state.nations.map((n) => scoreNation(state, n.id));
+}
+
+export interface ScoreGroup {
+  members: NationId[];
+  total: number;
+  threshold: number;
+  /** total * 1000 / threshold, floored */
+  share: number;
+}
+
+function makeGroup(scores: ScoreCard[], members: NationId[]): ScoreGroup {
+  const threshold = members.length === 1 ? SOLO_WIN : ALLIANCE_WIN;
+  let total = 0;
+  for (const m of members) total += scores[m]?.total ?? 0;
+  return { members, total, threshold, share: Math.floor((total * 1000) / threshold) };
+}
+
+/**
+ * Every nation alone (threshold 800) and every set of 2-4 alive, pairwise allied nations (threshold 1500).
+ * With `requirePlayer` (default) only nations/groups with at least one player count.
+ */
+export function candidateGroups(state: GameState, scores: ScoreCard[], opts?: { requirePlayer?: boolean }): ScoreGroup[] {
+  const requirePlayer = opts?.requirePlayer ?? true;
+  const groups: ScoreGroup[] = [];
+  const allied = (a: NationId, b: NationId): boolean => relationOf(state, a, b) === 'alliance';
+  for (const n of state.nations) {
+    if (!n.alive) continue;
+    if (!requirePlayer || n.isHuman) groups.push(makeGroup(scores, [n.id]));
+    // larger groups are built from the allies with higher ids, so each set appears once
+    const allies = state.nations.filter((o) => o.alive && o.id > n.id && allied(n.id, o.id)).map((o) => o.id);
+    const grow = (members: NationId[], from: number): void => {
+      for (let i = from; i < allies.length; i++) {
+        const next = allies[i];
+        if (!members.slice(1).every((m) => allied(m, next))) continue;
+        const set = [...members, next];
+        if (!requirePlayer || set.some((m) => state.nations[m].isHuman)) groups.push(makeGroup(scores, set));
+        if (set.length < 4) grow(set, i + 1);
+      }
+    };
+    grow([n.id], 0);
+  }
+  return groups;
+}
+
+/**
+ * The winning group: among groups at their line (or, on the last day, all groups) the highest share,
+ * then most provinces held together, then the lowest smallest member id.
+ */
+export function pickWinner(groups: ScoreGroup[], provincesOf: (members: NationId[]) => number, lastDay = false): ScoreGroup | null {
+  const reached = groups.filter((g) => g.total >= g.threshold);
+  const pool = reached.length ? reached : lastDay ? groups : [];
+  let best: ScoreGroup | null = null;
+  let bestProvinces = 0;
+  for (const g of pool) {
+    const provinces = provincesOf(g.members);
+    if (
+      !best ||
+      g.share > best.share ||
+      (g.share === best.share && (provinces > bestProvinces || (provinces === bestProvinces && g.members[0] < best.members[0])))
+    ) {
+      best = g;
+      bestProvinces = provinces;
+    }
+  }
+  return best;
+}
+
+/** Daily: refresh the scores, then decide whether a group has won. */
+export function scoreDay(state: GameState): void {
+  state.scores = scoreAll(state);
+  const held = new Map<NationId, number>();
+  for (const p of state.provinces) held.set(p.owner, (held.get(p.owner) ?? 0) + 1);
+  const lastDay = state.rules.lastDay !== null && Math.floor(state.tick / STEPS_PER_DAY) >= state.rules.lastDay;
+  const group = pickWinner(
+    candidateGroups(state, state.scores),
+    (members) => members.reduce((sum, m) => sum + (held.get(m) ?? 0), 0),
+    lastDay,
+  );
+  if (!group) return;
+  let winner = -1;
+  for (const m of group.members) {
+    if (!state.nations[m].isHuman) continue;
+    if (winner === -1 || state.scores[m].total > state.scores[winner].total) winner = m;
+  }
+  if (winner === -1) return;
+  state.winner = winner;
+  pushEvent(state, { tick: state.tick, type: 'victory', nation: winner, allies: group.members.filter((m) => m !== winner) });
+}

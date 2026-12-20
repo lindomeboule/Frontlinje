@@ -1,11 +1,11 @@
 // A game on the real world map: every country is a nation and keeps its own provinces. The world data is
 // passed in (it is precomputed at build time, see scripts/gen-world.mjs), so this module stays pure.
 import type { World } from '../world/world';
-import { RESOURCE_ODDS, START_MORALE, START_STOCK, START_UNITS, UNIT_HP } from './balance';
+import { CONQUEST_RULES, RESOURCE_ODDS, START_MORALE, START_STOCK, START_UNITS, UNIT_HP } from './balance';
 import { pairCount } from './relations';
 import { randInt } from './rng';
 import { START_STATECRAFT } from './statecraft';
-import { noUnits, RESOURCES, type GameState, type Nation, type NationId, type Province, type Resource, type Terrain } from './types';
+import { noUnits, RESOURCES, type GameState, type MatchRules, type Nation, type NationId, type Province, type Resource, type Terrain } from './types';
 
 /** Muted, earthy nation colours: olive, ochre, wine, slate blue and their kin. */
 export const NATION_PALETTE = [
@@ -53,6 +53,7 @@ export interface WorldGameOptions {
   seed: number;
   /** the nation a person plays, or null for a game of computers only */
   human: NationId | null;
+  rules?: MatchRules;
 }
 
 /** sea crossings take twice as long as the same distance over land */
@@ -135,7 +136,7 @@ export function createWorldGame(world: World, opts: WorldGameOptions): GameState
 
   const count = nations.length;
   return {
-    version: 4,
+    version: 6,
     seed,
     rng: rng.rng,
     tick: 0,
@@ -160,5 +161,7 @@ export function createWorldGame(world: World, opts: WorldGameOptions): GameState
     proposals: [],
     nextProposalId: 0,
     opinion: nations.map(() => new Array<number>(count).fill(0)),
+    rules: { ...(opts.rules ?? CONQUEST_RULES) },
+    scores: [],
   };
 }

@@ -1,9 +1,10 @@
 import { UNIT_HP } from './balance';
 import { dailyYield } from './economy';
 import { armySpeed } from './movement';
-import { areAtWar, peaceMadeAt, relationOf } from './relations';
-import { project, type Government, type Projection, type Statecraft } from './statecraft';
-import { noUnits, STOCK_KEYS, UNIT_TYPES, unitCount, type Stock, type UnitType, type ArmyId, type GameEvent, type GameState, type NationId, type Proposal, type Province, type ProvinceId, type Relation } from './types';
+import { peaceMadeAt, relationOf } from './relations';
+import { dailyProjection } from './score';
+import { type Government, type Projection, type Statecraft } from './statecraft';
+import { noUnits, STOCK_KEYS, UNIT_TYPES, unitCount, type Stock, type UnitType, type ArmyId, type GameEvent, type GameState, type MatchRules, type NationId, type Proposal, type Province, type ProvinceId, type Relation, type ScoreCard } from './types';
 
 export interface ProvinceView extends Omit<Province, 'morale'> {
   /** null when the province is out of sight */
@@ -54,6 +55,11 @@ function zeroStock(): Stock {
   return { food: 0, wood: 0, iron: 0, coal: 0, oil: 0, money: 0 };
 }
 
+/** what a viewer sees of another nation's score */
+export interface ScoreTotal {
+  total: number;
+}
+
 export interface NationView {
   tick: number;
   me: NationId;
@@ -75,14 +81,16 @@ export interface NationView {
   /** how the viewer runs its nation, and what that brings per day; null for an unknown nation */
   statecraft: Statecraft | null;
   projection: Projection | null;
+  /** the match rules and every nation's total score are public */
+  rules: MatchRules;
+  /** per nation, only the total: the parts of other nations' scores are secret */
+  scores: ScoreTotal[];
+  /** the viewer's own score with its six parts; null before the first day is scored */
+  myScore: ScoreCard | null;
 }
 
-/**
- * What one nation is allowed to know. The interface and the AI read only this, never the
- * full state; on a server this is what gets sent to that player.
- */
-export function viewFor(state: GameState, nation: NationId): NationView {
-  // a nation sees its own land, the land next to it and where its armies are; allies share what they see
+/** a nation sees its own land, the land next to it and where its armies are; allies share what they see */
+function visibleProvinces(state: GameState, nation: NationId): boolean[] {
   const seers = new Array<boolean>(state.nations.length).fill(false);
   if (state.nations[nation]) {
     seers[nation] = true;
@@ -99,6 +107,38 @@ export function viewFor(state: GameState, nation: NationId): NationView {
       visible[a.at] = true;
       if (a.path.length) visible[a.path[0]] = true;
     }
+  return visible;
+}
+
+function eventSeer(nation: NationId, visible: boolean[]): (e: GameEvent) => boolean {
+  return (e) => {
+    if (e.type === 'eliminated' || e.type === 'victory' || e.type === 'warDeclared' || e.type === 'treatyBroken') return true;
+    if (e.type === 'treaty') return e.kind !== 'trade' || e.nation === nation || e.target === nation;
+    if (e.type === 'proposed' || e.type === 'rejected') return e.nation === nation || e.target === nation;
+    if (e.type === 'battle') return e.nations.includes(nation) || visible[e.province];
+    if (e.type === 'starving') return e.nation === nation;
+    if (e.type === 'built' || e.type === 'recruited') return e.nation === nation;
+    if (e.nation === nation || visible[e.province]) return true;
+    return e.type === 'conquered' && e.from === nation;
+  };
+}
+
+/** Whether `viewFor(state, nation)` would show this event (that list is capped; this is not). Builds the sight map on every call. */
+export function eventVisibleTo(state: GameState, nation: NationId, event: GameEvent): boolean {
+  return eventSeer(nation, visibleProvinces(state, nation))(event);
+}
+
+/** The same test for many events: builds the sight map once. */
+export function eventFilterFor(state: GameState, nation: NationId): (event: GameEvent) => boolean {
+  return eventSeer(nation, visibleProvinces(state, nation));
+}
+
+/**
+ * What one nation is allowed to know. The interface and the AI read only this, never the
+ * full state; on a server this is what gets sent to that player.
+ */
+export function viewFor(state: GameState, nation: NationId): NationView {
+  const visible = visibleProvinces(state, nation);
   const count = state.nations.length;
   const atWarWith: NationId[][] = state.nations.map(() => []);
   const alliedWith: NationId[][] = state.nations.map(() => []);
@@ -113,16 +153,7 @@ export function viewFor(state: GameState, nation: NationId): NationView {
   const owned = new Array<number>(state.nations.length).fill(0);
   for (const p of state.provinces) if (owned[p.owner] !== undefined) owned[p.owner]++;
 
-  const sees = (e: GameEvent): boolean => {
-    if (e.type === 'eliminated' || e.type === 'victory' || e.type === 'warDeclared' || e.type === 'treatyBroken') return true;
-    if (e.type === 'treaty') return e.kind !== 'trade' || e.nation === nation || e.target === nation;
-    if (e.type === 'proposed' || e.type === 'rejected') return e.nation === nation || e.target === nation;
-    if (e.type === 'battle') return e.nations.includes(nation) || visible[e.province];
-    if (e.type === 'starving') return e.nation === nation;
-    if (e.type === 'built' || e.type === 'recruited') return e.nation === nation;
-    if (e.nation === nation || visible[e.province]) return true;
-    return e.type === 'conquered' && e.from === nation;
-  };
+  const sees = eventSeer(nation, visible);
 
   const self = state.nations[nation];
   const stock = zeroStock();
@@ -138,11 +169,11 @@ export function viewFor(state: GameState, nation: NationId): NationView {
   for (const a of state.armies) if (a.owner === nation) upkeep += unitCount(a);
   let projection: Projection | null = null;
   if (self) {
-    let wars = 0;
-    for (const n of state.nations) if (n.alive && n.id !== nation && areAtWar(state, nation, n.id)) wars++;
-    projection = project(self.statecraft, { baseMoney: income.money, wars, starving: false });
-    income.money = projection.net;
-    for (const k of STOCK_KEYS) if (k !== 'money') income[k] = Math.floor((income[k] * projection.production) / 100);
+    projection = dailyProjection(state, nation);
+    if (projection) {
+      income.money = projection.net;
+      for (const k of STOCK_KEYS) if (k !== 'money') income[k] = Math.floor((income[k] * projection.production) / 100);
+    }
   }
   const composition = (hp: Record<UnitType, number>) => {
     const c = noUnits();
@@ -210,5 +241,8 @@ export function viewFor(state: GameState, nation: NationId): NationView {
       .map((p) => ({ ...p, trade: p.trade ? { ...p.trade } : null })),
     statecraft: self ? { ...self.statecraft, budget: { ...self.statecraft.budget } } : null,
     projection,
+    rules: { ...state.rules },
+    scores: state.scores.map((c) => ({ total: c.total })),
+    myScore: state.scores[nation] ? { ...state.scores[nation] } : null,
   };
 }

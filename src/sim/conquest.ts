@@ -21,6 +21,7 @@ function afterLoss(state: GameState, loser: Nation): void {
 }
 
 function checkVictory(state: GameState): void {
+  if (state.rules.victory === 'score') return;
   const needed = Math.ceil((state.provinces.length * VICTORY_PERCENT) / 100);
   const owned = new Map<number, number>();
   for (const p of state.provinces) owned.set(p.owner, (owned.get(p.owner) ?? 0) + 1);

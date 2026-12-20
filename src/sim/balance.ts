@@ -1,4 +1,4 @@
-import type { Building, Resource, Stock, Terrain, UnitType } from './types';
+import type { Building, MatchRules, Resource, Stock, Terrain, UnitType } from './types';
 
 export const STEPS_PER_HOUR = 6;
 export const STEPS_PER_DAY = 144;
@@ -83,3 +83,18 @@ export const OPINION_REJECTED = -2;
 export const OPINION_TRADE = 5;
 export const OPINION_COMMON_ENEMY_PER_DAY = 2;
 export const OPINION_MAX = 100;
+
+export const CONQUEST_RULES: MatchRules = { victory: 'conquest', lastDay: null, maxAllies: null };
+export const SCORE_RULES: MatchRules = { victory: 'score', lastDay: 80, maxAllies: 3 };
+
+/** daily score: every part is worth at most SCORE_PART_MAX */
+export const SCORE_PART_MAX = 500;
+/** percent of all provinces that counts as a full land score */
+export const FULL_LAND_PERCENT = 10;
+export const SCORE_BUILDINGS_PER_PROVINCE = 2;
+export const SCORE_ARMY_UNITS = 400;
+/** net money a day that gives the full economy score */
+export const SCORE_INCOME = 500;
+/** points a nation needs to win alone, and a group of allies together */
+export const SOLO_WIN = 800;
+export const ALLIANCE_WIN = 1500;

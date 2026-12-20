@@ -1,14 +1,15 @@
-import { START_STOCK, START_UNITS, UNIT_HP } from './balance';
+import { CONQUEST_RULES, START_STOCK, START_UNITS, UNIT_HP } from './balance';
 import { pairCount } from './relations';
 import { START_STATECRAFT } from './statecraft';
 import { generateMap } from './mapgen';
-import { noUnits, type GameState, type Nation, type NationId, type Province, type ProvinceId } from './types';
+import { noUnits, type GameState, type MatchRules, type Nation, type NationId, type Province, type ProvinceId } from './types';
 
 export interface NewGameOptions {
   seed: number;
   nations: number;
   provincesPerNation?: number;
   humanNation?: NationId | null;
+  rules?: MatchRules;
 }
 
 const TITLES = ['Kungariket', 'Republiken', 'Hertigdömet', 'Furstendömet', 'Förbundet', 'Kejsardömet'];
@@ -190,7 +191,7 @@ export function createGame(opts: NewGameOptions): GameState {
   for (const capital of capitals) map.provinces[capital].buildings = ['barracks'];
 
   return {
-    version: 4,
+    version: 6,
     seed,
     rng: rngState.rng,
     tick: 0,
@@ -215,5 +216,7 @@ export function createGame(opts: NewGameOptions): GameState {
     proposals: [],
     nextProposalId: 0,
     opinion: nations.map(() => new Array<number>(count).fill(0)),
+    rules: { ...(opts.rules ?? CONQUEST_RULES) },
+    scores: [],
   };
 }

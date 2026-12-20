@@ -1,0 +1,82 @@
+# Frontlinje - drift och underhåll
+
+## Köra lokalt
+
+Utveckling (två terminaler):
+
+```
+npm run server   # spelservern på http://localhost:8787
+npm run dev      # Vite med hot reload
+```
+
+Som i produktion (servern levererar det byggda klientpaketet i `dist/`):
+
+```
+npm run build
+npm run server   # öppna http://localhost:8787
+```
+
+Servern serverar `dist/` automatiskt om `dist/index.html` finns.
+
+## Miljövariabler
+
+| Variabel | Standard | Betydelse |
+| --- | --- | --- |
+| `PORT` | `8787` | Port servern lyssnar på (Railway sätter den själv) |
+| `FRONTLINJE_DB` | `./frontlinje.db` | Sökväg till SQLite-filen. På Railway: `/data/frontlinje.db` |
+| `FRONTLINJE_STEP_MS` | `75000` | Verklig tid per spelsteg i ms (75 s = ett spelsteg på 10 min; en speldag ≈ 3 h). Sätt lågt (t.ex. `500`) för att testa |
+| `VAPID_PUBLIC_KEY` | (tom) | Publik nyckel för pushnotiser |
+| `VAPID_PRIVATE_KEY` | (tom) | Privat nyckel för pushnotiser |
+| `VAPID_SUBJECT` | (tom) | Kontakt för pushtjänsten, t.ex. `mailto:du@example.com` |
+
+Pushnotiser är avstängda om inte alla tre `VAPID_*` är satta. Spelet fungerar ändå.
+
+## Skapa VAPID-nycklar
+
+```
+npm run vapid
+```
+
+Kommandot skriver ut en publik och en privat nyckel. Lägg dem i miljövariablerna
+`VAPID_PUBLIC_KEY` och `VAPID_PRIVATE_KEY` hos värden. **Checka aldrig in nycklarna**
+i git och lägg dem inte i någon fil i repot. Byter du nycklar måste spelarna slå på
+notiser igen.
+
+## Driftsätta på Railway
+
+1. Skapa ett Railway-konto och ett projekt.
+2. Lägg till en tjänst från repot. Railway hittar `Dockerfile` och bygger den.
+3. Lägg till en volym i tjänsten och montera den på `/data`.
+4. Sätt variablerna i tjänsten:
+   - `FRONTLINJE_DB=/data/frontlinje.db`
+   - `VAPID_PUBLIC_KEY` och `VAPID_PRIVATE_KEY` (från `npm run vapid`)
+   - `VAPID_SUBJECT=mailto:du@example.com` (byt till en adress du själv väljer)
+   - `PORT` behöver du inte sätta, Railway gör det.
+5. Under tjänstens Settings > Networking: välj *Generate Domain*. Du får en adress
+   som `https://<namn>.up.railway.app` med https. Pushnotiser och
+   "lägg till på hemskärmen" kräver https.
+6. Öppna adressen, skapa en match och dela länkarna.
+
+Utan volymen försvinner databasen vid varje ny version, så montera den innan
+någon börjar spela.
+
+## Säkerhetskopior
+
+Servern skriver en säkerhetskopia per dygn bredvid databasen, som
+`<db>.backup-ÅÅÅÅMMDD` (på Railway alltså `/data/frontlinje.db.backup-20261222`).
+De sju senaste sparas, äldre tas bort automatiskt. Färdiga matcher städas bort efter 7 dagar.
+
+### Återställa en säkerhetskopia
+
+1. Stoppa tjänsten (så att inget skriver till databasen).
+2. Kopiera önskad säkerhetskopia över databasfilen, t.ex.
+   `cp /data/frontlinje.db.backup-20261222 /data/frontlinje.db`.
+   Ta bort eventuella `frontlinje.db-wal` och `frontlinje.db-shm` i samma mapp först.
+3. Starta tjänsten. Matcherna fortsätter från det steg som sparades i kopian.
+
+## Matcher från äldre kartor eller sparversioner
+
+Vid start läser servern in alla pågående matcher. En match vars sparade läge inte
+går att läsa (t.ex. för att kartan eller sparformatet ändrats i en ny version)
+hoppas över: servern loggar `Match <kod> could not be loaded` och startar ändå.
+Den matchen finns kvar i databasen men går inte att spela i den nya versionen.

@@ -116,8 +116,28 @@ export type GameEvent =
   /** `nation` accepted what `target` proposed */
   | { tick: number; type: 'treaty'; nation: NationId; target: NationId; kind: ProposalKind };
 
+/** How a match is won and how long it lasts; single-player uses conquest, a multiplayer match uses score. */
+export interface MatchRules {
+  victory: 'conquest' | 'score';
+  /** the game day the match ends on, null = no limit */
+  lastDay: number | null;
+  /** most allies a nation may have at once, null = no limit */
+  maxAllies: number | null;
+}
+
+/** A nation's daily score: six parts of 0–500 each, `total` is their sum. */
+export interface ScoreCard {
+  land: number;
+  building: number;
+  army: number;
+  morale: number;
+  rule: number;
+  economy: number;
+  total: number;
+}
+
 export interface GameState {
-  version: 4;
+  version: 6;
   seed: number;
   rng: number;
   tick: number;
@@ -138,6 +158,9 @@ export interface GameState {
   nextProposalId: number;
   /** opinion[a][b]: what nation a thinks of nation b, -100..100 */
   opinion: number[][];
+  rules: MatchRules;
+  /** one card per nation; empty until the first score day, and always empty in conquest games */
+  scores: ScoreCard[];
 }
 
 export type Order =

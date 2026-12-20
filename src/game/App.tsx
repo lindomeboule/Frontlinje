@@ -9,15 +9,15 @@ import {
   type GameState, type NationView, type Order, type Trade,
 } from '../sim';
 import { WORLD } from '../world/world';
-import { actionsFor, armyStance, type DiplomacyAction } from './diplomacy';
+import { countryInfo, diplomacyOrder } from './countryInfo';
+import { armyStance, type DiplomacyAction } from './diplomacy';
 import { armyClicked, type Selection } from './input';
 import { StartScreen } from './StartScreen';
 import { armyPoint, calendarDate, stateContext, TERRAIN_NAME } from './text';
 import { ViewThrottle } from './refresh';
 import { ArmyCard } from './ui/ArmyCard';
-import { CountryPanel, type CountryInfo, type DiplomacyRow, type Relation } from './ui/CountryPanel';
+import { CountryPanel, type CountryInfo } from './ui/CountryPanel';
 import { Inbox } from './ui/Inbox';
-import { ProvinceSection } from './ui/ProvinceSection';
 import { TopBar, type GameSpeed } from './ui/TopBar';
 import { WorldMap, type ArmyMarker } from './WorldMap';
 import { STOCK_NAME } from './words';
@@ -35,7 +35,7 @@ function readSave(): GameState | null {
   return s && isWorldGame(s) && s.winner === null ? s : null;
 }
 
-export function App() {
+export function App({ onPlayWithFriends }: { onPlayWithFriends?(): void } = {}) {
   const [phase, setPhase] = useState<'start' | 'play'>('start');
   const [saved, setSaved] = useState<GameState | null>(readSave);
   const [choice, setChoice] = useState(SWEDEN);
@@ -223,73 +223,14 @@ export function App() {
   };
 
   // ---- the country panel ----
-  const info = useMemo<CountryInfo | null>(() => {
-    if (!view || selection.province === null) return null;
-    const pv = view.provinces[selection.province];
-    const n = view.nations[pv.owner];
-    if (!n) return null;
-    const isPlayer = n.id === view.me;
-    const around = new Map<number, boolean>();
-    for (const p of view.provinces)
-      if (p.owner === n.id)
-        for (const l of WORLD.provinces[p.id].links) {
-          const o = view.provinces[l.to].owner;
-          if (o !== n.id) around.set(o, (around.get(o) ?? false) || !l.sea);
-        }
-    const rows: DiplomacyRow[] = [...around].map(([o, land]) => {
-      const other = view.nations[o];
-      const relation: Relation = isPlayer
-        ? (other.relation ?? 'peace')
-        : o === view.me
-          ? (n.relation ?? 'peace')
-          : n.atWarWith.includes(o) ? 'war' : n.alliedWith.includes(o) ? 'alliance' : 'peace';
-      return { nation: o, name: other.name, color: other.color, relation, neighbour: land, opinion: isPlayer ? other.opinionOfMe : undefined };
-    });
-    rows.sort((a, b) => a.name.localeCompare(b.name, 'sv'));
-    const theirs = view.armies.filter((a) => a.owner === n.id);
-    return {
-      id: n.id,
-      name: n.name,
-      color: n.color,
-      isPlayer,
-      alive: n.alive,
-      provinces: n.provinces,
-      government: n.government,
-      stability: n.stability,
-      discontent: n.discontent,
-      own:
-        isPlayer && view.statecraft
-          ? { statecraft: view.statecraft, context: stateContext(view), stock: view.stock, income: view.income, upkeep: view.upkeep }
-          : null,
-      armies: theirs.length,
-      units: theirs.reduce((s, a) => s + a.units, 0),
-      day: Math.floor(view.tick / STEPS_PER_DAY),
-      relationToPlayer: isPlayer ? null : n.relation,
-      opinionOfMe: isPlayer ? undefined : n.opinionOfMe,
-      actions: canOrder ? actionsFor(view, n.id) : [],
-      diplomacy: rows,
-      province: (
-        <ProvinceSection
-          province={pv}
-          ownerName={n.name}
-          isCapital={n.capital === pv.id}
-          stock={isPlayer && canOrder ? view.stock : null}
-          tick={view.tick}
-          onBuild={(building) => order({ type: 'build', nation: view.me, province: pv.id, building })}
-          onRecruit={(unit) => order({ type: 'recruit', nation: view.me, province: pv.id, unit })}
-        />
-      ),
-    };
-  }, [view, selection.province, canOrder, order]);
+  const info = useMemo<CountryInfo | null>(
+    () => (view && selection.province !== null ? countryInfo(view, selection.province, canOrder, order) : null),
+    [view, selection.province, canOrder, order],
+  );
 
   const onDiplomacy = (action: DiplomacyAction, target: number, trade?: Trade) => {
-    if (!view) return;
-    const nation = view.me;
-    if (action === 'declareWar') order({ type: 'declareWar', nation, target });
-    else if (action === 'cancelTreaty') order({ type: 'cancelTreaty', nation, target });
-    else if (action === 'trade') {
-      if (trade) order({ type: 'propose', nation, target, kind: 'trade', trade });
-    } else order({ type: 'propose', nation, target, kind: action });
+    const o = view ? diplomacyOrder(view, action, target, trade) : null;
+    if (o) void order(o);
   };
 
   // ---- the start screen ----
@@ -335,6 +276,7 @@ export function App() {
               } else start(saved);
             }}
             message={message}
+            onFriends={onPlayWithFriends}
           />
         </main>
       </div>

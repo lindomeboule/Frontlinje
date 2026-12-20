@@ -1,0 +1,446 @@
+// A match on the server: the same map and panels as the single-player game, fed with the views the
+// server sends for the player's own nation. Orders go to the server; no pause, no speeds, no browser save.
+import { Home, Newspaper as PaperIcon, Trophy, WifiOff } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { Newspaper } from '../match/newspaper';
+import type { AwaySummary, Clock, MatchInfo } from '../match/protocol';
+import { ApiError, rejoin } from '../net/api';
+import { CLOSE_REPLACED, MatchConnection, type ConnectionStatus } from '../net/connection';
+import { colorNations, project, STEPS_PER_DAY, type NationId, type NationView, type Order, type Trade } from '../sim';
+import { WORLD } from '../world/world';
+import { clockText } from './clockText';
+import { countryInfo, diplomacyOrder } from './countryInfo';
+import { armyStance, type DiplomacyAction } from './diplomacy';
+import { armyClicked, type Selection } from './input';
+import { readLastPaper, shouldOpenPaper, storeLastPaper } from './paperDay';
+import { eliminatedText, rejoinChoices } from './rejoin';
+import { armyPoint, calendarDate, stateContext, TERRAIN_NAME } from './text';
+import { AwaySummary as AwayDialog } from './ui/AwaySummary';
+import { ArmyCard } from './ui/ArmyCard';
+import { CountryPanel, type CountryInfo } from './ui/CountryPanel';
+import { EliminatedBanner } from './ui/EliminatedBanner';
+import { Inbox } from './ui/Inbox';
+import { Newspaper as PaperPage } from './ui/Newspaper';
+import { NoticeButton } from './ui/NoticeButton';
+import { ScorePanel } from './ui/ScorePanel';
+import { TopBar } from './ui/TopBar';
+import { WorldMap, type ArmyMarker } from './WorldMap';
+import { STOCK_NAME } from './words';
+
+const NONE: Selection = { army: null, province: null };
+
+function socketUrl(): string {
+  return `${window.location.protocol === 'https:' ? 'wss:' : 'ws:'}//${window.location.host}/ws`;
+}
+
+/** "Frankrike", "Frankrike och Italien", "Frankrike, Italien och Spanien" */
+function namesText(names: string[]): string {
+  return names.length <= 1 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} och ${names.at(-1)}`;
+}
+
+/** The clock text, ticking every second on its own so the map is not redrawn with it. */
+function MatchClock({ clock }: { clock: Clock }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+  return <>{clockText(clock, now)}</>;
+}
+
+export function MatchApp({ code, playerKey }: { code: string; playerKey: string }) {
+  const connRef = useRef<MatchConnection | null>(null);
+  const [view, setView] = useState<NationView | null>(null);
+  const [clock, setClock] = useState<Clock | null>(null);
+  const [match, setMatch] = useState<MatchInfo | null>(null);
+  const [status, setStatus] = useState<ConnectionStatus>('connecting');
+  /** why the connection stopped for good, and its close code */
+  const [stopped, setStopped] = useState<{ message: string; code: number } | null>(null);
+  /** the newest paper, the one on show (null = closed), and a day asked for while leafing */
+  const [latestPaper, setLatestPaper] = useState<Newspaper | null>(null);
+  const [shownPaper, setShownPaper] = useState<Newspaper | null>(null);
+  const [wantedDay, setWantedDay] = useState<number | null>(null);
+  const wantedRef = useRef<number | null>(null);
+  const paperTimer = useRef<number | null>(null);
+  const [away, setAway] = useState<AwaySummary | null>(null);
+  const [scoreOpen, setScoreOpen] = useState(false);
+  const [over, setOver] = useState<{ winner: NationId | null; allies: NationId[] } | null>(null);
+  const [attempt, setAttempt] = useState(0);
+
+  const [selection, setSelection] = useState<Selection>(NONE);
+  const [focus, setFocus] = useState(0);
+  const [note, setNote] = useState<string | null>(null);
+  const firstView = useRef(true);
+
+  const flash = useCallback((text: string) => {
+    setNote(text);
+    window.setTimeout(() => setNote((n) => (n === text ? null : n)), 3500);
+  }, []);
+
+  useEffect(() => {
+    setStopped(null);
+    const conn = new MatchConnection(socketUrl(), playerKey, {
+      onWelcome: (m, _nation, away) => {
+        setMatch(m);
+        setAway(away);
+      },
+      onView: (v, c) => {
+        setView(v);
+        setClock(c);
+        if (firstView.current) {
+          firstView.current = false;
+          setFocus((f) => f + 1);
+        }
+      },
+      onPaper: (paper) => {
+        setLatestPaper((l) => (!l || paper.day >= l.day ? paper : l));
+        if (wantedRef.current === paper.day) {
+          wantedRef.current = null;
+          setWantedDay(null);
+          setShownPaper(paper);
+          return;
+        }
+        const lastRead = readLastPaper(code);
+        if (shouldOpenPaper(paper.day, lastRead)) {
+          storeLastPaper(code, paper.day);
+          setShownPaper(paper);
+        }
+      },
+      onOver: (winner, allies) => setOver({ winner, allies }),
+      onError: (message, code) => (code === null ? flash(message) : setStopped({ message, code })),
+      onStatus: setStatus,
+    });
+    connRef.current = conn;
+    return () => {
+      conn.close();
+      if (connRef.current === conn) connRef.current = null;
+    };
+  }, [code, playerKey, attempt, flash]);
+
+  // a hidden page hangs up, so the player counts as away and gets notices; back in view it reconnects at once
+  useEffect(() => {
+    const onVisibility = () => {
+      const conn = connRef.current;
+      if (!conn) return;
+      if (document.hidden) conn.pause();
+      else conn.resume();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+  }, []);
+
+  /** takes a new nation; on success the connection starts over so the new nation's view comes */
+  const chooseNation = useCallback(
+    async (nation: NationId): Promise<string | null> => {
+      try {
+        await rejoin(code, playerKey, nation);
+      } catch (e) {
+        return e instanceof ApiError ? e.message : 'Något gick fel. Försök igen.';
+      }
+      firstView.current = true;
+      setSelection(NONE);
+      setAttempt((a) => a + 1);
+      return null;
+    },
+    [code, playerKey],
+  );
+
+  const canOrder = !!view && view.winner === null && !over && !!view.nations[view.me]?.alive && match?.status !== 'waiting';
+  const order = useCallback(
+    async (o: Order): Promise<boolean> => {
+      const conn = connRef.current;
+      if (!conn) return false;
+      const r = await conn.submit(o);
+      if (!r.ok) flash(r.reason);
+      return r.ok;
+    },
+    [flash],
+  );
+
+  /** leafs to another day's paper; the server answers through onPaper, or not at all if it has none */
+  const askPaperDay = useCallback(
+    (day: number) => {
+      if (latestPaper && day === latestPaper.day) return setShownPaper(latestPaper);
+      wantedRef.current = day;
+      setWantedDay(day);
+      connRef.current?.askPaper(day);
+      if (paperTimer.current !== null) window.clearTimeout(paperTimer.current);
+      paperTimer.current = window.setTimeout(() => {
+        paperTimer.current = null;
+        if (wantedRef.current !== day) return;
+        wantedRef.current = null;
+        setWantedDay(null);
+        flash('Ingen tidning för den dagen.');
+      }, 4000);
+    },
+    [latestPaper, flash],
+  );
+  const openPaper = () => {
+    if (shownPaper) return setShownPaper(null);
+    if (!latestPaper) return flash('Den första tidningen kommer när första dagen är slut.');
+    if ((readLastPaper(code) ?? -1) < latestPaper.day) storeLastPaper(code, latestPaper.day);
+    setShownPaper(latestPaper);
+  };
+  const closePaper = useCallback(() => setShownPaper(null), []);
+  useEffect(
+    () => () => {
+      if (paperTimer.current !== null) window.clearTimeout(paperTimer.current);
+    },
+    [],
+  );
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.code === 'Escape') setSelection(NONE);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  // ---- what the map shows ----
+  const worldColors = useMemo(() => colorNations(WORLD), []);
+  const ownerKey = view ? view.provinces.map((p) => p.owner).join(',') : '';
+  const owners = useMemo(() => (view ? view.provinces.map((p) => p.owner) : WORLD.provinces.map((p) => p.nation)), [ownerKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const colors = useMemo(() => (view ? view.nations.map((n) => n.color) : worldColors), [view?.nations.length, worldColors]); // eslint-disable-line react-hooks/exhaustive-deps
+  const enemyKey = view ? view.nations.filter((n) => n.relation === 'war').map((n) => n.id).join(',') : '';
+  const enemies = useMemo(() => new Set(enemyKey ? enemyKey.split(',').map(Number) : []), [enemyKey]);
+  const fogKey = view ? view.provinces.filter((p) => !p.visible).map((p) => p.id).join(',') : '';
+  const fogged = useMemo(() => new Set(fogKey ? fogKey.split(',').map(Number) : []), [fogKey]);
+  const selectedArmy = view && selection.army !== null ? (view.armies.find((a) => a.id === selection.army) ?? null) : null;
+
+  useEffect(() => {
+    if (selection.army !== null && view && !selectedArmy) setSelection(NONE);
+  }, [selection.army, view, selectedArmy]);
+
+  const markers = useMemo<ArmyMarker[]>(() => {
+    if (!view) return [];
+    return view.armies.map((a) => {
+      const [x, y] = armyPoint(view, a);
+      const owner = view.nations[a.owner];
+      const route = a.id === selection.army && a.owner === view.me && a.path.length ? [[x, y] as [number, number], ...a.path.map((p) => view.provinces[p].center)] : undefined;
+      return {
+        id: a.id,
+        x,
+        y,
+        color: owner?.color ?? '#888',
+        units: a.units,
+        stance: armyStance(view, a.owner),
+        inBattle: a.inBattle,
+        route,
+        title: `${a.owner === view.me ? 'Din armé' : (owner?.name ?? 'Okänd')}: ${a.units} enheter`,
+      };
+    });
+  }, [view, selection.army]);
+
+  const onProvince = (p: number | null) => {
+    if (!view) return;
+    if (p !== null && selectedArmy && selectedArmy.owner === view.me && canOrder) {
+      const army = selectedArmy.id;
+      void order({ type: 'move', nation: view.me, army, to: p }).then((ok) => ok && setSelection((s) => (s.army === army ? NONE : s)));
+      return;
+    }
+    setSelection(p === null ? NONE : { army: null, province: p });
+    if (p !== null) setScoreOpen(false);
+  };
+
+  const onArmy = (id: number) => {
+    if (!view) return;
+    const r = armyClicked(view, selection, id, canOrder);
+    if (r.order) {
+      const army = selection.army;
+      void order(r.order).then((ok) => ok && setSelection((s) => (s.army === army ? NONE : s)));
+    } else setSelection(r.selection);
+  };
+
+  const describe = (p: number): string | undefined => {
+    if (!view) return undefined;
+    if (selectedArmy && selectedArmy.owner === view.me && canOrder && !selectedArmy.inBattle) return 'Klicka för att marschera hit.';
+    const pv = view.provinces[p];
+    const owner = view.nations[pv.owner];
+    const rel = pv.owner === view.me ? 'Ditt rike' : owner?.relation === 'war' ? 'I krig med dig' : owner?.relation === 'alliance' ? 'Allierad' : null;
+    return [rel, TERRAIN_NAME[pv.terrain], STOCK_NAME[pv.resource]].filter(Boolean).join(' · ');
+  };
+
+  // ---- the country panel ----
+  const info = useMemo<CountryInfo | null>(
+    () => (view && selection.province !== null ? countryInfo(view, selection.province, canOrder, order) : null),
+    [view, selection.province, canOrder, order],
+  );
+
+  const onDiplomacy = (action: DiplomacyAction, target: number, trade?: Trade) => {
+    const o = view ? diplomacyOrder(view, action, target, trade) : null;
+    if (o) void order(o);
+  };
+
+  const me = view ? view.nations[view.me] : undefined;
+  const sc = view?.statecraft;
+  const proj = view && sc ? project(sc, stateContext(view)) : null;
+  const winner = over ? over.winner : (view?.winner ?? null);
+  const ended = !!over || (view !== null && view.winner !== null);
+  const outOfGame = !!view && !ended && view.nations[view.me]?.alive === false;
+  const out = outOfGame && view ? eliminatedText(match?.status === 'over' ? 'over' : 'running', view.tick) : null;
+  const winnerNames = view && winner !== null ? namesText([winner, ...(over?.allies ?? [])].map((id) => view.nations[id]?.name ?? 'Okänt land')) : null;
+
+  return (
+    <div className="flex h-full flex-col">
+      <TopBar
+        date={view ? calendarDate(view.tick) : (match?.name ?? `Match ${code}`)}
+        dayProgress={view ? (view.tick % STEPS_PER_DAY) / STEPS_PER_DAY : 0}
+        nationName={me?.name ?? null}
+        gold={view?.stock.money ?? 0}
+        goldPerDay={view?.income.money ?? 0}
+        stability={sc?.stability ?? 0}
+        stabilityTrend={proj && sc ? Math.sign(proj.stabilityTarget - sc.stability) : 0}
+        influence={sc?.influence ?? 0}
+        influencePerDay={proj?.influence ?? 0}
+        clock={clock ? <MatchClock clock={clock} /> : 'Ansluter…'}
+        onFocusHome={() => {
+          setFocus((f) => f + 1);
+          setScoreOpen(false);
+          if (me) setSelection({ army: null, province: me.capital });
+        }}
+        right={
+          <>
+            <button
+              type="button"
+              onClick={() => {
+                setScoreOpen((o) => !o);
+                setSelection(NONE);
+              }}
+              aria-label="Poängtavla"
+              title="Poängtavla"
+              aria-pressed={scoreOpen}
+              className={`flex h-11 w-11 items-center justify-center rounded-sm hover:bg-wood-light ${scoreOpen ? 'text-amber-400' : 'text-amber-100/90'}`}
+            >
+              <Trophy className="h-5 w-5" aria-hidden />
+            </button>
+            <button
+              type="button"
+              onClick={openPaper}
+              aria-label="Tidningen"
+              title="Tidningen"
+              aria-pressed={shownPaper !== null}
+              className={`flex h-11 w-11 items-center justify-center rounded-sm hover:bg-wood-light ${shownPaper ? 'text-amber-400' : 'text-amber-100/90'}`}
+            >
+              <PaperIcon className="h-5 w-5" aria-hidden />
+            </button>
+            <NoticeButton code={code} playerKey={playerKey} onMessage={flash} />
+            <a href="/" aria-label="Till startsidan" title="Till startsidan" className="flex h-11 w-11 items-center justify-center rounded-sm text-amber-100/90 hover:bg-wood-light">
+              <Home className="h-5 w-5" aria-hidden />
+            </a>
+          </>
+        }
+      />
+      <main className="relative min-h-0 flex-1">
+        <WorldMap
+          world={WORLD}
+          owners={owners}
+          colors={colors}
+          player={view?.me ?? null}
+          enemies={enemies}
+          fogged={fogged}
+          selectedNation={selection.province === null ? null : owners[selection.province]}
+          selectedProvince={selection.province}
+          onSelect={onProvince}
+          focusPlayer={focus}
+          describe={describe}
+          nationNames={view?.nations.map((n) => n.name)}
+          armies={markers}
+          selectedArmy={selection.army}
+          onArmyClick={onArmy}
+        />
+        {view && <Inbox view={view} onRespond={(proposal, accept) => void order({ type: 'respond', nation: view.me, proposal, accept })} />}
+        <CountryPanel
+          info={info}
+          onClose={() => setSelection(NONE)}
+          onPolicy={(p) => view && void order({ type: 'setPolicy', nation: view.me, ...p })}
+          onReform={(government) => view && void order({ type: 'reform', nation: view.me, government })}
+          onDiplomacy={onDiplomacy}
+        />
+        {view && scoreOpen && selection.province === null && <ScorePanel view={view} onClose={() => setScoreOpen(false)} />}
+        {view && selectedArmy && (
+          <div className="absolute bottom-4 left-20 z-20">
+            <ArmyCard
+              view={view}
+              army={selectedArmy}
+              onHalt={() => void order({ type: 'halt', nation: view.me, army: selectedArmy.id })}
+              onSplit={(units) => void order({ type: 'split', nation: view.me, army: selectedArmy.id, units })}
+              onMerge={(into) => {
+                void order({ type: 'merge', nation: view.me, army: selectedArmy.id, into });
+                setSelection({ army: into, province: null });
+              }}
+              onClose={() => setSelection(NONE)}
+            />
+          </div>
+        )}
+        {ended && (
+          <div className="pointer-events-none absolute left-1/2 top-3 z-20 -translate-x-1/2" role="status">
+            <div className="pause-ribbon px-10 py-1 font-display text-[17px] font-semibold tracking-[0.12em] text-amber-50">
+              {winnerNames ? `Matchen är slut – ${winnerNames} vinner` : 'Matchen är slut – ingen vinner'}
+            </div>
+          </div>
+        )}
+        {out && view && (
+          <EliminatedBanner
+            text={out.text}
+            choices={
+              out.canChoose
+                ? rejoinChoices(
+                    view.nations,
+                    (match?.players ?? []).map((p) => p.nation),
+                  )
+                : null
+            }
+            onChoose={chooseNation}
+          />
+        )}
+        {view && shownPaper && (
+          <PaperPage
+            paper={shownPaper}
+            nameOf={(id) => view.nations[id]?.name ?? 'Okänt land'}
+            latestDay={latestPaper?.day ?? shownPaper.day}
+            loading={wantedDay !== null}
+            onDay={askPaperDay}
+            onClose={closePaper}
+          />
+        )}
+        {view && away && <AwayDialog view={view} away={away} onClose={() => setAway(null)} />}
+        {stopped ? (
+          <div className="absolute inset-0 z-40 flex items-center justify-center bg-black/45 p-4">
+            <section role="dialog" aria-label="Frånkopplad" className="wood-frame w-[min(92vw,420px)] rounded-sm border border-amber-500/50 p-1.5 shadow-2xl">
+              <div className="parchment rounded-[2px] p-5 text-center text-ink">
+                <h2 className="font-display text-[24px] font-bold">Frånkopplad</h2>
+                <p className="mt-2 font-body text-[16px]">{stopped.message}</p>
+                {stopped.code === CLOSE_REPLACED ? (
+                  <button
+                    type="button"
+                    onClick={() => setAttempt((a) => a + 1)}
+                    className="mt-4 h-11 w-full rounded-sm bg-[#7a231d] font-display text-[14px] font-semibold text-amber-50 hover:bg-[#8e2a22]"
+                  >
+                    Spela här i stället
+                  </button>
+                ) : (
+                  <a href="/" className="mt-4 flex h-11 w-full items-center justify-center rounded-sm bg-[#7a231d] font-display text-[14px] font-semibold text-amber-50 hover:bg-[#8e2a22]">
+                    Till startsidan
+                  </a>
+                )}
+              </div>
+            </section>
+          </div>
+        ) : (
+          status !== 'open' && (
+            <div role="status" className="absolute left-1/2 top-14 z-30 flex -translate-x-1/2 items-center gap-2 rounded-sm border border-amber-500/50 bg-wood/95 px-4 py-2 font-body text-[15px] text-amber-50 shadow-lg">
+              <WifiOff className="h-4 w-4" aria-hidden />
+              {view ? 'Kontakten med servern bröts – försöker igen…' : 'Ansluter till matchen…'}
+            </div>
+          )
+        )}
+        {note && (
+          <div role="status" className="absolute bottom-6 left-1/2 z-30 -translate-x-1/2 rounded-sm border border-amber-500/50 bg-wood/95 px-4 py-2 font-body text-[15px] text-amber-50 shadow-lg">
+            {note}
+          </div>
+        )}
+      </main>
+    </div>
+  );
+}
