@@ -99,6 +99,7 @@ The side panel (desktop) and the bottom sheet (phone) get pictures drawn in code
   - **Build:** a 2×2 grid of picture tiles — each building's drawing, its name, its cost as goods icons with numbers, build time. What you lack is shown on the tile: the missing goods in red ("needs 20 more iron"), not a bare "You can't afford it". Built ones show a check; one under way shows progress.
   - **Recruit:** a 2×2 grid of unit tiles with the unit figure, attack / defence / speed as three short bars, cost and time. Locked units show the figure greyed with a small padlock and what unlocks it ("Build barracks").
   - Provinces and armies at the bottom as tiles with a small picture (a map fragment, a group of figures).
+- **Phone top bar:** today it shows only money. It gets money plus the five goods, each as its goods icon with a short amount (e.g. 8.4k), red when running low; tapping it opens the economy tab. (The user showed a phone screenshot of another genre game with a resource row on top; the row is a genre convention, the look stays ours.) *(my call)*
 - Panels keep today's tabs and phone sizes; pictures must not push key numbers below the fold on a 375×667 phone.
 
 ### The map table look
