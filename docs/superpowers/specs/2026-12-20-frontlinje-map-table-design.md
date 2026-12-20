@@ -1,0 +1,95 @@
+# Frontlinje: tracks, army figures and the map table — design
+
+Date: 2026-12-20. Branch `karta` (worktree `frontlinje-karta`), built **after** the English translation is merged to master, because both change `WorldMap.tsx` and the phone shell.
+
+## Why
+
+The user finds the map "very flat and boring": roads are invisible, an army is "just a square", and nothing on the map shows what a province produces. They want clearer roads with several ways through the land that **armies can choose between**, army markers that show what an army is made of, visible province goods, and a map with depth — a look of its own, not a copy of any other game (a screenshot of another genre game was shown only as a hint of how busy and readable a map can be).
+
+## Goals
+
+1. **Tracks (gameplay).** Besides the main road between neighbouring provinces, some neighbours are also joined by a track (forest or mountain). An army chooses main road or track when ordered to march.
+2. **Army figures.** Each army shows what it mostly consists of and how many units it has; zoomed in, how many of each type.
+3. **Goods on the map.** Each province's existing resource (food, wood, iron, coal or oil — five, unchanged) is shown on the map, with a map mode that highlights goods.
+4. **The map table look.** A 1910 general-staff war table: watercolour countries with pen borders, ink roads and town dots with hand-lettered names, painted sea with little drawn waves, ink symbols for mountains and forest, tin/wood game pieces for armies, pencil-drawn march arrows, soft shadow giving depth.
+
+## Non-goals
+
+- Real 3D (WebGL, three.js). It would rebuild the map and weigh down phones. Depth is painted (shadows, light edge, figure shadows) in the existing SVG.
+- More than five goods. The user chose to keep the five and make them visible; more goods can come later.
+- Towns inside provinces as places armies stop, fight or capture. Towns are drawing only.
+- Engineers, mountain troops and transport ships. They are the next stage; this design only leaves room for them (see Later).
+
+## Anti-goals
+
+- Looking like Supremacy 1914 or any other game: no photoreal soldier figures, no flag banners in its style, no uppercase town names with drop shadows, no copied colours or icons.
+- A map that is busier than it is readable: at world zoom it must read as clearly as today.
+- Phones that stutter: the map must pan and zoom as smoothly as now on a mid-range phone.
+
+## Constraints
+
+- `src/sim` stays pure and deterministic; old saved games and matches must still load (a missing field means "main road").
+- The view rules stay: a nation sees its own land, its neighbours and where its armies are; allies share sight.
+- Mobile shell (bottom sheet, target mode) keeps working; all new text English.
+- Original art made in code (SVG shapes, filters); no downloaded image packs.
+
+## Approaches considered
+
+For "several roads that armies choose between" three ways were laid out:
+1. **Several routes between neighbours** — a main road always, plus a track between some neighbours; tracks are slower but hidden. **Chosen by the user** ("kör 1"): real choices without rebuilding provinces, and it fits the planned engineers and mountain troops.
+2. Towns inside provinces as waypoints where battles happen and provinces are taken — most depth, but it changes combat, conquest, score and the phone view. Not chosen.
+3. Buildable road quality only — simple, but a choice of where to build rather than which way to march. Not chosen.
+
+For the look: real 3D was ruled out (weight, rebuild); the user approved the map-table style ("kör på det").
+
+## Design
+
+### Tracks
+
+- **Where.** About half of all land links between neighbours get one track. Which ones is fixed by the world data, so every match on the world map has the same tracks. A link gets a track when at least one end is forest or mountain, or by a seeded draw otherwise, until about 50 % of land links have one. Generated maps (mapgen) get tracks the same way from their seed. Sea links (if any) never do. *(my call)*
+- **Speed.** Half the speed of the main road for every unit type. A railway does not speed up a track. *(my call)*
+- **Hidden.** An army on a track is seen only by its owner, its allies, and nations that own the province it is heading to. Everyone else — including neighbours who would see an army on the main road — does not see it. *(my call)*
+- **Surprise.** An army arriving by track that starts a battle in the target province gets **+25 % attack** in that battle's first round. *(my call; tune in play)*
+- **Battles on the way.** Two armies only meet on the way if they use the same route (same road or same track).
+- **Orders.** The march order gets an optional `route: 'road' | 'track'` per step; missing means road. Pathfinding still picks the provinces; the player can switch each step that has a track. A whole-path toggle "Prefer tracks" picks the track wherever one exists. *(my call)*
+- **On the map.** Main roads always drawn as brown ink lines centre to centre (gently curved), tracks as thin dashed lines bent away from the road so both are visible. The selected army's route lights up; a track step shows dashed.
+- **Choosing, desktop.** When an army is selected and you hover a neighbour that has a track, both routes highlight; click the line you want, or click the province for the road. **Phone.** In target mode, a target with a track shows two buttons in the sheet: "Main road" and "Track" (with travel time each).
+- **Later, with special troops.** Engineers can turn a track into a road; mountain troops move on tracks at road speed. The data keeps track type (forest/mountain) so these rules slot in.
+
+### Army figures
+
+- Each army is a small painted game piece standing on the map: the figure of its **largest unit type** — infantryman, horseman, field gun or armoured car — in the owner's colour, with a little pennant showing the **total units**.
+- Zoomed in past a set level, a row under the piece shows units per type with tiny symbols, e.g. `8 · 3 · 1 · 0`.
+- **Enemies and neutrals** show only figure and total — never the split. (Spies, a later stage, may reveal it.)
+- In battle: two small crossed swords over the piece. Marching: a pencil arrow toward the next step.
+- Pieces keep a fixed screen size at any zoom, like today's pills, and keep big touch targets on phones.
+
+### Goods on the map
+
+- A small ink icon by each province's capital dot: wheat sheaf (food), log (wood), iron bar (iron), coal heap (coal), oil barrel (oil).
+- Provinces you own that have a factory show a small "×2"-style mark (whatever the factory multiplier is).
+- **Map mode "Goods"** (a toggle next to the zoom buttons; in the phone's Map tab menu): country colours fade, goods icons grow and glow, so you see at once where oil or iron is.
+
+### The map table look
+
+- **Table:** the map sits on a dark wood table; the land and sea sheet casts a soft shadow onto it at the edges.
+- **Countries:** watercolour fills (today's nation colours, softened, with a paper grain), strong pen line between nations, thin line between provinces.
+- **Land relief:** the existing relief layer stays, plus small ink mountain and tree symbols scattered by terrain.
+- **Sea:** painted blue-green paper with small hand-drawn wave marks, darker band along coasts.
+- **Towns:** each province has its capital dot (bigger) and two small town dots placed inside it (seeded); roads pass through them. Names in a hand-lettered serif, small, with a light paper halo — capitals only at closer zooms, towns only very close. Town names are generated English names (names.ts) — drawing only.
+- **Light:** one light from the upper left: pieces and the map sheet cast short shadows to the lower right.
+- **Level of detail:** at world zoom only borders, country names, roads and pieces; symbols, towns and goods appear as you zoom in, so the world view stays as readable as today.
+
+## Done when
+
+- Tracks exist in the world data and mapgen, change speed, sight and first-round attack as above, can be chosen on desktop and phone, and old saves load.
+- Every army shows its figure and total; own armies show the split when zoomed in; enemies never do.
+- Goods icons and the Goods map mode work.
+- The map has the table look in a side-by-side before/after screenshot at 1280×800 and 375×667, and pans/zooms without visible stutter on a mid-range phone profile.
+- All tests pass, including new sim tests for track speed, sight, surprise and route choice.
+
+## Left to the builder
+
+- Exact curves of roads and tracks, icon drawings, colours within the style, zoom thresholds.
+- Data format for tracks in `worldData.json` (new links field or a separate list), as long as geometry and ids stay unchanged.
+- Whether figures are SVG paths or a small sprite sheet drawn in code.
