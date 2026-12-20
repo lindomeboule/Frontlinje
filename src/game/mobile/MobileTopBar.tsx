@@ -45,14 +45,14 @@ export function MobileTopBar(p: MobileTopBarProps) {
       <Value icon={<Coins className="h-4 w-4" aria-hidden />} value={p.gold.toLocaleString('sv-SE')} label="Guld" />
       <Value icon={<Scale className="h-4 w-4" aria-hidden />} value={String(p.stability)} label="Stabilitet" />
       <Value icon={<Feather className="h-4 w-4" aria-hidden />} value={String(p.influence)} label="Inflytande" />
-      <div className="min-w-0 flex-1 text-right leading-tight">
+      <div className={`${p.clock !== undefined ? 'shrink-0' : 'min-w-0 flex-1'} text-right leading-tight`}>
         <div className="truncate font-body text-[15px] font-semibold text-amber-100" aria-label={p.date}>{shortDate(p.date)}</div>
         <div className="ml-auto mt-0.5 h-0.5 w-16 overflow-hidden rounded bg-amber-100/15">
           <div className="h-full bg-amber-400/80" style={{ width: `${Math.round(p.dayProgress * 100)}%` }} />
         </div>
       </div>
       {p.clock !== undefined ? (
-        <div className="max-w-[38%] truncate font-body text-[15px] leading-tight text-amber-100" role="timer" aria-label="Matchens klocka">
+        <div className="min-w-0 flex-1 truncate font-body text-[15px] leading-tight text-amber-100" role="timer" aria-label="Matchens klocka">
           {p.clock}
         </div>
       ) : (

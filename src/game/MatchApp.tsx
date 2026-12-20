@@ -1,7 +1,7 @@
 // A match on the server: the same map and panels as the single-player game, fed with the views the
 // server sends for the player's own nation. Orders go to the server; no pause, no speeds, no browser save.
 import { Home, Newspaper as PaperIcon, Trophy, WifiOff } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Newspaper } from '../match/newspaper';
 import type { AwaySummary, Clock, MatchInfo } from '../match/protocol';
 import { ApiError, rejoin } from '../net/api';
@@ -14,17 +14,19 @@ import { armyStance, type DiplomacyAction } from './diplomacy';
 import { armyClicked, type Selection } from './input';
 import { readLastPaper, shouldOpenPaper, storeLastPaper } from './paperDay';
 import { eliminatedText, rejoinChoices } from './rejoin';
+import { MobileShell } from './mobile/MobileShell';
+import { useIsPhone } from './mobile/useIsPhone';
 import { armyPoint, calendarDate, stateContext, TERRAIN_NAME } from './text';
-import { AwaySummary as AwayDialog } from './ui/AwaySummary';
+import { AwaySummary as AwayDialog, AwaySummaryBody } from './ui/AwaySummary';
 import { ArmyCard } from './ui/ArmyCard';
 import { CountryPanel, type CountryInfo } from './ui/CountryPanel';
 import { EliminatedBanner } from './ui/EliminatedBanner';
 import { Inbox } from './ui/Inbox';
-import { Newspaper as PaperPage } from './ui/Newspaper';
+import { Newspaper as PaperPage, NewspaperBody } from './ui/Newspaper';
 import { NoticeButton } from './ui/NoticeButton';
-import { ScorePanel } from './ui/ScorePanel';
+import { ScoreBody, ScorePanel } from './ui/ScorePanel';
 import { TopBar } from './ui/TopBar';
-import { WorldMap, type ArmyMarker } from './WorldMap';
+import { WorldMap, type ArmyMarker, type WorldMapProps } from './WorldMap';
 import { STOCK_NAME } from './words';
 
 const NONE: Selection = { army: null, province: null };
@@ -48,6 +50,17 @@ function MatchClock({ clock }: { clock: Clock }) {
   return <>{clockText(clock, now)}</>;
 }
 
+/** Runs `onShow` when the phone's Tidning tab opens and `onHide` when it closes; the callbacks are read fresh. */
+function PaperTab({ onShow, onHide, children }: { onShow(): void; onHide(): void; children: ReactNode }) {
+  const calls = useRef({ onShow, onHide });
+  calls.current = { onShow, onHide };
+  useEffect(() => {
+    calls.current.onShow();
+    return () => calls.current.onHide();
+  }, []);
+  return <>{children}</>;
+}
+
 export function MatchApp({ code, playerKey }: { code: string; playerKey: string }) {
   const connRef = useRef<MatchConnection | null>(null);
   const [view, setView] = useState<NationView | null>(null);
@@ -66,6 +79,7 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
   const [scoreOpen, setScoreOpen] = useState(false);
   const [over, setOver] = useState<{ winner: NationId | null; allies: NationId[] } | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const phone = useIsPhone();
 
   const [selection, setSelection] = useState<Selection>(NONE);
   const [focus, setFocus] = useState(0);
@@ -157,6 +171,15 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
     [flash],
   );
 
+  /** the shell's synchronous view of order(): the server's answer comes back through flash() */
+  const shellOrder = useCallback(
+    (o: Order): boolean => {
+      void order(o);
+      return true;
+    },
+    [order],
+  );
+
   /** leafs to another day's paper; the server answers through onPaper, or not at all if it has none */
   const askPaperDay = useCallback(
     (day: number) => {
@@ -191,7 +214,7 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.code === 'Escape') setSelection(NONE);
+      if (e.code === 'Escape' && !e.defaultPrevented) setSelection(NONE); // an open phone sheet takes Escape first
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -280,6 +303,170 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
   const outOfGame = !!view && !ended && view.nations[view.me]?.alive === false;
   const out = outOfGame && view ? eliminatedText(match?.status === 'over' ? 'over' : 'running', view.tick) : null;
   const winnerNames = view && winner !== null ? namesText([winner, ...(over?.allies ?? [])].map((id) => view.nations[id]?.name ?? 'Okänt land')) : null;
+
+  const stoppedDialog = stopped && (
+    <div className="pointer-events-auto absolute inset-0 z-40 flex items-center justify-center bg-black/45 p-4">
+      <section role="dialog" aria-label="Frånkopplad" className="wood-frame w-[min(92vw,420px)] rounded-sm border border-amber-500/50 p-1.5 shadow-2xl">
+        <div className="parchment rounded-[2px] p-5 text-center text-ink">
+          <h2 className="font-display text-[24px] font-bold">Frånkopplad</h2>
+          <p className="mt-2 font-body text-[16px]">{stopped.message}</p>
+          {stopped.code === CLOSE_REPLACED ? (
+            <button
+              type="button"
+              onClick={() => setAttempt((a) => a + 1)}
+              className="mt-4 h-11 w-full rounded-sm bg-[#7a231d] font-display text-[14px] font-semibold text-amber-50 hover:bg-[#8e2a22]"
+            >
+              Spela här i stället
+            </button>
+          ) : (
+            <a href="/" className="mt-4 flex h-11 w-full items-center justify-center rounded-sm bg-[#7a231d] font-display text-[14px] font-semibold text-amber-50 hover:bg-[#8e2a22]">
+              Till startsidan
+            </a>
+          )}
+        </div>
+      </section>
+    </div>
+  );
+  const connectionNotice = (
+    <div role="status" className="flex items-center gap-2 rounded-sm border border-amber-500/50 bg-wood/95 px-4 py-2 font-body text-[15px] text-amber-50 shadow-lg">
+      <WifiOff className="h-4 w-4 shrink-0" aria-hidden />
+      {view ? 'Kontakten med servern bröts – försöker igen…' : 'Ansluter till matchen…'}
+    </div>
+  );
+
+  if (phone && !view) {
+    // before the first view there is nothing to put in the shell
+    return (
+      <div className="relative flex h-full items-center justify-center bg-wood p-4">
+        {stoppedDialog || connectionNotice}
+      </div>
+    );
+  }
+
+  if (phone && view) {
+    const mapProps: WorldMapProps = {
+      world: WORLD,
+      owners,
+      colors,
+      player: view.me,
+      enemies,
+      fogged,
+      selectedNation: selection.province === null ? null : owners[selection.province],
+      selectedProvince: selection.province,
+      onSelect: onProvince,
+      focusPlayer: focus,
+      describe,
+      nationNames: view.nations.map((n) => n.name),
+      armies: markers,
+      selectedArmy: selection.army,
+      onArmyClick: onArmy,
+    };
+    const onFocusHome = () => {
+      setFocus((f) => f + 1);
+      setScoreOpen(false);
+      if (me) setSelection({ army: null, province: me.capital });
+    };
+    const shownOrLatest = shownPaper ?? latestPaper;
+    const paperTab = (
+      <PaperTab
+        onShow={() => {
+          if (!latestPaper) return;
+          if ((readLastPaper(code) ?? -1) < latestPaper.day) storeLastPaper(code, latestPaper.day);
+          if (!shownPaper) setShownPaper(latestPaper);
+        }}
+        onHide={closePaper}
+      >
+        {shownOrLatest ? (
+          <div className="-mx-3 flex flex-col text-ink">
+            <NewspaperBody
+              paper={shownOrLatest}
+              nameOf={(id) => view.nations[id]?.name ?? 'Okänt land'}
+              latestDay={latestPaper?.day ?? shownOrLatest.day}
+              loading={wantedDay !== null}
+              onDay={askPaperDay}
+            />
+          </div>
+        ) : (
+          <p className="pt-1 font-body text-[15px] italic text-ink/75">Den första tidningen kommer när första dagen är slut.</p>
+        )}
+      </PaperTab>
+    );
+    return (
+      <MobileShell
+        view={view}
+        world={WORLD}
+        mapProps={mapProps}
+        selection={selection}
+        onSelection={setSelection}
+        order={shellOrder}
+        canOrder={canOrder}
+        countryInfo={countryInfo}
+        onDiplomacy={onDiplomacy}
+        onPolicy={(p) => void order({ type: 'setPolicy', nation: view.me, ...p })}
+        onReform={(government) => void order({ type: 'reform', nation: view.me, government })}
+        topBar={{
+          date: calendarDate(view.tick),
+          dayProgress: (view.tick % STEPS_PER_DAY) / STEPS_PER_DAY,
+          gold: view.stock.money,
+          stability: sc?.stability ?? 0,
+          influence: sc?.influence ?? 0,
+          clock: clock ? <MatchClock clock={clock} /> : 'Ansluter…',
+          onMenu: () => window.location.assign('/'),
+          onFocusHome,
+        }}
+        tabs={['map', 'armies', 'realm', 'paper', 'post']}
+        awayPending={away !== null}
+        extraTabs={{
+          paper: paperTab,
+          realmExtra: (
+            <div className="space-y-4 pt-3 font-body">
+              <div className="wood-bar inline-flex rounded-sm empty:hidden">
+                <NoticeButton code={code} playerKey={playerKey} onMessage={flash} />
+              </div>
+              <ScoreBody view={view} />
+            </div>
+          ),
+          postExtra: away && (
+            <div className="flex flex-col border-t border-ink/25 pt-3">
+              <AwaySummaryBody view={view} away={away} />
+              <button type="button" onClick={() => setAway(null)} className="mt-4 h-11 w-full shrink-0 rounded-sm bg-[#7a231d] font-display text-[15px] font-semibold text-amber-50 hover:bg-[#8e2a22]">
+                Fortsätt spela
+              </button>
+            </div>
+          ),
+        }}
+        overlay={
+          <>
+            {ended && (
+              <div className="pointer-events-none absolute left-1/2 top-3 z-20 w-max max-w-[94vw] -translate-x-1/2 group-data-[sheet=full]:hidden" role="status">
+                <div className="pause-ribbon px-6 py-1 text-center font-display text-[17px] font-semibold tracking-[0.08em] text-amber-50">
+                  {winnerNames ? `Matchen är slut – ${winnerNames} vinner` : 'Matchen är slut – ingen vinner'}
+                </div>
+              </div>
+            )}
+            {out && (
+              <div className="pointer-events-auto group-data-[sheet=full]:hidden">
+                <EliminatedBanner
+                  text={out.text}
+                  choices={out.canChoose ? rejoinChoices(view.nations, (match?.players ?? []).map((p) => p.nation)) : null}
+                  onChoose={chooseNation}
+                />
+              </div>
+            )}
+            {stoppedDialog}
+            <div className={`absolute inset-x-0 z-30 flex flex-col items-center gap-2 px-3 ${out ? 'top-40' : 'top-14'}`}>
+              {!stopped && status !== 'open' && connectionNotice}
+              {note && (
+                <div role="status" className="rounded-sm border border-amber-500/50 bg-wood/95 px-4 py-2 font-body text-[15px] text-amber-50 shadow-lg">
+                  {note}
+                </div>
+              )}
+            </div>
+          </>
+        }
+      />
+    );
+  }
 
   return (
     <div className="flex h-full flex-col">

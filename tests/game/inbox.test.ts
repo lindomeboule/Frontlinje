@@ -1,5 +1,5 @@
 import { viewFor } from '../../src/sim';
-import { inboxCount } from '../../src/game/ui/inboxCount';
+import { inboxCount, postBadgeCount } from '../../src/game/ui/inboxCount';
 import { tiny } from '../sim/helpers';
 
 const proposal = (id: number, from: number, to: number, rejected = false) => ({
@@ -20,4 +20,12 @@ test('a proposal I turned down no longer counts', () => {
 
 test('nothing waiting gives zero', () => {
   expect(inboxCount(viewFor(tiny(), 0))).toBe(0);
+});
+
+test('a pending away summary counts as one more Post item', () => {
+  const g = tiny();
+  g.proposals = [proposal(0, 1, 0)];
+  expect(postBadgeCount(viewFor(g, 0), true)).toBe(2);
+  expect(postBadgeCount(viewFor(g, 0), false)).toBe(1);
+  expect(postBadgeCount(viewFor(tiny(), 0), true)).toBe(1);
 });

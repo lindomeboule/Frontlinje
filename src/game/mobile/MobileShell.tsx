@@ -9,7 +9,7 @@ import type { Selection } from '../input';
 import { ArmyCardBody } from '../ui/ArmyCard';
 import { CountryPanelBody, type CountryInfo, type CountryPanelProps } from '../ui/CountryPanel';
 import { InboxList } from '../ui/Inbox';
-import { inboxCount } from '../ui/inboxCount';
+import { inboxCount, postBadgeCount } from '../ui/inboxCount';
 import { WorldMap, type WorldMapProps } from '../WorldMap';
 import { ArmyList } from './ArmyList';
 import { BottomSheet } from './BottomSheet';
@@ -45,6 +45,8 @@ export interface MobileShellProps {
   /** hint, ribbon, toasts and end dialog: laid between the bars, above the sheet. The wrapper is a Tailwind
    *  `group` with data-sheet set to the sheet stop, so a part can hide under a full sheet. */
   overlay?: ReactNode;
+  /** a match: an away summary waits in Post and counts as one more item on its badge */
+  awayPending?: boolean;
 }
 
 function useViewportHeight(): number {
@@ -178,7 +180,7 @@ export function MobileShell(p: MobileShellProps) {
     title = TITLE.post;
     body = (
       <div className="flex flex-col gap-2 pt-1">
-        {inboxCount(view) === 0 && <p className="text-[15px] italic text-ink/75">Inga förslag väntar på svar.</p>}
+        {inboxCount(view) === 0 && !p.awayPending && <p className="text-[15px] italic text-ink/75">Inga förslag väntar på svar.</p>}
         <InboxList view={view} onRespond={(proposal, accept) => order({ type: 'respond', nation: view.me, proposal, accept })} />
         {p.extraTabs?.postExtra}
       </div>
@@ -253,7 +255,7 @@ export function MobileShell(p: MobileShellProps) {
           {p.overlay}
         </div>
       )}
-      <TabBar tabs={p.tabs} active={tab} onTab={onTab} postCount={inboxCount(view)} />
+      <TabBar tabs={p.tabs} active={tab} onTab={onTab} postCount={postBadgeCount(view, !!p.awayPending)} />
     </div>
   );
 }
