@@ -1,0 +1,75 @@
+import type { GameEvent, NationId, Order, OrderResult } from '../sim/types';
+import type { CompactView } from './compact';
+import type { Newspaper } from './newspaper';
+
+export type ClientMessage =
+  | { t: 'hello'; key: string }
+  | { t: 'order'; id: number; order: Order }
+  | { t: 'paper'; day: number }
+  | { t: 'ping' };
+
+export interface MatchInfo {
+  code: string;
+  name: string;
+  status: 'waiting' | 'running' | 'over';
+  creator: boolean;
+  players: { name: string; nation: NationId }[];
+  joinUntilDay: number;
+}
+
+export interface Clock {
+  tick: number;
+  /** epoch ms */
+  nextStepAt: number;
+  stepMs: number;
+  lastDay: number;
+}
+
+export interface AwaySummary {
+  /** tick */
+  since: number;
+  events: GameEvent[];
+}
+
+export type ServerMessage =
+  | { t: 'welcome'; match: MatchInfo; nation: NationId | null; away: AwaySummary | null }
+  | { t: 'view'; view: CompactView; clock: Clock }
+  | { t: 'result'; id: number; result: OrderResult }
+  | { t: 'paper'; paper: Newspaper }
+  | { t: 'over'; winner: NationId | null; allies: NationId[] }
+  | { t: 'error'; message: string };
+
+export const MAX_MESSAGE_CHARS = 16 * 1024;
+export const MAX_KEY_CHARS = 64;
+
+/**
+ * Parses one client message, or returns null for anything malformed or too large. Orders are
+ * only checked for shape; applyOrder refuses bad ones.
+ */
+export function parseClientMessage(text: string): ClientMessage | null {
+  if (typeof text !== 'string' || text.length > MAX_MESSAGE_CHARS) return null;
+  let m: unknown;
+  try {
+    m = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  if (typeof m !== 'object' || m === null || Array.isArray(m)) return null;
+  const o = m as Record<string, unknown>;
+  switch (o.t) {
+    case 'ping':
+      return { t: 'ping' };
+    case 'hello':
+      return typeof o.key === 'string' && o.key.length <= MAX_KEY_CHARS ? { t: 'hello', key: o.key } : null;
+    case 'paper':
+      return Number.isInteger(o.day) && (o.day as number) >= 0 ? { t: 'paper', day: o.day as number } : null;
+    case 'order': {
+      const ord = o.order;
+      if (!Number.isInteger(o.id) || typeof ord !== 'object' || ord === null || Array.isArray(ord)) return null;
+      if (typeof (ord as Record<string, unknown>).type !== 'string') return null;
+      return { t: 'order', id: o.id as number, order: ord as Order };
+    }
+    default:
+      return null;
+  }
+}
