@@ -62,6 +62,7 @@ Fill `STILL_SWEDISH` with exactly the files that hit today.
 - [ ] **Step 1: Tests**
   - worldData: `at('Northern Sweden')` lies north of `at('Southern Sweden')`-style check rewritten from the Swedish one, using the new names (direction words: 'East', 'Northeast', 'North', 'Northwest', 'West', 'Southwest', 'South', 'Southeast', 'Central'; e.g. "North Sweden", "Southwest Fiji II"); USA provinces starting 'East' lie east of those starting 'West'; a nation named 'Sweden' exists; no nation or province name contains å/ä/ö, " - " or parentheses; all 875 province names unique.
   - Geometry unchanged: a test computes a hash of the JSON with every `name` field removed and compares to the hash of the same projection at the base commit (store the expected hash as a constant computed before the rename).
+  - English-name check: every nation name equals the English name the script produces (or its override), and no province name starts with a Swedish direction word (Norra, Södra, Östra, Västra, Nordöstra, Nordvästra, Sydöstra, Sydvästra, Centrala) — the å/ä/ö guard alone misses names like Kina or Norra.
   - names: `makeNames(rng, 875)` gives 875 unique names, none with å/ä/ö, all matching `/^[A-Z][a-z]+$/`.
 - [ ] **Step 2: Run** — Expected: FAIL (Swedish names).
 - [ ] **Step 3: Implement**
@@ -94,7 +95,7 @@ Fill `STILL_SWEDISH` with exactly the files that hit today.
 ### Task 5: Game text modules
 
 **Files:**
-- Modify: `src/game/text.ts`, `src/game/words.ts`, `src/game/clockText.ts`, `src/game/scoreText.ts`, `src/game/diplomacy.ts`, `src/game/rejoin.ts`, `src/game/mobile/rules.ts`, `src/game/mobile/shell.ts`, and tests `tests/game/text.test.ts`, `clockText.test.ts`, `scoreText.test.ts`, `diplomacy.test.ts`, `rejoin.test.ts`, `mobileRules.test.ts`, `mobileShell.test.ts`, `mapModel.test.ts`; `tests/i18n/swedishScan.ts`
+- Modify: `src/game/text.ts`, `src/game/words.ts`, `src/game/clockText.ts`, `src/game/scoreText.ts`, `src/game/diplomacy.ts`, `src/game/rejoin.ts`, `src/game/mobile/rules.ts`, `src/game/mobile/shell.ts`, `src/game/mobile/ArmyList.tsx` (compares shell.ts's status text — translate together), `src/game/paperDay.ts`, and tests `tests/game/text.test.ts`, `clockText.test.ts`, `scoreText.test.ts`, `diplomacy.test.ts`, `rejoin.test.ts`, `mobileRules.test.ts`, `mobileShell.test.ts`, `mapModel.test.ts`; `tests/i18n/swedishScan.ts`
 
 - [ ] **Step 1:** Tests first: `calendarDate(0) === '1 January 1910'`; the phone short date `'1 Jan 1910'`; prices "40 timber, 60 money"-style lists; plurals in clock and score texts. Run — FAIL.
 - [ ] **Step 2:** Translate (MONTHS, TERRAIN_NAME, UNIT_NAME, BUILDING_NAME, STOCK_NAME, TREATY_NAME, event texts, clock and score texts, rejoin and mobile rule texts using the Global Constraints copy).
@@ -116,6 +117,6 @@ Fill `STILL_SWEDISH` with exactly the files that hit today.
 **Files:**
 - Modify: `src/game/App.tsx`, `MatchApp.tsx`, `StartScreen.tsx`, `WorldMap.tsx`, `main.tsx`, `src/game/lobby/*.tsx`, `src/game/mobile/*.tsx`, `index.html` (`lang="en"`, title Frontlinje); `tests/i18n/swedishScan.ts`
 
-- [ ] **Step 1:** Translate; then `STILL_SWEDISH` must be `[]`. Run `npx vitest run` — Expected: PASS with an empty list.
+- [ ] **Step 1:** Translate; set `lang="en"` in index.html and `"lang": "en"` in the manifest with a test asserting both; then `STILL_SWEDISH` must be `[]`. Run `npx vitest run` — Expected: PASS with an empty list.
 - [ ] **Step 2:** Browser sweep (Vite 5181; match server `FRONTLINJE_DB=<tmp>/m.db FRONTLINJE_STEP_MS=500 PORT=8787 npx tsx server/main.ts` if 8787 is free): start, lobby, waiting room, single-player game, match with paper/realm/post at 1280×800, 375×667 and 667×375. Read every visible text for leftover Swedish and overflow; fix. Save screenshots en-start.jpg, en-game-desktop.jpg, en-game-phone.jpg, en-paper.jpg to the scratchpad. Stop servers, reset viewport.
 - [ ] **Step 3: Commit** "Screens in English; no Swedish left"
