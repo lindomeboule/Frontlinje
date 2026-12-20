@@ -59,6 +59,14 @@ For the look: real 3D was ruled out (weight, rebuild); the user approved the map
 - **Choosing, desktop.** When an army is selected and you hover a neighbour that has a track, both routes highlight; click the line you want, or click the province for the road. **Phone.** In target mode, a target with a track shows two buttons in the sheet: "Main road" and "Track" (with travel time each).
 - **Later, with special troops.** Engineers can turn a track into a road; mountain troops move on tracks at road speed. The data keeps track type (forest/mountain) so these rules slot in.
 
+### Where an army is going and when it arrives
+
+The user: "Jag vill även att vi visar vart en trupp är på väg och hur lång tid det är kvar på marchen". The army card already says "Marching to X, arriving in N h"; the map does not. *(my calls)*
+- **On the map, your own and your allies' marching armies:** the whole route to the goal is drawn as a pencil line (dashed on tracks), always — not only when selected — and ends in a small flag at the goal with the time left, e.g. "Paris · 5 h". Next to the piece a small tag shows the time left too. At world zoom only the flag and time show; the line appears from middle zoom so the map stays readable.
+- **Enemy and neutral armies:** only an arrow toward the next province, as far as you can see it — never their goal or time (you cannot know their orders).
+- **Time left** counts every step on its route (road or track, railway where it applies) and updates every refresh; under one hour it reads "under 1 h". Battles on the way are not predicted.
+- **Phone:** the Armies list shows goal and time left for each marching army; in the sheet the army card shows them as today.
+
 ### Turning back
 
 The user: "Man måste kunna avbryta en march och gå tillbaka också." Today "Halt" lets the army finish the step it is on and stop in the next province. New order **Turn back** *(my calls on how)*:
