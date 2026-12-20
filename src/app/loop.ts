@@ -2,8 +2,10 @@ import { decideOrders } from '../ai/simpleAi';
 import { applyOrder, step, STEPS_PER_DAY, viewFor, type GameState, type Order, type OrderResult } from '../sim';
 
 /** Game time relative to real time. 0 is pause; 600 is one step (10 game minutes) per real second. */
-export const SPEEDS = [0, 1, 10, 60, 600, 3600, 20000] as const;
+export const SPEEDS = [0, 1, 10, 60, 600, 3600, 7200, 14400, 20000, 28800] as const;
 export type Speed = (typeof SPEEDS)[number];
+/** the gears of the top bar: a game day every 12, 6 and 3 seconds of real time */
+export const UI_SPEEDS = { 1: 7200, 2: 14400, 3: 28800 } as const satisfies Record<1 | 2 | 3, Speed>;
 /** Never run more than this many steps in one call, so a long gap cannot freeze the page. */
 export const MAX_STEPS_PER_ADVANCE = 60;
 /** Each AI nation thinks once every 6 game hours, staggered by nation id. */

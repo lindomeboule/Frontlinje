@@ -39,7 +39,7 @@ export interface Panels {
   notice(text: string): void;
 }
 
-const SPEED_LABEL: Record<Speed, string> = { 0: 'Paus', 1: '1×', 10: '10×', 60: '60×', 600: '600×', 3600: '3600×', 20000: '20 000×' };
+const SPEED_LABEL: Record<Speed, string> = { 0: 'Paus', 1: '1×', 10: '10×', 60: '60×', 600: '600×', 3600: '3600×', 7200: '7200×', 14400: '14 400×', 20000: '20 000×', 28800: '28 800×' };
 const LOG_LINES = 30;
 
 export function formatDate(tick: number): string {
