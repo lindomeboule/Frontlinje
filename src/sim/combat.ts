@@ -1,0 +1,122 @@
+import { ATTACK_PER_UNIT, DAMAGE_ROLL_MAX, DAMAGE_ROLL_MIN, STEPS_PER_HOUR, TERRAIN_DEFENSE, UNIT_HP } from './balance';
+import { pushEvent, roadM } from './movement';
+import { areAtWar } from './relations';
+import { randInt } from './rng';
+import { UNIT_TYPES, type Army, type GameState, type NationId, type ProvinceId } from './types';
+
+interface Battle {
+  /** the province, or for a road battle the lower province id of the road */
+  province: ProvinceId;
+  /** true when fought inside a province (owner gets terrain and morale effects) */
+  inProvince: boolean;
+  armies: Army[];
+}
+
+function hasEnemies(state: GameState, armies: Army[]): boolean {
+  for (const a of armies) for (const b of armies) if (areAtWar(state, a.owner, b.owner)) return true;
+  return false;
+}
+
+/** All places where armies of nations at war are in contact, in a fixed order. */
+function findBattles(state: GameState): Battle[] {
+  const standing = new Map<ProvinceId, Army[]>();
+  const onRoad = new Map<string, { a: ProvinceId; b: ProvinceId; armies: Army[] }>();
+  for (const army of state.armies) {
+    if (army.path.length === 0) {
+      const list = standing.get(army.at);
+      if (list) list.push(army);
+      else standing.set(army.at, [army]);
+    } else {
+      const a = Math.min(army.at, army.path[0]), b = Math.max(army.at, army.path[0]);
+      const key = `${a}-${b}`;
+      const road = onRoad.get(key);
+      if (road) road.armies.push(army);
+      else onRoad.set(key, { a, b, armies: [army] });
+    }
+  }
+
+  const battles: Battle[] = [];
+  for (const province of [...standing.keys()].sort((x, y) => x - y)) {
+    const armies = standing.get(province)!;
+    if (hasEnemies(state, armies)) battles.push({ province, inProvince: true, armies });
+  }
+  const roads = [...onRoad.values()].sort((x, y) => x.a - y.a || x.b - y.b);
+  for (const road of roads) {
+    const length = roadM(state, road.a, road.b);
+    // armies heading in opposite directions have met once their distances add up to the road
+    const met = road.armies.filter((x) =>
+      road.armies.some(
+        (y) => y.at !== x.at && areAtWar(state, x.owner, y.owner) && x.progressM + y.progressM >= length,
+      ),
+    );
+    if (met.length) battles.push({ province: road.a, inProvince: false, armies: met });
+  }
+  return battles;
+}
+
+function totalHp(army: Army): number {
+  let hp = 0;
+  for (const t of UNIT_TYPES) hp += army.hp[t];
+  return hp;
+}
+
+function fightRound(state: GameState, battle: Battle): void {
+  const province = state.provinces[battle.province];
+  const nations = [...new Set(battle.armies.map((a) => a.owner))].sort((x, y) => x - y);
+  const incoming = new Map<NationId, number>(nations.map((n) => [n, 0]));
+
+  for (const nation of nations) {
+    let strength = 0;
+    for (const army of battle.armies)
+      if (army.owner === nation)
+        for (const t of UNIT_TYPES) strength += Math.ceil(army.hp[t] / UNIT_HP) * ATTACK_PER_UNIT[t];
+    if (battle.inProvince && province.owner === nation)
+      strength = Math.floor((strength * (100 + province.morale)) / 200);
+    const damage = Math.floor((strength * randInt(state, DAMAGE_ROLL_MIN, DAMAGE_ROLL_MAX)) / 100);
+    const enemies = nations.filter((other) => areAtWar(state, nation, other));
+    if (enemies.length === 0) continue;
+    const share = Math.max(1, Math.floor(damage / enemies.length));
+    for (const enemy of enemies) incoming.set(enemy, incoming.get(enemy)! + share);
+  }
+
+  for (const nation of nations) {
+    let damage = incoming.get(nation)!;
+    if (damage <= 0) continue;
+    if (battle.inProvince && province.owner === nation)
+      damage = Math.max(1, Math.floor((damage * (100 - TERRAIN_DEFENSE[province.terrain])) / 100));
+    for (const army of battle.armies) {
+      if (army.owner !== nation || damage <= 0) continue;
+      for (const t of UNIT_TYPES) {
+        const hit = Math.min(damage, army.hp[t]);
+        army.hp[t] -= hit;
+        damage -= hit;
+      }
+    }
+  }
+
+  for (const army of battle.armies) {
+    if (totalHp(army) > 0) continue;
+    state.armies.splice(state.armies.indexOf(army), 1);
+    pushEvent(state, { tick: state.tick, type: 'armyDestroyed', nation: army.owner, province: army.at });
+  }
+}
+
+/** Marks who is fighting, and once per game hour lets every battle run one round. */
+export function resolveCombat(state: GameState): void {
+  const battles = findBattles(state);
+  const fighting = new Set<Army>();
+  for (const battle of battles) {
+    if (!battle.armies.some((a) => a.inBattle))
+      pushEvent(state, {
+        tick: state.tick,
+        type: 'battle',
+        nations: [...new Set(battle.armies.map((a) => a.owner))].sort((x, y) => x - y),
+        province: battle.inProvince ? battle.province : battle.armies.reduce((m, a) => (a.id < m.id ? a : m)).at,
+      });
+    for (const army of battle.armies) fighting.add(army);
+  }
+  for (const army of state.armies) army.inBattle = fighting.has(army);
+
+  if (state.tick % STEPS_PER_HOUR !== 0) return;
+  for (const battle of battles) fightRound(state, battle);
+}

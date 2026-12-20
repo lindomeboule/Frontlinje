@@ -1,4 +1,5 @@
 import { MAX_EVENTS, SPEED_M_PER_STEP } from './balance';
+import { areAtWar } from './relations';
 import { UNIT_TYPES, type Army, type GameEvent, type GameState } from './types';
 
 export function pushEvent(state: GameState, e: GameEvent): void {
@@ -26,6 +27,9 @@ export function moveArmies(state: GameState): void {
     if (army.progressM < roadM(state, army.at, army.path[0])) continue;
     army.at = army.path.shift()!;
     army.progressM = 0;
+    // an enemy army standing here blocks the way: stop and fight
+    if (state.armies.some((o) => o.at === army.at && o.path.length === 0 && areAtWar(state, o.owner, army.owner)))
+      army.path = [];
     if (army.path.length === 0)
       pushEvent(state, { tick: state.tick, type: 'arrived', nation: army.owner, army: army.id, province: army.at });
   }
