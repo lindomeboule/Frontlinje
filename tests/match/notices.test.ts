@@ -1,0 +1,139 @@
+import { SCORE_RULES } from '../../src/sim/balance';
+import { setRelation } from '../../src/sim/relations';
+import type { GameEvent, GameState, ScoreCard } from '../../src/sim/types';
+import { noticesFor, nearWinKey, Throttle } from '../../src/match/notices';
+import { tiny } from '../sim/helpers';
+
+const NAMES = ['Sverige', 'Norge', 'Tyskland', 'Polen'];
+const card = (total: number): ScoreCard => ({ land: 0, building: 0, army: 0, morale: 0, rule: 0, economy: 0, total });
+
+/** four nations, province i owned by nation i, all at peace except where a test says otherwise; nations 0 and 1 are players */
+function game(totals = [100, 100, 100, 100]): GameState {
+  const g = tiny();
+  g.rules = SCORE_RULES;
+  g.nations = NAMES.map((name, id) => ({ ...g.nations[id % 2], id, name, isHuman: id < 2, alive: true }));
+  g.provinces.forEach((p, i) => {
+    p.owner = i;
+    p.name = `Prov${i}`;
+  });
+  g.relations = new Array(6).fill('peace');
+  g.peaceMade = new Array(6).fill(-1);
+  g.opinion = g.nations.map(() => [0, 0, 0, 0]);
+  g.scores = totals.map(card);
+  return g;
+}
+
+const war = (nation: number, target: number): GameEvent => ({ tick: 5, type: 'warDeclared', nation, target });
+const battle = (province: number, nations: number[]): GameEvent => ({ tick: 5, type: 'battle', nations, province });
+const arrived = (nation: number, province: number): GameEvent => ({ tick: 5, type: 'arrived', nation, army: 1, province });
+const conquered = (nation: number, from: number, province: number): GameEvent => ({ tick: 5, type: 'conquered', nation, from, province });
+const proposed = (nation: number, target: number): GameEvent => ({ tick: 5, type: 'proposed', nation, target, kind: 'alliance' });
+const broken = (nation: number, target: number): GameEvent => ({ tick: 5, type: 'treatyBroken', nation, target, kind: 'alliance' });
+
+describe('noticesFor', () => {
+  test('war declared on you', () => {
+    expect(noticesFor(game(), [war(1, 0)], 0)).toEqual([{ kind: 'war', text: 'Krig! Norge förklarar dig krig' }]);
+  });
+
+  test('war between others gives nothing', () => {
+    expect(noticesFor(game(), [war(1, 2), battle(3, [2, 3]), conquered(1, 2, 2), proposed(1, 2), broken(1, 2)], 0)).toEqual([]);
+  });
+
+  test('a battle in your province', () => {
+    expect(noticesFor(game(), [battle(0, [0, 1])], 0)).toEqual([{ kind: 'attacked', text: 'Norge anfaller Prov0' }]);
+    expect(noticesFor(game(), [battle(0, [1, 2])], 0)).toEqual([{ kind: 'attacked', text: 'Norge anfaller Prov0' }]);
+  });
+
+  test('an enemy army arriving in your province, but not a friendly one', () => {
+    const g = game();
+    setRelation(g, 0, 1, 'war');
+    expect(noticesFor(g, [arrived(1, 0)], 0)).toEqual([{ kind: 'attacked', text: 'Norge anfaller Prov0' }]);
+    expect(noticesFor(g, [arrived(2, 0)], 0)).toEqual([]);
+    expect(noticesFor(g, [arrived(1, 3)], 0)).toEqual([]);
+  });
+
+  test('a province conquered from you', () => {
+    expect(noticesFor(game(), [conquered(1, 0, 0)], 0)).toEqual([{ kind: 'lost', text: 'Du förlorade Prov0 till Norge' }]);
+  });
+
+  test('a proposal to you', () => {
+    expect(noticesFor(game(), [proposed(2, 0)], 0)).toEqual([{ kind: 'proposal', text: 'Nytt förslag från Tyskland' }]);
+  });
+
+  test('a treaty broken against you', () => {
+    expect(noticesFor(game(), [broken(2, 0)], 0)).toEqual([{ kind: 'broken', text: 'Tyskland bröt avtalet med dig' }]);
+  });
+
+  test('a battle in an ally province where you are not involved', () => {
+    const g = game();
+    setRelation(g, 0, 2, 'alliance');
+    expect(noticesFor(g, [battle(2, [1, 2])], 0)).toEqual([{ kind: 'allyAttacked', text: 'Din allierade Tyskland anfalls i Prov2' }]);
+    expect(noticesFor(g, [battle(2, [0, 2])], 0)).toEqual([]);
+    expect(noticesFor(g, [battle(3, [1, 3])], 0)).toEqual([]);
+  });
+
+  test('victory ends the match', () => {
+    const victory: GameEvent = { tick: 9, type: 'victory', nation: 1, allies: [2] };
+    expect(noticesFor(game(), [victory], 0)).toEqual([{ kind: 'over', text: 'Matchen är slut – Norge och Tyskland vinner' }]);
+    const solo: GameEvent = { tick: 9, type: 'victory', nation: 1, allies: [] };
+    expect(noticesFor(game(), [solo], 0)[0].text).toBe('Matchen är slut – Norge vinner');
+  });
+
+  test('several of one kind in a batch merge into one', () => {
+    const g = game();
+    g.provinces[1].owner = 0;
+    expect(noticesFor(g, [battle(0, [0, 2]), battle(1, [0, 2]), battle(0, [0, 3])], 0)).toEqual([{ kind: 'attacked', text: '2 provinser anfallna' }]);
+    expect(noticesFor(g, [conquered(2, 0, 0), conquered(2, 0, 1)], 0)).toEqual([{ kind: 'lost', text: '2 provinser förlorade' }]);
+    expect(noticesFor(g, [proposed(1, 0), proposed(2, 0), proposed(3, 0)], 0)).toEqual([{ kind: 'proposal', text: '3 nya förslag' }]);
+    expect(noticesFor(g, [war(1, 0), war(2, 0)], 0)).toEqual([{ kind: 'war', text: 'Norge och Tyskland har förklarat krig mot dig' }]);
+    expect(noticesFor(g, [war(1, 0), war(2, 0), war(3, 0)], 0)).toEqual([{ kind: 'war', text: '3 länder har förklarat krig mot dig' }]);
+  });
+
+  test('different kinds come in a stable order', () => {
+    const kinds = noticesFor(game(), [proposed(2, 0), conquered(1, 0, 0), war(1, 0)], 0).map((n) => n.kind);
+    expect(kinds).toEqual(['war', 'lost', 'proposal']);
+  });
+
+  test('near win: your own group, and a rival group, once per key', () => {
+    const g = game([700, 750, 100, 100]); // 750 / 800 = 937 per mille
+    expect(noticesFor(g, [], 0)).toEqual([{ kind: 'nearWin', text: 'Norge är nära seger' }]);
+    expect(noticesFor(g, [], 1)).toEqual([{ kind: 'nearWin', text: 'Ni är nära seger!' }]);
+    expect(nearWinKey([1])).toBe('1');
+    expect(noticesFor(g, [], 0, new Set([nearWinKey([1])]))).toEqual([]);
+    expect(noticesFor(g, [], 1, new Set([nearWinKey([1])]))).toEqual([]);
+  });
+
+  test('near win: below 90 % gives nothing, an allied group is named together', () => {
+    expect(noticesFor(game([700, 719, 100, 100]), [], 0)).toEqual([]);
+    const g = game([100, 100, 700, 700]); // allied 2 + 3: 1400 / 1500 = 933
+    setRelation(g, 2, 3, 'alliance');
+    g.nations[2].isHuman = true;
+    expect(noticesFor(g, [], 0)).toEqual([{ kind: 'nearWin', text: 'Tyskland och Polen är nära seger' }]);
+    expect(nearWinKey([2, 3])).toBe('2-3');
+  });
+
+  test('takenOver is never produced', () => {
+    const all = noticesFor(game([890, 890, 890, 890]), [war(1, 0), battle(0, [1]), conquered(1, 0, 0)], 0);
+    expect(all.some((n) => n.kind === 'takenOver')).toBe(false);
+  });
+});
+
+describe('Throttle', () => {
+  const MIN = 60 * 1000;
+
+  test('second same-kind notice within 30 minutes is refused, another kind or player is allowed', () => {
+    const t = new Throttle();
+    expect(t.allow(1, 'war', 0)).toBe(true);
+    expect(t.allow(1, 'war', 29 * MIN)).toBe(false);
+    expect(t.allow(1, 'lost', 29 * MIN)).toBe(true);
+    expect(t.allow(2, 'war', 29 * MIN)).toBe(true);
+  });
+
+  test('allowed again after 30 minutes, measured from the last allowed one', () => {
+    const t = new Throttle();
+    expect(t.allow(1, 'war', 0)).toBe(true);
+    expect(t.allow(1, 'war', 30 * MIN)).toBe(true);
+    expect(t.allow(1, 'war', 59 * MIN)).toBe(false);
+    expect(t.allow(1, 'war', 60 * MIN)).toBe(true);
+  });
+});
