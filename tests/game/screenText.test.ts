@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import {
-  armyTitle, endBody, endTitle, matchOverText, provinceHint, provincesToChoose, relationText, savedGameText, CLICK_TO_MARCH,
+  armyTitle, playAs, endBody, endTitle, matchOverText, provinceHint, provincesToChoose, relationText, savedGameText, CLICK_TO_MARCH,
 } from '../../src/game/screenText';
-import { CLOSED_TEXT, NEED_TWO, playPath, takenText } from '../../src/game/lobby/text';
+import { CLOSED_TEXT, CREATE, JOIN, NEED_TWO, playPath, takenText } from '../../src/game/lobby/text';
 import { parseRoute } from '../../src/net/routes';
 import { SHEET, TAB_LABEL, postBadgeLabel, speedLabel } from '../../src/game/mobile/text';
 
@@ -62,7 +62,8 @@ test('the link to a match already joined is the English play path, which the rou
 
 test('the waiting room lists taken countries and counts players', () => {
   expect(takenText([])).toBe('Countries taken: none. The computer leads the rest.');
-  expect(takenText(['Sweden', 'Norway'])).toBe('Countries taken: Sweden, Norway. The computer leads the rest.');
+  expect(takenText(['Sweden', 'Norway'])).toBe('Countries taken: Sweden and Norway. The computer leads the rest.');
+  expect(takenText(['Sweden', 'United Kingdom', 'USA'])).toBe('Countries taken: Sweden, the United Kingdom and the USA. The computer leads the rest.');
   expect(NEED_TWO).toBe('At least two players are needed. Send the invitation link to a friend.');
 });
 
@@ -82,4 +83,18 @@ test('the top bar names its values like the desktop bar', () => {
   expect(SHEET.money).toBe('Money');
   expect(SHEET.stability).toBe('Stability');
   expect(SHEET.influence).toBe('Influence');
+});
+
+test('buttons and lists give titled and "the" nations their article', () => {
+  expect(playAs('Sweden')).toBe('Play as Sweden');
+  expect(playAs('United Kingdom')).toBe('Play as the United Kingdom');
+  expect(playAs('USA')).toBe('Play as the USA');
+  expect(savedGameText('USA', '2 May 1910')).toBe('Continue as the USA (2 May 1910)');
+  expect(savedGameText('Sweden', '2 May 1910')).toBe('Continue as Sweden (2 May 1910)');
+  expect(CREATE.button('United Arab Emirates')).toBe('Create match as the United Arab Emirates');
+  expect(CREATE.button('Sweden')).toBe('Create match as Sweden');
+  expect(JOIN.button('United Kingdom')).toBe('Join as the United Kingdom');
+  expect(JOIN.button('Sweden')).toBe('Join as Sweden');
+  expect(JOIN.inMatch([{ name: 'Ann', nation: 'USA' }])).toBe('In the match: Ann (the USA)');
+  expect(JOIN.inMatch([{ name: 'Ann', nation: 'USA' }, { name: 'Bo', nation: 'Sweden' }])).toBe('In the match: Ann (the USA) and Bo (Sweden)');
 });

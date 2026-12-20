@@ -67,7 +67,7 @@ export function StartScreen({ names, provinces, choice, onChoose, onStart, saved
             ))}
             {!shown.length && <li className="px-3 py-2 font-body italic text-ink/60">{NO_SUCH_COUNTRY}</li>}
           </ul>
-          <button type="button" onClick={onStart} className="flex h-12 shrink-0 items-center justify-center gap-2 rounded-sm bg-[#7a231d] font-display text-[16px] font-semibold tracking-wide text-amber-50 hover:bg-[#8e2a22]">
+          <button type="button" onClick={onStart} className="flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-sm bg-[#7a231d] px-3 py-2 text-center font-display text-[16px] font-semibold tracking-wide text-amber-50 hover:bg-[#8e2a22]">
             <Play className="h-5 w-5" aria-hidden /> {playAs(names[choice])}
           </button>
           {onFriends && (

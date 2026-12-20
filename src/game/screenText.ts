@@ -61,7 +61,7 @@ export function matchOverText(winners: string[]): string {
 }
 
 // ---- the start screen ----
-export const savedGameText = (nation: string, date: string): string => `Continue as ${nation} (${date})`;
+export const savedGameText = (nation: string, date: string): string => `Continue as ${theNation(nation)} (${date})`;
 export const START_LEAD = 'The world in 1910. Choose your country; the computer leads all the others.';
 export const SEARCH_COUNTRIES = 'Search countries…';
 export const SEARCH_LABEL = 'Search countries';
@@ -70,7 +70,7 @@ export const NO_SUCH_COUNTRY = 'No country goes by that name.';
 export const PLAY_WITH_FRIENDS = 'Play with friends';
 export const REPLACES_SAVE = 'A new game replaces the saved one. ';
 export const HOW_TO_WIN = "Win by owning 60% of the world's provinces, alone or with allies.";
-export const playAs = (name: string): string => `Play as ${name}`;
+export const playAs = (name: string): string => `Play as ${theNation(name)}`;
 export const provincesShort = (n: number): string => `${n} prov.`;
 
 // ---- the first hint ----

@@ -25,7 +25,7 @@ export function firstFree(taken: ReadonlySet<number>): number {
 
 export const inputClass = 'h-11 w-full rounded-sm border border-ink/30 bg-parchment-light px-2 font-body text-[16px] outline-none focus-visible:border-ink/70';
 export const primaryButton =
-  'flex h-12 shrink-0 items-center justify-center gap-2 rounded-sm bg-[#7a231d] px-3 font-display text-[16px] font-semibold tracking-wide text-amber-50 hover:bg-[#8e2a22] disabled:cursor-default disabled:opacity-60';
+  'flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-sm bg-[#7a231d] px-3 py-2 text-center font-display text-[16px] font-semibold tracking-wide text-amber-50 hover:bg-[#8e2a22] disabled:cursor-default disabled:opacity-60';
 export const secondaryButton =
   'flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-sm border border-ink/40 px-3 py-2 font-display text-[14px] font-semibold tracking-wide hover:bg-ink/10 disabled:opacity-60';
 

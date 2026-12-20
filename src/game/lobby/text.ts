@@ -1,4 +1,5 @@
 // The words of the lobby screens: create, join and the waiting room. No React.
+import { joinNames, theNation } from '../../sim/names';
 import { COUNTRIES_LABEL, SEARCH_COUNTRIES, SEARCH_LABEL } from '../screenText';
 
 export { SOMETHING_WRONG as SENDING_ERROR, SOMETHING_WRONG_SHORT as LOAD_ERROR, TO_START, UNKNOWN_NATION as UNKNOWN_COUNTRY } from '../screenText';
@@ -19,7 +20,7 @@ export const CREATE = {
   lead: 'Create a match and invite your friends. Every country without a player is led by the computer.',
   matchName: "The match's name",
   placeholder: 'E.g. The Friday League',
-  button: (nation: string): string => `Create match as ${nation}`,
+  button: (nation: string): string => `Create match as ${theNation(nation)}`,
 };
 
 export const JOIN = {
@@ -28,8 +29,9 @@ export const JOIN = {
   lead: (name: string, code: string): string => `You are invited to the match ${name} (${code}).`,
   fetching: 'Fetching the match…',
   already: "You're already in – keep playing",
-  inMatch: (list: string): string => `In the match: ${list}`,
-  button: (nation: string): string => `Join as ${nation}`,
+  inMatch: (players: { name: string; nation: string }[]): string =>
+    `In the match: ${joinNames(players.map((p) => `${p.name} (${theNation(p.nation)})`))}`,
+  button: (nation: string): string => `Join as ${theNation(nation)}`,
 };
 
 export const NO_KEY = {
@@ -57,7 +59,7 @@ export const WAITING = {
 };
 
 /** "Countries taken: Sweden, Norway. The computer leads the rest." */
-export const takenText = (names: string[]): string => `Countries taken: ${names.join(', ') || 'none'}. The computer leads the rest.`;
+export const takenText = (names: string[]): string => `Countries taken: ${joinNames(names.map((n) => theNation(n))) || 'none'}. The computer leads the rest.`;
 
 /** shown while fewer than two players are in */
 export const NEED_TWO = 'At least two players are needed. Send the invitation link to a friend.';

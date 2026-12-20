@@ -65,7 +65,7 @@ export function JoinMatch({ code }: { code: string }) {
             <form onSubmit={submit} className="flex shrink-0 flex-col gap-3">
               {info.players.length > 0 && (
                 <p className="font-body text-[14px] text-ink/75">
-                  {JOIN.inMatch(info.players.map((p) => `${p.name} (${nationName(p.nation)})`).join(', '))}
+                  {JOIN.inMatch(info.players.map((p) => ({ name: p.name, nation: nationName(p.nation) })))}
                 </p>
               )}
               <Field label={YOUR_NAME}>
