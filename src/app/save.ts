@@ -1,4 +1,4 @@
-import { refreshWorldNames } from '../sim/worldSetup';
+import { refreshFromWorld } from '../sim/worldSetup';
 import { checkPolicy, GOVERNMENTS, INFLUENCE_MAX, STEPS_PER_DAY, type Budget, type GameState } from '../sim';
 
 export const SAVE_KEY = 'frontlinje.save.v6';
@@ -48,7 +48,7 @@ export function deserialize(json: string): GameState {
   s.provinces.forEach((p: unknown, i: number) => {
     check(isObj(p) && p.id === i && typeof p.name === 'string', 'province');
     check(isPoint(p.center) && Array.isArray(p.polygon) && p.polygon.length >= 3 && p.polygon.every(isPoint), 'province shape');
-    check(Array.isArray(p.neighbors) && p.neighbors.every((e: unknown) => isObj(e) && isProvince(e.to) && isInt(e.km) && e.km > 0), 'roads');
+    check(Array.isArray(p.neighbors) && p.neighbors.every((e: unknown) => isObj(e) && isProvince(e.to) && isInt(e.km) && e.km > 0 && (e.track === undefined || e.track === true)), 'roads');
     check(TERRAINS.includes(p.terrain) && isNation(p.owner) && isInt(p.morale) && p.morale >= 0 && p.morale <= 100, 'province state');
     check(RESOURCES.includes(p.resource) && Array.isArray(p.buildings), 'province economy');
     check(p.buildings.every((b: unknown) => BUILDINGS.includes(b as string)) && new Set(p.buildings).size === p.buildings.length, 'buildings');
@@ -150,7 +150,7 @@ export function loadFromBrowser(): GameState | null {
   if (text === null) return null;
   try {
     const state = deserialize(text);
-    refreshWorldNames(state);
+    refreshFromWorld(state);
     return state;
   } catch {
     clearSave();

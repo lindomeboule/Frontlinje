@@ -1,5 +1,5 @@
 import { CONQUEST_RULES } from '../../src/sim/balance';
-import { createWorldGame, refreshWorldNames } from '../../src/sim/worldSetup';
+import { createWorldGame, refreshFromWorld } from '../../src/sim/worldSetup';
 import { createGame } from '../../src/sim';
 import { WORLD } from '../../src/world/world';
 
@@ -64,23 +64,34 @@ test('defaults to conquest rules', () => {
   expect(g.version).toBe(6);
 });
 
-describe('refreshWorldNames', () => {
+describe('refreshFromWorld', () => {
   test('an old world state with Swedish names gets the current names, ids unchanged', () => {
     const old = createWorldGame(WORLD, { seed: 1, human: null });
     old.nations[sweden].name = 'Sverige';
     const p = old.provinces.find((q) => q.owner === sweden)!;
     const oldName = p.name;
     p.name = 'Norra Sverige';
-    refreshWorldNames(old);
+    refreshFromWorld(old);
     expect(old.nations[sweden].name).toBe('Sweden');
     expect(old.provinces[p.id].name).toBe(oldName);
     expect(old.provinces[p.id].id).toBe(p.id);
   });
 
+  test('an old world state without tracks gets the world tracks, both ways', () => {
+    const old = createWorldGame(WORLD, { seed: 1, human: null });
+    for (const p of old.provinces) for (const e of p.neighbors) delete e.track;
+    old.provinces[0].neighbors[0].track = true; // a stray one is removed again if the world has none
+    refreshFromWorld(old);
+    old.provinces.forEach((p, i) =>
+      expect(p.neighbors.map((e) => !!e.track)).toEqual(WORLD.provinces[i].links.map((l) => !!l.track)),
+    );
+    expect(old.provinces.some((p) => p.neighbors.some((e) => e.track))).toBe(true);
+  });
+
   test('a generated-map state is left untouched', () => {
     const g = createGame({ seed: 4, nations: 6, humanNation: null });
     const before = JSON.stringify(g);
-    refreshWorldNames(g);
+    refreshFromWorld(g);
     expect(JSON.stringify(g)).toBe(before);
   });
 });

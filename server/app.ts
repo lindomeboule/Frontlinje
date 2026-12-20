@@ -9,7 +9,7 @@ import { endedNotice, nearWinKeys, noticesFor, Throttle, type Notice } from '../
 import { parseClientMessage, type ClientMessage, type ServerMessage } from '../src/match/protocol';
 import type { NationId } from '../src/sim/types';
 import { viewFor } from '../src/sim/view';
-import { refreshWorldNames } from '../src/sim/worldSetup';
+import { refreshFromWorld } from '../src/sim/worldSetup';
 import type { Db, MatchStatus as DbStatus, StoredPlayer } from './db';
 import { hashKey, newKey } from './keys';
 import { createMatch, Match, type MatchStatus, type Player } from './match';
@@ -233,7 +233,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
     const { matches, skipped } = db.loadMatches(status);
     for (const code of skipped) console.error(`Match ${code} could not be loaded: its saved state is damaged`);
     for (const m of matches) {
-      refreshWorldNames(m.state);
+      refreshFromWorld(m.state);
       const players = db.playersOf(m.code).map((p) => ({
         id: p.id, nation: p.nation, name: p.name, lastSeen: p.lastSeen, lastSeenTick: p.lastSeenTick ?? undefined,
       }));

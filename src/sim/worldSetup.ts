@@ -171,11 +171,18 @@ export function createWorldGame(world: World, opts: WorldGameOptions): GameState
 }
 
 /**
- * Old saves and stored matches keep the names they were made with. When the state is a game on the world
- * map (same province and nation counts, ids unchanged), take the names from the world again.
+ * Old saves and stored matches keep the names and roads they were made with. When the state is a game on the
+ * world map (same province and nation counts, ids unchanged), take the names and tracks from the world again.
  */
-export function refreshWorldNames(state: GameState, world: World = WORLD): void {
+export function refreshFromWorld(state: GameState, world: World = WORLD): void {
   if (state.provinces.length !== world.provinces.length || state.nations.length !== world.nations.length) return;
-  state.provinces.forEach((p, i) => (p.name = world.provinces[i].name));
+  state.provinces.forEach((p, i) => {
+    p.name = world.provinces[i].name;
+    // tracks are part of the world map: stored matches predate them
+    for (const e of p.neighbors) {
+      if (world.provinces[i].links.find((l) => l.to === e.to)?.track) e.track = true;
+      else delete e.track;
+    }
+  });
   state.nations.forEach((n, i) => (n.name = world.nations[i].name));
 }

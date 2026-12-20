@@ -77,6 +77,8 @@ describe('saves that parse but are damaged inside', () => {
     ['province id out of order', (s) => (s.provinces[2].id = 5)],
     ['province without a shape', (s) => (s.provinces[1].polygon = [])],
     ['neighbour that does not exist', (s) => (s.provinces[0].neighbors[0].to = 4000)],
+    ['a track marked false', (s) => (s.provinces[0].neighbors[0].track = false)],
+    ['a track marked with a number', (s) => (s.provinces[0].neighbors[0].track = 1)],
     ['unknown terrain', (s) => (s.provinces[0].terrain = 'lava')],
     ['capital that does not exist', (s) => (s.nations[1].capital = -1)],
     ['nation without a name', (s) => delete s.nations[0].name],
