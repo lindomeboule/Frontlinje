@@ -4,7 +4,7 @@ export { createGame, type NewGameOptions } from './setup';
 export { applyOrder } from './orders';
 export { step } from './step';
 export { findPath } from './path';
-export { viewFor, type ArmyView, type NationSummary, type NationView, type ProvinceView } from './view';
+export { sizeBand, unitsOf, viewFor, type ArmySize, type ArmyView, type NationSummary, type NationView, type ProvinceView } from './view';
 export * from './economy';
 export { areAtWar, canEnter, relationOf } from './relations';
 export { createWorldGame, colorNations, NATION_PALETTE, type WorldGameOptions } from './worldSetup';

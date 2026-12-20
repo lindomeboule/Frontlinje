@@ -74,7 +74,7 @@ const ArmyLayer = memo(function ArmyLayer({ armies, k, selected, onClick, touch 
         const key = Math.round(a.x) + ',' + Math.round(a.y);
         const n = stack.get(key) ?? 0;
         stack.set(key, n + 1);
-        const label = String(a.units);
+        const label = a.units ? String(a.units) : '?';
         const w = 22 + label.length * 7.5;
         const sel = a.id === selected;
         return (

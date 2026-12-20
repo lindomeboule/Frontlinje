@@ -133,3 +133,61 @@ test('roadArmyStillSeenByNeighbour', () => {
   step(g);
   expect(seen(g, 1)!.onTrack).toBe(false);
 });
+
+// fog of war by distance: viewer is nation 0; the enemy army stands in province 2, next to our province 1
+function enemyAt2(): GameState {
+  const g = tiny();
+  g.armies[1].at = 2;
+  g.armies[1].hp = { infantry: 25, cavalry: 0, artillery: 10, armored: 0 };
+  return g;
+}
+const enemy = (g: GameState) => viewFor(g, 0).armies.find((a) => a.id === 1)!;
+
+test('nearEnemyShowsComposition', () => {
+  const g = enemyAt2();
+  g.armies[0].at = 1; // own army in the province next door
+  const e = enemy(g);
+  expect(e.units).toBe(4);
+  expect(e.composition).toEqual({ infantry: 3, cavalry: 0, artillery: 1, armored: 0 });
+  expect('size' in e).toBe(false);
+  expect('routes' in e || 'surprise' in e || 'returning' in e).toBe(false);
+});
+
+test('farEnemyShowsSizeBandOnly', () => {
+  const g = enemyAt2();
+  g.armies[0].at = 0; // two provinces from it; province 2 is still in sight through our province 1
+  g.provinces[1].owner = 0;
+  const e = enemy(g);
+  expect(e.size).toBe('small');
+  expect('units' in e).toBe(false);
+  expect('composition' in e).toBe(false);
+  const wire = JSON.parse(JSON.stringify(compactView(viewFor(g, 0)))).armies.find((a: { id: number }) => a.id === 1);
+  expect('units' in wire || 'composition' in wire).toBe(false);
+});
+
+test('allyArmyMakesEnemyNear', () => {
+  const g = withAlly(enemyAt2());
+  g.armies.push({ id: 2, owner: 2, hp: { infantry: 50, cavalry: 0, artillery: 0, armored: 0 }, at: 1, path: [], progressM: 0, inBattle: false });
+  g.nextArmyId = 3;
+  g.armies[0].at = 0;
+  expect(enemy(g).composition).toBeDefined();
+});
+
+test('marchingArmyOnALinkAtTheEnemyMakesItNear', () => {
+  const g = enemyAt2();
+  g.armies[0].at = 0;
+  g.armies[0].path = [1];
+  expect(enemy(g).size).toBe('small'); // the link 0–1 does not touch province 2
+  g.armies[0].at = 1;
+  g.armies[0].path = [0];
+  expect(enemy(g).composition).toBeDefined();
+});
+
+test('bandBoundaries', () => {
+  const g = enemyAt2();
+  g.armies[0].at = 0;
+  for (const [units, size] of [[1, 'small'], [5, 'small'], [6, 'medium'], [15, 'medium'], [16, 'large'], [40, 'large']] as const) {
+    g.armies[1].hp = { infantry: units * 10, cavalry: 0, artillery: 0, armored: 0 };
+    expect(enemy(g).size).toBe(size);
+  }
+});

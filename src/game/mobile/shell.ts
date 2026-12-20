@@ -19,7 +19,7 @@ export function armyRows(view: NationView): ArmyRow[] {
     .sort((a, b) => a.id - b.id)
     .map((a) => ({
       id: a.id,
-      units: a.units,
+      units: a.units ?? 0,
       color: view.nations[a.owner]?.color ?? '#888',
       place: view.provinces[a.at]?.name ?? '',
       status: armyStatus(a),

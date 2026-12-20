@@ -20,7 +20,7 @@ test('hides enemy armies outside visible provinces and shows them inside', () =>
   expect(viewFor(g, 0).armies.map((a) => a.id)).toEqual([0]);
   place(g, 1, 2);
   expect(viewFor(g, 0).armies.map((a) => a.id)).toEqual([0, 1]);
-  expect(viewFor(g, 0).armies[1]).toMatchObject({ owner: 1, units: 5, at: 2 });
+  expect(viewFor(g, 0).armies[1]).toMatchObject({ owner: 1, size: 'small', at: 2 });
 });
 
 test('an own army far from home reveals the province it stands in', () => {

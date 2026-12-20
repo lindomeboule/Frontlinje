@@ -248,11 +248,11 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
         x,
         y,
         color: owner?.color ?? '#888',
-        units: a.units,
+        units: a.units ?? 0,
         stance: armyStance(view, a.owner),
         inBattle: a.inBattle,
         route,
-        title: armyTitle(a.owner === view.me, owner?.name, a.units),
+        title: armyTitle(a.owner === view.me, owner?.name, a.units ?? 0),
       };
     });
   }, [view, selection.army]);

@@ -13,11 +13,26 @@ export interface ProvinceView extends Omit<Province, 'morale'> {
   visible: boolean;
 }
 
+/** how big a distant army looks: 1–5, 6–15, 16 and more units */
+export type ArmySize = 'small' | 'medium' | 'large';
+
+export function sizeBand(units: number): ArmySize {
+  return units <= 5 ? 'small' : units <= 15 ? 'medium' : 'large';
+}
+
+/** a number to reckon with for an army whose exact size is not known (the middle of its band) */
+export function unitsOf(a: Pick<ArmyView, 'units' | 'size'>): number {
+  return a.units ?? (a.size === 'large' ? 24 : a.size === 'medium' ? 10 : a.size === 'small' ? 3 : 0);
+}
+
 export interface ArmyView {
   id: ArmyId;
   owner: NationId;
-  units: number;
-  /** units of each type; only for the viewer's own armies and its allies' */
+  /** exact size; absent for a distant army that is not the viewer's or an ally's (see `size`) */
+  units?: number;
+  /** rough size, only when `units` is absent */
+  size?: ArmySize;
+  /** units of each type; only for own and allied armies, and for others near one of them */
   composition?: Record<UnitType, number>;
   /** metres per step on an ordinary road */
   speedM: number;
@@ -120,6 +135,22 @@ function visibleProvinces(state: GameState, nation: NationId, seers = seersOf(st
   return visible;
 }
 
+/**
+ * Provinces from which an own or allied army is close: where one stands, next to where one stands, or at
+ * either end of a link one is marching on. A foreign army near any of them is seen in detail.
+ */
+function nearSets(state: GameState, seers: boolean[]): { standing: boolean[]; marching: boolean[] } {
+  const standing = new Array<boolean>(state.provinces.length).fill(false);
+  const marching = new Array<boolean>(state.provinces.length).fill(false);
+  for (const f of state.armies) {
+    if (!seers[f.owner]) continue;
+    standing[f.at] = true;
+    for (const e of state.provinces[f.at].neighbors) standing[e.to] = true;
+    if (f.path.length) marching[f.at] = marching[f.path[0]] = true;
+  }
+  return { standing, marching };
+}
+
 function eventSeer(nation: NationId, visible: boolean[]): (e: GameEvent) => boolean {
   return (e) => {
     if (e.type === 'eliminated' || e.type === 'victory' || e.type === 'warDeclared' || e.type === 'treatyBroken') return true;
@@ -163,6 +194,7 @@ export function eventFilterFor(state: GameState, nation: NationId): (event: Game
  */
 export function viewFor(state: GameState, nation: NationId): NationView {
   const seers = seersOf(state, nation);
+  const near = nearSets(state, seers);
   const visible = visibleProvinces(state, nation, seers);
   const count = state.nations.length;
   const atWarWith: NationId[][] = state.nations.map(() => []);
@@ -246,10 +278,11 @@ export function viewFor(state: GameState, nation: NationId): NationView {
     })),
     armies: state.armies.filter((a) => armySeen(state, a, seers, visible)).map((a) => {
       const friend = seers[a.owner];
+      const next = a.path.length ? a.path[0] : -1;
+      const close = friend || near.standing[a.at] || near.marching[a.at] || (next >= 0 && near.marching[next]);
       const army: ArmyView = {
         id: a.id,
         owner: a.owner,
-        units: unitCount(a),
         speedM: armySpeed(a),
         at: a.at,
         path: friend ? [...a.path] : a.path.slice(0, 1),
@@ -257,11 +290,13 @@ export function viewFor(state: GameState, nation: NationId): NationView {
         progressM: a.progressM,
         inBattle: a.inBattle,
       };
-      // an enemy or neutral army shows neither what it is made of nor where it means to go
-      if (friend) {
+      // far from every army of ours (and our allies') only a size band shows; near, the exact make-up
+      if (close) {
+        army.units = unitCount(a);
         army.composition = composition(a.hp);
-        if (a.routes) army.routes = [...a.routes];
-      }
+      } else army.size = sizeBand(unitCount(a));
+      // an enemy or neutral army never shows where it means to go
+      if (friend && a.routes) army.routes = [...a.routes];
       return army;
     }),
     events: state.events
