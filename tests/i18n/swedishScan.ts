@@ -21,13 +21,16 @@ export const STILL_SWEDISH: string[] = [
   'src/game/lobby/LobbyParts.tsx',
   'src/game/lobby/WaitingRoom.tsx',
   'src/game/main.tsx',
+  'src/game/mobile/ArmyList.tsx',
   'src/game/mobile/BottomSheet.tsx',
   'src/game/mobile/MobileShell.tsx',
   'src/game/mobile/MobileTopBar.tsx',
   'src/game/mobile/TabBar.tsx',
   'src/game/mobile/rules.ts',
   'src/game/mobile/shell.ts',
+  'src/game/paperDay.ts',
   'src/game/rejoin.ts',
+  'src/game/scoreText.ts',
   'src/game/text.ts',
   'src/game/ui/ArmyCard.tsx',
   'src/game/ui/AwaySummary.tsx',
@@ -58,6 +61,9 @@ const SWEDISH_WORDS = [
   'och', 'inte', 'eller', 'avbryt', 'marschera', 'spela', 'välj', 'ansluter',
   'fortsätt', 'armén', 'provinsen', 'pengar', 'kriget', 'freden', 'dagar',
   'startsidan', 'matchen', 'landet',
+  'du', 'ditt', 'inga', 'har', 'enheter', 'strid', 'kvar', 'klart', 'av', 'dag',
+  'utbyggnad', 'styre', 'ekonomi', 'armé', 'arméer', 'karta', 'tidning', 'nej',
+  'skapa', 'skicka', 'namn', 'krig', 'rike',
 ]
 
 // Whole-word match that also works next to non-ASCII letters.
@@ -68,8 +74,10 @@ const LETTER_RE = /[åäöÅÄÖ]/
  * Blanks out `//` and block/JSDoc comments, keeping every newline so line
  * numbers stay valid. A small tokenizer: quotes ' and " end at the line end,
  * backticks span lines, so `https://` inside a string is not a comment.
- * Known blind spots: regex literals containing quotes, and an apostrophe in
- * JSX text followed by `//` on the same line.
+ * Known blind spots: regex literals containing quotes, `//`, `/*` or
+ * backticks (they can open or close a string or comment by mistake), and an
+ * unquoted `//` in JSX text (treated as a comment, hiding the rest of the
+ * line), or an apostrophe in JSX text followed by `//` on the same line.
  */
 export function stripComments(text: string): string {
   let out = ''
@@ -148,14 +156,14 @@ function scanJsonNames(file: string): SwedishHit[] {
   }
   const names = [...data.nations.map(n => n.name), ...data.provinces.map(p => p.name)]
   const hits: SwedishHit[] = []
-  names.forEach((name, idx) => {
-    if (LETTER_RE.test(name) || WORD_RE.test(name)) hits.push({ line: idx + 1, text: name })
+  names.forEach((name) => {
+    if (LETTER_RE.test(name) || WORD_RE.test(name)) hits.push({ line: 0, text: name })
   })
   return hits
 }
 
 /** Every player-facing file with Swedish in it, keyed by repo-relative path. */
-export function scanRepo(): Map<string, SwedishHit[]> {
+export function scanRepo(): { hits: Map<string, SwedishHit[]>; scanned: string[] } {
   const files: string[] = [
     ...walk(join(ROOT, 'src'), n => /\.(ts|tsx)$/.test(n)),
     ...walk(join(ROOT, 'server'), n => n.endsWith('.ts')),
@@ -164,13 +172,16 @@ export function scanRepo(): Map<string, SwedishHit[]> {
     join(ROOT, 'public', 'manifest.webmanifest'),
   ]
   const result = new Map<string, SwedishHit[]>()
+  const scanned: string[] = []
   for (const abs of files) {
+    scanned.push(rel(abs))
     const path = rel(abs)
     const hits = scanText(readFileSync(abs, 'utf8'))
     if (hits.length) result.set(path, hits)
   }
   const worldPath = 'src/world/worldData.json'
+  scanned.push(worldPath)
   const worldHits = scanJsonNames(worldPath)
   if (worldHits.length) result.set(worldPath, worldHits)
-  return result
+  return { hits: result, scanned }
 }

@@ -22,6 +22,15 @@ describe('findSwedish', () => {
   it('does not treat a URL as a comment', () => {
     expect(findSwedish('const u = "https://example.com"; const a = "Avbryt";')).toHaveLength(1)
   })
+  it('flags the wider word list', () => {
+    expect(findSwedish("'I strid'")).toHaveLength(1)
+    expect(findSwedish("'Din armé'")).toHaveLength(1)
+  })
+  it('leaves English words and names alone', () => {
+    expect(findSwedish("'Cancel'")).toEqual([])
+    expect(findSwedish("'Fred'")).toEqual([])
+    expect(findSwedish("'Your army'")).toEqual([])
+  })
   it('matches whole words only', () => {
     expect(findSwedish('"Cancel"')).toEqual([])
     expect(findSwedish('const spelare = 1; const second = 2;')).toEqual([])
@@ -29,13 +38,23 @@ describe('findSwedish', () => {
 })
 
 describe('repo text', () => {
-  const found = scanRepo()
+  const { hits: found, scanned } = scanRepo()
+
+  it('scans a plausible set of files', () => {
+    expect(scanned.length).toBeGreaterThanOrEqual(60)
+    for (const f of ['src/game/App.tsx', 'server/app.ts', 'public/sw.js', 'index.html', 'public/manifest.webmanifest', 'src/world/worldData.json'])
+      expect(scanned).toContain(f)
+  })
+
+  it('STILL_SWEDISH has no duplicates', () => {
+    expect(STILL_SWEDISH.filter((p, i) => STILL_SWEDISH.indexOf(p) !== i)).toEqual([])
+  })
 
   it('everyScannedFileIsEnglishUnlessListed', () => {
     const unlisted = [...found.entries()]
       .filter(([path]) => !STILL_SWEDISH.includes(path))
-      .map(([path, hits]) => `${path}:${hits[0].line}  ${hits[0].text}  (${hits.length} line${hits.length === 1 ? '' : 's'})`)
-    expect(unlisted, 'Swedish text in files not listed in STILL_SWEDISH (first hit shown):').toEqual([])
+      .map(([path, hits]) => `${path}: ${hits.slice(0, 3).map(h => (h.line ? `${h.line}: ` : '') + h.text).join(' | ')}  (${hits.length} hit${hits.length === 1 ? '' : 's'})`)
+    expect(unlisted, 'Swedish text in files not listed in STILL_SWEDISH (up to 3 hits shown):').toEqual([])
   })
 
   it('listedFilesStillNeedIt', () => {
