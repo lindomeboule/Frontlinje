@@ -27,7 +27,15 @@ describe('with keys configured', () => {
   test('ok, passing the payload as JSON', async () => {
     const send = vi.fn().mockResolvedValue({});
     expect(await sendPush(sub, payload, send)).toBe('ok');
-    expect(send).toHaveBeenCalledWith(JSON.parse(sub), JSON.stringify(payload));
+    expect(send).toHaveBeenCalledWith(JSON.parse(sub), JSON.stringify(payload), { TTL: 3600 });
+  });
+
+  test('a failed VAPID setup warns and disables', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    configurePush({ publicKey: 'bad', privateKey: 'bad', subject: 'mailto:a@example.com' });
+    expect(warn).toHaveBeenCalled();
+    warn.mockRestore();
+    expect(await sendPush(sub, payload, vi.fn())).toBe('disabled');
   });
 
   test('404 and 410 are gone, other failures are error, never a throw', async () => {

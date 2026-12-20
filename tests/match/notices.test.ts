@@ -39,9 +39,19 @@ describe('noticesFor', () => {
     expect(noticesFor(game(), [war(1, 2), battle(3, [2, 3]), conquered(1, 2, 2), proposed(1, 2), broken(1, 2)], 0)).toEqual([]);
   });
 
-  test('a battle in your province', () => {
-    expect(noticesFor(game(), [battle(0, [0, 1])], 0)).toEqual([{ kind: 'attacked', text: 'Norge anfaller Prov0' }]);
-    expect(noticesFor(game(), [battle(0, [1, 2])], 0)).toEqual([{ kind: 'attacked', text: 'Norge anfaller Prov0' }]);
+  test('a battle in your province names the enemy, not an ally', () => {
+    const g = game();
+    setRelation(g, 0, 1, 'war');
+    setRelation(g, 0, 2, 'alliance');
+    expect(noticesFor(g, [battle(0, [0, 1])], 0)).toEqual([{ kind: 'attacked', text: 'Norge anfaller Prov0' }]);
+    expect(noticesFor(g, [battle(0, [2, 1])], 0)).toEqual([{ kind: 'attacked', text: 'Norge anfaller Prov0' }]);
+  });
+
+  test('a battle in your province between non-enemies is neutral', () => {
+    const g = game();
+    setRelation(g, 0, 2, 'alliance');
+    expect(noticesFor(g, [battle(0, [2, 3])], 0)).toEqual([{ kind: 'attacked', text: 'Strid i Prov0' }]);
+    expect(noticesFor(g, [battle(0, [0, 1])], 0)).toEqual([{ kind: 'attacked', text: 'Strid i Prov0' }]);
   });
 
   test('an enemy army arriving in your province, but not a friendly one', () => {
@@ -82,6 +92,8 @@ describe('noticesFor', () => {
   test('several of one kind in a batch merge into one', () => {
     const g = game();
     g.provinces[1].owner = 0;
+    setRelation(g, 0, 2, 'war');
+    setRelation(g, 0, 3, 'war');
     expect(noticesFor(g, [battle(0, [0, 2]), battle(1, [0, 2]), battle(0, [0, 3])], 0)).toEqual([{ kind: 'attacked', text: '2 provinser anfallna' }]);
     expect(noticesFor(g, [conquered(2, 0, 0), conquered(2, 0, 1)], 0)).toEqual([{ kind: 'lost', text: '2 provinser förlorade' }]);
     expect(noticesFor(g, [proposed(1, 0), proposed(2, 0), proposed(3, 0)], 0)).toEqual([{ kind: 'proposal', text: '3 nya förslag' }]);
@@ -110,6 +122,13 @@ describe('noticesFor', () => {
     g.nations[2].isHuman = true;
     expect(noticesFor(g, [], 0)).toEqual([{ kind: 'nearWin', text: 'Tyskland och Polen är nära seger' }]);
     expect(nearWinKey([2, 3])).toBe('2-3');
+  });
+
+  test('near win: two groups in one batch join with a space, alreadyNear skips one', () => {
+    const g = game([750, 750, 100, 100]);
+    expect(noticesFor(g, [], 2)).toEqual([{ kind: 'nearWin', text: 'Sverige är nära seger Norge är nära seger' }]);
+    expect(noticesFor(g, [], 0)).toEqual([{ kind: 'nearWin', text: 'Ni är nära seger! Norge är nära seger' }]);
+    expect(noticesFor(g, [], 2, new Set(['0']))).toEqual([{ kind: 'nearWin', text: 'Norge är nära seger' }]);
   });
 
   test('takenOver is never produced', () => {

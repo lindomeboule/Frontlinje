@@ -52,7 +52,7 @@ export function noticesFor(state: GameState, events: GameEvent[], nation: Nation
         const o = owner(e.province);
         if (o === undefined) break;
         if (o === nation) {
-          if (!attacked.has(e.province)) attacked.set(e.province, e.nations.find((n) => n !== nation) ?? null);
+          if (!attacked.has(e.province)) attacked.set(e.province, e.nations.find((n) => n !== nation && relationOf(state, nation, n) === 'war') ?? null);
         } else if (!e.nations.includes(nation) && relationOf(state, nation, o) === 'alliance') {
           allyHit.set(e.province, o);
         }
@@ -112,7 +112,7 @@ export function noticesFor(state: GameState, events: GameEvent[], nation: Nation
     if (g.share < NEAR_WIN_SHARE || alreadyNear.has(nearWinKey(g.members))) continue;
     texts.push(g.members.includes(nation) ? 'Ni är nära seger!' : `${names(state, g.members)} är nära seger`);
   }
-  if (texts.length > 0) out.push({ kind: 'nearWin', text: texts.length === 1 ? texts[0] : texts.join('. ') });
+  if (texts.length > 0) out.push({ kind: 'nearWin', text: texts.length === 1 ? texts[0] : texts.join(' ') });
 
   if (over) out.push(over);
   return out.sort((a, b) => KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind));

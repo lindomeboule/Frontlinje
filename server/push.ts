@@ -1,7 +1,7 @@
 import * as webpush from 'web-push';
 
 export type PushResult = 'ok' | 'gone' | 'disabled' | 'error';
-type Send = (subscription: webpush.PushSubscription, payload: string) => Promise<unknown>;
+type Send = (subscription: webpush.PushSubscription, payload: string, options: { TTL: number }) => Promise<unknown>;
 
 let enabled = false;
 
@@ -12,7 +12,8 @@ export function configurePush(env: { publicKey: string; privateKey: string; subj
   try {
     webpush.setVapidDetails(env.subject, env.publicKey, env.privateKey);
     enabled = true;
-  } catch {
+  } catch (e) {
+    console.warn('Push disabled: invalid VAPID setup', e instanceof Error ? e.message : e);
     enabled = false;
   }
 }
@@ -31,13 +32,13 @@ function parseSubscription(raw: string): webpush.PushSubscription | null {
 export async function sendPush(
   subscription: string,
   payload: { text: string; url: string },
-  send: Send = (s, p) => webpush.sendNotification(s, p),
+  send: Send = (s, p, o) => webpush.sendNotification(s, p, o),
 ): Promise<PushResult> {
   if (!enabled) return 'disabled';
   const sub = parseSubscription(subscription);
   if (!sub) return 'gone';
   try {
-    await send(sub, JSON.stringify(payload));
+    await send(sub, JSON.stringify(payload), { TTL: 3600 });
     return 'ok';
   } catch (e) {
     const status = (e as { statusCode?: number } | null)?.statusCode;
