@@ -1,0 +1,32 @@
+import { MAX_EVENTS, SPEED_M_PER_STEP } from './balance';
+import { UNIT_TYPES, type Army, type GameEvent, type GameState } from './types';
+
+export function pushEvent(state: GameState, e: GameEvent): void {
+  state.events.push(e);
+  if (state.events.length > MAX_EVENTS) state.events.splice(0, state.events.length - MAX_EVENTS);
+}
+
+/** An army moves at the pace of its slowest unit type. */
+export function armySpeed(army: Army): number {
+  let speed = Infinity;
+  for (const t of UNIT_TYPES) if (army.hp[t] > 0) speed = Math.min(speed, SPEED_M_PER_STEP[t]);
+  return speed === Infinity ? 0 : speed;
+}
+
+/** Length in metres of the road between two neighbouring provinces. */
+export function roadM(state: GameState, from: number, to: number): number {
+  const edge = state.provinces[from].neighbors.find((e) => e.to === to);
+  return edge ? edge.km * 1000 : 0;
+}
+
+export function moveArmies(state: GameState): void {
+  for (const army of state.armies) {
+    if (army.inBattle || army.path.length === 0) continue;
+    army.progressM += armySpeed(army);
+    if (army.progressM < roadM(state, army.at, army.path[0])) continue;
+    army.at = army.path.shift()!;
+    army.progressM = 0;
+    if (army.path.length === 0)
+      pushEvent(state, { tick: state.tick, type: 'arrived', nation: army.owner, army: army.id, province: army.at });
+  }
+}

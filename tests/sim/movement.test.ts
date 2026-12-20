@@ -1,0 +1,61 @@
+import { MAX_EVENTS } from '../../src/sim/balance';
+import { pushEvent } from '../../src/sim/movement';
+import { applyOrder } from '../../src/sim/orders';
+import { step } from '../../src/sim/step';
+import { tiny } from './helpers';
+
+test('army covers 30 km in 45 steps and reports arrival', () => {
+  const g = tiny();
+  applyOrder(g, { type: 'move', nation: 0, army: 0, to: 1 });
+  for (let i = 0; i < 44; i++) step(g);
+  expect(g.armies[0].at).toBe(0);
+  step(g);
+  expect(g.armies[0]).toMatchObject({ at: 1, path: [], progressM: 0 });
+  expect(g.events.at(-1)).toMatchObject({ type: 'arrived', army: 0, province: 1 });
+  expect(g.tick).toBe(45);
+});
+
+test('passing through a province gives no arrival event until the end', () => {
+  const g = tiny();
+  g.provinces[2].owner = 0;
+  g.armies.pop();
+  applyOrder(g, { type: 'move', nation: 0, army: 0, to: 2 });
+  for (let i = 0; i < 89; i++) step(g);
+  expect(g.events.filter((e) => e.type === 'arrived')).toEqual([]);
+  step(g);
+  expect(g.events.filter((e) => e.type === 'arrived').length).toBe(1);
+  expect(g.armies[0].at).toBe(2);
+});
+
+test('halt on the march stops at the next province', () => {
+  const g = tiny();
+  g.provinces[2].owner = 0;
+  g.armies.pop();
+  applyOrder(g, { type: 'move', nation: 0, army: 0, to: 2 });
+  step(g);
+  applyOrder(g, { type: 'halt', nation: 0, army: 0 });
+  for (let i = 0; i < 200; i++) step(g);
+  expect(g.armies[0].at).toBe(1);
+});
+
+test('redirect on the march finishes the current leg first', () => {
+  const g = tiny();
+  applyOrder(g, { type: 'move', nation: 0, army: 0, to: 1 });
+  step(g);
+  applyOrder(g, { type: 'move', nation: 0, army: 0, to: 0 });
+  expect(g.armies[0].path).toEqual([1, 0]);
+});
+
+test('events are capped at MAX_EVENTS', () => {
+  const g = tiny();
+  for (let i = 0; i < 300; i++) pushEvent(g, { tick: i, type: 'eliminated', nation: 0 });
+  expect(g.events.length).toBe(MAX_EVENTS);
+  expect(g.events[0].tick).toBe(100);
+});
+
+test('step does nothing once there is a winner', () => {
+  const g = tiny();
+  g.winner = 0;
+  step(g);
+  expect(g.tick).toBe(0);
+});
