@@ -33,6 +33,10 @@ export interface ServerOptions {
   pushKey?: string | null;
   /** most waiting (not yet started) matches at once, server-wide (default 200) */
   maxWaiting?: number;
+  /** most live (waiting or running) matches at once, server-wide (default 60) */
+  maxLive?: number;
+  /** take the sender's address from the first x-forwarded-for entry (behind a proxy such as Railway's) */
+  trustProxy?: boolean;
 }
 
 export interface RunningServer {
@@ -48,6 +52,16 @@ const KEEP_FINISHED_MS = 7 * 24 * 3600 * 1000;
 const KEEP_WAITING_MS = 3 * 24 * 3600 * 1000;
 const MAX_WAITING = 200;
 const TOO_MANY_WAITING = 'Servern har för många väntande matcher just nu. Försök senare.';
+const MAX_LIVE = 60;
+const SERVER_FULL = 'Servern är full just nu. Försök senare.';
+/** per sender address and hour */
+const CREATES_PER_HOUR = 5;
+const JOINS_PER_HOUR = 20;
+const RATE_WINDOW_MS = 3600 * 1000;
+/** most addresses counted at once; the oldest go first */
+const MAX_ADDRESSES = 10_000;
+const TOO_MANY_TRIES = 'För många försök. Vänta en stund.';
+const TOO_FEW_PLAYERS = 'Minst två spelare behövs för att starta.';
 const KEY_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 
 const TOO_MANY = 'För många order på en gång.';
@@ -88,6 +102,13 @@ interface Conn {
 interface OrderWindow {
   start: number;
   orders: number;
+}
+
+/** what one sender address has asked for in its current hour */
+interface AddressCount {
+  start: number;
+  creates: number;
+  joins: number;
 }
 
 /** a match in memory with its clock and connections */
@@ -131,6 +152,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
   const helloMs = opts.helloMs ?? 10_000;
   const push: PushSender = opts.push ?? ((sub, payload) => sendPush(sub, payload));
   const maxWaiting = opts.maxWaiting ?? MAX_WAITING;
+  const maxLive = opts.maxLive ?? MAX_LIVE;
   const lives = new Map<string, Live>();
   const throttle = new Throttle();
   const pending = new Set<Promise<void>>();
@@ -382,6 +404,42 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
 
   // ---- HTTP ----
 
+  const addresses = new Map<string, AddressCount>();
+
+  function senderAddress(req: IncomingMessage): string {
+    if (opts.trustProxy) {
+      const fwd = req.headers['x-forwarded-for'];
+      const first = (Array.isArray(fwd) ? fwd[0] : fwd)?.split(',')[0]?.trim();
+      if (first) return first;
+    }
+    return req.socket.remoteAddress ?? 'unknown';
+  }
+
+  /** counts one request of this kind for the sender; false when over the hourly limit */
+  function allowRequest(req: IncomingMessage, kind: 'creates' | 'joins'): boolean {
+    const t = now();
+    const address = senderAddress(req);
+    let c = addresses.get(address);
+    if (c && t - c.start >= RATE_WINDOW_MS) {
+      addresses.delete(address);
+      c = undefined;
+    }
+    if (!c) {
+      if (addresses.size >= MAX_ADDRESSES) {
+        for (const [a, old] of addresses) if (t - old.start >= RATE_WINDOW_MS) addresses.delete(a);
+        // still full: forget the oldest
+        for (const a of addresses.keys()) {
+          if (addresses.size < MAX_ADDRESSES) break;
+          addresses.delete(a);
+        }
+      }
+      c = { start: t, creates: 0, joins: 0 };
+      addresses.set(address, c);
+    }
+    c[kind]++;
+    return c[kind] <= (kind === 'creates' ? CREATES_PER_HOUR : JOINS_PER_HOUR);
+  }
+
   const FAILED = Symbol('failed');
 
   function json(res: ServerResponse, status: number, body: unknown, close = false): void {
@@ -477,10 +535,16 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
   }
 
   async function createRoute(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    if (!allowRequest(req, 'creates')) return json(res, 429, { error: TOO_MANY_TRIES });
     const body = await readJson(req, res);
     if (body === FAILED) return;
     let waiting = 0;
-    for (const l of lives.values()) if (l.match.status === 'waiting') waiting++;
+    let running = 0;
+    for (const l of lives.values()) {
+      if (l.match.status === 'waiting') waiting++;
+      else if (l.match.status === 'running') running++;
+    }
+    if (waiting + running >= maxLive) return json(res, 429, { error: SERVER_FULL });
     if (waiting >= maxWaiting) return json(res, 429, { error: TOO_MANY_WAITING });
     for (let attempt = 0; attempt < 5; attempt++) {
       const t = now();
@@ -516,6 +580,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
       return json(res, 200, matchInfo(live, who && who.live === live ? who.player.id : null));
     }
     if (req.method !== 'POST') return json(res, 405, { error: 'Fel metod.' });
+    if ((action === 'join' || action === 'rejoin') && !allowRequest(req, 'joins')) return json(res, 429, { error: TOO_MANY_TRIES });
     const body = await readJson(req, res);
     if (body === FAILED) return;
     const t = now();
@@ -535,6 +600,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
     if (action === 'start') {
       if (m.creator !== who.player.id) return json(res, 403, { error: 'Bara den som skapade matchen kan starta den.' });
       if (m.status !== 'waiting') return json(res, 400, { error: 'Matchen har redan börjat.' });
+      if (m.players.length < 2) return json(res, 400, { error: TOO_FEW_PLAYERS });
       m.start();
       db.setStatus(m.code, 'running');
       schedule(live);

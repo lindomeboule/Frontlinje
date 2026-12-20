@@ -10,6 +10,8 @@ const BACKUPS_KEPT = 7;
 const port = positiveIntOr(process.env.PORT, 8787);
 const dbPath = process.env.FRONTLINJE_DB ?? './frontlinje.db';
 const stepMs = positiveIntOr(process.env.FRONTLINJE_STEP_MS, 75000);
+/** behind Railway's proxy (or TRUST_PROXY=1) the sender is the first x-forwarded-for entry */
+const trustProxy = process.env.RAILWAY_ENVIRONMENT !== undefined || process.env.TRUST_PROXY === '1';
 
 // one bad request or match must never take every match down
 process.on('uncaughtException', (e) => console.error('Uncaught exception', e));
@@ -33,6 +35,7 @@ const server = await startServer({
   port,
   stepMs,
   staticDir,
+  trustProxy,
   push: (subscription, payload) => sendPush(subscription, payload),
   pushKey: pushOn ? vapid.publicKey : null,
 });

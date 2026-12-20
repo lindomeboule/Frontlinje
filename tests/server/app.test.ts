@@ -453,3 +453,57 @@ test('positiveIntOr falls back on anything but a positive integer', () => {
   expect(positiveIntOr('8080', 1)).toBe(8080);
   for (const bad of [undefined, '', 'abc', '0', '-5', '1.5', 'NaN', '1e400']) expect(positiveIntOr(bad, 8787)).toBe(8787);
 });
+
+test('no more live matches than maxLive, waiting and running together', async () => {
+  const { base } = await serve({ stepMs: 60000, maxLive: 2 });
+  await twoPlayers(base); // running
+  expect((await api(base, 'POST', '/api/matches', { name: 'B', playerName: 'P', nation: 0 })).status).toBe(200); // waiting
+  const third = await api(base, 'POST', '/api/matches', { name: 'C', playerName: 'P', nation: 0 });
+  expect(third.status).toBe(429);
+  expect(third.json).toEqual({ error: 'Servern är full just nu. Försök senare.' });
+});
+
+test('at most 5 new matches per address per hour', async () => {
+  let clock = 1_000_000;
+  const { base } = await serve({ stepMs: 60000, now: () => clock });
+  for (let i = 0; i < 5; i++) expect((await api(base, 'POST', '/api/matches', { name: `M${i}`, playerName: 'P', nation: 0 })).status).toBe(200);
+  const sixth = await api(base, 'POST', '/api/matches', { name: 'M6', playerName: 'P', nation: 0 });
+  expect(sixth.status).toBe(429);
+  expect(sixth.json).toEqual({ error: 'För många försök. Vänta en stund.' });
+  clock += 3600 * 1000;
+  expect((await api(base, 'POST', '/api/matches', { name: 'M7', playerName: 'P', nation: 0 })).status).toBe(200);
+});
+
+/** a POST with an x-forwarded-for header */
+async function postFrom(base: string, path: string, body: unknown, forwardedFor: string): Promise<number> {
+  const res = await fetch(base + path, { method: 'POST', headers: { 'content-type': 'application/json', 'x-forwarded-for': forwardedFor }, body: JSON.stringify(body) });
+  await res.text();
+  return res.status;
+}
+
+test('at most 20 joins and rejoins per address per hour; behind a proxy the forwarded address counts', async () => {
+  const { base } = await serve({ stepMs: 60000, trustProxy: true });
+  const code = (await api(base, 'POST', '/api/matches', { name: 'Stor', playerName: 'Anna', nation: 0 })).json.code;
+  for (let i = 1; i <= 20; i++) expect(await postFrom(base, `/api/matches/${code}/join`, { playerName: `P${i}`, nation: i }, '203.0.113.7, 10.0.0.1')).toBe(200);
+  expect(await postFrom(base, `/api/matches/${code}/join`, { playerName: 'P21', nation: 21 }, '203.0.113.7')).toBe(429);
+  // rejoin counts against the same limit
+  expect(await postFrom(base, `/api/matches/${code}/rejoin`, { nation: 22 }, '203.0.113.7')).toBe(429);
+  // another address has its own count
+  expect(await postFrom(base, `/api/matches/${code}/join`, { playerName: 'Q', nation: 23 }, '198.51.100.2')).toBe(200);
+});
+
+test('without trustProxy the forwarded address is ignored', async () => {
+  const { base } = await serve({ stepMs: 60000 });
+  for (let i = 0; i < 5; i++) expect(await postFrom(base, '/api/matches', { name: `M${i}`, playerName: 'P', nation: 0 }, `198.51.100.${i}`)).toBe(200);
+  expect(await postFrom(base, '/api/matches', { name: 'M6', playerName: 'P', nation: 0 }, '198.51.100.99')).toBe(429);
+});
+
+test('a match needs at least two players to start', async () => {
+  const { base } = await serve({ stepMs: 60000 });
+  const { code, key } = (await api(base, 'POST', '/api/matches', { name: 'Ensam', playerName: 'Anna', nation: 0 })).json;
+  const alone = await api(base, 'POST', `/api/matches/${code}/start`, {}, key);
+  expect(alone.status).toBe(400);
+  expect(alone.json).toEqual({ error: 'Minst två spelare behövs för att starta.' });
+  expect((await api(base, 'POST', `/api/matches/${code}/join`, { playerName: 'Bo', nation: 1 })).status).toBe(200);
+  expect((await api(base, 'POST', `/api/matches/${code}/start`, {}, key)).status).toBe(200);
+});

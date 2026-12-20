@@ -7,6 +7,8 @@ import { ErrorText, LobbyMap, LobbyPanel, nationName, primaryButton } from './Lo
 
 /** how often the room asks the server who is in */
 const POLL_MS = 5000;
+/** the server starts no match with fewer players */
+const MIN_PLAYERS = 2;
 
 function LinkRow({ label, link, note }: { label: string; link: string; note?: string }) {
   const [copied, setCopied] = useState(false);
@@ -137,9 +139,12 @@ export function WaitingRoom({ code, playerKey, onStarted }: { code: string; play
             )}
           </div>
           {info?.creator ? (
-            <button type="button" onClick={start} disabled={busy} className={primaryButton}>
-              <Play className="h-5 w-5" aria-hidden /> Starta matchen
-            </button>
+            <>
+              <button type="button" onClick={start} disabled={busy || info.players.length < MIN_PLAYERS} className={primaryButton}>
+                <Play className="h-5 w-5" aria-hidden /> Starta matchen
+              </button>
+              {info.players.length < MIN_PLAYERS && <p className="font-body text-[14px] italic text-ink/75">Minst två spelare behövs. Skicka inbjudningslänken till en vän.</p>}
+            </>
           ) : (
             info && <p className="font-body text-[14px] italic text-ink/75">Väntar på att den som skapade matchen startar den.</p>
           )}
