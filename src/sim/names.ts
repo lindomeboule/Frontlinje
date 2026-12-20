@@ -31,7 +31,7 @@ export function makeNames(s: RngState, count: number): string[] {
 const TAKES_THE = new Set([
   'United Kingdom', 'USA', 'United Arab Emirates', 'Netherlands', 'Bahamas', 'Philippines', 'Gambia',
   'Central African Republic', 'Dominican Republic', 'Solomon Islands', 'Falkland Islands', 'Ivory Coast',
-  'Congo', 'DR Congo',
+  'Congo', 'DR Congo', 'Western Sahara',
 ]);
 
 /**
@@ -43,7 +43,9 @@ export function theNation(name: string, capital = false): string {
   return (capital ? 'The ' : 'the ') + name;
 }
 
-/** "A", "A and B", "A, B and C" */
+/** "A", "A and B", "A, B and C"; with an Oxford comma when a name holds "and" itself */
 export function joinNames(list: string[]): string {
-  return list.length <= 1 ? (list[0] ?? '') : `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}`;
+  if (list.length <= 1) return list[0] ?? '';
+  const comma = list.length > 2 && list.some((n) => n.includes(' and ')) ? ',' : '';
+  return `${list.slice(0, -1).join(', ')}${comma} and ${list[list.length - 1]}`;
 }

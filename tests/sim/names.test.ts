@@ -43,4 +43,11 @@ describe('theNation and joinNames', () => {
     expect(joinNames(['A', 'B'])).toBe('A and B')
     expect(joinNames(['A', 'B', 'C'])).toBe('A, B and C')
   })
+  test('an Oxford comma when a name itself holds "and"', () => {
+    expect(joinNames(['Serbia', 'Bosnia and Herzegovina', 'Croatia'])).toBe('Serbia, Bosnia and Herzegovina, and Croatia')
+    expect(joinNames(['Bosnia and Herzegovina', 'Croatia'])).toBe('Bosnia and Herzegovina and Croatia')
+  })
+  test('Western Sahara takes "the"', () => {
+    expect(theNation('Western Sahara')).toBe('the Western Sahara')
+  })
 })
