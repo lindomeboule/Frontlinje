@@ -13,6 +13,13 @@ export const TOP_BAR_H = 48;
 /** Under 600 px wide the stores take a row of their own above the controls. */
 export const TOP_BAR_H_NARROW = 76;
 export const TOP_BAR_WIDE_FROM = 600;
+/** px the six stores need in one row (measured: sprites 24 px, amounts up to 4 characters) */
+export const STORES_ROW_W = 340;
+/**
+ * Room the match clock gets in a one-row bar (from 600 px wide): what is left of the viewport after the stores (which keep their
+ * own width), the date, the menu button, the gaps and the padding. Stores never shrink, so the clock takes the whole remainder.
+ */
+export const clockRoom = (viewportW: number): number => viewportW - 16 - STORES_ROW_W - 80 - 44 - 8 * 3;
 export const topBarHeight = (viewportW: number): number => (viewportW < TOP_BAR_WIDE_FROM ? TOP_BAR_H_NARROW : TOP_BAR_H);
 
 export interface MobileTopBarProps {
@@ -61,7 +68,7 @@ function Stores({ stock, low, onTap }: { stock: Stock; low?: ReadonlySet<Resourc
       type="button"
       onClick={onTap}
       aria-label={SHEET.economy}
-      className="flex h-8 w-full min-w-0 items-center justify-between gap-0.5 rounded-sm min-[600px]:h-full min-[600px]:flex-1 min-[600px]:self-stretch focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400"
+      className="flex h-8 w-full min-w-0 items-center justify-between gap-0.5 rounded-sm min-[600px]:h-full min-[600px]:w-auto min-[600px]:flex-none min-[600px]:self-stretch min-[600px]:gap-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400"
     >
       {items.map(({ key, red }) => (
         <span key={key} className="flex shrink-0 items-center gap-px" aria-label={`${key === 'money' ? SHEET.money : STOCK_NAME[key]} ${stock[key]}${red ? ', low' : ''}`} title={key === 'money' ? SHEET.money : STOCK_NAME[key]}>

@@ -1,0 +1,72 @@
+import { hoursLeft } from '../../src/game/map/marks';
+import { STEPS_PER_HOUR } from '../../src/sim/balance';
+import { moveArmies } from '../../src/sim/movement';
+import { viewFor } from '../../src/sim';
+import type { GameState } from '../../src/sim/types';
+import { tiny } from '../sim/helpers';
+
+// hoursLeft (the phone's and the map's time left) must agree with the real march: tick moveArmies until the army has arrived.
+function world(): GameState {
+  const g = tiny();
+  for (const p of g.provinces) p.owner = 0; // all own land: no border closes on the way, no battle
+  g.armies = [g.armies[0]];
+  return g;
+}
+function ticksToArrive(g: GameState): number {
+  const a = g.armies[0];
+  let n = 0;
+  while (a.path.length && n < 100000) {
+    moveArmies(g);
+    n++;
+  }
+  return n;
+}
+function predicted(g: GameState): number {
+  const v = viewFor(g, 0);
+  return hoursLeft(v, v.armies[0])! * STEPS_PER_HOUR;
+}
+const within1 = (g: GameState) => {
+  const p = predicted(g);
+  const n = ticksToArrive(g);
+  expect(Math.abs(n - p)).toBeLessThanOrEqual(1);
+  expect(n).toBeGreaterThan(5);
+};
+
+test('hoursLeft matches the sim: a road march of two steps', () => {
+  const g = world();
+  g.armies[0].path = [1, 2];
+  within1(g);
+});
+
+test('hoursLeft matches the sim: a track step then a road step', () => {
+  const g = world();
+  for (const [x, y] of [[0, 1], [1, 0]]) g.provinces[x].neighbors.find((e) => e.to === y)!.track = true;
+  g.armies[0].path = [1, 2];
+  g.armies[0].routes = ['track', 'road'];
+  within1(g);
+});
+
+test('hoursLeft matches the sim: a railway in the province it leaves', () => {
+  const g = world();
+  g.provinces[0].buildings = ['railway'];
+  g.armies[0].path = [1, 2];
+  within1(g);
+});
+
+test('hoursLeft matches the sim: an army already part-way through its first step', () => {
+  const g = world();
+  const a = g.armies[0];
+  a.path = [1, 2];
+  a.progressM = 12345;
+  within1(g);
+});
+
+test('hoursLeft matches the sim: part-way through a track step, then road', () => {
+  const g = world();
+  for (const [x, y] of [[0, 1], [1, 0]]) g.provinces[x].neighbors.find((e) => e.to === y)!.track = true;
+  const a = g.armies[0];
+  a.path = [1, 2];
+  a.routes = ['track', 'road'];
+  a.progressM = 9000;
+  within1(g);
+});

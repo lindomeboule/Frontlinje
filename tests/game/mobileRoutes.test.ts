@@ -74,3 +74,13 @@ test('armyRows gives goal and time left to a marching army, nothing to a standin
   expect(r.goal).toBe('P2');
   expect(r.eta).toMatch(/^(under 1 h|\d+ h)$/);
 });
+
+import { clockRoom, STORES_ROW_W, TOP_BAR_WIDE_FROM } from '../../src/game/mobile/MobileTopBar';
+
+test('match clock keeps room beside the stores at 600, 667 and 767 px', () => {
+  for (const w of [TOP_BAR_WIDE_FROM, 667, 767]) {
+    // stores keep their full width, the clock (two lines of text) gets the rest and needs about 90 px
+    expect(STORES_ROW_W).toBeGreaterThanOrEqual(330);
+    expect(clockRoom(w)).toBeGreaterThanOrEqual(90);
+  }
+});
