@@ -80,7 +80,10 @@ The user: "Man måste kunna avbryta en march och gå tillbaka också." Today "Ha
 
 - Each army is a small painted game piece standing on the map: the figure of its **largest unit type** — infantryman, horseman, field gun or armoured car — in the owner's colour, with a little pennant showing the **total units**.
 - Zoomed in past a set level, a row under the piece shows units per type with tiny symbols, e.g. `8 · 3 · 1 · 0`.
-- **Enemies and neutrals** show only figure and total — never the split, neither on the map nor in the army card, and the split is not sent to them at all (`view.ts` drops it for armies that are not the viewer's own or an ally's). Allies see the split. (Spies, a later stage, may reveal it.) *(my call: fairness in multiplayer)*
+- **Fog of war by distance** (user: "se fiendens armeer när man är tillräckligt nära … när båda är tillräckligt nära så skall man kunna se vilka trupper man möter"). Enemy and neutral armies you can see at all come in two kinds *(my calls on the distances)*:
+  - **Far:** a plain grey figure with a size band on the pennant — small (1–5 units), medium (6–15), large (16+). No split, no exact number.
+  - **Near** — one of your or your allies' armies is in the same province, a neighbouring province, or marching on a link that touches it: the right figure, the exact total and, zoomed in, the split per type; the army card shows the split too (no orders).
+  - Neither is sent more than it shows: the view leaves out the split and exact number for far armies. Allies always see everything.
 - In battle: two small crossed swords over the piece. Marching: a pencil arrow toward the next step.
 - Pieces keep a fixed screen size at any zoom, like today's pills, and keep big touch targets on phones.
 
