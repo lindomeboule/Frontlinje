@@ -229,3 +229,20 @@ The user: "det är poäng som gäller för att vinna" and "alltid poäng" — si
 - [ ] **Step 3:** Implement. In `scoreDay`, with `aiCanWin` the winner is the group member with most points, human or not; the existing 'victory' event and end screens handle a computer winner as conquest did.
 - [ ] **Step 4: Full suite + tsc** — Expected: PASS. Browser: start screen shows the new line.
 - [ ] **Step 5: Commit** "Points win against the computer too".
+
+### Task 11: Eight provinces per nation (runs right after Task 3)
+
+The user: "Jag vill utöka varje land till 8 provinser också. Det är lite lite med 5" and, on old games, "avsluta gamla spel". *(Order ruling: run after Task 3 and before Task 4, so tracks are redone on the new map and the drawing tasks draw it once.)*
+
+**Files:**
+- Modify: `scripts/gen-world.mjs` (`PROVINCES_PER_NATION = 8`), `src/world/worldData.json` (regenerated, then names via `scripts/rename-world-en.mjs`, tracks via `scripts/add-tracks.mjs`), `tests/world/worldData.test.ts` (counts, new geometry hash), `src/sim/types.ts` + `src/app/save.ts` (save version 6 → 7; key `frontlinje.save.v7`; v6 key listed as old), `server/` match loading (matches whose stored province count differs from WORLD are closed), `src/sim/balance.ts` (land score calibrated for 8 provinces per nation — keep SOLO_WIN 800 / ALLIANCE_WIN 1500), any test that hard-codes 875 or 5-per-nation
+- Test: `tests/world/eightProvinces.test.ts`
+
+**Interfaces:**
+- Produces: `WORLD_MAP_VERSION = 2` exported from `src/world`; saves and stored matches carry it (or are recognised by province count); `OLD_MAP_TEXT = 'This game was played on an older map.'`
+
+- [ ] **Step 1: Write failing tests**: `everyNationHasEightProvinces` (every nation that could be split has exactly 8; list any that cannot, as gen-world already reports); `provincesAreEnglishAndUnique` (no Swedish, no doubled direction words — reuse the existing checks); `tracksAboutHalfOnNewMap` (Task 1's rules hold); `oldSaveIsRefused` (a v6 save loads as null and the start screen shows OLD_MAP_TEXT once, then is cleared); `oldMatchIsClosed` (a stored match with 875 provinces loads as ended with OLD_MAP_TEXT, not playable); `landScoreStillReachable` (a nation holding the same share of the world as before scores the same land points).
+- [ ] **Step 2: Run** — Expected: FAIL.
+- [ ] **Step 3:** Regenerate with the same seed and source (`data/countries-110m.json`), then the rename and track scripts; update the geometry hash. Province names: the existing direction scheme needs more words for 8 parts (e.g. "Northwest", "North Central", …) — extend `scripts/world-names.mjs` so names stay unique and readable. Keep ids dense 0..n-1.
+- [ ] **Step 4: Full suite + tsc + build** — Expected: PASS. Browser 1280×800 and 375×667: map loads, pans smoothly, a new game starts; old save shows the notice. Screenshot `eight-provinces.png`.
+- [ ] **Step 5: Commit** "Eight provinces per nation; old games closed".
