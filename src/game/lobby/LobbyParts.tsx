@@ -3,6 +3,7 @@ import { Search } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
 import { colorNations } from '../../sim';
 import { WORLD } from '../../world/world';
+import { useIsPhone } from '../mobile/useIsPhone';
 import { WorldMap } from '../WorldMap';
 
 const NAMES = WORLD.nations.map((n) => n.name);
@@ -87,6 +88,7 @@ export function Field({ label, children }: { label: string; children: ReactNode 
 
 /** A searchable list of the countries that are still free. */
 export function NationPicker({ choice, onChoose, taken }: { choice: number; onChoose(nation: number): void; taken: ReadonlySet<number> }) {
+  const phone = useIsPhone();
   const [query, setQuery] = useState('');
   const sorted = useMemo(
     () => NAMES.map((name, id) => ({ name, id })).filter((n) => !taken.has(n.id)).sort((a, b) => a.name.localeCompare(b.name, 'sv')),
@@ -106,7 +108,7 @@ export function NationPicker({ choice, onChoose, taken }: { choice: number; onCh
           className="h-11 min-w-0 flex-1 bg-transparent font-body text-[16px] outline-none"
         />
       </label>
-      <ul role="listbox" aria-label="Länder" className="overflow-y-auto rounded-sm border border-ink/15 bg-parchment-light/50" style={{ maxHeight: 'max(22vh, 132px)' }}>
+      <ul role="listbox" aria-label="Länder" className="overflow-y-auto rounded-sm border border-ink/15 bg-parchment-light/50" style={{ maxHeight: phone ? 'max(22vh, 132px)' : '30vh' }}>
         {shown.map((n) => (
           <li key={n.id}>
             <button

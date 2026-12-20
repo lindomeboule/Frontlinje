@@ -1,5 +1,5 @@
 import { Bell, BellRing, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ApiError, getPushKey, savePush } from '../../net/api';
 import { needsHomeScreen, sameServerKey, urlBase64ToUint8Array } from '../pushSupport';
@@ -23,16 +23,20 @@ function HomeScreenGuide({ onClose }: { onClose(): void }) {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
       e.preventDefault();
+      e.stopPropagation();
       onClose();
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
   }, [onClose]);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => closeRef.current?.focus(), []);
   // portal: the button sits in bars that may clip or transform fixed children
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3" onClick={onClose}>
       <section
         role="dialog"
+        aria-modal="true"
         aria-label={GUIDE_TITLE}
         onClick={(e) => e.stopPropagation()}
         className="wood-frame flex max-h-full w-[min(94vw,380px)] flex-col rounded-sm border border-amber-500/50 p-1.5 shadow-[0_10px_40px_rgba(0,0,0,0.6)]"
@@ -45,7 +49,7 @@ function HomeScreenGuide({ onClose }: { onClose(): void }) {
               <li key={step}>{step}</li>
             ))}
           </ol>
-          <button type="button" onClick={onClose} className="flex h-11 shrink-0 items-center justify-center gap-2 rounded-sm bg-[#7a231d] font-display text-[15px] font-semibold text-amber-50 hover:bg-[#8e2a22]">
+          <button ref={closeRef} type="button" onClick={onClose} className="flex h-11 shrink-0 items-center justify-center gap-2 rounded-sm bg-[#7a231d] font-display text-[15px] font-semibold text-amber-50 hover:bg-[#8e2a22]">
             <X className="h-4 w-4" aria-hidden /> {GUIDE_CLOSE}
           </button>
         </div>
@@ -84,6 +88,7 @@ function standalone(): boolean {
 export function NoticeButton({ code, playerKey, onMessage }: { code: string; playerKey: string; onMessage(text: string): void }) {
   const [state, setState] = useState<State>({ kind: 'hidden' });
   const [guide, setGuide] = useState(false);
+  const bell = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     let live = true;
@@ -142,6 +147,7 @@ export function NoticeButton({ code, playerKey, onMessage }: { code: string; pla
   return (
     <>
       <button
+        ref={bell}
         type="button"
         onClick={onClick}
         disabled={state.kind === 'busy'}
@@ -152,7 +158,14 @@ export function NoticeButton({ code, playerKey, onMessage }: { code: string; pla
       >
         {on ? <BellRing className="h-5 w-5" aria-hidden /> : <Bell className="h-5 w-5" aria-hidden />}
       </button>
-      {guide && <HomeScreenGuide onClose={() => setGuide(false)} />}
+      {guide && (
+        <HomeScreenGuide
+          onClose={() => {
+            setGuide(false);
+            bell.current?.focus();
+          }}
+        />
+      )}
     </>
   );
 }
