@@ -169,6 +169,11 @@ function Preview() {
             flash(`Du styr nu ${WORLD.nations[n].name}.`);
           }}
         />
+        {speed === 0 && (
+          <div className="pointer-events-none absolute left-1/2 top-3 z-20 -translate-x-1/2" role="status">
+            <div className="pause-ribbon px-10 py-1 font-display text-[17px] font-semibold tracking-[0.2em] text-amber-50">PAUSAT</div>
+          </div>
+        )}
         {note && (
           <div role="status" className="absolute bottom-6 left-1/2 z-30 -translate-x-1/2 rounded-sm border border-amber-500/50 bg-wood/95 px-4 py-2 font-body text-[15px] text-amber-50 shadow-lg">
             {note}

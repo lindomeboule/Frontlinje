@@ -3,7 +3,7 @@ import 'd3-transition';
 import { zoom, zoomIdentity, type ZoomBehavior } from 'd3-zoom';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import type { World } from '../world/world';
-import { outlineOf, svgPath, visibleLabels } from './mapModel';
+import { insideShapes, interiorPoints, labelAxis, outlineOf, svgPath, visibleLabels } from './mapModel';
 
 export interface WorldMapProps {
   world: World;
@@ -35,6 +35,10 @@ interface Label {
   y: number;
   /** font size in km */
   size: number;
+  /** degrees, clockwise; the name is laid along a gentle arc this way */
+  angle: number;
+  /** length of the arc the name is centred on, km */
+  span: number;
 }
 
 /** Provinces as one memoised layer: a hover never re-renders 500 paths. */
@@ -81,14 +85,66 @@ export function WorldMap(props: WorldMapProps) {
     world.nations.forEach((_, id) => {
       const ps = world.provinces.filter((p) => owners[p.id] === id);
       if (!ps.length) return;
-      // label at the area-weighted centre of the largest province's neighbourhood: the biggest province of the nation
-      const total = ps.reduce((s, p) => s + p.areaKm2, 0);
-      const main = ps.reduce((a, b) => (b.areaKm2 > a.areaKm2 ? b : a));
-      const near = ps.filter((p) => Math.hypot(p.center[0] - main.center[0], p.center[1] - main.center[1]) < Math.sqrt(total) * 0.9);
-      const w = near.reduce((s, p) => s + p.areaKm2, 0);
-      const x = near.reduce((s, p) => s + p.center[0] * p.areaKm2, 0) / w;
-      const y = near.reduce((s, p) => s + p.center[1] * p.areaKm2, 0) / w;
-      out.push({ nation: id, x, y, size: Math.max(60, Math.min(520, Math.sqrt(w) * 0.16)) });
+      // the name goes on the nation's largest piece of land joined by land links (not islands far away)
+      const seen = new Set<number>();
+      let main: typeof ps = [], mainArea = -1;
+      for (const start of ps) {
+        if (seen.has(start.id)) continue;
+        const part: typeof ps = [];
+        const stack = [start.id];
+        seen.add(start.id);
+        while (stack.length) {
+          const p = world.provinces[stack.pop()!];
+          part.push(p);
+          for (const l of p.links)
+            if (!l.sea && owners[l.to] === id && !seen.has(l.to)) (seen.add(l.to), stack.push(l.to));
+        }
+        const area = part.reduce((s, p) => s + p.areaKm2, 0);
+        if (area > mainArea) (main = part), (mainArea = area);
+      }
+      // points spread over the land itself give its true middle, direction and spread
+      // only the mainland: islands much smaller than the biggest piece (Svalbard, say) would drag the name off
+      const ringArea = (r: [number, number][]) => {
+        let v = 0;
+        for (let i = 0, j = r.length - 1; i < r.length; j = i++) v += (r[j][0] + r[i][0]) * (r[j][1] - r[i][1]);
+        return Math.abs(v) / 2;
+      };
+      const pieces = main.flatMap((p) => p.shape).map((poly) => ({ poly, area: ringArea(poly[0] as [number, number][]) }));
+      const biggest = Math.max(...pieces.map((q) => q.area));
+      const shapes = pieces.filter((q) => q.area >= biggest * 0.35).map((q) => q.poly);
+      let pts = interiorPoints(shapes, Math.sqrt(mainArea) / 14);
+      if (pts.length < 6) pts = shapes.flatMap((poly) => poly[0].map(([x, y]) => ({ x, y, w: 1 })));
+      let ax = labelAxis(pts);
+      // a crescent (Norway) lays its line across someone else's land: then name its biggest province instead
+      const onOwnLand = (a: typeof ax) => {
+        const r = (a.angle * Math.PI) / 180, half = a.sdMajor * 1.4;
+        let hits = 0;
+        for (let k = -4; k <= 4; k++) if (insideShapes(shapes, a.x + Math.cos(r) * half * (k / 4), a.y + Math.sin(r) * half * (k / 4))) hits++;
+        return hits >= 7;
+      };
+      if (main.length > 1 && !onOwnLand(ax)) {
+        const big = main.reduce((a, b) => (b.areaKm2 > a.areaKm2 ? b : a));
+        const mainland = big.shape.reduce((p, q) => (ringArea(q[0] as [number, number][]) > ringArea(p[0] as [number, number][]) ? q : p));
+        const own = interiorPoints([mainland], Math.sqrt(big.areaKm2) / 12);
+        if (own.length >= 6) ax = labelAxis(own);
+      }
+      // a uniform strip of length L has spread L/√12; use a little less so the name stays inside
+      const along = ax.sdMajor * 3.1, across = ax.sdMinor * 3.1;
+      const elongated = ax.sdMajor > ax.sdMinor * 1.5;
+      const chars = Math.max(3, names[id].length);
+      const room = elongated ? along : Math.max(along, across) * 0.95;
+      const angle = elongated && Math.abs(ax.angle) >= 6 ? ax.angle : 0;
+      let size = Math.max(40, Math.min(600, (room * 0.85) / (chars * 0.84), (elongated ? across : room) * 0.5));
+      // last check: the written name must lie on the nation's own land; shrink it until it does
+      const own = main.flatMap((p) => p.shape);
+      const fits = (sz: number) => {
+        const r = (angle * Math.PI) / 180, half = (chars * sz * 0.84) / 2;
+        let hits = 0;
+        for (let k = -4; k <= 4; k++) if (insideShapes(own, ax.x + Math.cos(r) * half * (k / 4), ax.y + Math.sin(r) * half * (k / 4))) hits++;
+        return hits >= 8;
+      };
+      for (let tries = 0; tries < 6 && size > 40 && !fits(size); tries++) size = Math.max(40, size * 0.8);
+      out.push({ nation: id, x: ax.x, y: ax.y, size, angle, span: Math.max(room, chars * size * 0.9) * 1.15 });
     });
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -106,7 +162,7 @@ export function WorldMap(props: WorldMapProps) {
     const g = labelsRef.current;
     if (!g) return;
     const px = scaleRef.current / kmPerPx();
-    const shown = visibleLabels(labels.map((l) => ({ ...l, text: world.nations[l.nation].name })), px, MIN_LABEL_PX);
+    const shown = visibleLabels(labels.map((l) => ({ ...l, text: names[l.nation] })), px, MIN_LABEL_PX);
     g.querySelectorAll<SVGTextElement>('text').forEach((t, i) => {
       const screen = Number(t.dataset.size) * px;
       t.style.opacity = !shown.has(i) ? '0' : screen > 70 ? '0.35' : '0.92';
@@ -202,6 +258,14 @@ export function WorldMap(props: WorldMapProps) {
             <rect width="60" height="60" fill="none" />
             <line x1="0" y1="0" x2="0" y2="60" stroke="#5a0f0c" strokeWidth="22" strokeOpacity="0.5" />
           </pattern>
+          {/* painted relief: lit noise, laid over the nation colours as a multiply layer */}
+          <filter id="relief" filterUnits="userSpaceOnUse" x={viewBox[0]} y={viewBox[1]} width={viewBox[2]} height={viewBox[3]} colorInterpolationFilters="sRGB">
+            <feTurbulence type="fractalNoise" baseFrequency="0.0022" numOctaves={5} seed={7} result="noise" />
+            <feDiffuseLighting in="noise" surfaceScale={9} diffuseConstant={1.05} lightingColor="#fff4dc" result="lit">
+              <feDistantLight azimuth={225} elevation={42} />
+            </feDiffuseLighting>
+            <feComposite in="lit" in2="SourceGraphic" operator="in" />
+          </filter>
         </defs>
         <rect x={viewBox[0] - viewBox[2]} y={viewBox[1] - viewBox[3]} width={viewBox[2] * 3} height={viewBox[3] * 3} fill="url(#sea)" />
         <g ref={groupRef}>
@@ -209,6 +273,7 @@ export function WorldMap(props: WorldMapProps) {
           <path d={landPath} fill="none" stroke="#e9d6a6" strokeOpacity={0.16} strokeWidth={70} strokeLinejoin="round" />
           <path d={landPath} fill="none" stroke="#e9d6a6" strokeOpacity={0.14} strokeWidth={28} strokeLinejoin="round" />
           <ProvinceLayer paths={provincePaths} owners={owners} colors={colors} />
+          <path d={landPath} fill="#fff" filter="url(#relief)" opacity={0.55} style={{ mixBlendMode: 'multiply' }} pointerEvents="none" />
           {enemies && (
             <g pointerEvents="none">
               {[...enemies].map((n) => nationShapes[n] && <path key={n} d={nationShapes[n]} fill="url(#war-hatch)" />)}
@@ -231,11 +296,22 @@ export function WorldMap(props: WorldMapProps) {
             <path d={provincePaths[selectedProvince]} fill="none" stroke="#fff3cf" strokeWidth={1.6} strokeDasharray="3 2" vectorEffect="non-scaling-stroke" pointerEvents="none" />
           )}
           <g ref={labelsRef} pointerEvents="none" className="font-display" textAnchor="middle" dominantBaseline="middle">
+            <defs>
+              {labels.map((l) => {
+                const h = l.span / 2, bend = l.span * 0.07;
+                return (
+                  <path
+                    key={l.nation}
+                    id={`label-arc-${l.nation}`}
+                    transform={`translate(${l.x} ${l.y}) rotate(${l.angle})`}
+                    d={`M ${-h} ${bend * 0.5} Q 0 ${-bend * 1.5} ${h} ${bend * 0.5}`}
+                  />
+                );
+              })}
+            </defs>
             {labels.map((l) => (
               <text
                 key={l.nation}
-                x={l.x}
-                y={l.y}
                 data-size={l.size}
                 fontSize={l.size}
                 letterSpacing={l.size * 0.12}
@@ -246,7 +322,9 @@ export function WorldMap(props: WorldMapProps) {
                 paintOrder="stroke"
                 style={{ transition: 'opacity 200ms' }}
               >
-                {names[l.nation].toUpperCase()}
+                <textPath href={`#label-arc-${l.nation}`} startOffset="50%">
+                  {names[l.nation].toUpperCase()}
+                </textPath>
               </text>
             ))}
           </g>
@@ -259,14 +337,14 @@ export function WorldMap(props: WorldMapProps) {
 
       {hover && (
         <div
-          className="pointer-events-none fixed z-30 max-w-[16rem] rounded-sm border border-amber-500/50 bg-parchment-light/95 px-3 py-1.5 font-body text-ink shadow-[0_6px_18px_rgba(0,0,0,0.45)]"
+          className="pointer-events-none fixed z-30 max-w-[16rem] rounded-[3px] border border-amber-500/70 bg-[#15100b]/95 px-3 py-2 font-body text-amber-50 shadow-[0_6px_18px_rgba(0,0,0,0.55),inset_0_0_0_1px_rgba(0,0,0,0.6)]"
           style={{ left: hover.x + 16, top: hover.y + 14 }}
         >
-          <div className="font-display text-[15px] font-semibold leading-tight tracking-wide">{names[owners[hover.province]]}</div>
+          <div className="font-display text-[15px] font-semibold leading-tight tracking-wide text-amber-200">{names[owners[hover.province]]}</div>
           {world.provinces[hover.province].name !== names[owners[hover.province]] ? (
-            <div className="text-[14px] italic leading-snug text-ink/80">{world.provinces[hover.province].name}</div>
+            <div className="text-[14px] italic leading-snug text-amber-50/85">{world.provinces[hover.province].name}</div>
           ) : null}
-          {description && <div className="text-[13px] leading-snug text-ink/75">{description}</div>}
+          {description && <div className="text-[13px] leading-snug text-amber-50/70">{description}</div>}
         </div>
       )}
 

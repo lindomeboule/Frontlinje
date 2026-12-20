@@ -38,3 +38,12 @@ body { background: #0f1c26; color: #2a1d12; overflow: hidden; font-variant-numer
 .ledger-range::-webkit-slider-thumb { -webkit-appearance: none; margin-top: -8px; width: 22px; height: 22px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fbe3a1, #b8862f 60%, #6e4a17); border: 1px solid #3b2810; box-shadow: 0 2px 4px rgba(0,0,0,0.45); }
 .ledger-range::-moz-range-thumb { width: 22px; height: 22px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fbe3a1, #b8862f 60%, #6e4a17); border: 1px solid #3b2810; }
 .ledger-range:focus-visible { outline: 2px solid #b8862f; outline-offset: 2px; border-radius: 4px; }
+
+/* a cloth ribbon with notched ends, shown while time stands still */
+.pause-ribbon {
+  background: linear-gradient(180deg, #8e2a22 0%, #6d1d17 60%, #561611 100%);
+  clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 50%, 100% 100%, 0 100%, 14px 50%);
+  box-shadow: inset 0 1px 0 rgba(255, 220, 180, 0.25);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+  filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.5));
+}

@@ -46,3 +46,53 @@ test('labels too small on screen are hidden, and of two that overlap only the bi
   // zoomed in far enough, the small one shows too; overlaps still hide
   expect([...visibleLabels(labels, 1.2, 10)].sort()).toEqual([0, 2, 3]);
 });
+
+import { labelAxis } from '../../src/game/mapModel';
+
+test('a name follows the long axis of its country, always readable left to right or top to bottom', () => {
+  const wide = labelAxis([{ x: 0, y: 0, w: 1 }, { x: 1000, y: 10, w: 1 }, { x: 500, y: 0, w: 1 }]);
+  expect(Math.abs(wide.angle)).toBeLessThan(3);
+  expect(wide.length).toBeGreaterThan(900);
+  expect(wide.x).toBeCloseTo(500, 0);
+  // falling to the right on screen (y grows downwards): positive angle
+  expect(labelAxis([{ x: 0, y: 0, w: 1 }, { x: 1000, y: 1000, w: 1 }]).angle).toBeCloseTo(45, 0);
+  expect(labelAxis([{ x: 0, y: 1000, w: 1 }, { x: 1000, y: 0, w: 1 }]).angle).toBeCloseTo(-45, 0);
+  // tall country: reads top to bottom, never upside down
+  const tall = labelAxis([{ x: 0, y: 0, w: 1 }, { x: 5, y: 1000, w: 1 }]);
+  expect(tall.angle).toBeGreaterThan(80);
+  expect(tall.angle).toBeLessThanOrEqual(90);
+  // a lone province has no axis: horizontal
+  expect(labelAxis([{ x: 3, y: 4, w: 1 }]).angle).toBe(0);
+});
+
+test('turned labels block the space they really cover', () => {
+  const upright = { x: 0, y: 0, size: 100, text: 'NORGE', angle: 90 };
+  const beside = { x: 400, y: 0, size: 60, text: 'SVERIGE' }; // clear of a vertical NORGE, would hit a horizontal one
+  expect([...visibleLabels([upright, beside], 1, 10)].sort()).toEqual([0, 1]);
+  expect([...visibleLabels([{ ...upright, angle: 0 }, beside], 1, 10)].sort()).toEqual([0]);
+});
+
+import { interiorPoints } from '../../src/game/mapModel';
+
+test('points spread inside a shape, holes and outside left out, give its true spread', () => {
+  const square: [number, number][] = [[0, 0], [100, 0], [100, 100], [0, 100], [0, 0]];
+  const hole: [number, number][] = [[40, 40], [60, 40], [60, 60], [40, 60], [40, 40]];
+  const pts = interiorPoints([[square, hole]], 10);
+  expect(pts.length).toBeGreaterThan(80);
+  expect(pts.every((p) => p.x > 0 && p.x < 100 && p.y > 0 && p.y < 100)).toBe(true);
+  expect(pts.some((p) => p.x > 40 && p.x < 60 && p.y > 40 && p.y < 60)).toBe(false);
+  // a 1000×100 strip: spread along about ten times the spread across
+  const strip = labelAxis(interiorPoints([[[[0, 0], [1000, 0], [1000, 100], [0, 100], [0, 0]]]], 20));
+  expect(strip.sdMajor / strip.sdMinor).toBeGreaterThan(8);
+  expect(strip.sdMajor).toBeCloseTo(1000 / Math.sqrt(12), -1);
+});
+
+import { insideShapes } from '../../src/game/mapModel';
+
+test('a point is inside a shape unless it falls outside or in a hole', () => {
+  const square: [number, number][] = [[0, 0], [100, 0], [100, 100], [0, 100], [0, 0]];
+  const hole: [number, number][] = [[40, 40], [60, 40], [60, 60], [40, 60], [40, 40]];
+  expect(insideShapes([[square, hole]], 10, 10)).toBe(true);
+  expect(insideShapes([[square, hole]], 50, 50)).toBe(false);
+  expect(insideShapes([[square, hole]], 150, 50)).toBe(false);
+});
