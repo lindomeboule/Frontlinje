@@ -5,12 +5,8 @@
 export interface Lod {
   /** small towns with their names: only very close */
   towns: boolean;
-  /** the capital symbol of every province: always */
-  capitals: boolean;
   /** ink symbols for mountains and forest */
   symbols: boolean;
-  /** goods icons by the capitals */
-  goods: boolean;
   /** units per type under an army piece */
   split: boolean;
 }
@@ -18,9 +14,7 @@ export interface Lod {
 export function lodFor(kmPerPx: number): Lod {
   return {
     towns: kmPerPx <= 3.2,
-    capitals: true,
     symbols: kmPerPx <= 12,
-    goods: kmPerPx <= 12,
     split: kmPerPx <= 8,
   };
 }

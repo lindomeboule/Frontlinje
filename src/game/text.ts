@@ -1,5 +1,5 @@
 // Pure helpers for the game screen: dates, words and where things are drawn. No React, no DOM.
-import { dailyYield, STEPS_PER_DAY, STEPS_PER_HOUR, STOCK_KEYS, type ArmyView, type GameEvent, type NationView, type StateContext, type Stock, type Terrain } from '../sim';
+import { dailyYield, STEPS_PER_DAY, STOCK_KEYS, type ArmyView, type GameEvent, type NationView, type StateContext, type Stock, type Terrain } from '../sim';
 import { joinNames, theNation } from '../sim/names';
 import { BUILDING_NAME, STOCK_NAME, TREATY_NAME, UNIT_NAME, unitsText } from './words';
 
@@ -42,18 +42,6 @@ export function armyPoint(view: NationView, army: ArmyView): [number, number] {
   const road = view.provinces[army.at].neighbors.find((e) => e.to === army.path[0]);
   const t = road ? Math.min(1, army.progressM / (road.km * 1000)) : 0;
   return [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t];
-}
-
-/** Hours of marching left for an army on its planned route. */
-export function hoursLeft(view: NationView, army: ArmyView): number {
-  let metres = -army.progressM;
-  let from = army.at;
-  for (const to of army.path) {
-    const road = view.provinces[from].neighbors.find((e) => e.to === to);
-    metres += (road ? road.km : 0) * 1000;
-    from = to;
-  }
-  return Math.max(1, Math.ceil(metres / Math.max(1, army.speedM ?? 1) / STEPS_PER_HOUR));
 }
 
 export function describeEvent(view: NationView, e: GameEvent): string | null {

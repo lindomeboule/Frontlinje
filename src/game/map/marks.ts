@@ -140,9 +140,6 @@ export function pieceBoxes(center: [number, number], n: number): SlotBox[] {
   });
 }
 
-/** the box round all pieces on an anchor (one army by default) */
-export const ARMY_BOX = (c: [number, number], n = 1): SlotBox => ({ x0: c[0] - (n * CELL_W) / 2, x1: c[0] + (n * CELL_W) / 2, y0: c[1] - PIECE_TOP, y1: c[1] + 2 });
-
 /** the most room a goods icon takes (goods mode draws it largest) */
 export const GOODS_SLOT_PX = 26;
 const GAP = 4;

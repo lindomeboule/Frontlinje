@@ -1,6 +1,6 @@
-import { applyOrder, createGame, viewFor } from '../../src/sim';
+import { applyOrder, viewFor } from '../../src/sim';
 import { setRelation } from '../../src/sim/relations';
-import { actionsFor, armyStance, attitude, diplomacyKey, proposalText } from '../../src/game/diplomacy';
+import { actionsFor, attitude, diplomacyKey, proposalText } from '../../src/game/diplomacy';
 import { armyClicked } from '../../src/game/input';
 import { place, tiny } from '../sim/helpers';
 
@@ -38,14 +38,6 @@ test('attitude in words', () => {
   expect(attitude(40)).toBe('friendly');
   expect(attitude(-40)).toBe('hostile');
   expect(attitude(0)).toBe('neutral');
-});
-
-test('armies are marked as own, enemy, ally or neutral', () => {
-  const g = createGame({ seed: 3, nations: 4 });
-  setRelation(g, 0, 1, 'war');
-  setRelation(g, 0, 2, 'alliance');
-  const v = viewFor(g, 0);
-  expect([0, 1, 2, 3].map((n) => armyStance(v, n))).toEqual(['mine', 'enemy', 'ally', 'neutral']);
 });
 
 test('proposals in words', () => {

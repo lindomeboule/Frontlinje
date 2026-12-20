@@ -51,13 +51,6 @@ export function attitude(opinion: number): string {
   return opinion >= 25 ? 'friendly' : opinion <= -25 ? 'hostile' : 'neutral';
 }
 
-/** How an army looks on the map: own, enemy (at war), ally, or neutral. */
-export function armyStance(view: NationView, owner: NationId): 'mine' | 'enemy' | 'ally' | 'neutral' {
-  if (owner === view.me) return 'mine';
-  const r = view.nations[owner]?.relation;
-  return r === 'war' ? 'enemy' : r === 'alliance' ? 'ally' : 'neutral';
-}
-
 /** A proposal to the viewer, in words. */
 export function proposalText(view: NationView, p: Proposal): string {
   const from = view.nations[p.from]?.name ?? UNKNOWN_NATION;

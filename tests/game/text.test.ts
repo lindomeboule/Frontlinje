@@ -1,5 +1,5 @@
-import { applyOrder, STEPS_PER_DAY, viewFor } from '../../src/sim';
-import { armyPoint, calendarDate, costText, describeEvent, hoursLeft, shortDate, stateContext, TERRAIN_NAME } from '../../src/game/text';
+import { STEPS_PER_DAY, viewFor } from '../../src/sim';
+import { armyPoint, calendarDate, costText, describeEvent, shortDate, stateContext, TERRAIN_NAME } from '../../src/game/text';
 import { place, tiny } from '../sim/helpers';
 import { unitNamed } from '../../src/game/words';
 
@@ -32,11 +32,9 @@ test('what the treasury is fed by: the provinces money before tax, and the wars 
   expect(stateContext(viewFor(g, 0)).wars).toBe(0);
 });
 
-test('hours of marching left and events in words still work', () => {
+test('events in words still work', () => {
   const g = tiny();
-  applyOrder(g, { type: 'move', nation: 0, army: 0, to: 1 });
   const v = viewFor(g, 0);
-  expect(hoursLeft(v, v.armies.find((a) => a.id === 0)!)).toBe(8);
   expect(describeEvent(v, { tick: 0, type: 'warDeclared', nation: 1, target: 0 })).toBe('Ett declared war on you.');
 });
 

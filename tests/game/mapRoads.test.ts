@@ -83,7 +83,7 @@ test('lines: every land link once as a road, about half with a track, sea links 
 });
 
 test('lodHidesDetailAtWorldZoom: only the capitals show when the whole world is in view', () => {
-  const world = { towns: false, capitals: true, symbols: false, goods: false, split: false };
+  const world = { towns: false, symbols: false, split: false };
   expect(lodFor(26)).toEqual(world); // 1280 px across the world
   expect(lodFor(90)).toEqual(world); // a phone
   expect(capitalNamesShown(26)).toBe(false);
@@ -91,9 +91,7 @@ test('lodHidesDetailAtWorldZoom: only the capitals show when the whole world is 
   expect(capitalNamesShown(8)).toBe(true);
   expect(lodFor(8).towns).toBe(false);
   expect(lodFor(2).towns).toBe(true);
-  expect(lodFor(2).capitals).toBe(true);
   expect(lodFor(10).symbols).toBe(true);
-  expect(lodFor(10).goods).toBe(true);
 });
 
 test('capital marks stay small when the world is in view and grow as you come close', () => {
