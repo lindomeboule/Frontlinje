@@ -67,7 +67,10 @@ export interface Db {
   eventsSince(code: string, tick: number): GameEvent[];
   addPaper(code: string, paper: Newspaper): void;
   paper(code: string, day: number): Newspaper | null;
-  deleteMatch(code: string): void;
+  /** deletes a match; its players' key hashes are kept a year so an old link can be told the match is gone */
+  deleteMatch(code: string, at?: number): void;
+  /** whether a key hash belonged to a player of a deleted match */
+  isGoneKey(hash: string): boolean;
   /** consistent copy of the whole database via VACUUM INTO; the target must not exist */
   backup(toPath: string): void;
   close(): void;
@@ -101,6 +104,10 @@ CREATE TABLE IF NOT EXISTS events (
   json TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS events_code_tick ON events (code, tick);
+CREATE TABLE IF NOT EXISTS gone_keys (
+  key_hash TEXT PRIMARY KEY,
+  deleted INTEGER NOT NULL
+);
 CREATE TABLE IF NOT EXISTS papers (
   code TEXT NOT NULL,
   day INTEGER NOT NULL,
@@ -108,6 +115,9 @@ CREATE TABLE IF NOT EXISTS papers (
   PRIMARY KEY (code, day)
 );
 `;
+
+/** how long the key hashes of a deleted match's players are kept */
+const GONE_KEYS_MS = 365 * 24 * 3600 * 1000;
 
 interface MatchRow { code: string; name: string; creator: number; status: MatchStatus; state: string; created: number; ended: number | null; papers_from: number }
 interface PlayerRow { id: number; code: string; nation: number; name: string; key_hash: string; last_seen: number; push: string | null; last_seen_tick: number | null }
@@ -250,13 +260,18 @@ export function openDb(path: string): Db {
       const r = q.paper.get(code, day) as unknown as { json: string } | undefined;
       return r ? (JSON.parse(r.json) as Newspaper) : null;
     },
-    deleteMatch(code) {
+    deleteMatch(code, at = Date.now()) {
       inTransaction(() => {
+        raw.prepare('DELETE FROM gone_keys WHERE deleted < ?').run(at - GONE_KEYS_MS);
+        raw.prepare('INSERT OR REPLACE INTO gone_keys (key_hash, deleted) SELECT key_hash, ? FROM players WHERE code = ?').run(at, code);
         raw.prepare('DELETE FROM events WHERE code = ?').run(code);
         raw.prepare('DELETE FROM papers WHERE code = ?').run(code);
         raw.prepare('DELETE FROM players WHERE code = ?').run(code);
         raw.prepare('DELETE FROM matches WHERE code = ?').run(code);
       });
+    },
+    isGoneKey(hash) {
+      return raw.prepare('SELECT 1 FROM gone_keys WHERE key_hash = ?').get(hash) !== undefined;
     },
     backup(toPath) {
       raw.prepare('VACUUM INTO ?').run(toPath);

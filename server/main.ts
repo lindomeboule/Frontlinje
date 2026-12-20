@@ -22,9 +22,11 @@ const vapid = {
   privateKey: process.env.VAPID_PRIVATE_KEY ?? '',
   subject: process.env.VAPID_SUBJECT ?? '',
 };
-const pushOn = vapid.publicKey !== '' && vapid.privateKey !== '' && vapid.subject !== '';
-configurePush(pushOn ? vapid : null);
-if (!pushOn) console.log('Push notices are off (VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY and VAPID_SUBJECT are not all set)');
+const vapidSet = vapid.publicKey !== '' && vapid.privateKey !== '' && vapid.subject !== '';
+// unusable keys turn push off too: then /api/push-key is 404 and clients never subscribe
+const pushOn = configurePush(vapidSet ? vapid : null);
+if (!vapidSet) console.log('Push notices are off (VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY and VAPID_SUBJECT are not all set)');
+else if (!pushOn) console.log('Push notices are off (the VAPID keys cannot be used)');
 
 const db = openDb(dbPath);
 const dist = resolve('dist');

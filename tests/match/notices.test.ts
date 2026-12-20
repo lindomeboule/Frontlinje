@@ -1,7 +1,7 @@
 import { SCORE_RULES } from '../../src/sim/balance';
 import { setRelation } from '../../src/sim/relations';
 import type { GameEvent, GameState, ScoreCard } from '../../src/sim/types';
-import { noticesFor, nearWinKey, Throttle } from '../../src/match/notices';
+import { endedNotice, noticesFor, nearWinKey, Throttle } from '../../src/match/notices';
 import { tiny } from '../sim/helpers';
 
 const NAMES = ['Sverige', 'Norge', 'Tyskland', 'Polen'];
@@ -154,5 +154,22 @@ describe('Throttle', () => {
     expect(t.allow(1, 'war', 30 * MIN)).toBe(true);
     expect(t.allow(1, 'war', 59 * MIN)).toBe(false);
     expect(t.allow(1, 'war', 60 * MIN)).toBe(true);
+  });
+});
+
+describe('endedNotice', () => {
+  test('a match that ends without a victory event still says so, with the winner if any', () => {
+    const g = game();
+    expect(endedNotice(g, [])).toEqual({ kind: 'over', text: 'Matchen är slut.' });
+    g.winner = 2;
+    expect(endedNotice(g, [])).toEqual({ kind: 'over', text: 'Matchen är slut. Tyskland vinner.' });
+    g.events.push({ tick: 1, type: 'victory', nation: 2, allies: [3] });
+    expect(endedNotice(g, [])).toEqual({ kind: 'over', text: 'Matchen är slut. Tyskland och Polen vinner.' });
+  });
+
+  test('nothing extra when the batch has its own victory event', () => {
+    const g = game();
+    g.winner = 2;
+    expect(endedNotice(g, [{ tick: 1, type: 'victory', nation: 2, allies: [] }])).toBeNull();
   });
 });

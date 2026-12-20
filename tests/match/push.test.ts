@@ -9,6 +9,14 @@ const keys = { publicKey, privateKey };
 
 afterEach(() => configurePush(null));
 
+test('configurePush tells whether push is on', () => {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  expect(configurePush(null)).toBe(false);
+  expect(configurePush({ publicKey: 'bad', privateKey: 'bad', subject: 'mailto:a@example.com' })).toBe(false);
+  expect(configurePush({ ...keys, subject: 'mailto:a@example.com' })).toBe(true);
+  warn.mockRestore();
+});
+
 test('disabled without VAPID keys', async () => {
   configurePush(null);
   expect(await sendPush(sub, payload)).toBe('disabled');

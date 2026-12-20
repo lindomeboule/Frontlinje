@@ -330,7 +330,7 @@ test('an absent player gets throttled push notices and one takenOver; a gone sub
   expect((await api(base, 'GET', '/api/push-key')).json).toEqual({ key: 'PUBLIC' });
 
   const { code, anna, bo } = await twoPlayers(base);
-  const subscription = { endpoint: 'https://push.example/abc', keys: { p256dh: 'p', auth: 'a' } };
+  const subscription = { endpoint: 'https://fcm.googleapis.com/fcm/send/abc', keys: { p256dh: 'p', auth: 'a' } };
   expect((await api(base, 'POST', '/api/push', { subscription })).status).toBe(401);
   expect((await api(base, 'POST', '/api/push', { subscription: { endpoint: 42 } }, bo)).status).toBe(400);
   expect((await api(base, 'POST', '/api/push', { subscription }, bo)).status).toBe(200);
@@ -381,6 +381,11 @@ test('push key is 404 when push is off, and static files are served with an SPA 
   expect(await (await fetch(base + '/m/ABCDEF')).text()).toContain('Frontlinje');
   expect((await fetch(base + '/..%2f..%2fpackage.json')).status).not.toBe(500);
   expect(await (await fetch(base + '/..%2f..%2fpackage.json')).text()).toContain('Frontlinje');
+  for (const res of [js, await fetch(base + '/m/ABCDEF'), await fetch(base + '/', { method: 'HEAD' })]) {
+    expect(res.headers.get('x-content-type-options')).toBe('nosniff');
+    expect(res.headers.get('x-frame-options')).toBe('DENY');
+    expect(res.headers.get('referrer-policy')).toBe('no-referrer');
+  }
 });
 
 test('a push sender that throws does not stop this match or another from stepping', async () => {
@@ -396,7 +401,7 @@ test('a push sender that throws does not stop this match or another from steppin
     const { base } = await serve({ stepMs: 20, now: () => clock, push });
     const one = await twoPlayers(base);
     const two = await twoPlayers(base);
-    const subscription = { endpoint: 'https://push.example/x', keys: { p256dh: 'p', auth: 'a' } };
+    const subscription = { endpoint: 'https://fcm.googleapis.com/fcm/send/x', keys: { p256dh: 'p', auth: 'a' } };
     for (const key of [one.bo, two.bo]) expect((await api(base, 'POST', '/api/push', { subscription }, key)).status).toBe(200);
     const a1 = await hello(base, one.anna);
     const a2 = await hello(base, two.anna);
@@ -573,4 +578,67 @@ test('a connection silent for more than 60 s is cut off; one that speaks stays',
   await a.closed;
   await new Promise((r) => setTimeout(r, 100));
   expect(b.ws.readyState).toBe(WebSocket.OPEN);
+});
+
+test('a push endpoint must be https on a known push service', async () => {
+  const { base } = await serve({ stepMs: 60000 });
+  const { anna } = await twoPlayers(base);
+  const keys = { p256dh: 'p', auth: 'a' };
+  const status = async (endpoint: string) => (await api(base, 'POST', '/api/push', { subscription: { endpoint, keys } }, anna)).status;
+  for (const good of [
+    'https://fcm.googleapis.com/fcm/send/abc',
+    'https://updates.push.services.mozilla.com/wpush/v2/abc',
+    'https://wns2-par02p.notify.windows.com/w/?token=abc',
+    'https://web.push.apple.com/abc',
+  ])
+    expect(await status(good)).toBe(200);
+  for (const bad of [
+    'https://push.example/abc',
+    'http://fcm.googleapis.com/fcm/send/abc',
+    'https://fcm.googleapis.com.evil.example/abc',
+    'https://evil.example/.push.apple.com',
+    'https://push.apple.com.evil.example/abc',
+    'https://notify.windows.com.evil.example/x',
+    'https://127.0.0.1/abc',
+    'not a url',
+  ])
+    expect(await status(bad)).toBe(400);
+});
+
+test('an old link to a removed match gets 4004; an unknown key keeps 4003', async () => {
+  let clock = 1_000_000;
+  const { base, server } = await serve({ stepMs: 60000, now: () => clock });
+  const { key } = (await api(base, 'POST', '/api/matches', { name: 'Gammal', playerName: 'Anna', nation: 0 })).json;
+  clock += 3 * 24 * 3600 * 1000 + 1000;
+  expect(server.removeOldMatches()).toHaveLength(1);
+  const old = await Client.open(base);
+  old.send({ t: 'hello', key });
+  expect((await old.closed).code).toBe(4004);
+  const unknown = await Client.open(base);
+  unknown.send({ t: 'hello', key: 'AAAAAAAAAAAAAAAAAAAAAA' });
+  expect((await unknown.closed).code).toBe(4003);
+});
+
+test('a match that runs out of days without a victory event still tells absent players', async () => {
+  const db = openDb(':memory:');
+  dbs.push(db);
+  const sent: string[] = [];
+  const push = async (_sub: string, payload: { text: string; url: string }): Promise<PushResult> => {
+    sent.push(payload.text);
+    return 'ok';
+  };
+  const one = await serve({ db, stepMs: 60000 });
+  const { code, bo } = await twoPlayers(one.base);
+  expect((await api(one.base, 'POST', '/api/push', { subscription: { endpoint: 'https://fcm.googleapis.com/fcm/send/b', keys: { p256dh: 'p', auth: 'a' } } }, bo)).status).toBe(200);
+  await one.server.close();
+  servers.splice(servers.indexOf(one.server), 1);
+  // mid-day on the last day: the next step ends the match with no day change, so no score and no victory event
+  const state = db.loadMatches('running').matches[0].state;
+  state.rules = { ...state.rules, lastDay: 1 };
+  state.tick = STEPS_PER_DAY + 5;
+  db.saveState(code, state);
+
+  await serve({ db, stepMs: 20, push });
+  await vi.waitFor(() => expect(sent).toContain('Matchen är slut.'));
+  expect(db.loadMatches('finished').matches.map((m) => m.code)).toEqual([code]);
 });

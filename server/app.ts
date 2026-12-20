@@ -5,7 +5,7 @@ import type { AddressInfo } from 'node:net';
 import { extname, resolve, sep } from 'node:path';
 import { WebSocket, WebSocketServer } from 'ws';
 import { compactView } from '../src/match/compact';
-import { nearWinKeys, noticesFor, Throttle, type Notice } from '../src/match/notices';
+import { endedNotice, nearWinKeys, noticesFor, Throttle, type Notice } from '../src/match/notices';
 import { parseClientMessage, type ClientMessage, type ServerMessage } from '../src/match/protocol';
 import type { NationId } from '../src/sim/types';
 import { viewFor } from '../src/sim/view';
@@ -65,6 +65,23 @@ const MAX_ADDRESSES = 10_000;
 const TOO_MANY_TRIES = 'För många försök. Vänta en stund.';
 const TOO_FEW_PLAYERS = 'Minst två spelare behövs för att starta.';
 const KEY_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
+/** push services a subscription endpoint may point at */
+const PUSH_HOST_SUFFIXES = ['.push.services.mozilla.com', '.notify.windows.com', '.push.apple.com'];
+
+/** An https endpoint on a known push service (FCM, Mozilla, Windows, Apple); nothing else is ever called. */
+export function pushEndpointOk(endpoint: string): boolean {
+  let url: URL;
+  try {
+    url = new URL(endpoint);
+  } catch {
+    return false;
+  }
+  if (url.protocol !== 'https:' || url.username || url.password || url.port) return false;
+  const host = url.hostname.toLowerCase();
+  return host === 'fcm.googleapis.com' || PUSH_HOST_SUFFIXES.some((s) => host.endsWith(s) && host.length > s.length);
+}
+
+const SECURITY_HEADERS = { 'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer' };
 
 /** a connection that has sent nothing for longer is cut off (the client pings every 25 s) */
 const SILENT_MS = 60_000;
@@ -278,7 +295,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
           console.error(`Match ${m.code}: sending to player ${conn.playerId} failed`, e);
         }
       }
-      notify(live, r.events, t);
+      notify(live, r.events, t, r.over);
     } catch (e) {
       console.error(`Match ${m.code}: after the step`, e);
     } finally {
@@ -290,18 +307,18 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
 
   // ---- push notices ----
 
-  function notify(live: Live, events: Parameters<typeof noticesFor>[1], t: number): void {
+  function notify(live: Live, events: Parameters<typeof noticesFor>[1], t: number, over: boolean): void {
     const m = live.match;
     for (const stored of db.playersOf(m.code)) {
       try {
-        notifyPlayer(live, stored, events, t);
+        notifyPlayer(live, stored, events, t, over);
       } catch (e) {
         console.error(`Match ${m.code}: notices for player ${stored.id} failed`, e);
       }
     }
   }
 
-  function notifyPlayer(live: Live, stored: StoredPlayer, events: Parameters<typeof noticesFor>[1], t: number): void {
+  function notifyPlayer(live: Live, stored: StoredPlayer, events: Parameters<typeof noticesFor>[1], t: number, over: boolean): void {
     const m = live.match;
     const p = m.player(stored.id);
     if (!p) return;
@@ -316,6 +333,10 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
     if (live.conns.has(p.id) || !stored.push) return;
     const near = live.near.get(p.id) ?? new Set<string>();
     const notices: Notice[] = noticesFor(m.state, events, p.nation, near);
+    if (over) {
+      const ended = endedNotice(m.state, events);
+      if (ended) notices.push(ended);
+    }
     if (turnedAway) notices.push({ kind: 'takenOver', text: TAKEN_OVER });
     for (const n of notices) {
       if (!throttle.allow(p.id, n.kind, t)) continue;
@@ -395,6 +416,10 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
     const live = stored ? lives.get(stored.code) : undefined;
     const p = stored && live ? live.match.player(stored.id) : undefined;
     if (!stored || !live || !p) {
+      if (!stored && db.isGoneKey(hashKey(key))) {
+        conn.ws.close(CLOSE_GONE, 'Matchen är borttagen.');
+        return;
+      }
       send(conn.ws, { t: 'error', message: UNKNOWN_KEY });
       conn.ws.close(CLOSE_UNKNOWN, 'Okänd nyckel.');
       return;
@@ -696,7 +721,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
     }
     const valid =
       typeof s === 'object' && s !== undefined &&
-      typeof s.endpoint === 'string' && /^https:\/\//.test(s.endpoint) && s.endpoint.length <= 2048 &&
+      typeof s.endpoint === 'string' && s.endpoint.length <= 2048 && pushEndpointOk(s.endpoint) &&
       typeof s.keys === 'object' && s.keys !== null &&
       typeof s.keys.p256dh === 'string' && s.keys.p256dh.length <= 256 &&
       typeof s.keys.auth === 'string' && s.keys.auth.length <= 256;
@@ -722,6 +747,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
       return json(res, 404, { error: 'Finns inte.' });
     }
     res.writeHead(200, {
+      ...SECURITY_HEADERS,
       'content-type': CONTENT_TYPES[extname(file).toLowerCase()] ?? 'application/octet-stream',
       'content-length': String(size),
       'cache-control': file === index ? 'no-cache' : 'public, max-age=3600',
@@ -829,7 +855,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
           for (const conn of live.conns.values()) conn.ws.close(CLOSE_GONE, 'Matchen är borttagen.');
           lives.delete(code);
         }
-        db.deleteMatch(code);
+        db.deleteMatch(code, t);
       }
       return codes;
     },

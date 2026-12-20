@@ -5,10 +5,10 @@ type Send = (subscription: webpush.PushSubscription, payload: string, options: {
 
 let enabled = false;
 
-/** Set the VAPID details; null (or unusable keys) turns push off. */
-export function configurePush(env: { publicKey: string; privateKey: string; subject: string } | null): void {
+/** Set the VAPID details; null (or unusable keys) turns push off. Returns whether push is on. */
+export function configurePush(env: { publicKey: string; privateKey: string; subject: string } | null): boolean {
   enabled = false;
-  if (!env) return;
+  if (!env) return false;
   try {
     webpush.setVapidDetails(env.subject, env.publicKey, env.privateKey);
     enabled = true;
@@ -16,6 +16,7 @@ export function configurePush(env: { publicKey: string; privateKey: string; subj
     console.warn('Push disabled: invalid VAPID setup', e instanceof Error ? e.message : e);
     enabled = false;
   }
+  return enabled;
 }
 
 function parseSubscription(raw: string): webpush.PushSubscription | null {

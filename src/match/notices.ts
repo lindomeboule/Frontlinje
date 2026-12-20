@@ -31,6 +31,25 @@ function names(state: GameState, ids: NationId[]): string {
 }
 
 /**
+ * The 'over' notice for a match that ended in this batch without a victory event of its own
+ * (e.g. the last day ran out): 'Matchen är slut.' plus the winners if there are any. Null when the
+ * batch has a victory event, which noticesFor already turns into a notice.
+ */
+export function endedNotice(state: GameState, events: GameEvent[]): Notice | null {
+  if (events.some((e) => e.type === 'victory')) return null;
+  if (state.winner === null) return { kind: 'over', text: 'Matchen är slut.' };
+  let allies: NationId[] = [];
+  for (let i = state.events.length - 1; i >= 0; i--) {
+    const e = state.events[i];
+    if (e.type === 'victory' && e.nation === state.winner) {
+      allies = e.allies;
+      break;
+    }
+  }
+  return { kind: 'over', text: `Matchen är slut. ${names(state, [state.winner, ...allies])} vinner.` };
+}
+
+/**
  * What a player should be told about a batch of events. At most one notice per kind, in a fixed order;
  * several of one kind merge. `alreadyNear` holds the nearWin keys the caller has already sent.
  * `takenOver` is never produced here (the server raises it).
