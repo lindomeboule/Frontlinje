@@ -72,6 +72,48 @@ function growTerritories(provinces: Province[], capitals: ProvinceId[]): void {
   }
 }
 
+/** Would the nation's land still hang together without this province? */
+function staysWhole(provinces: Province[], owner: number, without: ProvinceId, size: number): boolean {
+  const start = provinces.find((p) => p.owner === owner && p.id !== without);
+  if (!start) return false;
+  const seen = new Set<ProvinceId>([start.id]);
+  const queue = [start.id];
+  while (queue.length)
+    for (const e of provinces[queue.pop()!].neighbors) {
+      const p = provinces[e.to];
+      if (p.owner !== owner || p.id === without || seen.has(p.id)) continue;
+      seen.add(p.id);
+      queue.push(p.id);
+    }
+  return seen.size === size - 1;
+}
+
+/** Border provinces pass from larger neighbours to smaller ones until no start area is much bigger than the next. */
+function evenOut(provinces: Province[], capitals: ProvinceId[]): void {
+  const sizes = capitals.map(() => 0);
+  for (const p of provinces) sizes[p.owner]++;
+  const isCapital = new Set(capitals);
+  for (let round = 0; round < provinces.length * 4; round++) {
+    let give = -1, to = -1, gap = 1;
+    for (const p of provinces) {
+      if (isCapital.has(p.id)) continue;
+      for (const e of p.neighbors) {
+        const other = provinces[e.to].owner;
+        const diff = sizes[p.owner] - sizes[other];
+        if (other === p.owner || diff <= gap) continue;
+        if (!staysWhole(provinces, p.owner, p.id, sizes[p.owner])) break;
+        give = p.id;
+        to = other;
+        gap = diff;
+      }
+    }
+    if (give === -1) return;
+    sizes[provinces[give].owner]--;
+    sizes[to]++;
+    provinces[give].owner = to;
+  }
+}
+
 export function createGame(opts: NewGameOptions): GameState {
   const count = opts.nations;
   const perNation = opts.provincesPerNation ?? 7;
@@ -84,6 +126,7 @@ export function createGame(opts: NewGameOptions): GameState {
   const map = generateMap(rngState, count * perNation);
   const capitals = pickCapitals(map.provinces, count);
   growTerritories(map.provinces, capitals);
+  evenOut(map.provinces, capitals);
 
   const nations: Nation[] = capitals.map((capital, id) => ({
     id,

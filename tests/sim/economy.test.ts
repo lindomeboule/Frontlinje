@@ -160,7 +160,7 @@ test('a recruited unit joins the army standing in the province', () => {
   expect(recruit(g, 0, 'cavalry')).toEqual({ ok: true });
   expect(g.nations[0].stock).toMatchObject({ food: 980, money: 960 });
   expect(recruit(g, 0, 'infantry').ok).toBe(false); // one at a time
-  for (let i = 0; i < 108; i++) step(g);
+  for (let i = 0; i < 216; i++) step(g);
   expect(g.armies[0].hp).toEqual({ infantry: 50, cavalry: 10, artillery: 0, armored: 0 });
   expect(g.provinces[0].recruiting).toBeNull();
   expect(g.events.some((e) => e.type === 'recruited' && e.unit === 'cavalry')).toBe(true);
@@ -172,7 +172,7 @@ test('with no army at home the recruit becomes a new army; artillery and tanks n
   expect(recruit(g, 1, 'infantry').ok).toBe(false);
   expect(recruit(g, 1, 'armored')).toEqual({ ok: true });
   expect(g.nations[0].stock).toMatchObject({ iron: 970, oil: 970, money: 910 });
-  for (let i = 0; i < 216; i++) step(g);
+  for (let i = 0; i < 432; i++) step(g);
   const fresh = g.armies.find((a) => a.at === 1)!;
   expect(fresh.owner).toBe(0);
   expect(fresh.hp).toEqual({ infantry: 0, cavalry: 0, artillery: 0, armored: 10 });
@@ -189,7 +189,7 @@ test('a province taken by the enemy keeps its buildings but loses work in progre
   expect(g.provinces[1].buildings).toEqual(['barracks']);
   expect(g.provinces[1].construction).toBeNull();
   expect(g.provinces[1].recruiting).toBeNull();
-  for (let i = 0; i < 300; i++) step(g);
+  for (let i = 0; i < 500; i++) step(g);
   expect(g.armies.filter((a) => a.owner === 0).map(unitCount)).toEqual([5]);
 });
 

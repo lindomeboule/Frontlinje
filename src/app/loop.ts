@@ -2,7 +2,7 @@ import { decideOrders } from '../ai/simpleAi';
 import { applyOrder, step, STEPS_PER_DAY, viewFor, type GameState, type Order, type OrderResult } from '../sim';
 
 /** Game time relative to real time. 0 is pause; 600 is one step (10 game minutes) per real second. */
-export const SPEEDS = [0, 1, 10, 60, 600, 3600] as const;
+export const SPEEDS = [0, 1, 10, 60, 600, 3600, 20000] as const;
 export type Speed = (typeof SPEEDS)[number];
 /** Never run more than this many steps in one call, so a long gap cannot freeze the page. */
 export const MAX_STEPS_PER_ADVANCE = 60;

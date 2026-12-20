@@ -1,4 +1,7 @@
-import type { ArmyView, NationView, Order, ProvinceId } from '../sim';
+import {
+  BUILDING_COST, canAfford, pay, UNIT_COST, UNIT_NEEDS,
+  type ArmyView, type Building, type NationView, type Order, type ProvinceId, type UnitType,
+} from '../sim';
 
 /** Units the capital always keeps at home. */
 export const AI_GARRISON = 3;
@@ -6,6 +9,62 @@ export const AI_GARRISON = 3;
 export const AI_FIELD_ARMY_MIN = 4;
 /** Attack when own units x 100 >= defending units x this. */
 export const AI_ODDS_PERCENT = 150;
+
+/** Days of food kept in store for every unit before another one is recruited. */
+export const AI_FOOD_RESERVE_DAYS = 3;
+/** Money left untouched by building, so recruiting can go on. */
+export const AI_BUILD_MONEY_FLOOR = 40;
+const AI_UNIT_PREFERENCE: UnitType[] = ['armored', 'artillery', 'cavalry', 'infantry'];
+
+/** What to recruit and build: spend on the strongest units it can feed, then on one building. */
+function economyOrders(view: NationView): Order[] {
+  const me = view.me;
+  const orders: Order[] = [];
+  const budget = { ...view.stock };
+  const mine = view.provinces.filter((p) => p.owner === me);
+  let mouths = view.upkeep + mine.filter((p) => p.recruiting).length;
+
+  for (const p of mine) {
+    if (p.recruiting) continue;
+    for (const unit of AI_UNIT_PREFERENCE) {
+      const cost = UNIT_COST[unit];
+      if (!p.buildings.includes(UNIT_NEEDS[unit]) || !canAfford(budget, cost)) continue;
+      const left = budget.food - (cost.food ?? 0);
+      const fed =
+        left >= (mouths + 1) * AI_FOOD_RESERVE_DAYS && (view.income.food > mouths || left >= (mouths + 1) * AI_FOOD_RESERVE_DAYS * 4);
+      if (!fed) continue;
+      pay(budget, cost);
+      mouths++;
+      orders.push({ type: 'recruit', nation: me, province: p.id, unit });
+      break;
+    }
+  }
+
+  const capital = view.provinces[view.nations[me].capital];
+  const wants = (province: typeof capital, building: Building, moneyFactor = 1): boolean => {
+    const cost = BUILDING_COST[building];
+    return (
+      province.owner === me &&
+      !province.construction &&
+      !province.buildings.includes(building) &&
+      canAfford(budget, cost) &&
+      budget.money >= (cost.money ?? 0) * moneyFactor + AI_BUILD_MONEY_FLOOR
+    );
+  };
+  if (wants(capital, 'factory')) orders.push({ type: 'build', nation: me, province: capital.id, building: 'factory' });
+  else {
+    const barracks = mine.filter((p) => p.buildings.includes('barracks') || p.construction?.building === 'barracks').length;
+    const border = mine.find(
+      (p) => wants(p, 'barracks') && p.neighbors.some((e) => view.provinces[e.to].owner !== me),
+    );
+
+    if (border && barracks < 1 + Math.ceil(mine.length / 6))
+      orders.push({ type: 'build', nation: me, province: border.id, building: 'barracks' });
+    else if (wants(capital, 'fortress', 2))
+      orders.push({ type: 'build', nation: me, province: capital.id, building: 'fortress' });
+  }
+  return orders;
+}
 
 /** Steps (in provinces) from `from` to every province. */
 function hops(view: NationView, from: ProvinceId): number[] {
@@ -30,7 +89,7 @@ export function decideOrders(view: NationView): Order[] {
   const me = view.me;
   const self = view.nations[me];
   if (!self || !self.alive || view.winner !== null) return [];
-  const orders: Order[] = [];
+  const orders: Order[] = economyOrders(view);
   const capital = self.capital;
 
   // visible enemy units standing in, or heading for, each province

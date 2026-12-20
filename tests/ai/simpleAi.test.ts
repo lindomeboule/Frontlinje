@@ -78,3 +78,55 @@ test('100 nations: setup plus 1000 steps with AI for everyone runs in under 10 s
   expect(performance.now() - t).toBeLessThan(10_000);
   expect(g.tick).toBe(1000);
 });
+
+// ---- stage 2: the computer builds and recruits ----
+const econ = (g: ReturnType<typeof tiny>) => decideOrders(viewFor(g, 0)).filter((o) => o.type === 'build' || o.type === 'recruit');
+
+test('recruits infantry in its barracks when it can pay and feed it', () => {
+  const g = tiny();
+  g.provinces[0].buildings = ['barracks'];
+  expect(econ(g)).toContainEqual({ type: 'recruit', nation: 0, province: 0, unit: 'cavalry' });
+  g.nations[0].stock.money = 30;
+  expect(econ(g)).toContainEqual({ type: 'recruit', nation: 0, province: 0, unit: 'infantry' });
+  g.nations[0].stock.money = 10;
+  expect(econ(g).filter((o) => o.type === 'recruit')).toEqual([]);
+});
+
+test('does not recruit more mouths than it can feed', () => {
+  const g = tiny();
+  g.provinces[0].buildings = ['barracks'];
+  g.provinces[0].resource = 'wood';
+  g.provinces[1].resource = 'wood';
+  g.nations[0].stock.food = 25; // 5 units, nothing coming in
+  expect(econ(g).filter((o) => o.type === 'recruit')).toEqual([]);
+});
+
+test('recruits the strongest unit a factory allows, and does not queue twice in one province', () => {
+  const g = tiny();
+  g.provinces[0].buildings = ['barracks', 'factory'];
+  expect(econ(g).filter((o) => o.type === 'recruit')).toEqual([{ type: 'recruit', nation: 0, province: 0, unit: 'armored' }]);
+  g.provinces[0].recruiting = { unit: 'infantry', done: 500 };
+  expect(econ(g).filter((o) => o.type === 'recruit')).toEqual([]);
+});
+
+test('builds a factory in the capital first, then a barracks at the border, then a fortress at home', () => {
+  const g = tiny();
+  g.provinces[0].buildings = ['barracks'];
+  expect(econ(g).filter((o) => o.type === 'build')).toEqual([{ type: 'build', nation: 0, province: 0, building: 'factory' }]);
+  g.provinces[0].buildings = ['barracks', 'factory'];
+  expect(econ(g).filter((o) => o.type === 'build')).toEqual([{ type: 'build', nation: 0, province: 1, building: 'barracks' }]);
+  g.provinces[1].buildings = ['barracks'];
+  expect(econ(g).filter((o) => o.type === 'build')).toEqual([{ type: 'build', nation: 0, province: 0, building: 'fortress' }]);
+  g.provinces[0].buildings = ['barracks', 'factory', 'fortress'];
+  expect(econ(g).filter((o) => o.type === 'build')).toEqual([]);
+});
+
+test('does not build what it cannot pay for, or where something is already being built', () => {
+  const g = tiny();
+  g.provinces[0].buildings = ['barracks'];
+  g.nations[0].stock.iron = 10;
+  expect(econ(g).filter((o) => o.type === 'build' && o.building === 'factory')).toEqual([]);
+  g.nations[0].stock.iron = 1000;
+  g.provinces[0].construction = { building: 'railway', done: 900 };
+  expect(econ(g).filter((o) => o.type === 'build' && o.province === 0)).toEqual([]);
+});

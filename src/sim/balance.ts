@@ -49,7 +49,7 @@ export const UNIT_COST: Record<UnitType, Cost> = {
   artillery: { iron: 30, coal: 10, money: 60 },
   armored: { iron: 30, oil: 30, money: 90 },
 };
-export const UNIT_STEPS: Record<UnitType, number> = { infantry: 72, cavalry: 108, artillery: 144, armored: 216 };
+export const UNIT_STEPS: Record<UnitType, number> = { infantry: 144, cavalry: 216, artillery: 288, armored: 432 };
 export const UNIT_NEEDS: Record<UnitType, Building> = { infantry: 'barracks', cavalry: 'barracks', artillery: 'factory', armored: 'factory' };
 /** percent less damage taken by the owner of a province with a fortress */
 export const FORTRESS_DEFENSE = 40;
