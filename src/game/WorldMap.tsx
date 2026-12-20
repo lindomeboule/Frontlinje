@@ -233,10 +233,15 @@ export function WorldMap(props: WorldMapProps) {
   // screen pixels per km at zoom 1, read once per render (the svg keeps its size while playing)
   const kmPerPxNow = () => 1 / kmPerPx();
 
+  // the zoom handler is bound once, so it reads the latest labels through this ref
+  const labelData = useRef({ labels, names });
+  labelData.current = { labels, names };
+
   const updateLabels = () => {
     const g = labelsRef.current;
     if (!g) return;
     const px = scaleRef.current / kmPerPx();
+    const { labels, names } = labelData.current;
     const shown = visibleLabels(labels.map((l) => ({ ...l, text: names[l.nation] })), px, MIN_LABEL_PX);
     g.querySelectorAll<SVGTextElement>('text').forEach((t, i) => {
       const screen = Number(t.dataset.size) * px;

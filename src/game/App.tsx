@@ -13,6 +13,7 @@ import { actionsFor, armyStance, type DiplomacyAction } from './diplomacy';
 import { armyClicked, type Selection } from './input';
 import { StartScreen } from './StartScreen';
 import { armyPoint, calendarDate, stateContext, TERRAIN_NAME } from './text';
+import { ViewThrottle } from './refresh';
 import { ArmyCard } from './ui/ArmyCard';
 import { CountryPanel, type CountryInfo, type DiplomacyRow, type Relation } from './ui/CountryPanel';
 import { Inbox } from './ui/Inbox';
@@ -95,15 +96,15 @@ export function App() {
 
   useEffect(() => {
     if (phase !== 'play') return;
-    let raf = 0, prev = performance.now(), lastView = 0;
+    let raf = 0, prev = performance.now();
+    const throttle = new ViewThrottle(VIEW_EVERY_MS);
     const frame = (now: number) => {
       const loop = loopRef.current;
       try {
         if (loop) {
           const ran = loop.advance(now - prev);
-          if (dirty.current || (ran > 0 && now - lastView >= VIEW_EVERY_MS)) {
+          if (throttle.due(now, ran, dirty.current)) {
             dirty.current = false;
-            lastView = now;
             setView(viewFor(loop.state, meRef.current));
             setDayProgress((loop.state.tick % STEPS_PER_DAY) / STEPS_PER_DAY);
           }
