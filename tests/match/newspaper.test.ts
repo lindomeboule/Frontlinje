@@ -34,7 +34,7 @@ const conquered = (nation: number, from: number, province = 0): GameEvent => ({ 
 test('an elimination outranks a war declaration in the headline', () => {
   const g = game(4);
   const paper = makeNewspaper(g, [war(0, 1), eliminated(3)], []);
-  expect(paper.headline).toBe('Poland has fallen');
+  expect(paper.headline).toBe('Poland has been eliminated');
   expect(paper.news).toContain('War! The Kingdom of North Sweden declares war on the Republic of East Norway');
 });
 
@@ -44,7 +44,7 @@ test('headline priority: victory, eliminated, alliance, war, conquest, calm', ()
   const alliance: GameEvent = { tick: 8, type: 'treaty', nation: 1, target: 2, kind: 'alliance' };
   const all = [conquered(2, 3), war(0, 1), alliance, eliminated(3), victory];
   expect(makeNewspaper(g, all, []).headline).toMatch(/^Victory! The Kingdom of North Sweden and the Republic of East Norway win the match$/);
-  expect(makeNewspaper(g, all.slice(0, 4), []).headline).toBe('Poland has fallen');
+  expect(makeNewspaper(g, all.slice(0, 4), []).headline).toBe('Poland has been eliminated');
   expect(makeNewspaper(g, [conquered(2, 3), war(0, 1), alliance], []).headline).toBe('The Republic of East Norway and the Duchy of West Germany form an alliance');
   expect(makeNewspaper(g, [conquered(2, 3), war(0, 1)], []).headline).toBe('War! The Kingdom of North Sweden declares war on the Republic of East Norway');
   expect(makeNewspaper(g, [conquered(2, 3)], []).headline).toBe('The Duchy of West Germany conquers 1 province from Poland');
@@ -64,7 +64,7 @@ test('a lone victor wins, allies win together', () => {
 test('a nation without a title gets no "the"', () => {
   const g = game(4);
   expect(makeNewspaper(g, [war(3, 0)], []).headline).toBe('War! Poland declares war on the Kingdom of North Sweden');
-  expect(makeNewspaper(g, [eliminated(0)], []).headline).toBe('The Kingdom of North Sweden has fallen');
+  expect(makeNewspaper(g, [eliminated(0)], []).headline).toBe('The Kingdom of North Sweden has been eliminated');
 });
 
 test('conquests are summed per winner and loser, uprisings per nation', () => {

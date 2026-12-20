@@ -54,7 +54,7 @@ const FINAL: Record<number, string> = {
   [CLOSE_UNKNOWN]: 'Unknown key.',
   [CLOSE_GONE]: 'The match has been removed.',
 };
-const NO_LINE: OrderResult = { ok: false, reason: 'No contact with the server right now.' };
+const NO_LINE: OrderResult = { ok: false, reason: "Can't reach the server. Try again." };
 
 let worldBase: Province[] | null = null;
 /** any game of the world has the same province geometry */

@@ -17,7 +17,7 @@ test('choices are alive, computer-run nations nobody has, by name', () => {
 });
 
 test('the banner offers a new nation only while the join window is open', () => {
-  expect(eliminatedText('running', 20 * STEPS_PER_DAY - 1)).toEqual({ text: 'Your nation has fallen. Pick a new nation, run by the computer.', canChoose: true });
-  expect(eliminatedText('running', 20 * STEPS_PER_DAY)).toEqual({ text: 'Your nation has fallen. You can follow the match to the end.', canChoose: false });
+  expect(eliminatedText('running', 20 * STEPS_PER_DAY - 1)).toEqual({ text: 'Your nation has been eliminated. Pick a new nation, run by the computer.', canChoose: true });
+  expect(eliminatedText('running', 20 * STEPS_PER_DAY)).toEqual({ text: 'Your nation has been eliminated. You can follow the match to the end.', canChoose: false });
   expect(eliminatedText('over', 0).canChoose).toBe(false);
 });

@@ -207,7 +207,7 @@ export class Match {
   private cannotTake(nation: NationId): string | null {
     const n = Number.isInteger(nation) ? this.state.nations[nation] : undefined;
     if (!n) return 'No such country.';
-    if (!n.alive) return 'That country has fallen.';
+    if (!n.alive) return 'That country has been eliminated.';
     if (this.players.some((p) => p.nation === nation)) return 'That country is already taken.';
     return null;
   }

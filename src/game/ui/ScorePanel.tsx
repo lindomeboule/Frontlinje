@@ -1,9 +1,9 @@
 import { Trophy, X } from 'lucide-react';
 import { ALLIANCE_WIN, SCORE_PART_MAX, SOLO_WIN, type NationView } from '../../sim';
+import { UNKNOWN_NATION } from '../screenText';
 import { PART_NAMES, PARTS, rankGroups, rankNations, toGoal } from '../scoreText';
 
 const YOU = '(you)';
-const UNKNOWN_NATION = 'Unknown nation';
 const NO_SCORES = 'Scores are first counted when the day ends.';
 const YOUR_NATION = 'Your nation';
 const TOTAL = 'Total';

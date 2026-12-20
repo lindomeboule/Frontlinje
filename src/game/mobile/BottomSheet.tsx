@@ -91,7 +91,7 @@ export function BottomSheet({ stop, onStop, title, children, bottomOffset, topOf
             className="flex h-11 min-w-0 flex-1 cursor-grab items-center gap-3 px-3 touch-none select-none"
           >
             <span aria-hidden className="h-1.5 w-10 shrink-0 rounded-full bg-ink/40" />
-            <span className="min-w-0 truncate font-display text-[17px]">{title}</span>
+            <span className="min-w-0 line-clamp-2 font-display text-[17px] leading-tight">{title}</span>
           </div>
           {action}
           <button

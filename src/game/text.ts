@@ -59,7 +59,7 @@ export function hoursLeft(view: NationView, army: ArmyView): number {
 export function describeEvent(view: NationView, e: GameEvent): string | null {
   // a nation inside a sentence; "you" for the viewer, "the Kingdom of ..." for titled names
   const nation = (id: number, capital = false) =>
-    id === view.me ? (capital ? 'You' : 'you') : theNation(view.nations[id]?.name ?? 'unknown nation', capital);
+    id === view.me ? (capital ? 'You' : 'you') : theNation(view.nations[id]?.name ?? 'unknown country', capital);
   const province = (id: number) => view.provinces[id]?.name ?? 'unknown province';
   const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
   const list = (ids: number[]) => joinNames(ids.map((id) => nation(id)));

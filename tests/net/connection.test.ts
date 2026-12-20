@@ -181,7 +181,7 @@ test('an order is answered by the result with its id', async () => {
 
 test('an order without a connection is refused at once, and open ones when the line drops', async () => {
   const { conn, sockets } = setup();
-  await expect(conn.submit({ type: 'halt', nation: 0, army: 7 })).resolves.toMatchObject({ ok: false });
+  await expect(conn.submit({ type: 'halt', nation: 0, army: 7 })).resolves.toMatchObject({ ok: false, reason: "Can't reach the server. Try again." });
   sockets[0].open();
   const pending = conn.submit({ type: 'halt', nation: 0, army: 7 });
   sockets[0].drop(1006);

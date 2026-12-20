@@ -1,5 +1,6 @@
 import type { NationId, NationView, Proposal } from '../sim';
 import { theNation } from '../sim/names';
+import { UNKNOWN_NATION } from './screenText';
 import { STOCK_NAME, TREATY_NAME } from './words';
 
 export type DiplomacyAction = 'peace' | 'passage' | 'alliance' | 'trade' | 'declareWar' | 'cancelTreaty';
@@ -59,7 +60,7 @@ export function armyStance(view: NationView, owner: NationId): 'mine' | 'enemy' 
 
 /** A proposal to the viewer, in words. */
 export function proposalText(view: NationView, p: Proposal): string {
-  const from = view.nations[p.from]?.name ?? 'Unknown nation';
+  const from = view.nations[p.from]?.name ?? UNKNOWN_NATION;
   if (p.kind === 'trade' && p.trade)
     return `${theNation(from, true)} offers ${p.trade.giveAmount} ${STOCK_NAME[p.trade.give]} for ${p.trade.getAmount} ${STOCK_NAME[p.trade.get]}.`;
   return `${theNation(from, true)} proposes ${TREATY_NAME[p.kind]}.`;

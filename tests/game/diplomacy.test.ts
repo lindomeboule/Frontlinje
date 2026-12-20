@@ -60,6 +60,12 @@ test('proposals in words', () => {
   ]);
 });
 
+test('a proposal from an unknown nation falls back to the shared wording', () => {
+  const g = tiny();
+  const v = viewFor(g, 0);
+  expect(proposalText(v, { from: 99, kind: 'peace' } as never)).toBe('Unknown country proposes peace.');
+});
+
 test('the diplomacy key changes with relations, proposals and feelings, not with time', () => {
   const g = tiny();
   setRelation(g, 0, 1, 'peace');

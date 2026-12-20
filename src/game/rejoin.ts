@@ -3,8 +3,8 @@ import { joinOpen } from '../match/joinWindow';
 import type { MatchInfo } from '../match/protocol';
 import type { NationId } from '../sim/types';
 
-const CAN_CHOOSE = 'Your nation has fallen. Pick a new nation, run by the computer.';
-const WATCH = 'Your nation has fallen. You can follow the match to the end.';
+const CAN_CHOOSE = 'Your nation has been eliminated. Pick a new nation, run by the computer.';
+const WATCH = 'Your nation has been eliminated. You can follow the match to the end.';
 
 /** the banner text, and whether a new nation may be chosen (the server's join rule) */
 export function eliminatedText(status: MatchInfo['status'], tick: number): { text: string; canChoose: boolean } {

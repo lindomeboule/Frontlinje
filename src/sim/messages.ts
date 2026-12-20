@@ -8,8 +8,8 @@ export const MSG = {
   gameOver: 'The game is over.',
   unknownNation: 'No such nation.',
   ownNation: 'That is your own nation.',
-  yourNationFallen: 'Your nation has fallen.',
-  theirNationFallen: 'That nation has fallen.',
+  yourNationFallen: 'Your nation has been eliminated.',
+  theirNationFallen: 'That nation has been eliminated.',
   unknownOrder: 'Unknown order.',
 
   // diplomacy

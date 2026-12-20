@@ -58,7 +58,7 @@ describe('join', () => {
   test('refuses an eliminated nation', () => {
     const m = fresh(0);
     m.state.nations[7].alive = false;
-    expect(m.join('Bo', 7, T0)).toEqual({ ok: false, reason: 'That country has fallen.' });
+    expect(m.join('Bo', 7, T0)).toEqual({ ok: false, reason: 'That country has been eliminated.' });
   });
 
   test('refuses an unknown nation', () => {
@@ -133,7 +133,7 @@ describe('rejoin', () => {
     m.state.nations[0].alive = false;
     expect(m.rejoin(m.players[0].id, 1, T0)).toEqual({ ok: false, reason: 'That country is already taken.' });
     m.state.nations[2].alive = false;
-    expect(m.rejoin(m.players[0].id, 2, T0)).toEqual({ ok: false, reason: 'That country has fallen.' });
+    expect(m.rejoin(m.players[0].id, 2, T0)).toEqual({ ok: false, reason: 'That country has been eliminated.' });
     expect(m.rejoin(12345, 3, T0)).toEqual({ ok: false, reason: 'Unknown player.' });
     m.state.tick = (JOIN_LAST_DAY - 1) * STEPS_PER_DAY + STEPS_PER_DAY - 1;
     expect(m.rejoin(m.players[0].id, 3, T0).ok).toBe(true);

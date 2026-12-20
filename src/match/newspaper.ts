@@ -68,7 +68,7 @@ export function makeNewspaper(state: GameState, dayEvents: GameEvent[], yesterda
         break;
       }
       case 'eliminated': {
-        const text = `${Name(e.nation)} has fallen`;
+        const text = `${Name(e.nation)} has been eliminated`;
         lines.push(text);
         offer(1, text);
         break;

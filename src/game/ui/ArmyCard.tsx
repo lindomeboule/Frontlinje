@@ -3,10 +3,10 @@ import type { ReactNode } from 'react';
 import { UNIT_TYPES, type ArmyView, type NationView } from '../../sim';
 import { hoursLeft } from '../text';
 import { theNation } from '../../sim/names';
+import { UNKNOWN_NATION } from '../screenText';
 import { unitNamed, unitsText } from '../words';
 
 const YOUR_ARMY = 'Your army';
-const UNKNOWN_NATION = 'unknown nation';
 const HINT_BATTLE = "The army can't take orders in the middle of a battle.";
 const HINT_ORDERS = 'Click a province to march there, or an enemy army to attack it.';
 const CHOOSE_TARGET = 'Choose target';
