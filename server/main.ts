@@ -86,8 +86,10 @@ async function stop(): Promise<void> {
   if (stopping) return;
   stopping = true;
   clearInterval(hourly);
+  // close() saves every running match before it returns
   await server.close();
   db.close();
+  console.log('Server stopped, state saved');
   process.exit(0);
 }
 process.on('SIGINT', () => void stop());

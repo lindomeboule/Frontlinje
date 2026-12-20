@@ -13,4 +13,4 @@ ENV PORT=8787
 EXPOSE 8787
 
 # Railway sets PORT; FRONTLINJE_DB should point at the mounted volume (/data/frontlinje.db)
-CMD ["npx", "tsx", "server/main.ts"]
+CMD ["node", "--import", "tsx", "server/main.ts"]
