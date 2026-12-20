@@ -181,6 +181,23 @@ test('richest ranks by total stock and topIncome by daily net, ids only', () => 
   expect(paper.richest).toEqual([2, 1, 3, 0]);
   expect(paper.topIncome.length).toBe(4);
   expect(paper.day).toBe(0);
+  g.provinces.forEach((p) => (p.owner = 3));
+  expect(makeNewspaper(g, [], []).topIncome[0]).toBe(3);
+  g.nations[2].alive = false;
+  expect(makeNewspaper(g, [], []).richest).not.toContain(2);
+});
+
+test('an alliance of three is listed once, not with its sub-pairs', () => {
+  const g = game(5, [300, 300, 300, 200, 200]);
+  setRelation(g, 0, 1, 'alliance');
+  setRelation(g, 0, 2, 'alliance');
+  setRelation(g, 1, 2, 'alliance');
+  setRelation(g, 3, 4, 'alliance');
+  const paper = makeNewspaper(g, [], []);
+  expect(paper.alliances).toEqual([
+    { members: [0, 1, 2], total: 900, share: 600 },
+    { members: [3, 4], total: 400, share: 266 },
+  ]);
 });
 
 test('without stored scores they are computed', () => {

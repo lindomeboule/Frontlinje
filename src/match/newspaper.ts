@@ -125,8 +125,10 @@ export function makeNewspaper(state: GameState, dayEvents: GameEvent[], yesterda
     5,
   ).map((r) => ({ ...r, share: Math.floor((r.total * 1000) / SOLO_WIN) }));
 
-  const alliances = candidateGroups(state, scores, { requirePlayer: false })
-    .filter((g) => g.members.length > 1)
+  const groups = candidateGroups(state, scores, { requirePlayer: false }).filter((g) => g.members.length > 1);
+  // list each alliance once: drop groups that are part of a larger one
+  const alliances = groups
+    .filter((g) => !groups.some((o) => o.members.length > g.members.length && g.members.every((m) => o.members.includes(m))))
     .sort((a, b) => b.share - a.share || a.members[0] - b.members[0] || a.members.length - b.members.length)
     .slice(0, 3)
     .map((g) => ({ members: g.members, total: g.total, share: g.share }));
