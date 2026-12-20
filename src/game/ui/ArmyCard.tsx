@@ -2,7 +2,24 @@ import { Crosshair, Merge, Split, Square, X } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { UNIT_TYPES, type ArmyView, type NationView } from '../../sim';
 import { hoursLeft } from '../text';
-import { UNIT_NAME } from '../words';
+import { theNation } from '../../sim/names';
+import { unitNamed, unitsText } from '../words';
+
+const YOUR_ARMY = 'Your army';
+const UNKNOWN_NATION = 'unknown nation';
+const HINT_BATTLE = "The army can't take orders in the middle of a battle.";
+const HINT_ORDERS = 'Click a province to march there, or an enemy army to attack it.';
+const CHOOSE_TARGET = 'Choose target';
+const HALT = 'Halt at next province';
+const SPLIT = 'Split in half';
+const DESELECT = 'Deselect army';
+const SELECTED_ARMY = 'Selected army';
+
+const armyOf = (nation: string): string => `Army of ${theNation(nation)}`;
+const inBattleAt = (where: string): string => `In battle at ${where}.`;
+const marchingTo = (goal: string, hours: number | null): string => `Marching to ${goal}${hours === null ? '' : `, arriving in ${hours} h`}.`;
+const standingIn = (where: string): string => `Standing in ${where}.`;
+const mergeWith = (units: number): string => `Merge with the ${unitsText(units)} here`;
 
 export interface ArmyCardProps {
   view: NationView;
@@ -37,44 +54,44 @@ export function ArmyCardBody({ view, army, onHalt, onSplit, onMerge, onChooseTar
       <header className="mb-2 flex items-start gap-2">
         <span className="mt-1 h-4 w-5 shrink-0 border border-black/60" style={{ background: owner?.color }} aria-hidden />
         <div className="min-w-0 flex-1">
-          <h3 className="font-display text-[16px] font-semibold leading-tight text-amber-200">
-            {mine ? 'Din armé' : `Armé från ${owner?.name ?? 'okänt land'}`} · {army.units} enheter
+          <h3 className="font-display break-words text-[16px] font-semibold leading-tight text-amber-200">
+            {mine ? YOUR_ARMY : armyOf(owner?.name ?? UNKNOWN_NATION)} · {unitsText(army.units)}
           </h3>
           <p className="copy text-[14px] text-amber-50/80">
-            {army.inBattle ? `I strid vid ${where}.` : goal ? `På marsch mot ${goal}${mine ? `, framme om ${hoursLeft(view, army)} h` : ''}.` : `Står i ${where}.`}
+            {army.inBattle ? inBattleAt(where) : goal ? marchingTo(goal, mine ? hoursLeft(view, army) : null) : standingIn(where)}
           </p>
         </div>
         {trailing}
       </header>
       <p className="copy mb-2 text-[14px] text-amber-50/85">
-        {UNIT_TYPES.filter((t) => army.composition[t] > 0).map((t) => `${army.composition[t]} ${UNIT_NAME[t]}`).join(', ')}
+        {UNIT_TYPES.filter((t) => army.composition[t] > 0).map((t) => unitNamed(t, army.composition[t])).join(', ')}
       </p>
       {mine && (
         <>
           {hint !== null && (
             <p className="copy mb-2 text-[13px] italic text-amber-50/65">
-              {hint ?? (army.inBattle ? 'Armén kan inte ta order mitt i striden.' : 'Klicka på en provins för att marschera dit, eller på en fientlig armé för att anfalla den.')}
+              {hint ?? (army.inBattle ? HINT_BATTLE : HINT_ORDERS)}
             </p>
           )}
           <div className="flex flex-wrap gap-2">
             {onChooseTarget && !army.inBattle && (
               <button type="button" className={btn} onClick={onChooseTarget}>
-                <Crosshair className="h-4 w-4" aria-hidden /> Välj mål
+                <Crosshair className="h-4 w-4" aria-hidden /> {CHOOSE_TARGET}
               </button>
             )}
             {army.path.length > 1 && (
               <button type="button" className={btn} onClick={onHalt} disabled={army.inBattle}>
-                <Square className="h-4 w-4" aria-hidden /> Stanna vid nästa provins
+                <Square className="h-4 w-4" aria-hidden /> {HALT}
               </button>
             )}
             {army.units >= 2 && !army.path.length && (
               <button type="button" className={btn} onClick={() => onSplit(Math.floor(army.units / 2))} disabled={army.inBattle}>
-                <Split className="h-4 w-4" aria-hidden /> Dela på hälften
+                <Split className="h-4 w-4" aria-hidden /> {SPLIT}
               </button>
             )}
             {partners.map((p) => (
               <button key={p.id} type="button" className={btn} onClick={() => onMerge(p.id)}>
-                <Merge className="h-4 w-4" aria-hidden /> Slå ihop med armén på {p.units}
+                <Merge className="h-4 w-4" aria-hidden /> {mergeWith(p.units)}
               </button>
             ))}
           </div>
@@ -87,12 +104,12 @@ export function ArmyCardBody({ view, army, onHalt, onSplit, onMerge, onChooseTar
 /** The selected army: what it is made of, where it is going, and what it can be told to do. */
 export function ArmyCard({ onClose, ...body }: ArmyCardProps) {
   const close = (
-    <button type="button" onClick={onClose} aria-label="Avmarkera armén" className="-mr-1 -mt-1 flex h-11 w-11 items-center justify-center rounded-sm hover:bg-wood-light">
+    <button type="button" onClick={onClose} aria-label={DESELECT} className="-mr-1 -mt-1 flex h-11 w-11 items-center justify-center rounded-sm hover:bg-wood-light">
       <X className="h-5 w-5" aria-hidden />
     </button>
   );
   return (
-    <section aria-label="Vald armé" className="wood-frame w-[min(92vw,340px)] rounded-sm border border-amber-500/50 p-3 font-body text-amber-50 shadow-[0_10px_30px_rgba(0,0,0,0.55)]">
+    <section aria-label={SELECTED_ARMY} className="wood-frame w-[min(92vw,340px)] rounded-sm border border-amber-500/50 p-3 font-body text-amber-50 shadow-[0_10px_30px_rgba(0,0,0,0.55)]">
       <ArmyCardBody {...body} trailing={close} />
     </section>
   );

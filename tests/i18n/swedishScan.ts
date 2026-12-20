@@ -20,17 +20,6 @@ export const STILL_SWEDISH: string[] = [
   'src/game/mobile/MobileShell.tsx',
   'src/game/mobile/MobileTopBar.tsx',
   'src/game/mobile/TabBar.tsx',
-  'src/game/ui/ArmyCard.tsx',
-  'src/game/ui/AwaySummary.tsx',
-  'src/game/ui/CountryPanel.tsx',
-  'src/game/ui/EliminatedBanner.tsx',
-  'src/game/ui/Inbox.tsx',
-  'src/game/ui/Newspaper.tsx',
-  'src/game/ui/NoticeButton.tsx',
-  'src/game/ui/ProvinceSection.tsx',
-  'src/game/ui/ScorePanel.tsx',
-  'src/game/ui/TopBar.tsx',
-  'src/game/ui/parts.tsx',
 ]
 
 const SWEDISH_WORDS = [

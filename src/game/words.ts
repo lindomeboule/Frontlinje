@@ -28,3 +28,8 @@ export const RELATION_NAME: Record<'war' | 'peace' | 'passage' | 'alliance', str
 
 /** "1 unit", "3 units" */
 export const unitsText = (n: number): string => `${n} ${n === 1 ? 'unit' : 'units'}`;
+
+const UNIT_PLURAL: Record<UnitType, string> = { infantry: 'infantry', cavalry: 'cavalry', artillery: 'artillery', armored: 'armoured cars' };
+
+/** "1 armoured car", "3 armoured cars", "40 infantry" */
+export const unitNamed = (type: UnitType, n: number): string => `${n} ${n === 1 ? UNIT_NAME[type] : UNIT_PLURAL[type]}`;

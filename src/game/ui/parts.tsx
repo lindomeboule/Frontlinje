@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
 
+const headingFor = (target: number): string => `Heading for ${target}`;
+
 /** A gauge: a filled bar with an optional marker for where the value is heading. */
 export function Meter(props: { label: string; value: number; target?: number; tone: 'good' | 'bad'; hint?: string }) {
   const { label, value, target, tone } = props;
@@ -13,8 +15,8 @@ export function Meter(props: { label: string; value: number; target?: number; to
           <span className="text-lg font-semibold">{value}</span>
           <span className="text-ink/60"> / 100</span>
           {trend && (
-            <span className="ml-2 text-[13px] text-ink/70" title={`På väg mot ${target}`}>
-              {trend} mot {target}
+            <span className="ml-2 text-[13px] text-ink/70" title={headingFor(target as number)}>
+              {trend} towards {target}
             </span>
           )}
         </span>
@@ -25,7 +27,7 @@ export function Meter(props: { label: string; value: number; target?: number; to
           <span key={t} className="absolute top-0 h-full w-px bg-ink/25" style={{ left: `${t}%` }} />
         ))}
         {target !== undefined && target !== value && (
-          <span className="absolute -top-0.5 h-4 w-0.5 bg-ink" style={{ left: `calc(${target}% - 1px)` }} title={`På väg mot ${target}`} />
+          <span className="absolute -top-0.5 h-4 w-0.5 bg-ink" style={{ left: `calc(${target}% - 1px)` }} title={headingFor(target as number)} />
         )}
       </div>
       {props.hint && <p className="copy font-body text-[13px] italic text-ink/70">{props.hint}</p>}
@@ -79,7 +81,7 @@ export function Delta({ value, suffix = '' }: { value: number; suffix?: string }
   return (
     <span className={`font-semibold ${color}`}>
       {value > 0 ? '+' : value < 0 ? '−' : '±'}
-      {Math.abs(value).toLocaleString('sv-SE')}
+      {Math.abs(value).toLocaleString('en-GB')}
       {suffix}
     </span>
   );

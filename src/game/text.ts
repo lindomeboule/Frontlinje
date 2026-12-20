@@ -1,6 +1,6 @@
 // Pure helpers for the game screen: dates, words and where things are drawn. No React, no DOM.
 import { dailyYield, STEPS_PER_DAY, STEPS_PER_HOUR, STOCK_KEYS, type ArmyView, type GameEvent, type NationView, type StateContext, type Stock, type Terrain } from '../sim';
-import { theNation } from '../sim/names';
+import { joinNames, theNation } from '../sim/names';
 import { BUILDING_NAME, STOCK_NAME, TREATY_NAME, UNIT_NAME, unitsText } from './words';
 
 export const TERRAIN_NAME: Record<Terrain, string> = { plain: 'Plain', forest: 'Forest', mountain: 'Mountain', coast: 'Coast' };
@@ -62,7 +62,7 @@ export function describeEvent(view: NationView, e: GameEvent): string | null {
     id === view.me ? (capital ? 'You' : 'you') : theNation(view.nations[id]?.name ?? 'unknown nation', capital);
   const province = (id: number) => view.provinces[id]?.name ?? 'unknown province';
   const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-  const list = (ids: number[]) => ids.map((id) => nation(id)).join(' and ');
+  const list = (ids: number[]) => joinNames(ids.map((id) => nation(id)));
   switch (e.type) {
     case 'arrived':
       return e.nation === view.me ? `Your army reached ${province(e.province)}.` : null;

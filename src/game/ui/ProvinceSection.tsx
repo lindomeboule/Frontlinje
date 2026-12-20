@@ -18,6 +18,20 @@ export interface ProvinceSectionProps {
   onRecruit(u: UnitType): void;
 }
 
+const CAPITAL = ' · capital';
+const BUILDINGS_LABEL = 'Buildings:';
+const NONE = 'none';
+const BUILD = 'Build';
+const RECRUIT = 'Recruit';
+const ALREADY_BUILDING = 'The province is already building.';
+const ALREADY_RECRUITING = 'The province is already recruiting.';
+const CANNOT_AFFORD = "You can't afford it.";
+const moraleText = (morale: number | null): string => `Morale ${morale === null ? 'unknown' : `${morale}%`}`;
+const perDay = (n: number): string => ` ${n}/day`;
+const building = (name: string, hours: number): string => `Building ${name}, done in ${hours} h.`;
+const recruiting = (name: string, hours: number): string => `Recruiting ${name}, done in ${hours} h.`;
+const needs = (name: string): string => `Needs a ${name}.`;
+
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** A province: what it is and yields, and for the player's own the buildings and recruits it can order. */
@@ -30,39 +44,39 @@ export function ProvinceSection({ province: p, ownerName, isCapital, stock, tick
       <p className="flex flex-wrap items-center gap-x-3 gap-y-1 font-body text-[15px] text-ink/85">
         <span className="flex items-center gap-1">
           <MapPin className="h-4 w-4" aria-hidden /> {ownerName}
-          {isCapital && <span className="italic"> · huvudstad</span>}
+          {isCapital && <span className="italic">{CAPITAL}</span>}
         </span>
         <span>{TERRAIN_NAME[p.terrain]}</span>
         <span>
           {cap(STOCK_NAME[p.resource])}
-          {yieldNow && ` ${yieldNow[0]}/dygn`}
+          {yieldNow && perDay(yieldNow[0])}
         </span>
-        <span>Moral {p.morale === null ? 'okänd' : `${p.morale} %`}</span>
+        <span>{moraleText(p.morale)}</span>
       </p>
       {p.visible && (
         <p className="copy font-body text-[14px]">
-          Byggnader:{' '}
-          {p.buildings.length ? p.buildings.map((b) => `${BUILDING_ICON[b]} ${BUILDING_NAME[b]}`).join(', ') : <span className="italic text-ink/65">inga</span>}
+          {BUILDINGS_LABEL}{' '}
+          {p.buildings.length ? p.buildings.map((b) => `${BUILDING_ICON[b]} ${BUILDING_NAME[b]}`).join(', ') : <span className="italic text-ink/65">{NONE}</span>}
         </p>
       )}
       {mine && (
         <>
           {p.construction && (
             <p className="copy font-body text-[14px] italic">
-              Bygger {BUILDING_NAME[p.construction.building]}, klar om {hours(p.construction.done)} h.
+              {building(BUILDING_NAME[p.construction.building], hours(p.construction.done))}
             </p>
           )}
           {p.recruiting && (
             <p className="copy font-body text-[14px] italic">
-              Rekryterar {UNIT_NAME[p.recruiting.unit]}, klar om {hours(p.recruiting.done)} h.
+              {recruiting(UNIT_NAME[p.recruiting.unit], hours(p.recruiting.done))}
             </p>
           )}
           <div className="space-y-1.5">
             <h4 className="flex items-center gap-1 font-display text-[13px] font-semibold uppercase tracking-wider text-ink/70">
-              <Hammer className="h-4 w-4" aria-hidden /> Bygg
+              <Hammer className="h-4 w-4" aria-hidden /> {BUILD}
             </h4>
             {BUILDINGS.filter((b) => !p.buildings.includes(b)).map((b) => {
-              const why = p.construction ? 'Provinsen bygger redan.' : !canAfford(stock, BUILDING_COST[b]) ? 'Du har inte råd.' : null;
+              const why = p.construction ? ALREADY_BUILDING : !canAfford(stock, BUILDING_COST[b]) ? CANNOT_AFFORD : null;
               return (
                 <button
                   key={b}
@@ -83,15 +97,15 @@ export function ProvinceSection({ province: p, ownerName, isCapital, stock, tick
           </div>
           <div className="space-y-1.5">
             <h4 className="flex items-center gap-1 font-display text-[13px] font-semibold uppercase tracking-wider text-ink/70">
-              <UserPlus className="h-4 w-4" aria-hidden /> Rekrytera
+              <UserPlus className="h-4 w-4" aria-hidden /> {RECRUIT}
             </h4>
             {UNIT_TYPES.map((u) => {
               const why = !p.buildings.includes(UNIT_NEEDS[u])
-                ? `Kräver ${BUILDING_NAME[UNIT_NEEDS[u]]}.`
+                ? needs(BUILDING_NAME[UNIT_NEEDS[u]])
                 : p.recruiting
-                  ? 'Provinsen rekryterar redan.'
+                  ? ALREADY_RECRUITING
                   : !canAfford(stock, UNIT_COST[u])
-                    ? 'Du har inte råd.'
+                    ? CANNOT_AFFORD
                     : null;
               return (
                 <button

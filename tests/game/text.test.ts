@@ -1,6 +1,7 @@
 import { applyOrder, STEPS_PER_DAY, viewFor } from '../../src/sim';
 import { armyPoint, calendarDate, costText, describeEvent, hoursLeft, shortDate, stateContext, TERRAIN_NAME } from '../../src/game/text';
 import { place, tiny } from '../sim/helpers';
+import { unitNamed } from '../../src/game/words';
 
 test('the calendar starts on 1 January 1910 and counts real months', () => {
   expect(calendarDate(0)).toBe('1 January 1910');
@@ -86,4 +87,19 @@ test('news reads right for "you", titled nations, plurals and the starving army'
   expect(e({ type: 'treaty', nation: 1, target: 0, kind: 'trade' })).toBe('The Kingdom of Westwick accepted your trade.');
   expect(e({ type: 'battle', province: 0, nations: [0, 1] })).toMatch(/^Battle in .+ between you and the Kingdom of Westwick\.$/);
   expect(e({ type: 'built', province: 0, building: 'barracks' })).toMatch(/^Barracks finished in /);
+});
+
+test('a list of three nations reads "A, B and C"', () => {
+  const g = tiny();
+  g.nations[1].name = 'Kingdom of Westwick';
+  g.nations[1].capital = 3;
+  const v = viewFor(g, 0);
+  const text = describeEvent(v, { tick: 0, type: 'battle', province: 0, nations: [0, 1, 0] } as never);
+  expect(text).toMatch(/between you, the Kingdom of Westwick and you\.$/);
+});
+
+test('unit names take their plural', () => {
+  expect(unitNamed('armored', 1)).toBe('1 armoured car');
+  expect(unitNamed('armored', 3)).toBe('3 armoured cars');
+  expect(unitNamed('infantry', 40)).toBe('40 infantry');
 });
