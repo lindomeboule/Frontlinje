@@ -12,8 +12,13 @@ choice. Conversation with the user stays Swedish.
   phone shell, top bar, newspaper, notices (in-game and push), inbox and chronicle, score board,
   away summary, refusal messages from the rules (`src/sim`), server error messages shown to
   players (`server/`), dates ("1 January 1910"), the page `<title>` and `lang="en"`.
-- Invented place and nation names are built from English word parts (decided by the user),
-  e.g. Wolfmark, Oakholm, Stormhaven. Enough parts for 875 unique names (today 46×26 = 1196).
+- The played world map uses real countries (`src/world/worldData.json`, made by
+  `scripts/gen-world.mjs`): country names become their English names ("Sweden", not
+  "Sverige") and province names "Southwest Fiji II" instead of "Sydvästra Fiji II".
+  Geometry, ids and links stay byte-identical: the names are rewritten in place, and
+  gen-world.mjs is switched to English so a later regeneration gives the same names.
+- Invented names for generated maps (`src/sim/names.ts`) are built from English word parts
+  (decided by the user), e.g. Wolfmark, Oakholm, Stormhaven; at least 875 unique names.
 - Text lives in a few text modules (the existing `src/game/text.ts` and `words.ts` pattern,
   plus modules where text is generated: sim refusals, newspaper, notices, server), not
   scattered inline, so it is easy to correct and another language could be added later.
