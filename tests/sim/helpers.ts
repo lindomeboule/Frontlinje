@@ -41,3 +41,15 @@ export function place(g: GameState, army: ArmyId, province: ProvinceId): void {
   a.path = [];
   a.progressM = 0;
 }
+
+import { decideOrders } from '../../src/ai/simpleAi';
+import { applyOrder, step, viewFor } from '../../src/sim';
+
+/** Run the game with the AI playing every living nation, the same schedule GameLoop uses. Stops at a winner. */
+export function runWithAi(g: GameState, steps: number): void {
+  for (let i = 0; i < steps && g.winner === null; i++) {
+    for (const n of g.nations)
+      if (n.alive && (g.tick + n.id) % 36 === 0) for (const o of decideOrders(viewFor(g, n.id))) applyOrder(g, o);
+    step(g);
+  }
+}
