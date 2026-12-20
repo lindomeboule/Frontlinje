@@ -1,0 +1,79 @@
+import { createElement } from 'react';
+import type { Building, Resource, UnitType } from '../../sim/types';
+
+export const SPRITE_NAMES = [
+  'soldier', 'cavalry', 'cannon', 'armored', 'unknown',
+  'barracks', 'factory', 'fortress', 'railway',
+  'barracks_build', 'factory_build', 'fortress_build', 'railway_build',
+  'capital', 'town', 'quay',
+  'food', 'wood', 'iron', 'coal', 'oil', 'money',
+  'forest', 'mountains', 'hills', 'battle', 'ship',
+] as const;
+
+export type SpriteName = (typeof SPRITE_NAMES)[number];
+
+const UNIT_SPRITE: Record<UnitType | 'unknown', SpriteName> = {
+  infantry: 'soldier',
+  cavalry: 'cavalry',
+  artillery: 'cannon',
+  armored: 'armored',
+  unknown: 'unknown',
+};
+
+export function unitSprite(t: UnitType | 'unknown'): SpriteName {
+  return UNIT_SPRITE[t];
+}
+
+export function buildingSprite(b: Building, building: boolean): SpriteName {
+  return (building ? `${b}_build` : b) as SpriteName;
+}
+
+export function goodsSprite(g: Resource | 'money'): SpriteName {
+  return g;
+}
+
+function baseUrl(): string {
+  const base = (import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/';
+  return base.endsWith('/') ? base : `${base}/`;
+}
+
+export function spriteUrl(name: SpriteName, cssPx: number, dpr: number): string {
+  const size = cssPx * dpr <= 128 ? 128 : 256;
+  return `${baseUrl()}art/${size}/${name}.png`;
+}
+
+const cache = new Map<string, Promise<ImageBitmap>>();
+
+/** Browser only: fetches and decodes each sprite once. */
+export async function loadSprites(
+  names: readonly SpriteName[],
+  size: 128 | 256,
+): Promise<Map<SpriteName, ImageBitmap>> {
+  const out = new Map<SpriteName, ImageBitmap>();
+  await Promise.all(
+    names.map(async (n) => {
+      const key = `${size}/${n}`;
+      let p = cache.get(key);
+      if (!p) {
+        p = fetch(`${baseUrl()}art/${size}/${n}.png`)
+          .then((r) => r.blob())
+          .then((b) => createImageBitmap(b));
+        cache.set(key, p);
+        p.catch(() => cache.delete(key));
+      }
+      out.set(n, await p);
+    }),
+  );
+  return out;
+}
+
+export function Sprite(props: { name: SpriteName; size: number }) {
+  const dpr = typeof window === 'undefined' ? 1 : window.devicePixelRatio || 1;
+  return createElement('img', {
+    src: spriteUrl(props.name, props.size, dpr),
+    width: props.size,
+    height: props.size,
+    draggable: false,
+    alt: '',
+  });
+}

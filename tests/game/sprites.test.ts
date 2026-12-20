@@ -1,0 +1,58 @@
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { createElement as h } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { buildingSprite, goodsSprite, Sprite, SPRITE_NAMES, spriteUrl, unitSprite } from '../../src/game/art/sprites';
+import { UNIT_TYPES } from '../../src/sim/types';
+import type { Building, Resource } from '../../src/sim/types';
+
+const ROOT = join(__dirname, '..', '..', 'public', 'art');
+const names = new Set<string>(SPRITE_NAMES);
+
+describe('sprites', () => {
+  it('has 27 unique names', () => {
+    expect(SPRITE_NAMES.length).toBe(27);
+    expect(names.size).toBe(27);
+  });
+
+  it('every sprite exists at both sizes', () => {
+    for (const n of SPRITE_NAMES) {
+      expect(existsSync(join(ROOT, '128', `${n}.png`)), `128/${n}`).toBe(true);
+      expect(existsSync(join(ROOT, '256', `${n}.png`)), `256/${n}`).toBe(true);
+    }
+  });
+
+  it('unitSpriteCoversAllUnitTypes', () => {
+    for (const t of [...UNIT_TYPES, 'unknown' as const]) expect(names.has(unitSprite(t))).toBe(true);
+    expect(unitSprite('infantry')).toBe('soldier');
+    expect(unitSprite('artillery')).toBe('cannon');
+    expect(unitSprite('armored')).toBe('armored');
+  });
+
+  it('buildingSpriteCoversAll', () => {
+    const all: Building[] = ['barracks', 'factory', 'fortress', 'railway'];
+    for (const b of all) {
+      expect(names.has(buildingSprite(b, false))).toBe(true);
+      expect(names.has(buildingSprite(b, true))).toBe(true);
+      expect(buildingSprite(b, true)).toBe(`${b}_build`);
+    }
+  });
+
+  it('goodsSpriteCoversAll', () => {
+    const all: (Resource | 'money')[] = ['food', 'wood', 'iron', 'coal', 'oil', 'money'];
+    for (const g of all) expect(names.has(goodsSprite(g))).toBe(true);
+  });
+
+  it('spriteUrlPicksSize', () => {
+    expect(spriteUrl('soldier', 32, 1)).toBe('/art/128/soldier.png');
+    expect(spriteUrl('soldier', 100, 2)).toBe('/art/256/soldier.png');
+  });
+
+  it('Sprite renders an img with size', () => {
+    const html = renderToStaticMarkup(h(Sprite, { name: 'town', size: 40 }));
+    expect(html).toContain('width="40"');
+    expect(html).toContain('height="40"');
+    expect(html).toContain('draggable="false"');
+    expect(html).toContain('alt=""');
+  });
+});
