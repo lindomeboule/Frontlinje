@@ -1,3 +1,4 @@
+import { CONQUEST_RULES } from '../../src/sim/balance';
 import { createWorldGame } from '../../src/sim/worldSetup';
 import { WORLD } from '../../src/world/world';
 
@@ -53,4 +54,11 @@ test('the same seed gives the same game; another seed other terrain', () => {
   expect(JSON.stringify(createWorldGame(WORLD, { seed: 42, human: sweden }))).toBe(JSON.stringify(game));
   const other = createWorldGame(WORLD, { seed: 43, human: sweden });
   expect(other.provinces.map((p) => p.resource)).not.toEqual(game.provinces.map((p) => p.resource));
+});
+
+test('defaults to conquest rules', () => {
+  const g = createWorldGame(WORLD, { seed: 1, human: 0 });
+  expect(g.rules).toEqual(CONQUEST_RULES);
+  expect(g.scores).toEqual([]);
+  expect(g.version).toBe(5);
 });

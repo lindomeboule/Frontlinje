@@ -1,5 +1,8 @@
 import { clearSave, deserialize, loadFromBrowser, SAVE_KEY, saveToBrowser, serialize } from '../../src/app/save';
 import { createGame } from '../../src/sim';
+import { SCORE_RULES } from '../../src/sim/balance';
+import { createWorldGame } from '../../src/sim/worldSetup';
+import { WORLD } from '../../src/world/world';
 import { runWithAi } from '../sim/helpers';
 
 function fakeStorage(initial: Record<string, string> = {}) {
@@ -140,5 +143,47 @@ describe('saves that parse but are damaged inside', () => {
     const g = createGame({ seed: 4, nations: 6, humanNation: null });
     runWithAi(g, 3000);
     expect(deserialize(serialize(g))).toEqual(g);
+  });
+});
+
+describe('match rules and scores (save version 5)', () => {
+  const card = (n: number) => ({ land: n, building: 1, army: 2, morale: 3, rule: 4, economy: 5, total: n + 15 });
+  const scoreGame = () => {
+    const g = createWorldGame(WORLD, { seed: 1, human: 0, rules: SCORE_RULES });
+    g.scores = g.nations.map((_, i) => card(i % 400));
+    return g;
+  };
+  const damaged = (edit: (s: any) => void) => {
+    const s = JSON.parse(serialize(scoreGame()));
+    edit(s);
+    return JSON.stringify(s);
+  };
+
+  test('round-trips rules and scores', () => {
+    const g = scoreGame();
+    expect(deserialize(serialize(g))).toEqual(g);
+  });
+
+  test('refuses version 4', () => {
+    expect(() => deserialize(damaged((s) => (s.version = 4)))).toThrow(/unknown version/);
+  });
+
+  test.each<[string, (s: any) => void]>([
+    ['unknown victory', (s) => (s.rules.victory = 'x')],
+    ['negative last day', (s) => (s.rules.lastDay = -1)],
+    ['zero allies', (s) => (s.rules.maxAllies = 0)],
+    ['missing rules', (s) => delete s.rules],
+  ])('refuses bad rules: %s', (_, edit) => {
+    expect(() => deserialize(damaged(edit))).toThrow(/rules/);
+  });
+
+  test.each<[string, (s: any) => void]>([
+    ['negative part', (s) => (s.scores[0].land = -1)],
+    ['part above 500', (s) => (s.scores[0].army = 501)],
+    ['wrong total', (s) => (s.scores[0].total += 1)],
+    ['wrong length', (s) => s.scores.pop()],
+    ['not a list', (s) => (s.scores = {})],
+  ])('refuses bad scores: %s', (_, edit) => {
+    expect(() => deserialize(damaged(edit))).toThrow(/scores/);
   });
 });

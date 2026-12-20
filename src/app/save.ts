@@ -1,8 +1,8 @@
 import { checkPolicy, GOVERNMENTS, INFLUENCE_MAX, STEPS_PER_DAY, type Budget, type GameState } from '../sim';
 
-export const SAVE_KEY = 'frontlinje.save.v4';
+export const SAVE_KEY = 'frontlinje.save.v5';
 /** keys of older versions, removed when a game is saved */
-const OLD_KEYS = ['frontlinje.save.v1', 'frontlinje.save.v2', 'frontlinje.save.v3'];
+const OLD_KEYS = ['frontlinje.save.v1', 'frontlinje.save.v2', 'frontlinje.save.v3', 'frontlinje.save.v4'];
 
 export function serialize(state: GameState): string {
   return JSON.stringify(state);
@@ -15,6 +15,7 @@ const KINDS = ['peace', 'passage', 'alliance', 'trade'];
 const RESOURCES = ['food', 'wood', 'iron', 'coal', 'oil'];
 const STOCK = [...RESOURCES, 'money'];
 const BUILDINGS = ['barracks', 'factory', 'fortress', 'railway'];
+const SCORE_PARTS = ['land', 'building', 'army', 'morale', 'rule', 'economy'] as const;
 const UNITS = ['infantry', 'cavalry', 'artillery', 'armored'];
 
 function check(ok: boolean, what: string): asserts ok {
@@ -33,7 +34,7 @@ const isPoint = (v: unknown) => Array.isArray(v) && v.length === 2 && isNum(v[0]
 export function deserialize(json: string): GameState {
   const s: unknown = JSON.parse(json);
   check(isObj(s), 'not a saved game');
-  check(s.version === 4, 'unknown version');
+  check(s.version === 5, 'unknown version');
   check(Array.isArray(s.provinces) && Array.isArray(s.nations) && Array.isArray(s.armies) && Array.isArray(s.events), 'lists');
   check(isNat(s.tick) && isNat(s.rng) && isNat(s.seed) && isNat(s.nextArmyId), 'counters');
   check(isNum(s.width) && isNum(s.height) && s.width > 0 && s.height > 0, 'map size');
@@ -111,6 +112,18 @@ export function deserialize(json: string): GameState {
       check(isObj(t) && STOCK.includes(t.give) && STOCK.includes(t.get) && t.give !== t.get, 'trade goods');
       check(isNat(t.giveAmount) && t.giveAmount > 0 && isNat(t.getAmount) && t.getAmount > 0, 'trade amounts');
     } else check(p.trade === null, 'proposal terms');
+  }
+  const r = s.rules;
+  check(
+    isObj(r) && (r.victory === 'conquest' || r.victory === 'score') &&
+      (r.lastDay === null || (isInt(r.lastDay) && r.lastDay >= 1)) &&
+      (r.maxAllies === null || (isInt(r.maxAllies) && r.maxAllies >= 1)),
+    'rules',
+  );
+  check(Array.isArray(s.scores) && (s.scores.length === 0 || s.scores.length === nations), 'scores');
+  for (const c of s.scores as unknown[]) {
+    const parts = isObj(c) ? SCORE_PARTS.map((k) => c[k]) : [];
+    check(isObj(c) && parts.every((v) => isInt(v) && v >= 0 && v <= 500) && c.total === parts.reduce((a, b) => a + b, 0), 'scores');
   }
   return s as unknown as GameState;
 }

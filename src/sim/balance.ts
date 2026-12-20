@@ -1,4 +1,4 @@
-import type { Building, Resource, Stock, Terrain, UnitType } from './types';
+import type { Building, MatchRules, Resource, Stock, Terrain, UnitType } from './types';
 
 export const STEPS_PER_HOUR = 6;
 export const STEPS_PER_DAY = 144;
@@ -83,3 +83,6 @@ export const OPINION_REJECTED = -2;
 export const OPINION_TRADE = 5;
 export const OPINION_COMMON_ENEMY_PER_DAY = 2;
 export const OPINION_MAX = 100;
+
+export const CONQUEST_RULES: MatchRules = { victory: 'conquest', lastDay: null, maxAllies: null };
+export const SCORE_RULES: MatchRules = { victory: 'score', lastDay: 80, maxAllies: 3 };

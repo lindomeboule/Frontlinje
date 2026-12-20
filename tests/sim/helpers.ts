@@ -1,3 +1,4 @@
+import { CONQUEST_RULES } from '../../src/sim/balance';
 import { START_STATECRAFT } from '../../src/sim/statecraft';
 import type { ArmyId, GameState, Province, ProvinceId } from '../../src/sim/types';
 
@@ -21,7 +22,7 @@ export function tiny(): GameState {
   }));
   const stock = () => ({ food: 1000, wood: 1000, iron: 1000, coal: 1000, oil: 1000, money: 1000 });
   return {
-    version: 4,
+    version: 5,
     seed: 1,
     rng: 1,
     tick: 0,
@@ -44,6 +45,8 @@ export function tiny(): GameState {
     proposals: [],
     nextProposalId: 0,
     opinion: [[0, 0], [0, 0]],
+    rules: CONQUEST_RULES,
+    scores: [],
   };
 }
 
