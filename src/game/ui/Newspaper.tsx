@@ -2,6 +2,7 @@ import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { useEffect, type ReactNode } from 'react';
 import type { Newspaper as Paper } from '../../match/newspaper';
 import { ALLIANCE_WIN, SOLO_WIN, type NationId } from '../../sim';
+import { joinNames, theNation } from '../../sim/names';
 import { paperDayText } from '../paperDay';
 import { toGoal } from '../scoreText';
 
@@ -23,7 +24,10 @@ const RICHEST = 'Richest: ';
 const TOP_INCOME = 'Highest income: ';
 const MOVERS = 'Risers and fallers';
 const NO_CHANGE = 'No change since yesterday.';
-const against = (a: string, b: string): string => `${a} against ${b}`;
+/** "The Kingdom of X against the Empire of Y" */
+export const against = (a: string, b: string): string => `${theNation(a, true)} against ${theNation(b)}`;
+/** "A", "A and B", "A, B and C", titled names with "the" */
+export const nationList = (ids: NationId[], nameOf: (id: NationId) => string): string => joinNames(ids.map((id) => theNation(nameOf(id))));
 const points = (n: number): string => `${n} ${Math.abs(n) === 1 ? 'point' : 'points'}`;
 
 function Column({ title, children }: { title: string; children: ReactNode }) {
@@ -61,7 +65,7 @@ export interface NewspaperBodyProps {
  * carries is shown: public news, scores and rankings - never anyone's stock or income numbers.
  */
 export function NewspaperBody({ paper, nameOf, latestDay, loading, onDay, trailing }: NewspaperBodyProps) {
-  const names = (ids: NationId[]): string => ids.map(nameOf).join(', ');
+  const names = (ids: NationId[]): string => nationList(ids, nameOf);
   const navButton = 'flex h-11 items-center gap-1 rounded-sm px-3 font-display text-[13px] font-semibold hover:bg-ink/10 disabled:cursor-default disabled:opacity-35 disabled:hover:bg-transparent';
 
   return (

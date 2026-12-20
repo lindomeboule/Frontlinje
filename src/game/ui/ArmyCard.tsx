@@ -19,7 +19,7 @@ const armyOf = (nation: string): string => `Army of ${theNation(nation)}`;
 const inBattleAt = (where: string): string => `In battle at ${where}.`;
 const marchingTo = (goal: string, hours: number | null): string => `Marching to ${goal}${hours === null ? '' : `, arriving in ${hours} h`}.`;
 const standingIn = (where: string): string => `Standing in ${where}.`;
-const mergeWith = (units: number): string => `Merge with the ${unitsText(units)} here`;
+const mergeWith = (units: number): string => `Merge with the army of ${unitsText(units)} here`;
 
 export interface ArmyCardProps {
   view: NationView;
