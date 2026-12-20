@@ -49,6 +49,8 @@ export function noUnits(): Record<UnitType, number> {
 export interface Edge {
   to: ProvinceId;
   km: number;
+  /** a track runs beside the main road (never on a sea link) */
+  track?: true;
 }
 
 export interface Province {

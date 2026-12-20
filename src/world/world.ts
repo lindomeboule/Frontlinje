@@ -11,6 +11,8 @@ export interface WorldLink {
   km: number;
   /** a sea crossing between landmasses */
   sea?: true;
+  /** a track runs beside the main road (land links only, set on both sides) */
+  track?: true;
 }
 
 export interface WorldProvince {

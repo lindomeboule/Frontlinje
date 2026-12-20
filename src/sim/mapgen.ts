@@ -175,6 +175,13 @@ export function generateMap(s: RngState, provinceCount: number): GeneratedMap {
     }
   const byId = (x: Edge, y: Edge) => x.to - y.to;
   for (const p of provinces) p.neighbors.sort(byId);
+  // about half of the links carry a track; drawn last so the maps keep their shape
+  for (const p of provinces)
+    for (const e of p.neighbors)
+      if (p.id < e.to && randInt(s, 1, 100) <= 50) {
+        e.track = true;
+        provinces[e.to].neighbors.find((b) => b.to === p.id)!.track = true;
+      }
 
   return { width: maxX - minX, height: maxY - minY, provinces };
 }

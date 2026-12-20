@@ -96,7 +96,11 @@ export function createWorldGame(world: World, opts: WorldGameOptions): GameState
       name: wp.name,
       center: [Math.round(wp.center[0]), Math.round(wp.center[1])],
       polygon: mainland.map(([x, y]) => [x, y] as [number, number]),
-      neighbors: wp.links.map((l) => ({ to: l.to, km: Math.max(1, Math.round(l.sea ? l.km * SEA_KM_FACTOR : l.km)) })),
+      neighbors: wp.links.map((l) => ({
+        to: l.to,
+        km: Math.max(1, Math.round(l.sea ? l.km * SEA_KM_FACTOR : l.km)),
+        ...(l.track ? { track: true as const } : {}),
+      })),
       terrain,
       owner: wp.nation,
       morale: START_MORALE,
