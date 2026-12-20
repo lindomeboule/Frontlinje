@@ -1,4 +1,4 @@
-import { releaseVelocity, sheetHeights, snapSheet } from '../../src/game/mobile/sheet';
+import { peekFor, releaseVelocity, sheetHeights, snapSheet, TARGET_PEEK_H } from '../../src/game/mobile/sheet';
 
 test('snapHeightsFitShortScreens', () => {
   const h = sheetHeights(360, 40, 52);
@@ -35,3 +35,16 @@ test('fastDragIsAFlick', () => expect(releaseVelocity([{ y: 500, t: 0 }, { y: 46
 test('pauseBeforeReleaseIsNoFlick', () => expect(releaseVelocity([{ y: 500, t: 0 }, { y: 400, t: 40 }], 200)).toBe(0));
 test('oldSamplesFallOutOfWindow', () => expect(releaseVelocity([{ y: 900, t: 0 }, { y: 500, t: 200 }, { y: 499, t: 240 }], 241)).toBeLessThan(0.5));
 test('tooFewSamples', () => expect(releaseVelocity([{ y: 500, t: 0 }], 1)).toBe(0));
+test('peekFor raises a short peek to what the content needs', () => {
+  const landscape = sheetHeights(375, 48, 56); // 667x375 phone on its side
+  expect(landscape.peek).toBeLessThan(TARGET_PEEK_H);
+  expect(peekFor(landscape, TARGET_PEEK_H)).toBe(TARGET_PEEK_H);
+});
+test('peekFor keeps a peek that is already tall enough', () => {
+  const portrait = sheetHeights(667, 48, 56);
+  expect(peekFor(portrait, TARGET_PEEK_H)).toBe(portrait.peek);
+  expect(peekFor(portrait)).toBe(portrait.peek);
+});
+test('peekFor never passes the full height', () => {
+  expect(peekFor({ peek: 60, full: 120 }, TARGET_PEEK_H)).toBe(120);
+});

@@ -255,6 +255,7 @@ export function App({ onPlayWithFriends }: { onPlayWithFriends?(): void } = {}) 
               setStartFocus((f) => f + 1);
             }}
             focusPlayer={startFocus}
+            touch={phone}
             describe={(p) => `${WORLD.nations[WORLD.provinces[p].nation].provinces.length} provinser · klicka för att välja`}
           />
           <StartScreen

@@ -40,7 +40,7 @@ export function ProvinceSection({ province: p, ownerName, isCapital, stock, tick
         <span>Moral {p.morale === null ? 'okänd' : `${p.morale} %`}</span>
       </p>
       {p.visible && (
-        <p className="font-body text-[14px]">
+        <p className="copy font-body text-[14px]">
           Byggnader:{' '}
           {p.buildings.length ? p.buildings.map((b) => `${BUILDING_ICON[b]} ${BUILDING_NAME[b]}`).join(', ') : <span className="italic text-ink/65">inga</span>}
         </p>
@@ -48,12 +48,12 @@ export function ProvinceSection({ province: p, ownerName, isCapital, stock, tick
       {mine && (
         <>
           {p.construction && (
-            <p className="font-body text-[14px] italic">
+            <p className="copy font-body text-[14px] italic">
               Bygger {BUILDING_NAME[p.construction.building]}, klar om {hours(p.construction.done)} h.
             </p>
           )}
           {p.recruiting && (
-            <p className="font-body text-[14px] italic">
+            <p className="copy font-body text-[14px] italic">
               Rekryterar {UNIT_NAME[p.recruiting.unit]}, klar om {hours(p.recruiting.done)} h.
             </p>
           )}
@@ -75,7 +75,7 @@ export function ProvinceSection({ province: p, ownerName, isCapital, stock, tick
                   <span aria-hidden className="w-5 text-center">{BUILDING_ICON[b]}</span>
                   <span className="flex-1">
                     <span className="block text-[15px] font-semibold">{cap(BUILDING_NAME[b])}</span>
-                    <span className="block text-[13px] text-ink/70">{why ?? `${costText(BUILDING_COST[b])}. ${BUILDING_HELP[b]}`}</span>
+                    <span className="copy block text-[13px] text-ink/70">{why ?? `${costText(BUILDING_COST[b])}. ${BUILDING_HELP[b]}`}</span>
                   </span>
                 </button>
               );
@@ -102,7 +102,7 @@ export function ProvinceSection({ province: p, ownerName, isCapital, stock, tick
                   className="flex min-h-11 w-full items-center justify-between gap-2 rounded-sm border border-ink/30 px-3 py-1.5 text-left font-body hover:bg-ink/10 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <span className="text-[15px] font-semibold">{cap(UNIT_NAME[u])}</span>
-                  <span className="text-[13px] text-ink/70">{why ?? costText(UNIT_COST[u])}</span>
+                  <span className="copy text-[13px] text-ink/70">{why ?? costText(UNIT_COST[u])}</span>
                 </button>
               );
             })}

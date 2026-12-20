@@ -1,13 +1,13 @@
 // The phone layout: the map between a slim top bar and a tab bar, with a sheet that slides up from below.
 // It owns only what is on screen (tab, sheet stop, target mode); the game, the selection and orders stay with the caller.
-import { Home } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Crosshair, Home } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { ArmyId, NationView, Order, Trade } from '../../sim';
 import type { World } from '../../world/world';
 import type { DiplomacyAction } from '../diplomacy';
 import type { Selection } from '../input';
 import { ArmyCardBody } from '../ui/ArmyCard';
-import { CountryPanelBody, type CountryInfo, type CountryPanelProps } from '../ui/CountryPanel';
+import { CountryFlag, CountryPanelBody, countrySubtitle, type CountryInfo, type CountryPanelProps } from '../ui/CountryPanel';
 import { InboxList } from '../ui/Inbox';
 import { inboxCount, postBadgeCount } from '../ui/inboxCount';
 import { WorldMap, type WorldMapProps } from '../WorldMap';
@@ -15,7 +15,7 @@ import { ArmyList } from './ArmyList';
 import { BottomSheet } from './BottomSheet';
 import { MobileTopBar, TOP_BAR_H, type MobileTopBarProps } from './MobileTopBar';
 import { targetStep, type TargetMode } from './rules';
-import { sheetHeights, type SheetStop } from './sheet';
+import { peekFor, sheetHeights, TARGET_PEEK_H, type SheetStop } from './sheet';
 import { homeProvince, mayChooseTarget, routeTap, type MapTap } from './shell';
 import { TAB_BAR_H, TabBar, type MobileTab } from './TabBar';
 
@@ -59,6 +59,20 @@ function useViewportHeight(): number {
   return h;
 }
 
+/** The iPhone home-indicator strip in px (env(safe-area-inset-bottom)), read from a hidden probe; 0 elsewhere. */
+function useSafeBottom(): [number, ReactNode] {
+  const probe = useRef<HTMLDivElement>(null);
+  const [px, setPx] = useState(0);
+  useEffect(() => {
+    const read = () => setPx(probe.current?.offsetHeight ?? 0);
+    read();
+    window.addEventListener('resize', read);
+    return () => window.removeEventListener('resize', read);
+  }, []);
+  const el = <div ref={probe} aria-hidden className="pointer-events-none invisible fixed bottom-0 left-0 w-px" style={{ height: 'env(safe-area-inset-bottom)' }} />;
+  return [px, el];
+}
+
 export function MobileShell(p: MobileShellProps) {
   const { view, selection, onSelection, order, canOrder } = p;
   const [tab, setTab] = useState<MobileTab>('map');
@@ -66,6 +80,8 @@ export function MobileShell(p: MobileShellProps) {
   const [target, setTarget] = useState<TargetMode>(OFF);
   const [focusArmy, setFocusArmy] = useState(0);
   const viewportH = useViewportHeight();
+  const [safeB, safeProbe] = useSafeBottom();
+  const tabH = TAB_BAR_H + safeB;
 
   // a new selection (from a tap, the army list or 'Mitt land') shows on the map tab, at least at peek
   const selKey = `${selection.army},${selection.province}`;
@@ -126,6 +142,13 @@ export function MobileShell(p: MobileShellProps) {
 
   const panel = (info: CountryInfo | null) => (
     <div className="-mx-3 flex flex-col font-body">
+      {info && (
+        // the desktop panel's header line: flag, government and relation (the name is the sheet title)
+        <div className="flex items-center gap-2 px-3 pb-1">
+          <CountryFlag color={info.color} className="h-6 w-5" />
+          <p className="min-w-0 font-body text-[15px] italic text-ink/75">{countrySubtitle(info)}</p>
+        </div>
+      )}
       <CountryPanelBody info={info} onPolicy={p.onPolicy} onReform={p.onReform} onDiplomacy={p.onDiplomacy} />
     </div>
   );
@@ -133,6 +156,7 @@ export function MobileShell(p: MobileShellProps) {
   // ---- what the sheet shows ----
   let title = '';
   let body: ReactNode = null;
+  let action: ReactNode = null;
   const btn = 'flex h-11 flex-1 items-center justify-center rounded-sm font-display text-[15px] font-semibold';
   if (target.kind !== 'off') {
     title = 'Välj mål';
@@ -190,16 +214,27 @@ export function MobileShell(p: MobileShellProps) {
     body = p.extraTabs?.paper ?? null;
   } else if (selectedArmy) {
     title = selectedArmy.owner === view.me ? 'Din armé' : 'Armé';
+    // 'Välj mål' sits in the handle row, so it is in view even at a low peek (a phone on its side)
+    if (mayChooseTarget(view, selectedArmy, canOrder)) {
+      action = (
+        <button
+          type="button"
+          onClick={() => {
+            setTarget(targetStep(target, { kind: 'start', army: selectedArmy.id }, view).mode);
+            setStop('peek');
+          }}
+          className="mr-1 flex h-11 shrink-0 items-center gap-1.5 rounded-sm bg-[#7a231d] px-3 font-display text-[15px] font-semibold text-amber-50 hover:bg-[#8e2a22]"
+        >
+          <Crosshair className="h-4 w-4" aria-hidden /> Välj mål
+        </button>
+      );
+    }
     body = (
       <div className="rounded-sm bg-wood p-3 font-body text-amber-50">
         <ArmyCardBody
           view={view}
           army={selectedArmy}
           hint={selectedArmy.inBattle ? undefined : null}
-          onChooseTarget={mayChooseTarget(view, selectedArmy, canOrder) ? () => {
-            setTarget(targetStep(target, { kind: 'start', army: selectedArmy.id }, view).mode);
-            setStop('peek');
-          } : undefined}
           onHalt={() => order({ type: 'halt', nation: view.me, army: selectedArmy.id })}
           onSplit={(units) => order({ type: 'split', nation: view.me, army: selectedArmy.id, units })}
           onMerge={(into) => {
@@ -217,12 +252,14 @@ export function MobileShell(p: MobileShellProps) {
 
   // the target being confirmed is drawn as the selected province
   const mapSel = target.kind === 'confirm' ? target.to : p.mapProps.selectedProvince;
-  const peekH = sheetHeights(viewportH, TOP_BAR_H, TAB_BAR_H).peek;
+  const minPeek = target.kind !== 'off' ? TARGET_PEEK_H : undefined;
+  const peekH = peekFor(sheetHeights(viewportH, TOP_BAR_H, tabH), minPeek);
 
   return (
-    <div className="relative h-full overflow-hidden">
+    // touch-action: no double-tap zoom anywhere in the shell
+    <div className="relative h-full overflow-hidden" style={{ touchAction: 'manipulation' }}>
       <MobileTopBar {...p.topBar} />
-      <main className="absolute inset-x-0" style={{ top: TOP_BAR_H, bottom: TAB_BAR_H }}>
+      <main className="absolute inset-x-0" style={{ top: TOP_BAR_H, bottom: tabH }}>
         <WorldMap
           {...p.mapProps}
           selectedProvince={mapSel}
@@ -234,27 +271,31 @@ export function MobileShell(p: MobileShellProps) {
           focusArmy={focusArmy}
         />
       </main>
-      <BottomSheet stop={shown} onStop={onStop} title={title} bottomOffset={TAB_BAR_H} topOffset={TOP_BAR_H}>
+      <BottomSheet stop={shown} onStop={onStop} title={title} bottomOffset={tabH} topOffset={TOP_BAR_H} minPeek={minPeek} action={action}>
         {body}
       </BottomSheet>
       {shown !== 'full' && (
         <button
           type="button"
-          onClick={p.topBar.onFocusHome}
+          onClick={() => {
+            setTarget(OFF);
+            p.topBar.onFocusHome();
+          }}
           aria-label="Mitt land"
           title="Mitt land"
           className="wood-bar fixed right-3 z-30 flex h-11 w-11 items-center justify-center rounded-full border border-amber-500/60 text-amber-200 shadow-lg"
-          style={{ bottom: TAB_BAR_H + (shown === 'peek' ? peekH : 0) + 10, transition: 'bottom 160ms ease-out' }}
+          style={{ bottom: tabH + (shown === 'peek' ? peekH : 0) + 10, transition: 'bottom 160ms ease-out' }}
         >
           <Home className="h-5 w-5" aria-hidden />
         </button>
       )}
       {p.overlay && (
         // data-sheet lets overlay parts hide under a full sheet (Tailwind: group-data-[sheet=full]:hidden)
-        <div data-sheet={shown} className="group pointer-events-none fixed inset-x-0 z-40" style={{ top: TOP_BAR_H, bottom: TAB_BAR_H }}>
+        <div data-sheet={shown} className="group pointer-events-none fixed inset-x-0 z-40" style={{ top: TOP_BAR_H, bottom: tabH }}>
           {p.overlay}
         </div>
       )}
+      {safeProbe}
       <TabBar tabs={p.tabs} active={tab} onTab={onTab} postCount={postBadgeCount(view, !!p.awayPending)} />
     </div>
   );

@@ -40,7 +40,7 @@ export function MobileTopBar(p: MobileTopBarProps) {
   return (
     <header
       className="wood-bar fixed inset-x-0 top-0 z-40 flex items-center gap-2 border-b border-amber-500/40 pl-2 text-amber-50 shadow-[0_4px_16px_rgba(0,0,0,0.5)]"
-      style={{ height: TOP_BAR_H }}
+      style={{ height: TOP_BAR_H, paddingLeft: 'max(0.5rem, env(safe-area-inset-left))', paddingRight: 'env(safe-area-inset-right)' }}
     >
       <Value icon={<Coins className="h-4 w-4" aria-hidden />} value={p.gold.toLocaleString('sv-SE')} label="Guld" />
       <Value icon={<Scale className="h-4 w-4" aria-hidden />} value={String(p.stability)} label="Stabilitet" />

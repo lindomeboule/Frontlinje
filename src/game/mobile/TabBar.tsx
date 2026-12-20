@@ -20,7 +20,8 @@ export function TabBar({ tabs, active, onTab, postCount }: { tabs: MobileTab[]; 
     <nav
       aria-label="Flikar"
       className="wood-bar fixed inset-x-0 bottom-0 z-40 flex border-t border-amber-500/40 text-amber-50 shadow-[0_-4px_16px_rgba(0,0,0,0.5)]"
-      style={{ height: TAB_BAR_H }}
+      // the home-indicator strip on an iPhone (viewport-fit=cover) is added below the buttons
+      style={{ height: `calc(${TAB_BAR_H}px + env(safe-area-inset-bottom))`, paddingBottom: 'env(safe-area-inset-bottom)', paddingLeft: 'env(safe-area-inset-left)', paddingRight: 'env(safe-area-inset-right)' }}
     >
       {tabs.map((t) => (
         <button

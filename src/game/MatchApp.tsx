@@ -79,6 +79,9 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
   const [over, setOver] = useState<{ winner: NationId | null; allies: NationId[] } | null>(null);
   const [attempt, setAttempt] = useState(0);
   const phone = useIsPhone();
+  /** read by the connection's callbacks, which are made once */
+  const phoneRef = useRef(phone);
+  phoneRef.current = phone;
 
   const [selection, setSelection] = useState<Selection>(NONE);
   const [focus, setFocus] = useState(0);
@@ -113,6 +116,8 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
           setShownPaper(paper);
           return;
         }
+        // the phone shows a new paper only in its Tidning tab, which marks it read itself (PaperTab onShow)
+        if (phoneRef.current) return;
         const lastRead = readLastPaper(code);
         if (shouldOpenPaper(paper.day, lastRead)) {
           storeLastPaper(code, paper.day);
@@ -336,8 +341,15 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
   if (phone && !view) {
     // before the first view there is nothing to put in the shell
     return (
-      <div className="relative flex h-full items-center justify-center bg-wood p-4">
-        {stoppedDialog || connectionNotice}
+      <div className="relative flex h-full flex-col items-center justify-center gap-3 bg-wood p-4">
+        {stoppedDialog || (
+          <>
+            {connectionNotice}
+            <a href="/" className="flex h-11 items-center justify-center rounded-sm border border-amber-500/50 px-4 font-display text-[15px] font-semibold text-amber-100 hover:bg-wood-light">
+              Till startsidan
+            </a>
+          </>
+        )}
       </div>
     );
   }

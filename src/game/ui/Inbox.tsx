@@ -42,7 +42,7 @@ export function InboxList({ view, onRespond }: { view: NationView; onRespond(pro
             <span className="ml-auto text-amber-50/60">{chronicle ? '−' : '+'}</span>
           </button>
           {chronicle && (
-            <ol className="max-h-52 space-y-1 overflow-y-auto px-3 pb-2 text-[14px] leading-snug" aria-live="polite">
+            <ol className="copy max-h-52 space-y-1 overflow-y-auto px-3 pb-2 text-[14px] leading-snug" aria-live="polite">
               {lines.map((l) => (
                 <li key={l.key}>
                   <span className="text-[12px] text-amber-50/55">{l.when} · </span>

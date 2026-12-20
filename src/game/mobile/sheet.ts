@@ -13,6 +13,14 @@ export function sheetHeights(viewportH: number, topBarH: number, tabBarH: number
   return { peek: Math.min(220, Math.floor(full * 0.4)), full };
 }
 
+/** Peek height that shows target mode whole: handle row, a line of text and the button row. */
+export const TARGET_PEEK_H = 152;
+
+/** The peek stop raised to `need` px when the content asks for more, never past the full height. */
+export function peekFor(h: SheetHeights, need = 0): number {
+  return Math.min(h.full, Math.max(h.peek, need));
+}
+
 /**
  * Where a released drag ends up. Positive velocity means growing (dragged up).
  * A fast flick moves one stop in its direction; a slow drag snaps to the nearest stop.

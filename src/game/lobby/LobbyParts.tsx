@@ -31,8 +31,10 @@ export const secondaryButton =
 export function LobbyMap({ choice, onChoose, taken }: { choice: number | null; onChoose?(nation: number): void; taken?: ReadonlySet<number> }) {
   const colors = useMemo(() => colorNations(WORLD), []);
   const [focus, setFocus] = useState(0);
+  const phone = useIsPhone();
   return (
     <WorldMap
+      touch={phone}
       world={WORLD}
       owners={OWNERS}
       colors={colors}

@@ -40,19 +40,19 @@ export function ArmyCardBody({ view, army, onHalt, onSplit, onMerge, onChooseTar
           <h3 className="font-display text-[16px] font-semibold leading-tight text-amber-200">
             {mine ? 'Din armé' : `Armé från ${owner?.name ?? 'okänt land'}`} · {army.units} enheter
           </h3>
-          <p className="text-[14px] text-amber-50/80">
+          <p className="copy text-[14px] text-amber-50/80">
             {army.inBattle ? `I strid vid ${where}.` : goal ? `På marsch mot ${goal}${mine ? `, framme om ${hoursLeft(view, army)} h` : ''}.` : `Står i ${where}.`}
           </p>
         </div>
         {trailing}
       </header>
-      <p className="mb-2 text-[14px] text-amber-50/85">
+      <p className="copy mb-2 text-[14px] text-amber-50/85">
         {UNIT_TYPES.filter((t) => army.composition[t] > 0).map((t) => `${army.composition[t]} ${UNIT_NAME[t]}`).join(', ')}
       </p>
       {mine && (
         <>
           {hint !== null && (
-            <p className="mb-2 text-[13px] italic text-amber-50/65">
+            <p className="copy mb-2 text-[13px] italic text-amber-50/65">
               {hint ?? (army.inBattle ? 'Armén kan inte ta order mitt i striden.' : 'Klicka på en provins för att marschera dit, eller på en fientlig armé för att anfalla den.')}
             </p>
           )}
