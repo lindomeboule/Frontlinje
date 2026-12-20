@@ -131,6 +131,21 @@ The side panel (desktop) and the bottom sheet (phone) get pictures drawn in code
 - **Phone top bar:** today it shows only money. It gets money plus the five goods, each as its goods icon with a short amount (e.g. 8.4k), red when running low; tapping it opens the economy tab. (The user showed a phone screenshot of another genre game with a resource row on top; the row is a genre convention, the look stays ours.) *(my call)*
 - Panels keep today's tabs and phone sizes; pictures must not push key numbers below the fold on a 375×667 phone.
 
+### Art direction (revised after style samples)
+
+The user rejected the code-drawn kit ("bättre grafik än så"), then a painted look that was too detailed, then a simple cartoon look ("jättefula"). They picked rendered 3D miniatures with muted colours, in the same genre style as screenshots they showed of another game ("inga kopior, men ändå i stil med detta"), and asked to fit the map to them ("anpassa kartan därefter"). This section overrides the ink, watercolour, parchment and wood-table descriptions elsewhere in this spec where they conflict.
+
+- **Sprites:** units, buildings, construction stages, towns, quay, goods, terrain decoration, battle smoke and a troop ship are rendered images made for this game in Magnific, committed under `public/art/256/` and `public/art/128/` (PNG, transparent, object standing on the bottom edge). Phones and small pieces use 128, desktop close zoom 256. Our own uniform (grey-green coat, round helmet), our own buildings; no other game's assets, flags or emblems.
+- **Unit sprites:** infantry, cavalry, artillery (cannon), armoured car; `unknown` (dark grey figure) for far armies under fog of war. Pieces stand directly on the map with a soft shadow, no base or disc. Friend or foe is shown by the number badge colour (gold own, blue ally, red enemy, light grey neutral) and the land colours, not by a base.
+- **Number badge:** a small shield-shaped tag above the piece with the total (or the size band for far armies).
+- **Buildings:** barracks, factory, fortress, railway station sprites by the province capital; each has a "_build" sprite used while under construction, with a thin progress bar.
+- **Towns:** province capital = the capital sprite (larger for a nation's capital); small towns = the town sprite; coastal capitals add the quay sprite.
+- **Map surface:** calm, light, flat land colours per nation (today's colours, lightened and desaturated), white thin lines between provinces, a darker line between nations, light blue-grey sea. No paper grain, no wood table.
+- **Roads and tracks:** roads as grey lines with short cross-ties (railway-like, as in the approved sample); tracks thin grey dashed; sea links dashed blue-grey.
+- **Terrain decoration:** forest, mountains and hills sprites scattered by terrain at closer zooms, drawn once on the static canvas layer.
+- **Panels:** the side panel and phone sheet use the same sprites (unit tiles, building tiles, goods icons, province header with its capital and terrain sprites); goods icons in the top bar are the goods sprites at 128.
+- **Speed:** sprites are decoded once into image bitmaps; the static layer (land, sea, decoration) is drawn once to a canvas and redrawn only on conquest; the phone 30 fps rule stands.
+
 ### The map table look
 
 - **Table:** the map sits on a dark wood table; the land and sea sheet casts a soft shadow onto it at the edges.

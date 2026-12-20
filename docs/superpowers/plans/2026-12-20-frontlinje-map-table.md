@@ -23,10 +23,10 @@
 - Enemy and neutral armies: no composition in the view sent to them; allies get it.
 - Track kind is derived from the match's terrain: `'mountain'` if either end is mountain, else `'forest'`.
 - Old saves and running matches load: a missing route means road.
-- Art is made in code (SVG/canvas); no image files downloaded or committed except screenshots in the scratchpad.
+- Art: rendered sprites in `public/art/{128,256}/` (see spec "Art direction (revised after style samples)"), loaded through `src/game/art/sprites.ts` only; lines, fills and badges stay code. No other image files.
 - Phone 375×667: pan/zoom ≥ 30 fps with Chrome 4× CPU throttle; key numbers visible without scrolling in the sheet.
 - Friend and foe: enemy (war) red, allies blue, own gold, neutral (peace, passage) unchanged; map modes `'nations' | 'relations' | 'goods'` labelled `'Nations'`, `'Friends & foes'`, `'Goods'`.
-- Never copy another game's look: no photoreal soldiers, no uppercase town names with drop shadows.
+- Never copy another game's assets, uniforms, flags or UI; our own sprites only. No bases under pieces.
 
 ## Review Focus
 
@@ -147,6 +147,22 @@ Each line has its test in the owning task (Tasks 2, 2, 3, 7, 6).
 - [ ] **Step 4: Run full suite; browser check** 1280×800: roads visible, a track march chosen by click shows dashed. Screenshot `map-roads.png`.
 - [ ] **Step 5: Commit** "Roads, tracks and towns on the map".
 
+### Task 12: Sprite set (runs before Task 6; replaces Task 4's kit for the map and panels)
+
+**Files:**
+- Create: `src/game/art/sprites.ts`
+- Test: `tests/game/sprites.test.ts`
+- Assets already committed: `public/art/256/*.png`, `public/art/128/*.png` (27 names: soldier, cavalry, cannon, armored, unknown, barracks, factory, fortress, railway, barracks_build, factory_build, fortress_build, railway_build, capital, town, quay, food, wood, iron, coal, oil, money, forest, mountains, hills, battle, ship).
+
+**Interfaces:**
+- Produces: `type SpriteName` (the 27 names); `SPRITE_NAMES: readonly SpriteName[]`; `unitSprite(t: UnitType | 'unknown'): SpriteName` (infantry→soldier, cavalry→cavalry, artillery→cannon, armoured→armored); `buildingSprite(b: Building, building: boolean): SpriteName`; `goodsSprite(g: Resource | 'money'): SpriteName`; `spriteUrl(name: SpriteName, cssPx: number, dpr: number): string` (`/art/128/<name>.png` when cssPx*dpr ≤ 128, else 256; respects Vite `import.meta.env.BASE_URL`); `loadSprites(names, size): Promise<Map<SpriteName, ImageBitmap>>` (browser only, decoded once, cached); `<Sprite name size />` React img with width/height set, `draggable={false}`, `alt=""`.
+
+- [ ] **Step 1: Write failing tests**: every `SPRITE_NAMES` entry has both files on disk (fs check of `public/art/128` and `256`); `unitSpriteCoversAllUnitTypes` (every UNIT_TYPES value plus 'unknown'); `buildingSpriteCoversAll` (every Building, built and under construction); `goodsSpriteCoversAll`; `spriteUrlPicksSize` (32 px @1x → 128, 100 px @2x → 256).
+- [ ] **Step 2: Run** — Expected: FAIL.
+- [ ] **Step 3:** Implement.
+- [ ] **Step 4: Run full suite** — Expected: PASS.
+- [ ] **Step 5: Commit** "Sprite set".
+
 ### Task 6: Army pieces, goods, buildings and friend-or-foe on the map
 
 **Files:**
@@ -160,7 +176,7 @@ Each line has its test in the owning task (Tasks 2, 2, 3, 7, 6).
 
 - [ ] **Step 1: Write failing tests**: `hoursLeftSumsRemainingSteps` (two steps, one on a track, halfway through the first); `hoursLeftNullWhenStanding`; `etaLabelFormats` (0.4 → "under 1 h", 5.2 → "5 h"); `enemyMarchShowsNoGoal` (marker for an enemy army has no goal or eta, only the next province); `sideOfMapsRelations` (each Relation and self); `relationsModeUsesFourWashes` (fill per province in `'relations'` mode is one of the four SIDE_COLOR values); `sideUpdatesWhenRelationChanges` (same province, relation war → alliance gives enemy → ally); `leadTypePicksLargest`, `leadTypeUnknownIsInfantry`; `markSlotsNeverOverlap` for all four buildings plus construction (Review Focus 5); `goodsModeFadesNations` (pure function returning fill opacity per mode).
 - [ ] **Step 2: Run** — Expected: FAIL.
-- [ ] **Step 3:** Implement. Piece = `UnitFigure` of `leadType` with pennant (owner colour, total), fixed screen size, short shadow lower right; split row `8 · 3 · 1 · 0` only when `lodFor().split` and composition known; crossed swords in battle; pencil arrow toward next step. Own and allied marching armies: full route line to the goal (from middle zoom), a flag at the goal with `Goal · 5 h`, and a time tag by the piece; at world zoom only flag and time. Enemy/neutral: arrow to next province only. Goods icon by capital dot; owned factory province shows "+50%". Buildings via `BuildingDrawing`, construction as pencil with progress; at world zoom only fortresses as a thick ring. Map mode switch `'Nations' / 'Friends & foes' / 'Goods'` next to the zoom buttons. RelationLayer (live SVG, memoised on owners + relations): enemy land red pencil hatching + red border, allies blue wash + blue border, own thin gold edge; in `'relations'` mode flat washes instead of nation colours. Each piece stands on a round base in its SIDE_COLOR; the pennant stays the owner's colour.
+- [ ] **Step 3:** (Art per spec "Art direction (revised)": use `unitSprite`/`buildingSprite`/`goodsSprite` from Task 12 wherever this step says UnitFigure, BuildingDrawing or goods icon; no round base — side shown by the badge colour; construction = the `_build` sprite plus a progress bar.) Implement. Piece = `UnitFigure` of `leadType` with pennant (owner colour, total), fixed screen size, short shadow lower right; split row `8 · 3 · 1 · 0` only when `lodFor().split` and composition known; crossed swords in battle; pencil arrow toward next step. Own and allied marching armies: full route line to the goal (from middle zoom), a flag at the goal with `Goal · 5 h`, and a time tag by the piece; at world zoom only flag and time. Enemy/neutral: arrow to next province only. Goods icon by capital dot; owned factory province shows "+50%". Buildings via `BuildingDrawing`, construction as pencil with progress; at world zoom only fortresses as a thick ring. Map mode switch `'Nations' / 'Friends & foes' / 'Goods'` next to the zoom buttons. RelationLayer (live SVG, memoised on owners + relations): enemy land red pencil hatching + red border, allies blue wash + blue border, own thin gold edge; in `'relations'` mode flat washes instead of nation colours. Each piece stands on a round base in its SIDE_COLOR; the pennant stays the owner's colour.
 - [ ] **Step 4: Run full suite; browser check** 1280×800 zoomed out and in; screenshots `map-pieces.png`, `map-goods.png`, `map-friends-foes.png` (a game with one war and one alliance set up).
 - [ ] **Step 5: Commit** "Army pieces, goods and buildings on the map".
 
@@ -177,7 +193,7 @@ Each line has its test in the owning task (Tasks 2, 2, 3, 7, 6).
 
 - [ ] **Step 1: Write failing tests**: `staticSpecDeterministic`; `staticSpecChangesOnlyWithOwners` (pan/zoom inputs are not parameters); `mountainAndTreeSymbolsFollowTerrainOnly`; `noDetailOpsAtWorldZoomPass` (symbols drawn in a separate op group the renderer skips under `lodFor`) — covers Review Focus 4 at the data level.
 - [ ] **Step 2: Run** — Expected: FAIL.
-- [ ] **Step 3:** Implement: wood table colour around the sheet, soft sheet shadow, watercolour fills with paper grain, painted sea with small wave marks and darker coast band, ink mountain/tree symbols by terrain, one light from upper left.
+- [ ] **Step 3:** (Art per spec "Art direction (revised)": flat light nation colours, white province lines, darker nation lines, light blue-grey sea, no table or paper grain; terrain decoration = forest/mountains/hills sprites from Task 12 drawn into the static canvas; roads restyled to grey lines with cross-ties. The rest of this step is superseded where it conflicts.) Implement: wood table colour around the sheet, soft sheet shadow, watercolour fills with paper grain, painted sea with small wave marks and darker coast band, ink mountain/tree symbols by terrain, one light from upper left.
 - [ ] **Step 4:** Full suite; browser check at 375×667 with Chrome DevTools 4× CPU throttle (via the browser tools' performance or a frame counter in the console): pan and pinch for 5 s, record fps ≥ 30. Before/after screenshots `table-desktop.png`, `table-phone.png`.
 - [ ] **Step 5: Commit** "The war-table look".
 
@@ -209,7 +225,7 @@ Each line has its test in the owning task (Tasks 2, 2, 3, 7, 6).
 
 - [ ] **Step 1: Write failing tests**: `missingForListsShortfalls`, `missingTextFormat` ("needs 20 more iron"), `unlockTextByUnit`; `overviewMarkupHasPictures` (renderToStaticMarkup of the overview body contains a TerrainScene, four BuildingDrawings and four UnitFigures).
 - [ ] **Step 2: Run** — Expected: FAIL.
-- [ ] **Step 3:** Implement per spec: tab vignettes; province landscape strip with chips (place, terrain, food/day, morale); Build as a 2×2 grid of picture tiles (drawing, name, cost as goods icons, time, missing goods in red, check when built, progress when building); Recruit 2×2 tiles (figure, attack/defence/speed bars from balance values, cost, time; locked = muted figure + padlock + unlock text); provinces/armies tiles with small pictures; army card shows figures with counts; paper headlines get a small `PaperEngraving` by event type. Phone sheet uses the same pieces; at 375×667 the province chips and the build grid's first row are visible without scrolling.
+- [ ] **Step 3:** (Art per spec "Art direction (revised)": tiles and headers use Task 12 sprites instead of the code-drawn kit; tab vignettes may be the capital/barracks/factory sprites; no engravings needed.) Implement per spec: tab vignettes; province landscape strip with chips (place, terrain, food/day, morale); Build as a 2×2 grid of picture tiles (drawing, name, cost as goods icons, time, missing goods in red, check when built, progress when building); Recruit 2×2 tiles (figure, attack/defence/speed bars from balance values, cost, time; locked = muted figure + padlock + unlock text); provinces/armies tiles with small pictures; army card shows figures with counts; paper headlines get a small `PaperEngraving` by event type. Phone sheet uses the same pieces; at 375×667 the province chips and the build grid's first row are visible without scrolling.
 - [ ] **Step 4: Full suite; browser** 1280×800 and 375×667 screenshots `panel-desktop.png`, `panel-phone.png`.
 - [ ] **Step 5: Commit** "Illustrated side panel".
 
