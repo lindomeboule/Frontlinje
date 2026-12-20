@@ -12,6 +12,8 @@ export const AI_VALUE: Record<keyof Stock, number> = { food: 2, wood: 2, iron: 3
 export const AI_TRADE_GAIN_PERCENT = 110;
 /** Food a hungry computer nation asks for in one trade. */
 export const AI_FOOD_ORDER = 20;
+/** No war on a nation it made peace with during this many days. */
+export const AI_PEACE_KEPT_DAYS = 10;
 /** A nation holding more than this percent of all provinces is a threat others ally against. */
 export const AI_THREAT_PERCENT = 30;
 
@@ -68,12 +70,29 @@ export function diplomacyOrders(view: NationView, budget: Stock): Order[] {
   const borders = new Set<number>();
   for (const p of view.provinces)
     if (p.owner === me) for (const e of p.neighbors) if (view.provinces[e.to].owner !== me) borders.add(view.provinces[e.to].owner);
+  const peaceSince = new Map<number, number>();
+  for (const e of view.events)
+    if (e.type === 'treaty' && e.kind === 'peace' && (e.nation === me || e.target === me))
+      peaceSince.set(e.nation === me ? e.target : e.nation, e.tick);
+  const keptPeace = (n: number) => {
+    const t = peaceSince.get(n);
+    return t !== undefined && view.tick - t < AI_PEACE_KEPT_DAYS * STEPS_PER_DAY;
+  };
+  // the weakest; among equals the one with fewest wars already, then the one it likes least, then
+  // the next number after its own (so equal neighbours are not all picked in the same order)
+  const count = view.nations.length;
+  const rank = (n: NationSummary) => [n.provinces, n.atWarWith.length, n.myOpinion, (n.id - me + count) % count];
+  const before = (a: NationSummary, b: NationSummary) => {
+    const x = rank(a), y = rank(b);
+    for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return x[i] < y[i];
+    return false;
+  };
   let target: NationSummary | null = null;
   if (enemies.length === 0 && view.tick >= AI_PEACEFUL_DAYS * STEPS_PER_DAY)
     for (const n of others) {
       if (!borders.has(n.id) || n.relation !== 'peace' || friendly.has(n.id) || n.provinces > self.provinces) continue;
-      if (proposed(n.id, 'alliance') || proposed(n.id, 'passage') || proposed(n.id, 'trade')) continue;
-      if (!target || n.provinces < target.provinces || (n.provinces === target.provinces && n.myOpinion < target.myOpinion)) target = n;
+      if (proposed(n.id, 'alliance') || proposed(n.id, 'passage') || proposed(n.id, 'trade') || keptPeace(n.id)) continue;
+      if (!target || before(n, target)) target = n;
     }
   if (target) orders.push({ type: 'declareWar', nation: me, target: target.id });
 

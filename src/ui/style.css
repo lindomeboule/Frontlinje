@@ -149,3 +149,26 @@ svg.zoom-far .nation-label { display: block; }
 button.priced { display: flex; flex-direction: column; gap: 1px; text-align: left; }
 button.priced small { color: #5d6875; font-size: 12px; white-space: nowrap; }
 button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* ---- stage 3: diplomacy ---- */
+.army.enemy circle { stroke: #b3261e; stroke-width: 2; }
+.army.ally circle { stroke: #2b6cb0; stroke-width: 2; stroke-dasharray: 2 1.2; }
+.nation-label.enemy { fill: #8a1f17; }
+.nation-label.ally { fill: #1f4f86; }
+.symbol.badge.enemy { border: 2px solid #b3261e; }
+.symbol.badge.ally { border: 2px dashed #2b6cb0; }
+.diplomacy-button.waiting { background: var(--gold); color: var(--ink); font-weight: 600; }
+.diplomacy-button.active { outline: 2px solid var(--gold); }
+.proposal { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; background: #fff6dc; border: 1px solid #e7d39b; border-radius: 4px; font-size: 13px; }
+.yes-no { display: flex; gap: 6px; }
+.nation-card { padding: 6px 0 8px; border-bottom: 1px dotted var(--line); font-size: 13px; }
+.nation-card.war .nation-head strong { color: #8a1f17; }
+.nation-card.alliance .nation-head strong { color: #1f4f86; }
+.nation-head { display: flex; align-items: center; gap: 6px; }
+.nation-head .swatch { width: 12px; height: 12px; margin: 0; }
+.nation-facts { color: #5d6875; margin: 2px 0 4px 18px; }
+.nation-actions { display: flex; flex-wrap: wrap; gap: 4px; margin-left: 18px; }
+.nation-actions button { font-size: 12px; padding: 2px 6px; }
+button.danger { color: #8a1f17; border-color: #d6a8a3; }
+.trade-form { display: flex; flex-direction: column; gap: 4px; margin: 6px 0 0 18px; }
+.trade-form input { width: 64px; }

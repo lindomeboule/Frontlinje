@@ -1,4 +1,7 @@
 import type { ArmyId, ArmyView, NationView, ProvinceId, Terrain } from '../sim';
+import { armyStance } from './diplomacyPanel';
+const STANCE_WORD = { mine: '', enemy: ' (fiende)', ally: ' (allierad)', neutral: ' (fred)' } as const;
+const STANCE_LABEL = { mine: ' (du)', enemy: ' (krig)', ally: ' (allierad)', neutral: '' } as const;
 import { BUILDING_ICON } from './words';
 import { polygonArea, reliefImage, scatter, wobblyEdge, wobblyOutline, type Point } from './terrainArt';
 
@@ -320,8 +323,9 @@ export function createMapView(svg: SVGSVGElement, on: MapCallbacks): MapView {
           count++;
         }
       if (!count) continue;
-      const text = el('text', { x: sx / count, y: sy / count, class: nation.id === view.me ? 'nation-label mine' : 'nation-label' });
-      text.textContent = nation.id === view.me ? `${nation.name} (du)` : nation.name;
+      const stance = armyStance(view, nation.id);
+      const text = el('text', { x: sx / count, y: sy / count, class: 'nation-label ' + stance });
+      text.textContent = nation.name + STANCE_LABEL[stance];
       // sized to fit inside the nation's land
       const fit = (Math.sqrt(count) * 55) / (text.textContent.length * 0.58);
       text.style.fontSize = Math.max(9, Math.min(22, fit)).toFixed(1) + 'px';
@@ -373,14 +377,14 @@ export function createMapView(svg: SVGSVGElement, on: MapCallbacks): MapView {
       node.setAttribute(
         'class',
         'army' +
-          (army.owner === view.me ? ' mine' : ' enemy') +
+          ' ' + armyStance(view, army.owner) +
           (army.inBattle ? ' battle' : '') +
           (sel.army === army.id ? ' selected' : ''),
       );
       (node.firstChild as SVGCircleElement).setAttribute('fill', owner ? owner.color : '#888');
       node.children[1].textContent = String(army.units);
       node.children[2].textContent =
-        `${army.owner === view.me ? 'Din armé' : 'Armé från ' + (owner ? owner.name : '?')}: ${army.units} enheter` +
+        `${army.owner === view.me ? 'Din armé' : 'Armé från ' + (owner ? owner.name : '?') + STANCE_WORD[armyStance(view, army.owner)]}: ${army.units} enheter` +
         (army.inBattle ? ' – i strid' : '');
     }
     for (const [id, node] of armyNodes)
@@ -400,7 +404,7 @@ export function createMapView(svg: SVGSVGElement, on: MapCallbacks): MapView {
       builtFor = signature;
       build(view);
     }
-    const key = view.provinces.map((p) => p.owner + p.buildings.map((b) => b[0] + b[1]).join('')).join(',') + '|' + view.nations.map((n) => (n.alive ? n.capital : 'x')).join(',');
+    const key = view.provinces.map((p) => p.owner + p.buildings.map((b) => b[0] + b[1]).join('')).join(',') + '|' + view.nations.map((n) => (n.alive ? n.capital + (n.relation ?? '') : 'x')).join(',');
     if (key !== ownerKey) {
       ownerKey = key;
       paintOwnership(view);

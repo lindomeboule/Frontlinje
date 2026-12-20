@@ -176,3 +176,34 @@ test('an army cut off by a nation at peace is not ordered home along a road it m
   const orders = ordersOf(g, 1);
   for (const o of orders) expect({ o, r: applyOrder(g, o) }).toEqual({ o, r: { ok: true } });
 });
+
+/** Five provinces in a row owned by nations 0, 1, 2, 2, 3; nation 2 is the computer deciding. */
+function row5(): GameState {
+  const g = tiny();
+  g.provinces.push({ ...g.provinces[3], id: 4, name: 'P4', center: [120, 0], polygon: [[105, -15], [135, -15], [135, 15], [105, 15]], neighbors: [{ to: 3, km: 30 }] });
+  g.provinces[3].neighbors.push({ to: 4, km: 30 });
+  [0, 1, 2, 2, 3].forEach((owner, i) => (g.provinces[i].owner = owner));
+  g.nations = [0, 1, 2, 3].map((id) => ({ ...g.nations[1], id, name: `N${id}`, capital: [0, 1, 2, 4][id], isHuman: id === 0, stock: { ...g.nations[1].stock } }));
+  g.armies = [{ id: 0, owner: 2, hp: { infantry: 50, cavalry: 0, artillery: 0, armored: 0 }, at: 2, path: [], progressM: 0, inBattle: false }];
+  g.nextArmyId = 1;
+  g.relations = new Array(6).fill('peace');
+  g.opinion = [0, 1, 2, 3].map(() => [0, 0, 0, 0]);
+  g.tick = AI_PEACEFUL_DAYS * STEPS_PER_DAY;
+  return g;
+}
+
+test('between equally weak neighbours it picks one that is not already fighting, not simply the lowest number', () => {
+  const g = row5();
+  setRelation(g, 0, 1, 'war'); // nation 1 already has a war on its hands
+  expect(ofType(ordersOf(g, 2), 'declareWar')).toEqual([{ type: 'declareWar', nation: 2, target: 3 }]);
+});
+
+test('does not declare war again on a nation it made peace with in the last ten days', () => {
+  const g = row5();
+  g.provinces[0].owner = 2;
+  g.provinces[1].owner = 2; // only nation 3 is left as a neighbour
+  g.events.push({ tick: g.tick - STEPS_PER_DAY, type: 'treaty', nation: 3, target: 2, kind: 'peace' });
+  expect(ofType(ordersOf(g, 2), 'declareWar')).toEqual([]);
+  g.tick += 10 * STEPS_PER_DAY;
+  expect(ofType(ordersOf(g, 2), 'declareWar')).toEqual([{ type: 'declareWar', nation: 2, target: 3 }]);
+});

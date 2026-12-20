@@ -2,9 +2,12 @@ import { BUILDING_HELP, BUILDING_ICON, BUILDING_NAME, STOCK_ICON, STOCK_NAME, TR
 import { SPEEDS, type Speed } from '../app/loop';
 import {
   BUILDING_COST, BUILDINGS, canAfford, dailyYield, STEPS_PER_DAY, STEPS_PER_HOUR, STOCK_KEYS, UNIT_COST, UNIT_NEEDS, UNIT_TYPES,
-  type ArmyId, type ArmyView, type Building, type GameEvent, type NationView, type ProvinceId, type Stock, type UnitType,
+  type ArmyId, type ArmyView, type Building, type GameEvent, type NationId, type NationView, type ProposalKind, type ProvinceId, type Stock,
+  type Trade, type UnitType,
 } from '../sim';
 import { TERRAIN_NAME, type Selection } from './mapView';
+import { actionsFor, attitude, diplomacyKey, proposalText, type DiplomacyAction } from './diplomacyPanel';
+import { RELATION_NAME } from './words';
 
 export interface PanelCallbacks {
   speed(s: Speed): void;
@@ -15,6 +18,10 @@ export interface PanelCallbacks {
   halt(army: ArmyId): void;
   build(province: ProvinceId, building: Building): void;
   recruit(province: ProvinceId, unit: UnitType): void;
+  declareWar(target: NationId): void;
+  propose(target: NationId, kind: ProposalKind, trade?: Trade): void;
+  respond(proposal: number, accept: boolean): void;
+  cancelTreaty(target: NationId): void;
 }
 
 /** A price in words: "40 virke, 60 pengar". */
@@ -157,6 +164,17 @@ export function createPanels(root: HTMLElement, on: PanelCallbacks): Panels {
     stockBar.appendChild(cell);
     stockCells.set(k, cell);
   }
+  const diplomacyButton = h('button', 'diplomacy-button', 'Diplomati');
+  diplomacyButton.type = 'button';
+  diplomacyButton.title = 'Krig, fred, allianser och handel med andra nationer';
+  diplomacyButton.addEventListener('click', () => {
+    diplomacyButton.blur(); // keep the space bar free for pause
+    diplomacyOpen = !diplomacyOpen;
+    tradeWith = null;
+    sideKey = '';
+    if (lastView && lastSel) render(lastView, lastSel, lastSpeed);
+  });
+  top.appendChild(diplomacyButton);
   const status = h('span', 'status');
   top.appendChild(status);
   const score = h('span', 'score');
@@ -174,6 +192,13 @@ export function createPanels(root: HTMLElement, on: PanelCallbacks): Panels {
 
   let noticeTimer: ReturnType<typeof setTimeout> | undefined;
   let sideKey = '';
+  /** the side panel shows diplomacy instead of the selection until something is selected on the map */
+  let diplomacyOpen = false;
+  let diplomacySel = '';
+  let tradeWith: NationId | null = null;
+  let lastView: NationView | null = null;
+  let lastSel: Selection | null = null;
+  let lastSpeed: Speed = 0;
   let stateValue: HTMLElement | null = null;
   let logKey = '\u0000';
 
@@ -198,9 +223,116 @@ export function createPanels(root: HTMLElement, on: PanelCallbacks): Panels {
     return army.owner === view.me ? `På väg till ${goal}, framme om ${hoursLeft(view, army)} h` : `På marsch från ${here}`;
   }
 
+  function renderDiplomacy(view: NationView): void {
+    side.appendChild(h('h2', '', 'Diplomati'));
+    const me = view.nations[view.me];
+    const incoming = view.proposals.filter((p) => p.to === view.me && !p.rejected);
+    if (incoming.length) {
+      side.appendChild(h('h3', '', 'Förslag till dig'));
+      for (const p of incoming) {
+        const line = h('div', 'proposal');
+        line.appendChild(h('span', '', proposalText(view, p) + ' Gäller till ' + formatDate(p.expires) + '.'));
+        const box = h('span', 'yes-no');
+        box.append(button('Ja', () => on.respond(p.id, true)), button('Nej', () => on.respond(p.id, false)));
+        line.appendChild(box);
+        side.appendChild(line);
+      }
+    }
+    side.appendChild(h('h3', '', 'Nationer'));
+    const rank = { war: 0, alliance: 1, passage: 2, peace: 3 } as const;
+    const others = view.nations
+      .filter((n) => n.alive && n.id !== view.me)
+      .sort((a, b) => rank[a.relation ?? 'peace'] - rank[b.relation ?? 'peace'] || b.provinces - a.provinces || a.id - b.id);
+    if (!others.length) side.appendChild(h('p', 'hint', 'Inga andra nationer finns kvar.'));
+    for (const n of others) {
+      const card = h('div', 'nation-card ' + (n.relation ?? ''));
+      const head = h('div', 'nation-head');
+      const sw = h('span', 'symbol swatch');
+      sw.style.background = n.color;
+      head.append(sw, h('strong', '', n.name));
+      card.appendChild(head);
+      const wars = n.atWarWith.map((id) => (id === view.me ? 'dig' : view.nations[id].name));
+      card.appendChild(
+        h('div', 'nation-facts',
+          `${RELATION_NAME[n.relation ?? 'peace']} · ${n.provinces} provinser · ${attitude(n.opinionOfMe)} mot dig` +
+            (wars.length ? ' · i krig med ' + wars.join(', ') : '')),
+      );
+      if (me?.alive && view.winner === null) {
+        const box = h('div', 'nation-actions');
+        for (const a of actionsFor(view, n.id)) {
+          const b = button(a.label, () => act(view, n.id, a.action));
+          b.title = a.disabled ?? a.help;
+          b.disabled = a.disabled !== null;
+          if (a.action === 'declareWar') b.classList.add('danger');
+          box.appendChild(b);
+        }
+        card.appendChild(box);
+        if (tradeWith === n.id) card.appendChild(tradeForm(view, n.id));
+      }
+      side.appendChild(card);
+    }
+  }
+
+  function act(view: NationView, target: NationId, action: DiplomacyAction): void {
+    const name = view.nations[target].name;
+    if (action === 'trade') {
+      tradeWith = tradeWith === target ? null : target;
+      sideKey = '';
+      if (lastSel) render(view, lastSel, lastSpeed);
+    } else if (action === 'declareWar') {
+      if (window.confirm(`Förklara krig mot ${name}? Kriget börjar direkt.`)) on.declareWar(target);
+    } else if (action === 'cancelTreaty') {
+      if (window.confirm(`Säga upp avtalet med ${name}? Era arméer i varandras land går hem.`)) on.cancelTreaty(target);
+    } else on.propose(target, action);
+  }
+
+  function tradeForm(view: NationView, target: NationId): HTMLElement {
+    const form = h('form', 'trade-form');
+    const goods = (selected: string) => {
+      const sel = h('select');
+      for (const k of STOCK_KEYS) {
+        const o = h('option', '', STOCK_ICON[k] + ' ' + STOCK_NAME[k]);
+        o.value = k;
+        o.selected = k === selected;
+        sel.appendChild(o);
+      }
+      return sel;
+    };
+    const amount = (v: number) => {
+      const i = h('input');
+      i.type = 'number';
+      i.min = '1';
+      i.value = String(v);
+      return i;
+    };
+    const give = goods('money'), giveAmount = amount(50), get = goods('food'), getAmount = amount(20);
+    const r1 = h('label', '', 'Du ger ');
+    r1.append(giveAmount, give);
+    const r2 = h('label', '', 'Du får ');
+    r2.append(getAmount, get);
+    const send = h('button', '', 'Skicka förslag');
+    send.type = 'submit';
+    form.append(r1, r2, send);
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      tradeWith = null;
+      sideKey = '';
+      on.propose(target, 'trade', {
+        give: give.value as Trade['give'], giveAmount: Number(giveAmount.value),
+        get: get.value as Trade['get'], getAmount: Number(getAmount.value),
+      });
+    });
+    form.appendChild(h('p', 'hint', `Du har ${view.stock.money} pengar och ${view.stock.food} mat. Datornationer tackar ja när de tjänar på bytet och har råd.`));
+    return form;
+  }
+
   function renderSide(view: NationView, sel: Selection): void {
     side.replaceChildren();
     stateValue = null;
+    if (diplomacyOpen) {
+      renderDiplomacy(view);
+      return;
+    }
     const me = view.nations[view.me];
     const army = sel.army === null ? undefined : view.armies.find((a) => a.id === sel.army);
     const province = sel.province === null ? undefined : view.provinces[sel.province];
@@ -304,10 +436,12 @@ export function createPanels(root: HTMLElement, on: PanelCallbacks): Panels {
       for (const line of [
         'Klicka på en av dina arméer (brickan med vit ring) för att välja den.',
         'Klicka sedan på en provins för att marschera dit.',
+        'Alla börjar i fred. Under Diplomati förklarar du krig, sluter fred och allianser, ber om genomfart och handlar.',
+        'Du kan bara marschera in i land du är i krig med eller har genomfartsrätt eller allians med.',
         'En armé som står ensam i en fientlig provins erövrar den.',
         'Klicka på en egen provins för att bygga och rekrytera. Kasern ger infanteri och kavalleri, fabrik ger artilleri och pansarbil.',
         'Varje provins ger en resurs och pengar varje dygn. Varje enhet äter 1 mat per dygn; tar maten slut sjunker moralen.',
-        'Den som äger 60 % av provinserna vinner.',
+        'Den som äger 60 % av provinserna vinner. Allierades provinser räknas in, men du måste själv äga minst 30 %.',
         'Zooma med mushjulet, dra för att flytta kartan.',
       ])
         list.appendChild(h('li', '', line));
@@ -327,7 +461,9 @@ export function createPanels(root: HTMLElement, on: PanelCallbacks): Panels {
     item('swatch', '', 'Ditt land (gul gräns)');
     item('', '★', 'Huvudstad');
     item('badge mine', '5', 'Din armé, antal enheter');
-    item('badge enemy', '5', 'Annan nations armé');
+    item('badge enemy', '5', 'Fiendens armé (krig)');
+    item('badge ally', '5', 'Allierad armé');
+    item('badge neutral', '5', 'Armé från nation i fred');
     item('badge battle', '5', 'Armé i strid');
     item('', '- - -', 'Planerad marsch');
     item('', '♣ ▲ ≈', 'Skog, berg, kust');
@@ -337,6 +473,20 @@ export function createPanels(root: HTMLElement, on: PanelCallbacks): Panels {
   }
 
   function render(view: NationView, sel: Selection, speed: Speed): void {
+    lastView = view;
+    lastSel = sel;
+    lastSpeed = speed;
+    // selecting something on the map closes the diplomacy panel
+    const selText = JSON.stringify(sel);
+    if (selText !== diplomacySel) {
+      diplomacySel = selText;
+      if (sel.army !== null || sel.province !== null) diplomacyOpen = false;
+    }
+    const waiting = view.proposals.filter((p) => p.to === view.me && !p.rejected).length;
+    const label = waiting ? `Diplomati (${waiting})` : 'Diplomati';
+    if (diplomacyButton.textContent !== label) diplomacyButton.textContent = label;
+    diplomacyButton.classList.toggle('active', diplomacyOpen);
+    diplomacyButton.classList.toggle('waiting', waiting > 0);
     date.textContent = formatDate(view.tick);
     for (const [s, b] of speedButtons) b.classList.toggle('active', s === speed);
 
@@ -357,9 +507,10 @@ export function createPanels(root: HTMLElement, on: PanelCallbacks): Panels {
     }
     stockBar.hidden = !(me && me.alive);
 
-    const key = sidePanelKey(view, sel);
-    // while the player is typing in the split box, leave the panel alone
-    const typing = document.activeElement instanceof HTMLInputElement && side.contains(document.activeElement);
+    const key = diplomacyOpen ? 'd' + diplomacyKey(view) + tradeWith : sidePanelKey(view, sel);
+    // while the player is typing in the split box or the trade form, leave the panel alone
+    const active = document.activeElement;
+    const typing = (active instanceof HTMLInputElement || active instanceof HTMLSelectElement) && side.contains(active);
     if (key !== sideKey && !typing) {
       sideKey = key;
       renderSide(view, sel);

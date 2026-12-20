@@ -67,6 +67,11 @@ const panels = createPanels(layout, {
     selection = { army: into, province: null };
   },
   halt: (army) => order({ type: 'halt', nation: me, army }),
+  declareWar: (target) => order({ type: 'declareWar', nation: me, target }),
+  propose: (target, kind, trade) =>
+    order(trade ? { type: 'propose', nation: me, target, kind, trade } : { type: 'propose', nation: me, target, kind }),
+  respond: (proposal, accept) => order({ type: 'respond', nation: me, proposal, accept }),
+  cancelTreaty: (target) => order({ type: 'cancelTreaty', nation: me, target }),
 });
 
 function setSpeed(speed: Speed): void {
@@ -162,7 +167,7 @@ function showWinner(v: NationView): void {
 }
 
 window.addEventListener('keydown', (e) => {
-  if (e.target instanceof HTMLInputElement || !overlay.hidden) return;
+  if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || !overlay.hidden) return;
   if (e.code === 'Space') {
     e.preventDefault();
     // a focused button would otherwise also be pressed by the space bar
