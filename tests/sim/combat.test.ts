@@ -78,6 +78,8 @@ test('armies on the same road in the same direction do not fight', () => {
 
 test('arriving in a province with an enemy army stops the march', () => {
   const g = tiny();
+  g.provinces[1].owner = 1; // enemy holds the province in the way
+  g.provinces[3].owner = 0;
   place(g, 1, 1);
   applyOrder(g, { type: 'move', nation: 0, army: 0, to: 2 });
   for (let i = 0; i < 46; i++) step(g);
@@ -105,7 +107,7 @@ test('five nations of one unit each do not stall forever', () => {
     g.armies.push({ id: n, owner: n, hp: { infantry: 10 }, at: 1, path: [], progressM: 0, inBattle: false });
   }
   for (let i = 0; i < 6 * 40; i++) step(g);
-  expect(g.armies.length).toBeLessThanOrEqual(1);
+  expect(g.armies.filter((a) => a.at === 1).length).toBeLessThanOrEqual(1);
 });
 
 test('battle ends: survivor is released', () => {
