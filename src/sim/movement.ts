@@ -1,5 +1,6 @@
 import { EVENTS_PER_NATION, MAX_EVENTS, RAILWAY_SPEED, SPEED_M_PER_STEP } from './balance';
 import { areAtWar, canEnter } from './relations';
+import type { Route } from './tracks';
 import { UNIT_TYPES, type Army, type GameEvent, type GameState } from './types';
 
 export function pushEvent(state: GameState, e: GameEvent): void {
@@ -21,30 +22,55 @@ export function roadM(state: GameState, from: number, to: number): number {
   return edge ? edge.km * 1000 : 0;
 }
 
+/** How the army marches its step number `i` (0 = the one it is on); old armies have no routes: road. */
+export function routeAt(army: Army, i: number): Route {
+  return army.routes?.[i] ?? 'road';
+}
+
+/** Metres a step between two neighbouring provinces needs (a track runs as long as the road). */
+export function stepM(state: GameState, _army: Army, from: number, to: number, _route: Route): number {
+  return roadM(state, from, to);
+}
+
+/** Metres an army covers per step on a route: a track is half the pace and no railway helps it. */
+export function stepSpeed(state: GameState, army: Army, route: Route): number {
+  if (route === 'track') return Math.floor(armySpeed(army) / 2);
+  const from = state.provinces[army.at];
+  const rail = from.owner === army.owner && from.buildings.includes('railway') ? RAILWAY_SPEED : 1;
+  return armySpeed(army) * rail;
+}
+
 export function moveArmies(state: GameState): void {
   for (const army of state.armies) {
     if (army.inBattle || army.path.length === 0) continue;
     // the land ahead has closed (changed owner or relation) since the march began: stop on this side
     if (!canEnter(state, army.owner, army.path[0])) {
       army.path = [];
+      army.routes = [];
       army.progressM = 0;
+      delete army.returning;
       // and if the land it is leaving has closed too, it may not stay: back to its capital
       if (!canEnter(state, army.owner, army.at)) army.at = state.nations[army.owner].capital;
       pushEvent(state, { tick: state.tick, type: 'arrived', nation: army.owner, army: army.id, province: army.at });
       continue;
     }
-    const from = state.provinces[army.at];
-    const rail = from.owner === army.owner && from.buildings.includes('railway') ? RAILWAY_SPEED : 1;
-    army.progressM += armySpeed(army) * rail;
-    if (army.progressM < roadM(state, army.at, army.path[0])) continue;
+    delete army.surprise; // it has moved on
+    const route = routeAt(army, 0);
+    army.progressM += stepSpeed(state, army, route);
+    if (army.progressM < stepM(state, army, army.at, army.path[0], route)) continue;
     army.at = army.path.shift()!;
+    army.routes?.shift();
     army.progressM = 0;
     // an enemy army standing here blocks the way: stop and fight
     if (state.armies.some((o) => o.at === army.at && o.path.length === 0 && areAtWar(state, o.owner, army.owner)))
       army.path = [];
     // the border ahead has closed since the march began: stop here
     if (army.path.length && !canEnter(state, army.owner, army.path[0])) army.path = [];
-    if (army.path.length === 0)
+    if (army.path.length === 0) {
+      army.routes = [];
+      if (route === 'track' && !army.returning) army.surprise = true;
+      delete army.returning;
       pushEvent(state, { tick: state.tick, type: 'arrived', nation: army.owner, army: army.id, province: army.at });
+    }
   }
 }

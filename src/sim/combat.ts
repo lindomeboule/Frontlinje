@@ -1,7 +1,7 @@
 import {
   ATTACK_PER_UNIT, DAMAGE_ROLL_MAX, DAMAGE_ROLL_MIN, DEFENSE_PER_UNIT, FORTRESS_DEFENSE, STEPS_PER_HOUR, TERRAIN_DEFENSE, UNIT_HP,
 } from './balance';
-import { pushEvent, roadM } from './movement';
+import { pushEvent, roadM, routeAt } from './movement';
 import { areAtWar } from './relations';
 import { randInt } from './rng';
 import { project } from './statecraft';
@@ -26,7 +26,7 @@ function findBattles(state: GameState): Battle[] {
       else standing.set(army.at, [army]);
     } else {
       const a = Math.min(army.at, army.path[0]), b = Math.max(army.at, army.path[0]);
-      const key = `${a}-${b}`;
+      const key = `${a}-${b}-${routeAt(army, 0)}`;
       const road = onRoad.get(key);
       if (road) road.armies.push(army);
       else onRoad.set(key, { a, b, armies: [army] });
@@ -71,7 +71,12 @@ function fightRound(state: GameState, battle: Battle): void {
     let strength = 0;
     for (const army of battle.armies)
       if (army.owner === nation)
-        for (const t of UNIT_TYPES) strength += Math.ceil(army.hp[t] / UNIT_HP) * power[t];
+        {
+        let own = 0;
+        for (const t of UNIT_TYPES) own += Math.ceil(army.hp[t] / UNIT_HP) * power[t];
+        // arrived by track: a surprise, in the first round only
+        strength += army.surprise ? Math.floor((own * 125) / 100) : own;
+      }
     if (atHome)
       strength = Math.floor((strength * (100 + province.morale)) / 200);
     // a nation that spends on its military fights harder
@@ -126,4 +131,6 @@ export function resolveCombat(state: GameState): void {
 
   if (state.tick % STEPS_PER_HOUR !== 0) return;
   for (const battle of battles) fightRound(state, battle);
+  // the surprise is spent with the first round (or was never needed)
+  for (const army of state.armies) delete army.surprise;
 }

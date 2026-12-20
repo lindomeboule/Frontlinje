@@ -49,6 +49,9 @@ export const MSG = {
   mergeApart: 'Armies must stand still in the same province.',
   badUnitCount: 'Invalid number of units.',
   armyMustStand: 'The army must stand still.',
+  noTrack: 'There is no track there.',
+  notMarching: 'The army is not marching.',
+  alreadyUnderway: 'The army is already on its way there.',
 
   // statecraft
   taxRange: (max: number) => `Tax must be a whole number from 0 to ${max}%.`,

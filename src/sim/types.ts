@@ -1,5 +1,6 @@
 import { UNIT_HP } from './balance';
 import type { Budget, Government, Statecraft } from './statecraft';
+import type { Route } from './tracks';
 
 export type NationId = number;
 export type ProvinceId = number;
@@ -98,6 +99,12 @@ export interface Army {
   /** metres covered towards path[0] */
   progressM: number;
   inBattle: boolean;
+  /** how each remaining step is marched, same length as `path`; missing = all by road */
+  routes?: Route[];
+  /** arrived by track and stopped: +25 % attack in its first battle round; ends with that round or when it moves on */
+  surprise?: true;
+  /** turned back on the march: never gets surprise */
+  returning?: true;
 }
 
 export type GameEvent =
@@ -166,7 +173,9 @@ export interface GameState {
 }
 
 export type Order =
-  | { type: 'move'; nation: NationId; army: ArmyId; to: ProvinceId }
+  | { type: 'move'; nation: NationId; army: ArmyId; to: ProvinceId; tracks?: boolean }
+  | { type: 'route'; nation: NationId; army: ArmyId; step: number; route: Route }
+  | { type: 'turnBack'; nation: NationId; army: ArmyId }
   | { type: 'halt'; nation: NationId; army: ArmyId }
   | { type: 'merge'; nation: NationId; army: ArmyId; into: ArmyId }
   | { type: 'split'; nation: NationId; army: ArmyId; units: number }

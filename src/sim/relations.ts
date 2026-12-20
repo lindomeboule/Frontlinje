@@ -71,13 +71,17 @@ export function sendHome(state: GameState, a: NationId, b: NationId): void {
       // still on this side of the border: just stop the march into their land
       if (army.path.length > 0 && state.provinces[army.path[0]].owner === other) {
         army.path = [];
+        army.routes = [];
         army.progressM = 0;
+        delete army.returning;
       }
       continue;
     }
     army.at = state.nations[army.owner].capital;
     army.path = [];
+    army.routes = [];
     army.progressM = 0;
     army.inBattle = false;
+    delete army.returning;
   }
 }

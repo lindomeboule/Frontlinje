@@ -134,7 +134,8 @@ The side panel (desktop) and the bottom sheet (phone) get pictures drawn in code
 - **Countries:** watercolour fills (today's nation colours, softened, with a paper grain), strong pen line between nations, thin line between provinces.
 - **Land relief:** the existing relief layer stays, plus small ink mountain and tree symbols scattered by terrain.
 - **Sea:** painted blue-green paper with small hand-drawn wave marks, darker band along coasts.
-- **Towns:** each province has its capital dot (bigger) and two small town dots placed inside it (seeded); roads pass through them. Names in a hand-lettered serif, small, with a light paper halo — capitals only at closer zooms, towns only very close. Town names are generated English names (names.ts) — drawing only.
+- **Province capitals (user: "Varje provins skall ha en huvudstad som syns tydligt"):** every province's capital is drawn as a clear little town symbol (walls and roofs in ink, larger for a nation's capital) at every zoom level, including world zoom; its name shows from middle zoom. Coastal capitals get a small quay, since ships will be able to attack them (special-troops stage).
+- **Towns:** besides its capital, each province has and two small town dots placed inside it (seeded); roads pass through them. Names in a hand-lettered serif, small, with a light paper halo — capitals only at closer zooms, towns only very close. Capital names are the province names; small town names are generated English names (names.ts) — drawing only.
 - **Light:** one light from the upper left: pieces and the map sheet cast short shadows to the lower right.
 - **Level of detail:** at world zoom only borders, country names, roads and pieces; symbols, towns and goods appear as you zoom in, so the world view stays as readable as today.
 

@@ -2,9 +2,11 @@ import { BUILDING_COST, BUILDING_STEPS, STEPS_PER_DAY, UNIT_COST, UNIT_HP, UNIT_
 import { applyDiplomacy } from './diplomacy';
 import { canAfford, pay } from './economy';
 import { MSG } from './messages';
+import { roadM, routeAt } from './movement';
 import { findPath } from './path';
 import { canEnter } from './relations';
 import { checkPolicy, checkReform, reform } from './statecraft';
+import { hasTrack, type Route } from './tracks';
 import { BUILDINGS, noUnits, UNIT_TYPES, unitCount, type Army, type GameState, type Order, type OrderResult } from './types';
 
 const OK: OrderResult = { ok: true };
@@ -77,17 +79,60 @@ export function applyOrder(state: GameState, order: Order): OrderResult {
         return findPath(state.provinces, start, order.to) === null
           ? no(MSG.noRoute)
           : no(MSG.noAccess);
+      // each step by track where asked and there is one, else by road
+      let prev = start;
+      const fresh: Route[] = route.map((to) => {
+        const r: Route = order.tracks === true && hasTrack(state, prev, to) ? 'track' : 'road';
+        prev = to;
+        return r;
+      });
       if (army.path.length) {
+        // the step it is on keeps its route
+        army.routes = [routeAt(army, 0), ...fresh];
         army.path = [start, ...route];
         return OK;
       }
       if (route.length === 0) return no(MSG.alreadyThere);
       army.path = route;
+      army.routes = fresh;
       army.progressM = 0;
+      return OK;
+    }
+    case 'route': {
+      if (!isId(order.step) || order.step >= army.path.length) return no(MSG.invalidOrder);
+      if (order.route !== 'road' && order.route !== 'track') return no(MSG.invalidOrder);
+      const from = order.step === 0 ? army.at : army.path[order.step - 1];
+      if (order.route === 'track' && !hasTrack(state, from, army.path[order.step])) return no(MSG.noTrack);
+      const routes = army.path.map((_, i) => routeAt(army, i));
+      // the step it is already walking cannot change its way
+      if (order.step === 0 && army.progressM > 0 && routes[0] !== order.route) return no(MSG.alreadyUnderway);
+      routes[order.step] = order.route;
+      army.routes = routes;
+      return OK;
+    }
+    case 'turnBack': {
+      if (!army.path.length) return no(MSG.notMarching);
+      if (army.progressM <= 0) {
+        // not yet a step on the way: simply stay
+        army.path = [];
+        army.routes = [];
+        return OK;
+      }
+      // turn round where it stands: it has only the distance it has covered to go back
+      const route = routeAt(army, 0);
+      const back = army.at;
+      const length = roadM(state, army.at, army.path[0]);
+      army.at = army.path[0];
+      army.path = [back];
+      army.routes = [route];
+      army.progressM = Math.max(0, length - army.progressM);
+      delete army.surprise;
+      army.returning = true;
       return OK;
     }
     case 'halt':
       if (army.path.length) army.path = [army.path[0]];
+      if (army.routes) army.routes = army.routes.slice(0, 1);
       return OK;
     case 'merge': {
       if (!isId(order.into) || order.into === army.id) return no(MSG.invalidOrder);
