@@ -4,6 +4,8 @@ import {
 } from './balance';
 import { pushEvent } from './movement';
 import { randInt } from './rng';
+import { areAtWar } from './relations';
+import { dailyStatecraft, project, UPRISING_DISCONTENT } from './statecraft';
 import { BUILDINGS, noUnits, STOCK_KEYS, UNIT_TYPES, unitCount, type GameState, type NationId, type Stock } from './types';
 
 export function canAfford(stock: Stock, cost: Partial<Stock>): boolean {
@@ -66,18 +68,26 @@ function desert(state: GameState, nation: NationId, units: number): number {
 
 /** Once per game day: provinces produce, units eat, and morale moves. */
 export function dailyUpdate(state: GameState): void {
+  // what the way each nation is run does to its provinces today
+  const calm = { baseMoney: 0, wars: 0, starving: false };
+  const production = state.nations.map((n) => project(n.statecraft, calm).production);
+  const baseMoney = new Array<number>(state.nations.length).fill(0);
   for (const p of state.provinces) {
     const owner = state.nations[p.owner];
     if (!owner || !owner.alive) continue;
-    if (p.morale < UPRISING_BELOW_MORALE && randInt(state, 1, 100) <= UPRISING_CHANCE) {
+    const unrest = owner.statecraft.discontent - UPRISING_DISCONTENT;
+    const rising =
+      (p.morale < UPRISING_BELOW_MORALE && randInt(state, 1, 100) <= UPRISING_CHANCE) ||
+      (unrest > 0 && randInt(state, 1, 500) <= unrest);
+    if (rising) {
       p.construction = null;
       p.recruiting = null;
       pushEvent(state, { tick: state.tick, type: 'uprising', nation: owner.id, province: p.id });
       continue;
     }
     const [amount, money] = dailyYield(p);
-    owner.stock[p.resource] += amount;
-    owner.stock.money += money;
+    owner.stock[p.resource] += Math.floor((amount * production[owner.id]) / 100);
+    baseMoney[owner.id] += money;
   }
 
   const hungry = new Array<number>(state.nations.length).fill(0);
@@ -93,6 +103,15 @@ export function dailyUpdate(state: GameState): void {
       const deserted = desert(state, nation.id, Math.max(1, Math.ceil((unfed * DESERTING_PERCENT) / 100)));
       pushEvent(state, { tick: state.tick, type: 'starving', nation: nation.id, deserted });
     }
+  }
+
+  // taxes come in after the state has spent its share, and the nation's mood moves
+  for (const nation of state.nations) {
+    if (!nation.alive) continue;
+    let wars = 0;
+    for (const other of state.nations) if (other.alive && other.id !== nation.id && areAtWar(state, nation.id, other.id)) wars++;
+    const p = dailyStatecraft(nation.statecraft, { baseMoney: baseMoney[nation.id], wars, starving: starving[nation.id] });
+    nation.stock.money += p.net;
   }
 
   for (const p of state.provinces) {

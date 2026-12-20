@@ -1,8 +1,9 @@
-import { BUILDING_COST, BUILDING_STEPS, UNIT_COST, UNIT_HP, UNIT_NEEDS, UNIT_STEPS } from './balance';
+import { BUILDING_COST, BUILDING_STEPS, STEPS_PER_DAY, UNIT_COST, UNIT_HP, UNIT_NEEDS, UNIT_STEPS } from './balance';
 import { applyDiplomacy } from './diplomacy';
 import { canAfford, pay } from './economy';
 import { findPath } from './path';
 import { canEnter } from './relations';
+import { checkPolicy, checkReform, reform } from './statecraft';
 import { BUILDINGS, noUnits, UNIT_TYPES, unitCount, type Army, type GameState, type Order, type OrderResult } from './types';
 
 const OK: OrderResult = { ok: true };
@@ -22,6 +23,22 @@ export function applyOrder(state: GameState, order: Order): OrderResult {
   if (!nation.alive) return no('Nationen är utslagen.');
   if (order.type === 'declareWar' || order.type === 'propose' || order.type === 'respond' || order.type === 'cancelTreaty')
     return applyDiplomacy(state, nation, order);
+  if (order.type === 'setPolicy') {
+    const policy = { tax: order.tax, spending: order.spending, budget: order.budget };
+    const why = checkPolicy(policy);
+    if (why) return no(why);
+    nation.statecraft.tax = policy.tax;
+    nation.statecraft.spending = policy.spending;
+    nation.statecraft.budget = { ...policy.budget };
+    return OK;
+  }
+  if (order.type === 'reform') {
+    const day = Math.floor(state.tick / STEPS_PER_DAY);
+    const why = checkReform(nation.statecraft, order.government, day);
+    if (why) return no(why);
+    reform(nation.statecraft, order.government, day);
+    return OK;
+  }
   if (order.type === 'build' || order.type === 'recruit') {
     if (!isId(order.province)) return no('Ogiltig order.');
     const province = state.provinces[order.province];

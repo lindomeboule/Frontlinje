@@ -1,8 +1,8 @@
-import type { GameState } from '../sim';
+import { checkPolicy, GOVERNMENTS, INFLUENCE_MAX, STEPS_PER_DAY, type GameState } from '../sim';
 
-export const SAVE_KEY = 'frontlinje.save.v3';
+export const SAVE_KEY = 'frontlinje.save.v4';
 /** keys of older versions, removed when a game is saved */
-const OLD_KEYS = ['frontlinje.save.v1', 'frontlinje.save.v2'];
+const OLD_KEYS = ['frontlinje.save.v1', 'frontlinje.save.v2', 'frontlinje.save.v3'];
 
 export function serialize(state: GameState): string {
   return JSON.stringify(state);
@@ -33,7 +33,7 @@ const isPoint = (v: unknown) => Array.isArray(v) && v.length === 2 && isNum(v[0]
 export function deserialize(json: string): GameState {
   const s: unknown = JSON.parse(json);
   check(isObj(s), 'not a saved game');
-  check(s.version === 3, 'unknown version');
+  check(s.version === 4, 'unknown version');
   check(Array.isArray(s.provinces) && Array.isArray(s.nations) && Array.isArray(s.armies) && Array.isArray(s.events), 'lists');
   check(isNat(s.tick) && isNat(s.rng) && isNat(s.seed) && isNat(s.nextArmyId), 'counters');
   check(isNum(s.width) && isNum(s.height) && s.width > 0 && s.height > 0, 'map size');
@@ -57,6 +57,12 @@ export function deserialize(json: string): GameState {
     check(isObj(n) && n.id === i && typeof n.name === 'string' && typeof n.color === 'string', 'nation');
     check(isProvince(n.capital) && typeof n.isHuman === 'boolean' && typeof n.alive === 'boolean', 'nation state');
     check(isObj(n.stock) && STOCK.every((k) => isNat(n.stock[k])), 'stock');
+    const sc = n.statecraft;
+    check(isObj(sc) && isObj(sc.budget) && checkPolicy({ tax: sc.tax, spending: sc.spending, budget: sc.budget }) === null, 'policy');
+    check(Object.hasOwn(GOVERNMENTS, sc.government), 'government');
+    const pct = (v: unknown) => isNat(v) && v <= 100;
+    check(pct(sc.stability) && pct(sc.discontent) && isNat(sc.influence) && sc.influence <= INFLUENCE_MAX, 'mood');
+    check(sc.lastReformDay === null || (isNat(sc.lastReformDay) && sc.lastReformDay <= Math.floor(s.tick / STEPS_PER_DAY)), 'reform day');
   });
   const ids = new Set<number>();
   for (const a of s.armies as unknown[]) {

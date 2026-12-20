@@ -1,4 +1,5 @@
 import { UNIT_HP } from './balance';
+import type { Budget, Government, Statecraft } from './statecraft';
 
 export type NationId = number;
 export type ProvinceId = number;
@@ -79,6 +80,8 @@ export interface Nation {
   isHuman: boolean;
   alive: boolean;
   stock: Stock;
+  /** how the nation is run: tax, budget, government, stability, discontent, influence */
+  statecraft: Statecraft;
 }
 
 export interface Army {
@@ -114,7 +117,7 @@ export type GameEvent =
   | { tick: number; type: 'treaty'; nation: NationId; target: NationId; kind: ProposalKind };
 
 export interface GameState {
-  version: 3;
+  version: 4;
   seed: number;
   rng: number;
   tick: number;
@@ -147,7 +150,9 @@ export type Order =
   | { type: 'declareWar'; nation: NationId; target: NationId }
   | { type: 'propose'; nation: NationId; target: NationId; kind: ProposalKind; trade?: Trade }
   | { type: 'respond'; nation: NationId; proposal: number; accept: boolean }
-  | { type: 'cancelTreaty'; nation: NationId; target: NationId };
+  | { type: 'cancelTreaty'; nation: NationId; target: NationId }
+  | { type: 'setPolicy'; nation: NationId; tax: number; spending: number; budget: Budget }
+  | { type: 'reform'; nation: NationId; government: Government };
 
 export type OrderResult = { ok: true } | { ok: false; reason: string };
 

@@ -58,6 +58,8 @@ export const INFLUENCE_MAX = 999;
 export const REFORM_INFLUENCE = 100;
 export const REFORM_STABILITY_COST = 15;
 export const REFORM_COOLDOWN_DAYS = 30;
+/** above this discontent provinces may rise up: each day one chance in 500 per point above it */
+export const UPRISING_DISCONTENT = 75;
 
 export const START_STATECRAFT: Statecraft = {
   tax: 20,

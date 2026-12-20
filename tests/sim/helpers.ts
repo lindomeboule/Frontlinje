@@ -1,4 +1,7 @@
+import { START_STATECRAFT } from '../../src/sim/statecraft';
 import type { ArmyId, GameState, Province, ProvinceId } from '../../src/sim/types';
+
+const statecraft = () => ({ ...START_STATECRAFT, budget: { ...START_STATECRAFT.budget } });
 
 /** Four provinces in a row 0–1–2–3, 30 km apart. Nation 0 owns 0–1, nation 1 owns 2–3, at war. One 5-unit army each. */
 export function tiny(): GameState {
@@ -18,7 +21,7 @@ export function tiny(): GameState {
   }));
   const stock = () => ({ food: 1000, wood: 1000, iron: 1000, coal: 1000, oil: 1000, money: 1000 });
   return {
-    version: 3,
+    version: 4,
     seed: 1,
     rng: 1,
     tick: 0,
@@ -26,8 +29,8 @@ export function tiny(): GameState {
     height: 30,
     provinces,
     nations: [
-      { id: 0, name: 'Noll', color: '#c33', capital: 0, isHuman: true, alive: true, stock: stock() },
-      { id: 1, name: 'Ett', color: '#33c', capital: 3, isHuman: false, alive: true, stock: stock() },
+      { id: 0, name: 'Noll', color: '#c33', capital: 0, isHuman: true, alive: true, stock: stock(), statecraft: statecraft() },
+      { id: 1, name: 'Ett', color: '#33c', capital: 3, isHuman: false, alive: true, stock: stock(), statecraft: statecraft() },
     ],
     armies: [
       { id: 0, owner: 0, hp: { infantry: 50, cavalry: 0, artillery: 0, armored: 0 }, at: 0, path: [], progressM: 0, inBattle: false },

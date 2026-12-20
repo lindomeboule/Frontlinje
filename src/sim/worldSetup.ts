@@ -1,0 +1,164 @@
+// A game on the real world map: every country is a nation and keeps its own provinces. The world data is
+// passed in (it is precomputed at build time, see scripts/gen-world.mjs), so this module stays pure.
+import type { World } from '../world/world';
+import { RESOURCE_ODDS, START_MORALE, START_STOCK, START_UNITS, UNIT_HP } from './balance';
+import { pairCount } from './relations';
+import { randInt } from './rng';
+import { START_STATECRAFT } from './statecraft';
+import { noUnits, RESOURCES, type GameState, type Nation, type NationId, type Province, type Resource, type Terrain } from './types';
+
+/** Muted, earthy nation colours: olive, ochre, wine, slate blue and their kin. */
+export const NATION_PALETTE = [
+  '#6f7b45', // olive
+  '#b48a3e', // ochre
+  '#7c3530', // wine
+  '#536a7e', // slate blue
+  '#8c5c3b', // sienna
+  '#859066', // sage
+  '#6d4c5f', // plum
+  '#a67b4f', // tan
+  '#4f6b5a', // pine
+  '#9a6a6a', // dusty rose
+] as const;
+
+/**
+ * A colour per nation such that nations sharing a land border differ. Greedy, most-connected first,
+ * starting each nation at a different place in the palette so the map does not run to one colour.
+ */
+export function colorNations(world: World): string[] {
+  const n = world.nations.length;
+  const around: Set<number>[] = world.nations.map(() => new Set());
+  for (const p of world.provinces)
+    for (const l of p.links) {
+      const other = world.provinces[l.to].nation;
+      if (other !== p.nation && !l.sea) around[p.nation].add(other);
+    }
+  const order = [...Array(n).keys()].sort((a, b) => around[b].size - around[a].size || a - b);
+  const color = new Array<number>(n).fill(-1);
+  for (const id of order) {
+    const taken = new Set([...around[id]].map((o) => color[o]));
+    for (let k = 0; k < NATION_PALETTE.length; k++) {
+      const c = (id * 3 + k) % NATION_PALETTE.length;
+      if (!taken.has(c)) {
+        color[id] = c;
+        break;
+      }
+    }
+    if (color[id] === -1) color[id] = id % NATION_PALETTE.length;
+  }
+  return color.map((c) => NATION_PALETTE[c]);
+}
+
+export interface WorldGameOptions {
+  seed: number;
+  /** the nation a person plays, or null for a game of computers only */
+  human: NationId | null;
+}
+
+/** sea crossings take twice as long as the same distance over land */
+export const SEA_KM_FACTOR = 2;
+
+function ringArea(r: number[][]): number {
+  let v = 0;
+  for (let i = 0, j = r.length - 1; i < r.length; j = i++) v += (r[j][0] + r[i][0]) * (r[j][1] - r[i][1]);
+  return Math.abs(v) / 2;
+}
+
+function pickResource(state: { rng: number }, terrain: Terrain): Resource {
+  let roll = randInt(state, 1, 100);
+  for (const r of RESOURCES) {
+    if (roll <= RESOURCE_ODDS[terrain][r]) return r;
+    roll -= RESOURCE_ODDS[terrain][r];
+  }
+  return 'food';
+}
+
+export function createWorldGame(world: World, opts: WorldGameOptions): GameState {
+  const seed = opts.seed >>> 0;
+  const rng = { rng: seed };
+  // coastline points: a province is on the coast when its outline runs along the land's outline
+  const coastline = new Set<string>();
+  for (const poly of world.land) for (const [x, y] of poly[0]) coastline.add(`${x},${y}`);
+
+  const provinces: Province[] = world.provinces.map((wp) => {
+    let onCoast = 0;
+    for (const poly of wp.shape) for (const [x, y] of poly[0]) if (coastline.has(`${x},${y}`)) onCoast++;
+    const byTheSea = onCoast >= 2 || wp.links.some((l) => l.sea);
+    let terrain: Terrain = 'coast';
+    if (!byTheSea) {
+      const roll = randInt(rng, 1, 100);
+      terrain = roll <= 50 ? 'plain' : roll <= 80 ? 'forest' : 'mountain';
+    }
+    const mainland = wp.shape.reduce((a, b) => (ringArea(b[0]) > ringArea(a[0]) ? b : a))[0];
+    return {
+      id: wp.id,
+      name: wp.name,
+      center: [Math.round(wp.center[0]), Math.round(wp.center[1])],
+      polygon: mainland.map(([x, y]) => [x, y] as [number, number]),
+      neighbors: wp.links.map((l) => ({ to: l.to, km: Math.max(1, Math.round(l.sea ? l.km * SEA_KM_FACTOR : l.km)) })),
+      terrain,
+      owner: wp.nation,
+      morale: START_MORALE,
+      resource: pickResource(rng, terrain),
+      buildings: [],
+      construction: null,
+      recruiting: null,
+    };
+  });
+
+  const colors = colorNations(world);
+  const nations: Nation[] = world.nations.map((wn, id) => {
+    // the capital is the province nearest the middle of the nation's land, weighted by area
+    const own = wn.provinces.map((p) => world.provinces[p]);
+    const area = own.reduce((s, p) => s + p.areaKm2, 0) || 1;
+    const cx = own.reduce((s, p) => s + p.center[0] * p.areaKm2, 0) / area;
+    const cy = own.reduce((s, p) => s + p.center[1] * p.areaKm2, 0) / area;
+    const capital = own.reduce((a, b) =>
+      Math.hypot(b.center[0] - cx, b.center[1] - cy) < Math.hypot(a.center[0] - cx, a.center[1] - cy) ? b : a,
+    ).id;
+    return {
+      id,
+      name: wn.name,
+      color: colors[id],
+      capital,
+      isHuman: id === opts.human,
+      alive: true,
+      stock: { ...START_STOCK },
+      statecraft: { ...START_STATECRAFT, budget: { ...START_STATECRAFT.budget } },
+    };
+  });
+  for (const n of nations) {
+    provinces[n.capital].buildings = ['barracks'];
+    // nobody starts unable to feed an army
+    if (!provinces.some((p) => p.owner === n.id && p.resource === 'food')) provinces[n.capital].resource = 'food';
+  }
+
+  const count = nations.length;
+  return {
+    version: 4,
+    seed,
+    rng: rng.rng,
+    tick: 0,
+    width: world.width,
+    height: world.height,
+    provinces,
+    nations,
+    armies: nations.map((n) => ({
+      id: n.id,
+      owner: n.id,
+      hp: { ...noUnits(), infantry: START_UNITS * UNIT_HP },
+      at: n.capital,
+      path: [],
+      progressM: 0,
+      inBattle: false,
+    })),
+    nextArmyId: count,
+    events: [],
+    winner: null,
+    relations: new Array(pairCount(count)).fill('peace'),
+    peaceMade: new Array(pairCount(count)).fill(-1),
+    proposals: [],
+    nextProposalId: 0,
+    opinion: nations.map(() => new Array<number>(count).fill(0)),
+  };
+}

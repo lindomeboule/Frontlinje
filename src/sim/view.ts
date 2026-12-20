@@ -1,7 +1,8 @@
 import { UNIT_HP } from './balance';
 import { dailyYield } from './economy';
 import { armySpeed } from './movement';
-import { peaceMadeAt, relationOf } from './relations';
+import { areAtWar, peaceMadeAt, relationOf } from './relations';
+import { project, type Government, type Projection, type Statecraft } from './statecraft';
 import { noUnits, STOCK_KEYS, UNIT_TYPES, unitCount, type Stock, type UnitType, type ArmyId, type GameEvent, type GameState, type NationId, type Proposal, type Province, type ProvinceId, type Relation } from './types';
 
 export interface ProvinceView extends Omit<Province, 'morale'> {
@@ -43,6 +44,10 @@ export interface NationSummary {
   alliedWith: NationId[];
   /** the tick this nation and the viewer last made peace, -1 if never */
   peaceMade: number;
+  /** public knowledge of how the nation is run */
+  government: Government;
+  stability: number;
+  discontent: number;
 }
 
 function zeroStock(): Stock {
@@ -67,6 +72,9 @@ export interface NationView {
   events: GameEvent[];
   /** proposals made to or by the viewer */
   proposals: Proposal[];
+  /** how the viewer runs its nation, and what that brings per day; null for an unknown nation */
+  statecraft: Statecraft | null;
+  projection: Projection | null;
 }
 
 /**
@@ -128,6 +136,14 @@ export function viewFor(state: GameState, nation: NationId): NationView {
       income.money += money;
     }
   for (const a of state.armies) if (a.owner === nation) upkeep += unitCount(a);
+  let projection: Projection | null = null;
+  if (self) {
+    let wars = 0;
+    for (const n of state.nations) if (n.alive && n.id !== nation && areAtWar(state, nation, n.id)) wars++;
+    projection = project(self.statecraft, { baseMoney: income.money, wars, starving: false });
+    income.money = projection.net;
+    for (const k of STOCK_KEYS) if (k !== 'money') income[k] = Math.floor((income[k] * projection.production) / 100);
+  }
   const composition = (hp: Record<UnitType, number>) => {
     const c = noUnits();
     for (const t of UNIT_TYPES) c[t] = Math.ceil(hp[t] / UNIT_HP);
@@ -157,6 +173,9 @@ export function viewFor(state: GameState, nation: NationId): NationView {
       atWarWith: atWarWith[n.id],
       alliedWith: alliedWith[n.id],
       peaceMade: peaceMadeAt(state, nation, n.id),
+      government: n.statecraft.government,
+      stability: n.statecraft.stability,
+      discontent: n.statecraft.discontent,
     })),
     provinces: state.provinces.map((p) => ({
       ...p,
@@ -189,5 +208,7 @@ export function viewFor(state: GameState, nation: NationId): NationView {
       .filter((p) => p.from === nation || p.to === nation)
       .filter((p) => !p.rejected || p.from === nation)
       .map((p) => ({ ...p, trade: p.trade ? { ...p.trade } : null })),
+    statecraft: self ? { ...self.statecraft, budget: { ...self.statecraft.budget } } : null,
+    projection,
   };
 }
