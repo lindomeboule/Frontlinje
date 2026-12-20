@@ -1,4 +1,5 @@
 import type { ArmyId, ArmyView, NationView, ProvinceId, Terrain } from '../sim';
+import { BUILDING_ICON } from './words';
 import { polygonArea, reliefImage, scatter, wobblyEdge, wobblyOutline, type Point } from './terrainArt';
 
 export interface Selection {
@@ -24,7 +25,7 @@ const TERRAIN_ICON: Record<Terrain, string> = { plain: '', forest: '♣ ', mount
 export const TERRAIN_NAME: Record<Terrain, string> = { plain: 'Slätt', forest: 'Skog', mountain: 'Berg', coast: 'Kust' };
 
 /** Province labels are hidden, and nation names shown, when a label would be smaller than this on screen. */
-const MIN_LABEL_PX = 9;
+const MIN_LABEL_PX = 6.5;
 const LABEL_KM = 7;
 const ARMY_RADIUS_KM = 6.5;
 const DRAG_PX = 4;
@@ -301,7 +302,8 @@ export function createMapView(svg: SVGSVGElement, on: MapCallbacks): MapView {
       const path = provincePaths[p.id];
       path.setAttribute('fill', nation ? nation.color : '#bbb');
       const capitalOf = view.nations.find((n) => n.alive && n.capital === p.id);
-      provinceLabels[p.id].textContent = (capitalOf ? '★ ' : TERRAIN_ICON[p.terrain]) + p.name;
+      provinceLabels[p.id].textContent =
+        (capitalOf ? '★ ' : TERRAIN_ICON[p.terrain]) + p.name + (p.buildings.length ? ' ' + p.buildings.map((b) => BUILDING_ICON[b]).join('') : '');
       provinceLabels[p.id].classList.toggle('capital', !!capitalOf);
       path.querySelector('title')!.textContent =
         `${p.name} – ${nation ? nation.name : 'Ingen'} (${TERRAIN_NAME[p.terrain]})` + (capitalOf ? ' – huvudstad' : '');
@@ -398,7 +400,7 @@ export function createMapView(svg: SVGSVGElement, on: MapCallbacks): MapView {
       builtFor = signature;
       build(view);
     }
-    const key = view.provinces.map((p) => p.owner).join(',') + '|' + view.nations.map((n) => (n.alive ? n.capital : 'x')).join(',');
+    const key = view.provinces.map((p) => p.owner + p.buildings.map((b) => b[0] + b[1]).join('')).join(',') + '|' + view.nations.map((n) => (n.alive ? n.capital : 'x')).join(',');
     if (key !== ownerKey) {
       ownerKey = key;
       paintOwnership(view);

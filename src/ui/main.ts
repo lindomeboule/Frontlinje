@@ -56,6 +56,12 @@ const panels = createPanels(layout, {
     dirty = true;
   },
   split: (army, units) => order({ type: 'split', nation: me, army, units }),
+  build(province, building) {
+    order({ type: 'build', nation: me, province, building });
+  },
+  recruit(province, unit) {
+    order({ type: 'recruit', nation: me, province, unit });
+  },
   merge(army, into) {
     order({ type: 'merge', nation: me, army, into });
     selection = { army: into, province: null };

@@ -76,3 +76,34 @@ test('side panel is rebuilt when the march shrinks to its last leg (the stop but
   g.armies[0].path = [1];
   expect(sidePanelKey(viewFor(g, 0), sel)).not.toBe(twoLegs);
 });
+
+// ---- stage 2 ----
+import { costText } from '../../src/ui/panels';
+
+test('side panel is rebuilt when a selected province gets a building, starts work, or the stock changes', () => {
+  const g = tiny();
+  const sel = { army: null, province: 1 };
+  const key = () => sidePanelKey(viewFor(g, 0), sel);
+  let last = key();
+  const changed = () => {
+    const now = key();
+    const yes = now !== last;
+    last = now;
+    return yes;
+  };
+  g.provinces[1].buildings = ['barracks'];
+  expect(changed()).toBe(true);
+  g.provinces[1].recruiting = { unit: 'infantry', done: 300 };
+  expect(changed()).toBe(true);
+  g.provinces[1].construction = { building: 'factory', done: 300 };
+  expect(changed()).toBe(true);
+  g.nations[0].stock.money = 3;
+  expect(changed()).toBe(true);
+  g.tick += 5;
+  expect(changed()).toBe(false);
+});
+
+test('a cost is written out in words', () => {
+  expect(costText({ wood: 40, money: 60 })).toBe('40 virke, 60 pengar');
+  expect(costText({ iron: 30, oil: 30, money: 90 })).toBe('30 järn, 30 olja, 90 pengar');
+});

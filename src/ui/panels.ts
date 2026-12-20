@@ -1,8 +1,8 @@
-import { BUILDING_NAME, UNIT_NAME } from './words';
+import { BUILDING_HELP, BUILDING_ICON, BUILDING_NAME, STOCK_ICON, STOCK_NAME, UNIT_NAME } from './words';
 import { SPEEDS, type Speed } from '../app/loop';
 import {
-  SPEED_M_PER_STEP, STEPS_PER_DAY, STEPS_PER_HOUR,
-  type ArmyId, type ArmyView, type GameEvent, type NationView,
+  BUILDING_COST, BUILDINGS, canAfford, dailyYield, STEPS_PER_DAY, STEPS_PER_HOUR, STOCK_KEYS, UNIT_COST, UNIT_NEEDS, UNIT_TYPES,
+  type ArmyId, type ArmyView, type Building, type GameEvent, type NationView, type ProvinceId, type Stock, type UnitType,
 } from '../sim';
 import { TERRAIN_NAME, type Selection } from './mapView';
 
@@ -13,6 +13,17 @@ export interface PanelCallbacks {
   split(army: ArmyId, units: number): void;
   merge(army: ArmyId, into: ArmyId): void;
   halt(army: ArmyId): void;
+  build(province: ProvinceId, building: Building): void;
+  recruit(province: ProvinceId, unit: UnitType): void;
+}
+
+/** A price in words: "40 virke, 60 pengar". */
+export function costText(cost: Partial<Stock>): string {
+  return STOCK_KEYS.filter((k) => cost[k]).map((k) => `${cost[k]} ${STOCK_NAME[k]}`).join(', ');
+}
+
+function unitsText(army: ArmyView): string {
+  return UNIT_TYPES.filter((t) => army.composition[t] > 0).map((t) => `${army.composition[t]} ${UNIT_NAME[t]}`).join(', ');
 }
 
 export interface Panels {
@@ -21,7 +32,7 @@ export interface Panels {
   notice(text: string): void;
 }
 
-const SPEED_LABEL: Record<Speed, string> = { 0: 'Paus', 1: '1×', 10: '10×', 60: '60×', 600: '600×', 3600: '3600×' };
+const SPEED_LABEL: Record<Speed, string> = { 0: 'Paus', 1: '1×', 10: '10×', 60: '60×', 600: '600×', 3600: '3600×', 20000: '20 000×' };
 const LOG_LINES = 30;
 
 export function formatDate(tick: number): string {
@@ -48,7 +59,7 @@ export function hoursLeft(view: NationView, army: ArmyView): number {
     metres += (road ? road.km : 0) * 1000;
     from = to;
   }
-  return Math.max(1, Math.ceil(metres / SPEED_M_PER_STEP.infantry / STEPS_PER_HOUR));
+  return Math.max(1, Math.ceil(metres / Math.max(1, army.speedM) / STEPS_PER_HOUR));
 }
 
 export function describeEvent(view: NationView, e: GameEvent): string | null {
@@ -92,7 +103,8 @@ export function sidePanelKey(view: NationView, sel: Selection): string {
   return JSON.stringify([
     sel,
     army && brief(army),
-    province && [province.owner, province.morale, province.visible],
+    province && [province.owner, province.morale, province.visible, province.buildings, province.construction, province.recruiting],
+    province && province.owner === view.me && view.stock,
     province && view.armies.filter((a) => a.at === province.id).map(brief),
     army && view.armies.filter((a) => a.at === army.at && a.owner === view.me).map(brief),
     view.nations.map((n) => (n.alive ? n.capital : -1)),
@@ -121,6 +133,13 @@ export function createPanels(root: HTMLElement, on: PanelCallbacks): Panels {
     speedButtons.set(s, b);
   }
   top.appendChild(speeds);
+  const stockBar = h('div', 'stock');
+  const stockCells = new Map<string, HTMLElement>();
+  for (const k of STOCK_KEYS) {
+    const cell = h('span', 'stock-cell');
+    stockBar.appendChild(cell);
+    stockCells.set(k, cell);
+  }
   const status = h('span', 'status');
   top.appendChild(status);
   const score = h('span', 'score');
@@ -134,7 +153,7 @@ export function createPanels(root: HTMLElement, on: PanelCallbacks): Panels {
   const side = h('aside', 'side');
   const notice = h('div', 'notice');
   const log = h('ol', 'log');
-  root.append(top, side, notice, log);
+  root.append(top, stockBar, side, notice, log);
 
   let noticeTimer: ReturnType<typeof setTimeout> | undefined;
   let sideKey = '';
@@ -171,7 +190,7 @@ export function createPanels(root: HTMLElement, on: PanelCallbacks): Panels {
 
     if (army) {
       side.appendChild(h('h2', '', army.owner === view.me ? 'Din armé' : 'Fientlig armé'));
-      side.appendChild(row('Enheter', `${army.units} infanteri`));
+      side.appendChild(row('Enheter', unitsText(army)));
       const stateRow = row('Läge', armyState(view, army));
       stateValue = stateRow.querySelector<HTMLElement>('.value');
       side.appendChild(stateRow);
@@ -212,13 +231,52 @@ export function createPanels(root: HTMLElement, on: PanelCallbacks): Panels {
       side.appendChild(row('Terräng', TERRAIN_NAME[province.terrain]));
       side.appendChild(row('Moral', province.morale === null ? 'okänd' : String(province.morale)));
       if (view.nations.some((n) => n.alive && n.capital === province.id)) side.appendChild(row('Huvudstad', 'Ja'));
+      const yields = province.morale === null ? '' : ` (${dailyYield({ morale: province.morale, buildings: province.buildings })[0]} per dygn)`;
+      side.appendChild(row('Ger', STOCK_ICON[province.resource] + ' ' + STOCK_NAME[province.resource] + yields));
+      if (province.visible)
+        side.appendChild(
+          row('Byggnader', province.buildings.length ? province.buildings.map((b) => BUILDING_ICON[b] + ' ' + BUILDING_NAME[b]).join(', ') : 'inga'),
+        );
+      if (province.owner === view.me && me?.alive && view.winner === null) {
+        const priced = (text: string, cost: Partial<Stock>, help: string, onClick: () => void) => {
+          const b = button(text, onClick);
+          b.className = 'priced';
+          b.appendChild(h('small', '', costText(cost)));
+          b.title = help;
+          if (!canAfford(view.stock, cost)) {
+            b.disabled = true;
+            b.title = help + ' Du har inte råd just nu.';
+          }
+          return b;
+        };
+        side.appendChild(h('h3', '', 'Bygg'));
+        if (province.construction)
+          side.appendChild(h('p', 'hint', `Bygger ${BUILDING_NAME[province.construction.building]}, klar ${formatDate(province.construction.done)}.`));
+        else {
+          const missing = BUILDINGS.filter((b) => !province.buildings.includes(b));
+          const box = h('div', 'actions');
+          for (const b of missing)
+            box.appendChild(priced(BUILDING_ICON[b] + ' ' + BUILDING_NAME[b], BUILDING_COST[b], BUILDING_HELP[b], () => on.build(province.id, b)));
+          side.appendChild(missing.length ? box : h('p', 'hint', 'Allt är byggt här.'));
+        }
+        side.appendChild(h('h3', '', 'Rekrytera'));
+        const allowed = UNIT_TYPES.filter((t) => province.buildings.includes(UNIT_NEEDS[t]));
+        if (province.recruiting)
+          side.appendChild(h('p', 'hint', `Rekryterar ${UNIT_NAME[province.recruiting.unit]}, klar ${formatDate(province.recruiting.done)}.`));
+        else if (!allowed.length) side.appendChild(h('p', 'hint', 'Bygg en kasern eller fabrik här för att kunna rekrytera.'));
+        else {
+          const box = h('div', 'actions');
+          for (const t of allowed) box.appendChild(priced(UNIT_NAME[t], UNIT_COST[t], 'Äter 1 mat per dygn.', () => on.recruit(province.id, t)));
+          side.appendChild(box);
+        }
+      }
       const here = view.armies.filter((a) => a.at === province.id && !a.path.length);
       if (here.length) {
         side.appendChild(h('h3', '', 'Arméer här'));
         for (const a of here) {
           const line = h('div', 'army-line');
           const mine = a.owner === view.me;
-          line.appendChild(h('span', '', `${mine ? 'Din' : (view.nations[a.owner]?.name ?? '?')}: ${a.units} enheter`));
+          line.appendChild(h('span', '', `${mine ? 'Din' : (view.nations[a.owner]?.name ?? '?')}: ${unitsText(a)}`));
           if (mine) line.appendChild(button('Välj', () => on.selectArmy(a.id)));
           side.appendChild(line);
         }
@@ -230,7 +288,8 @@ export function createPanels(root: HTMLElement, on: PanelCallbacks): Panels {
         'Klicka på en av dina arméer (brickan med vit ring) för att välja den.',
         'Klicka sedan på en provins för att marschera dit.',
         'En armé som står ensam i en fientlig provins erövrar den.',
-        'Din huvudstad (★) ger en ny enhet varje dygn.',
+        'Klicka på en egen provins för att bygga och rekrytera. Kasern ger infanteri och kavalleri, fabrik ger artilleri och pansarbil.',
+        'Varje provins ger en resurs och pengar varje dygn. Varje enhet äter 1 mat per dygn; tar maten slut sjunker moralen.',
         'Den som äger 60 % av provinserna vinner.',
         'Zooma med mushjulet, dra för att flytta kartan.',
       ])
@@ -255,6 +314,7 @@ export function createPanels(root: HTMLElement, on: PanelCallbacks): Panels {
     item('badge battle', '5', 'Armé i strid');
     item('', '- - -', 'Planerad marsch');
     item('', '♣ ▲ ≈', 'Skog, berg, kust');
+    item('', '⚑ ⚙ ♜ ≡', 'Kasern, fabrik, fästning, järnväg');
     item('fog', '', 'Utom synhåll (streckat)');
     side.appendChild(legend);
   }
@@ -267,6 +327,18 @@ export function createPanels(root: HTMLElement, on: PanelCallbacks): Panels {
     const total = view.provinces.length;
     status.textContent = me && !me.alive ? 'Du är utslagen' : '';
     score.textContent = me && me.alive ? `Dina provinser: ${me.provinces} av ${total} (seger vid ${Math.ceil(total * 0.6)})` : '';
+
+    for (const k of STOCK_KEYS) {
+      const cell = stockCells.get(k)!;
+      const net = k === 'food' ? view.income.food - view.upkeep : view.income[k];
+      const text = `${STOCK_ICON[k]} ${view.stock[k]} (${net >= 0 ? '+' : '−'}${Math.abs(net)})`;
+      if (cell.textContent !== text) cell.textContent = text;
+      cell.title = k === 'food'
+        ? `Mat: ${view.stock.food} i lager. Provinserna ger ${view.income.food} per dygn, enheterna äter ${view.upkeep}.`
+        : `${STOCK_NAME[k].charAt(0).toUpperCase() + STOCK_NAME[k].slice(1)}: ${view.stock[k]} i lager, +${view.income[k]} per dygn.`;
+      cell.classList.toggle('short', net < 0);
+    }
+    stockBar.hidden = !(me && me.alive);
 
     const key = sidePanelKey(view, sel);
     // while the player is typing in the split box, leave the panel alone

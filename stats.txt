@@ -1,9 +1,0 @@
-n=6 seed=1 sizes=6-8 winner=2 day=30 alive=3 ms=354 armies=16 units={"infantry":14,"cavalry":27,"artillery":1,"armored":0} b={"barracks":19,"factory":1} starv=3 upr=2
-n=6 seed=2 sizes=6-8 winner=1 day=26 alive=5 ms=182 armies=21 units={"infantry":33,"cavalry":16,"artillery":0,"armored":6} b={"barracks":19,"factory":3,"fortress":1} starv=9 upr=2
-n=6 seed=3 sizes=7-7 winner=5 day=22 alive=6 ms=128 armies=20 units={"infantry":40,"cavalry":19,"artillery":0,"armored":0} b={"barracks":19,"factory":3} starv=6 upr=0
-n=6 seed=4 sizes=6-8 winner=5 day=14 alive=5 ms=52 armies=17 units={"infantry":30,"cavalry":17,"artillery":0,"armored":0} b={"barracks":17} starv=0 upr=0
-n=6 seed=5 sizes=6-8 winner=2 day=58 alive=5 ms=196 armies=17 units={"infantry":30,"cavalry":17,"artillery":5,"armored":11} b={"barracks":23,"factory":4,"fortress":2} starv=24 upr=27
-n=6 seed=6 sizes=6-8 winner=2 day=37 alive=6 ms=79 armies=15 units={"infantry":35,"cavalry":28,"artillery":0,"armored":4} b={"barracks":21,"factory":4,"fortress":1} starv=27 upr=9
-n=12 seed=1 sizes=6-8 winner=3 day=57 alive=11 ms=257 armies=34 units={"infantry":76,"cavalry":36,"artillery":0,"armored":2} b={"barracks":50,"fortress":8,"factory":5} starv=21 upr=8
-n=12 seed=2 sizes=7-7 winner=10 day=49 alive=10 ms=232 armies=34 units={"infantry":59,"cavalry":43,"artillery":2,"armored":21} b={"barracks":34,"factory":8,"fortress":1} starv=12 upr=13
-n=100 seed=1 sizes=4-7 winner=null day=60 alive=80 ms=5493 armies=243 units={"infantry":419,"cavalry":249,"artillery":44,"armored":146} b={"barracks":336,"factory":56,"fortress":20} starv=42 upr=13

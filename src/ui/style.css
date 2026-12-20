@@ -29,8 +29,8 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
   display: grid;
   height: 100%;
   grid-template-columns: 1fr 300px;
-  grid-template-rows: auto 1fr auto 130px;
-  grid-template-areas: 'top top' 'map side' 'notice side' 'log side';
+  grid-template-rows: auto auto 1fr auto 130px;
+  grid-template-areas: 'top top' 'stock stock' 'map side' 'notice side' 'log side';
 }
 
 /* ---- top bar ---- */
@@ -140,3 +140,12 @@ svg.zoom-far .nation-label { display: block; }
 .dialog .error { color: var(--accent); font-weight: 600; }
 .dialog .buttons { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
 .dialog button[type='submit'], .dialog .again { background: var(--ink); color: #fff; border-color: var(--ink); }
+
+/* ---- stage 2: stock bar, priced buttons ---- */
+.stock { grid-area: stock; display: flex; gap: 18px; padding: 5px 16px; background: #2a3644; color: #fff; font-size: 14px; font-variant-numeric: tabular-nums; }
+.stock[hidden] { display: none; }
+.stock-cell { white-space: nowrap; cursor: help; }
+.stock-cell.short { color: #ffb4a6; font-weight: 600; }
+button.priced { display: flex; flex-direction: column; gap: 1px; text-align: left; }
+button.priced small { color: #5d6875; font-size: 12px; white-space: nowrap; }
+button:disabled { opacity: 0.5; cursor: not-allowed; }

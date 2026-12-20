@@ -88,29 +88,72 @@ function staysWhole(provinces: Province[], owner: number, without: ProvinceId, s
   return seen.size === size - 1;
 }
 
-/** Border provinces pass from larger neighbours to smaller ones until no start area is much bigger than the next. */
+/**
+ * Start areas are evened out: the smallest nation gets a province from the nearest nation that
+ * has at least two more, passed along from neighbour to neighbour when they do not share a border.
+ */
 function evenOut(provinces: Province[], capitals: ProvinceId[]): void {
+  const count = capitals.length;
   const sizes = capitals.map(() => 0);
   for (const p of provinces) sizes[p.owner]++;
   const isCapital = new Set(capitals);
-  for (let round = 0; round < provinces.length * 4; round++) {
-    let give = -1, to = -1, gap = 1;
+
+  /** A province `from` can hand to `to` without losing its capital or falling apart; -1 if none. */
+  const gift = (from: number, to: number): ProvinceId => {
     for (const p of provinces) {
-      if (isCapital.has(p.id)) continue;
-      for (const e of p.neighbors) {
-        const other = provinces[e.to].owner;
-        const diff = sizes[p.owner] - sizes[other];
-        if (other === p.owner || diff <= gap) continue;
-        if (!staysWhole(provinces, p.owner, p.id, sizes[p.owner])) break;
-        give = p.id;
-        to = other;
-        gap = diff;
-      }
+      if (p.owner !== from || isCapital.has(p.id)) continue;
+      if (!p.neighbors.some((e) => provinces[e.to].owner === to)) continue;
+      if (staysWhole(provinces, from, p.id, sizes[from])) return p.id;
     }
-    if (give === -1) return;
-    sizes[provinces[give].owner]--;
-    sizes[to]++;
-    provinces[give].owner = to;
+    return -1;
+  };
+
+  for (let round = 0; round < provinces.length * 2; round++) {
+    const order = sizes.map((_, id) => id).sort((x, y) => sizes[x] - sizes[y] || x - y);
+    let moved = false;
+    for (const small of order) {
+      // breadth-first over nations: who can pass a province towards `small`?
+      const next = new Array<number>(count).fill(-1); // next[n] = the nation n gives to
+      const seen = new Array<boolean>(count).fill(false);
+      seen[small] = true;
+      const queue = [small];
+      let donor = -1;
+      for (let i = 0; i < queue.length && donor === -1; i++) {
+        const receiver = queue[i];
+        const around = new Set<number>();
+        for (const p of provinces)
+          if (p.owner === receiver) for (const e of p.neighbors) around.add(provinces[e.to].owner);
+        for (const n of [...around].sort((x, y) => x - y)) {
+          if (seen[n] || gift(n, receiver) === -1) continue;
+          seen[n] = true;
+          next[n] = receiver;
+          if (sizes[n] >= sizes[small] + 2) {
+            donor = n;
+            break;
+          }
+          queue.push(n);
+        }
+      }
+      if (donor === -1) continue;
+      // pass one province along the chain, starting at the big nation: a nation that has just
+      // received one can always still give the one it was going to
+      const chain: number[] = [];
+      for (let n = donor; n !== small; n = next[n]) chain.push(n);
+      let ok = true;
+      for (let i = 0; i < chain.length && ok; i++) {
+        const from = chain[i], to = next[from];
+        const id = gift(from, to);
+        if (id === -1) ok = false;
+        else {
+          provinces[id].owner = to;
+          sizes[from]--;
+          sizes[to]++;
+        }
+      }
+      moved = true;
+      break;
+    }
+    if (!moved) return;
   }
 }
 
