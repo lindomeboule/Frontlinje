@@ -32,3 +32,17 @@ test('the outline of a set of provinces is their union: two neighbours make one 
   expect(Math.abs(area(both) - sum) / sum).toBeLessThan(0.02);
   expect(both.length).toBeLessThanOrEqual(WORLD.provinces[p.id].shape.length + WORLD.provinces[q].shape.length - 1);
 });
+
+import { visibleLabels } from '../../src/game/mapModel';
+
+test('labels too small on screen are hidden, and of two that overlap only the bigger shows', () => {
+  const labels = [
+    { x: 0, y: 0, size: 100, text: 'TYSKLAND' },
+    { x: 150, y: 20, size: 60, text: 'BELGIEN' }, // overlaps Tyskland
+    { x: 5000, y: 0, size: 60, text: 'SPANIEN' }, // far away
+    { x: 9000, y: 0, size: 10, text: 'MALTA' }, // too small
+  ];
+  expect([...visibleLabels(labels, 0.2, 10)].sort()).toEqual([0, 2]);
+  // zoomed in far enough, the small one shows too; overlaps still hide
+  expect([...visibleLabels(labels, 1.2, 10)].sort()).toEqual([0, 2, 3]);
+});

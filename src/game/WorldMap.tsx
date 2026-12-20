@@ -3,7 +3,7 @@ import 'd3-transition';
 import { zoom, zoomIdentity, type ZoomBehavior } from 'd3-zoom';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import type { World } from '../world/world';
-import { outlineOf, svgPath } from './mapModel';
+import { outlineOf, svgPath, visibleLabels } from './mapModel';
 
 export interface WorldMapProps {
   world: World;
@@ -106,10 +106,10 @@ export function WorldMap(props: WorldMapProps) {
     const g = labelsRef.current;
     if (!g) return;
     const px = scaleRef.current / kmPerPx();
-    g.querySelectorAll<SVGTextElement>('text').forEach((t) => {
-      const size = Number(t.dataset.size);
-      const screen = size * px;
-      t.style.opacity = screen < MIN_LABEL_PX ? '0' : screen > 70 ? '0.35' : '0.92';
+    const shown = visibleLabels(labels.map((l) => ({ ...l, text: world.nations[l.nation].name })), px, MIN_LABEL_PX);
+    g.querySelectorAll<SVGTextElement>('text').forEach((t, i) => {
+      const screen = Number(t.dataset.size) * px;
+      t.style.opacity = !shown.has(i) ? '0' : screen > 70 ? '0.35' : '0.92';
     });
   };
 

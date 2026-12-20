@@ -61,3 +61,31 @@ export function outlineOf(world: World, provinces: number[]): Polygon[] {
   const shapes = provinces.map((id) => world.provinces[id].shape as pc.MultiPolygon);
   return pc.union(shapes[0], ...shapes.slice(1)) as Polygon[];
 }
+
+export interface MapLabel {
+  x: number;
+  y: number;
+  /** font size in km */
+  size: number;
+  text: string;
+}
+
+/**
+ * Which labels to show: those at least minPx tall on screen, biggest first, skipping any that would overlap
+ * one already shown. Overlap does not depend on zoom (everything scales together), only the size cut does.
+ */
+export function visibleLabels(labels: MapLabel[], pxPerKm: number, minPx: number): Set<number> {
+  const order = labels.map((_, i) => i).filter((i) => labels[i].size * pxPerKm >= minPx);
+  order.sort((a, b) => labels[b].size - labels[a].size || a - b);
+  const boxes: [number, number, number, number][] = [];
+  const shown = new Set<number>();
+  for (const i of order) {
+    const l = labels[i];
+    const w = (l.text.length * l.size * 0.95) / 2, h = l.size * 0.6;
+    const box: [number, number, number, number] = [l.x - w, l.y - h, l.x + w, l.y + h];
+    if (boxes.some((b) => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1])) continue;
+    boxes.push(box);
+    shown.add(i);
+  }
+  return shown;
+}
