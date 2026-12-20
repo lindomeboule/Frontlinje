@@ -69,6 +69,8 @@ export class MatchConnection {
   private retry: ReturnType<typeof setTimeout> | null = null;
   private ping: ReturnType<typeof setInterval> | null = null;
   private stopped = false;
+  /** hung up while the page is hidden; resume() comes back */
+  private paused = false;
   private nextId = 1;
   private readonly pending = new Map<number, (r: OrderResult) => void>();
   private readonly makeSocket: (url: string) => SocketLike;
@@ -102,9 +104,29 @@ export class MatchConnection {
     if (this.ws?.readyState === OPEN) this.ws.send(JSON.stringify({ t: 'paper', day }));
   }
 
+  /** Hangs up while the page is hidden; nothing tries again until resume(). */
+  pause(): void {
+    if (this.stopped || this.paused) return;
+    this.paused = true;
+    this.hangUp();
+    this.handlers.onStatus('closed');
+  }
+
+  /** Comes back at once after pause(), with no waiting. */
+  resume(): void {
+    if (this.stopped || !this.paused) return;
+    this.paused = false;
+    this.tries = 0;
+    this.connect();
+  }
+
   /** Hangs up for good. */
   close(): void {
     this.stopped = true;
+    this.hangUp();
+  }
+
+  private hangUp(): void {
     if (this.retry) clearTimeout(this.retry);
     this.retry = null;
     this.stopPing();
@@ -119,7 +141,7 @@ export class MatchConnection {
   }
 
   private connect(): void {
-    if (this.stopped) return;
+    if (this.stopped || this.paused) return;
     this.handlers.onStatus('connecting');
     let ws: SocketLike;
     try {

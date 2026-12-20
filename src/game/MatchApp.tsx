@@ -4,6 +4,7 @@ import { Home, Newspaper as PaperIcon, Trophy, WifiOff } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Newspaper } from '../match/newspaper';
 import type { AwaySummary, Clock, MatchInfo } from '../match/protocol';
+import { ApiError, rejoin } from '../net/api';
 import { CLOSE_REPLACED, MatchConnection, type ConnectionStatus } from '../net/connection';
 import { colorNations, project, STEPS_PER_DAY, type NationId, type NationView, type Order, type Trade } from '../sim';
 import { WORLD } from '../world/world';
@@ -12,10 +13,12 @@ import { countryInfo, diplomacyOrder } from './countryInfo';
 import { armyStance, type DiplomacyAction } from './diplomacy';
 import { armyClicked, type Selection } from './input';
 import { readLastPaper, shouldOpenPaper, storeLastPaper } from './paperDay';
+import { eliminatedText, rejoinChoices } from './rejoin';
 import { armyPoint, calendarDate, stateContext, TERRAIN_NAME } from './text';
 import { AwaySummary as AwayDialog } from './ui/AwaySummary';
 import { ArmyCard } from './ui/ArmyCard';
 import { CountryPanel, type CountryInfo } from './ui/CountryPanel';
+import { EliminatedBanner } from './ui/EliminatedBanner';
 import { Inbox } from './ui/Inbox';
 import { Newspaper as PaperPage } from './ui/Newspaper';
 import { NoticeButton } from './ui/NoticeButton';
@@ -113,6 +116,34 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
       if (connRef.current === conn) connRef.current = null;
     };
   }, [code, playerKey, attempt, flash]);
+
+  // a hidden page hangs up, so the player counts as away and gets notices; back in view it reconnects at once
+  useEffect(() => {
+    const onVisibility = () => {
+      const conn = connRef.current;
+      if (!conn) return;
+      if (document.hidden) conn.pause();
+      else conn.resume();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+  }, []);
+
+  /** takes a new nation; on success the connection starts over so the new nation's view comes */
+  const chooseNation = useCallback(
+    async (nation: NationId): Promise<string | null> => {
+      try {
+        await rejoin(code, playerKey, nation);
+      } catch (e) {
+        return e instanceof ApiError ? e.message : 'Något gick fel. Försök igen.';
+      }
+      firstView.current = true;
+      setSelection(NONE);
+      setAttempt((a) => a + 1);
+      return null;
+    },
+    [code, playerKey],
+  );
 
   const canOrder = !!view && view.winner === null && !over && !!view.nations[view.me]?.alive && match?.status !== 'waiting';
   const order = useCallback(
@@ -246,6 +277,8 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
   const proj = view && sc ? project(sc, stateContext(view)) : null;
   const winner = over ? over.winner : (view?.winner ?? null);
   const ended = !!over || (view !== null && view.winner !== null);
+  const outOfGame = !!view && !ended && view.nations[view.me]?.alive === false;
+  const out = outOfGame && view ? eliminatedText(match?.status === 'over' ? 'over' : 'running', view.tick) : null;
   const winnerNames = view && winner !== null ? namesText([winner, ...(over?.allies ?? [])].map((id) => view.nations[id]?.name ?? 'Okänt land')) : null;
 
   return (
@@ -346,6 +379,20 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
               {winnerNames ? `Matchen är slut – ${winnerNames} vinner` : 'Matchen är slut – ingen vinner'}
             </div>
           </div>
+        )}
+        {out && view && (
+          <EliminatedBanner
+            text={out.text}
+            choices={
+              out.canChoose
+                ? rejoinChoices(
+                    view.nations,
+                    (match?.players ?? []).map((p) => p.nation),
+                  )
+                : null
+            }
+            onChoose={chooseNation}
+          />
         )}
         {view && shownPaper && (
           <PaperPage

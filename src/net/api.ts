@@ -78,3 +78,8 @@ export async function getPushKey(): Promise<string | null> {
 export function savePush(key: string, subscription: PushSubscriptionJSON): Promise<{ ok: true }> {
   return call('/api/push', { method: 'POST', key, body: { subscription } });
 }
+
+/** A player whose nation is eliminated takes another, computer-run nation. */
+export function rejoin(code: string, key: string, nation: NationId): Promise<{ ok: true }> {
+  return call(`${at(code)}/rejoin`, { method: 'POST', key, body: { nation } });
+}

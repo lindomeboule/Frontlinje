@@ -187,3 +187,38 @@ test('an order without a connection is refused at once, and open ones when the l
   sockets[0].drop(1006);
   await expect(pending).resolves.toMatchObject({ ok: false });
 });
+
+test('pause() hangs up without trying again; resume() connects at once', () => {
+  const { conn, sockets, statuses } = setup();
+  sockets[0].open();
+  sockets[0].receive(welcome);
+  conn.pause();
+  expect(sockets[0].closedWith).toBe(1000);
+  expect(statuses.at(-1)).toBe('closed');
+  vi.advanceTimersByTime(10 * 60_000);
+  expect(sockets).toHaveLength(1);
+  conn.resume();
+  expect(sockets).toHaveLength(2);
+  sockets[1].open();
+  expect(JSON.parse(sockets[1].sent[0])).toEqual({ t: 'hello', key: KEY });
+});
+
+test('pause() during the wait before a new try cancels it, and resume() skips the wait', () => {
+  const { conn, sockets } = setup();
+  sockets[0].drop(1006);
+  conn.pause();
+  vi.advanceTimersByTime(60_000);
+  expect(sockets).toHaveLength(1);
+  conn.resume();
+  expect(sockets).toHaveLength(2);
+  // resume() twice is one connection
+  conn.resume();
+  expect(sockets).toHaveLength(2);
+});
+
+test('resume() after close() does nothing', () => {
+  const { conn, sockets } = setup();
+  conn.close();
+  conn.resume();
+  expect(sockets).toHaveLength(1);
+});

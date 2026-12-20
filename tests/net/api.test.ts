@@ -1,4 +1,4 @@
-import { ApiError, getMatch } from '../../src/net/api';
+import { ApiError, getMatch, rejoin } from '../../src/net/api';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -31,4 +31,19 @@ test('the key goes only in the x-player-key header', async () => {
   const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
   expect(url).toBe('/api/matches/K7Q2ZP');
   expect((init.headers as Record<string, string>)['x-player-key']).toBe('SecretKey_1');
+});
+
+test('rejoin posts the new nation with the key in the header', async () => {
+  const fetch = answer(200, JSON.stringify({ ok: true }));
+  await expect(rejoin('K7Q2ZP', 'SecretKey_1', 12)).resolves.toEqual({ ok: true });
+  const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
+  expect(url).toBe('/api/matches/K7Q2ZP/rejoin');
+  expect(init.method).toBe('POST');
+  expect((init.headers as Record<string, string>)['x-player-key']).toBe('SecretKey_1');
+  expect(JSON.parse(init.body as string)).toEqual({ nation: 12 });
+});
+
+test('a refused rejoin carries the server text', async () => {
+  answer(400, JSON.stringify({ error: 'Landet är redan taget.' }));
+  await expect(rejoin('K7Q2ZP', 'SecretKey_1', 12)).rejects.toMatchObject({ status: 400, message: 'Landet är redan taget.' });
 });
