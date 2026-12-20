@@ -10,11 +10,14 @@ import { ArmyCardBody } from '../ui/ArmyCard';
 import { CountryFlag, CountryPanelBody, countrySubtitle, type CountryInfo, type CountryPanelProps } from '../ui/CountryPanel';
 import { InboxList } from '../ui/Inbox';
 import { inboxCount, postBadgeCount } from '../ui/inboxCount';
+import { etaLabel } from '../map/marks';
+import { MAP_MODE_LABEL, MAP_MODES, type MapMode } from '../map/relations';
+import { trackMarchOrders } from '../map/routeOrders';
 import { WorldMap, type WorldMapProps } from '../WorldMap';
 import { ArmyList } from './ArmyList';
 import { BottomSheet } from './BottomSheet';
-import { MobileTopBar, TOP_BAR_H, type MobileTopBarProps } from './MobileTopBar';
-import { targetStep, type TargetMode } from './rules';
+import { MobileTopBar, topBarHeight, type MobileTopBarProps } from './MobileTopBar';
+import { lowGoods, routeChoices, targetStep, type TargetMode } from './rules';
 import { peekFor, sheetHeights, TARGET_PEEK_H, type SheetStop } from './sheet';
 import { homeProvince, mayChooseTarget, routeTap, type MapTap } from './shell';
 import { TAB_BAR_H, TabBar, type MobileTab } from './TabBar';
@@ -50,14 +53,14 @@ export interface MobileShellProps {
   awayPending?: boolean;
 }
 
-function useViewportHeight(): number {
-  const [h, setH] = useState(() => window.innerHeight);
+function useViewport(): { w: number; h: number } {
+  const [size, setSize] = useState(() => ({ w: window.innerWidth, h: window.innerHeight }));
   useEffect(() => {
-    const on = () => setH(window.innerHeight);
+    const on = () => setSize({ w: window.innerWidth, h: window.innerHeight });
     window.addEventListener('resize', on);
     return () => window.removeEventListener('resize', on);
   }, []);
-  return h;
+  return size;
 }
 
 /** The iPhone home-indicator strip in px (env(safe-area-inset-bottom)), read from a hidden probe; 0 elsewhere. */
@@ -80,7 +83,10 @@ export function MobileShell(p: MobileShellProps) {
   const [stop, setStop] = useState<SheetStop>(selection.army !== null || selection.province !== null ? 'peek' : 'closed');
   const [target, setTarget] = useState<TargetMode>(OFF);
   const [focusArmy, setFocusArmy] = useState(0);
-  const viewportH = useViewportHeight();
+  const [mapMode, setMapMode] = useState<MapMode>('nations');
+  const [modeMenu, setModeMenu] = useState(false);
+  const { w: viewportW, h: viewportH } = useViewport();
+  const TOP_BAR_H = topBarHeight(viewportW);
   const [safeB, safeProbe] = useSafeBottom();
   const tabH = TAB_BAR_H + safeB;
 
@@ -106,6 +112,7 @@ export function MobileShell(p: MobileShellProps) {
   const onStop = useCallback((s: SheetStop) => (s === 'closed' ? close() : setStop(s)), [close]);
 
   const tap = (t: MapTap) => {
+    setModeMenu(false);
     const r = routeTap(target, t, view);
     setTarget(r.mode);
     if (r.order) order(r.order);
@@ -119,12 +126,20 @@ export function MobileShell(p: MobileShellProps) {
 
   const onTab = (t: MobileTab) => {
     setTarget(OFF);
-    if (t === 'map') return close();
+    if (t === 'map') {
+      // on the bare map the Map tab opens its menu (the map modes); anywhere else it brings the map back
+      const bare = tab === 'map' && shown === 'closed';
+      close();
+      setModeMenu(bare && !modeMenu);
+      return;
+    }
+    setModeMenu(false);
     setTab(t);
     setStop('full');
   };
 
   const pickArmy = (id: ArmyId) => {
+    setModeMenu(false);
     onSelection({ army: id, province: null });
     setFocusArmy((f) => f + 1);
     setTab('map');
@@ -159,6 +174,8 @@ export function MobileShell(p: MobileShellProps) {
   let body: ReactNode = null;
   let action: ReactNode = null;
   const btn = 'flex h-11 flex-1 items-center justify-center rounded-sm font-display text-[15px] font-semibold';
+  const choosing = target.kind === 'confirm' ? view.armies.find((a) => a.id === target.army) : undefined;
+  const choices = target.kind === 'confirm' && choosing ? routeChoices(view, choosing, target.to) : [];
   if (target.kind !== 'off') {
     title = SHEET.chooseTarget;
     const cancel = (
@@ -172,21 +189,34 @@ export function MobileShell(p: MobileShellProps) {
         <div className="flex gap-2">{cancel}</div>
       </div>
     ) : (
-      <div className="space-y-3 pt-1">
+      <div className="space-y-2 pt-1">
         <p className="text-[16px]">{SHEET.target}: <b>{view.provinces[target.to]?.name}</b></p>
         <div className="flex gap-2">
-          <button
-            type="button"
-            onClick={() => {
-              const r = targetStep(target, { kind: 'march' }, view);
-              setTarget(r.mode);
-              if (r.order) order(r.order);
-            }}
-            className={`${btn} bg-[#7a231d] text-amber-50 hover:bg-[#8e2a22]`}
-          >
-            {SHEET.march}
+          {choices.map((c, i) => (
+            <button
+              key={c.route}
+              type="button"
+              onClick={() => {
+                const army = view.armies.find((a) => a.id === target.army);
+                setTarget(OFF);
+                if (!army) return;
+                if (c.route === 'track') {
+                  const [move, route] = trackMarchOrders(view.me, army, target.to);
+                  if (order(move)) order(route);
+                } else {
+                  const r = targetStep(target, { kind: 'march' }, view);
+                  if (r.order) order(r.order);
+                }
+              }}
+              className={`${btn} h-12 flex-col leading-tight ${i === 0 ? 'bg-[#7a231d] text-amber-50 hover:bg-[#8e2a22]' : 'bg-wood text-amber-50 hover:bg-wood-light'}`}
+            >
+              <span>{choices.length === 1 ? SHEET.march : c.label}</span>
+              <span className="text-[13px] font-normal opacity-90">{etaLabel(c.hours)}</span>
+            </button>
+          ))}
+          <button type="button" onClick={() => setTarget(targetStep(target, { kind: 'cancel' }, view).mode)} className={`${btn} h-12 max-w-[88px] border border-ink/40 hover:bg-ink/10`}>
+            {SHEET.cancel}
           </button>
-          {cancel}
         </div>
       </div>
     );
@@ -259,10 +289,23 @@ export function MobileShell(p: MobileShellProps) {
   return (
     // touch-action: no double-tap zoom anywhere in the shell
     <div className="relative h-full overflow-hidden" style={{ touchAction: 'manipulation' }}>
-      <MobileTopBar {...p.topBar} />
+      <MobileTopBar
+        {...p.topBar}
+        height={TOP_BAR_H}
+        stock={view.stock}
+        low={lowGoods(view)}
+        onEconomy={() => {
+          setTarget(OFF);
+          setModeMenu(false);
+          setTab('realm');
+          setStop('full');
+        }}
+      />
       <main className="absolute inset-x-0" style={{ top: TOP_BAR_H, bottom: tabH }}>
         <WorldMap
           {...p.mapProps}
+          mapMode={mapMode}
+          onMapMode={setMapMode}
           selectedProvince={mapSel}
           selectedNation={mapSel === null ? null : p.mapProps.owners[mapSel]}
           touch
@@ -275,6 +318,29 @@ export function MobileShell(p: MobileShellProps) {
       <BottomSheet stop={shown} onStop={onStop} title={title} bottomOffset={tabH} topOffset={TOP_BAR_H} minPeek={minPeek} action={action}>
         {body}
       </BottomSheet>
+      {modeMenu && shown === 'closed' && tab === 'map' && (
+        <div
+          role="group"
+          aria-label={SHEET.mapMode}
+          className="wood-bar fixed left-2 z-30 flex flex-col overflow-hidden rounded-sm border border-amber-500/50 shadow-lg"
+          style={{ bottom: tabH + 8 }}
+        >
+          {MAP_MODES.map((m) => (
+            <button
+              key={m}
+              type="button"
+              aria-pressed={mapMode === m}
+              onClick={() => {
+                setMapMode(m);
+                setModeMenu(false);
+              }}
+              className={`h-11 px-4 text-left font-display text-[15px] ${mapMode === m ? 'bg-amber-500 font-bold text-wood-dark' : 'text-amber-100 hover:bg-white/10'}`}
+            >
+              {MAP_MODE_LABEL[m]}
+            </button>
+          ))}
+        </div>
+      )}
       {shown !== 'full' && (
         <button
           type="button"

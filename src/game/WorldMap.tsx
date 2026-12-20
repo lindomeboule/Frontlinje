@@ -568,11 +568,12 @@ export function WorldMap(props: WorldMapProps) {
         </div>
       )}
 
-      {sides && (
+      {sides && !props.touch && (
+        // on a phone the choice sits in the Map tab menu (MobileShell), clear of the sheet
         <div
           role="group"
           aria-label="Map mode"
-          className={`absolute z-20 flex overflow-hidden rounded-sm border border-amber-500/40 bg-wood/90 shadow-lg ${props.touch ? 'bottom-3 left-3' : 'bottom-4 left-[4.5rem]'}`}
+          className="absolute bottom-4 left-[4.5rem] z-20 flex overflow-hidden rounded-sm border border-amber-500/40 bg-wood/90 shadow-lg"
         >
           {MAP_MODES.map((m) => (
             <button

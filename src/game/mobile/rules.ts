@@ -1,5 +1,8 @@
-import { findPath, type ArmyId, type NationView, type Order, type Province, type ProvinceId } from '../../sim';
+import { findPath, RESOURCES, type ArmyId, type ArmyView, type NationView, type Order, type Province, type ProvinceId, type Resource } from '../../sim';
+import type { Route } from '../../sim/tracks';
 import type { Selection } from '../input';
+import { hoursLeft } from '../map/marks';
+import { marchStart } from '../map/routeOrders';
 
 /** The phone layout is used on narrow screens, and on short touch screens (a phone held sideways). */
 export const PHONE_QUERY = '(max-width: 767.98px), (pointer: coarse) and (max-height: 499.98px)';
@@ -75,13 +78,57 @@ const OFF: TargetMode = { kind: 'off' };
 export function canEnter(view: NationView, army: ArmyId, to: ProvinceId): boolean {
   const a = view.armies.find((x) => x.id === army);
   if (!a || a.owner !== view.me || !view.provinces[to]) return false;
-  const start = a.path.length ? a.path[0] : a.at;
+  const route = newRoute(view, a, to);
+  return route !== null && (route.length > 0 || a.path.length > 0);
+}
+
+/** the steps a new march to `to` takes, from where the army is heading (see canEnter); null when there is no way */
+function newRoute(view: NationView, a: ArmyView, to: ProvinceId): ProvinceId[] | null {
+  const start = marchStart(a).from;
   const open = (p: ProvinceId) => {
     const owner = view.provinces[p].owner;
     return owner === view.me || view.nations[owner]?.relation !== 'peace';
   };
-  const route = findPath(view.provinces as unknown as Province[], start, to, open);
-  return route !== null && (route.length > 0 || a.path.length > 0);
+  return findPath(view.provinces as unknown as Province[], start, to, open);
+}
+
+export interface RouteChoice { route: Route; label: 'Main road' | 'Track'; hours: number }
+
+/**
+ * The ways to march to `target`: the main road, and the track when the first new step has one (only that step can take
+ * a track, and a step already being walked is never offered: the new march starts after it). Each with the hours the
+ * whole march takes from now. One entry when there is no track; none when the army cannot go there.
+ */
+export function routeChoices(view: NationView, army: ArmyView, target: ProvinceId): RouteChoice[] {
+  if (!canEnter(view, army.id, target)) return [];
+  const route = newRoute(view, army, target) ?? [];
+  const { from } = marchStart(army);
+  const edge = route.length ? view.provinces[from].neighbors.find((e) => e.to === route[0]) : undefined;
+  const hours = (first: Route): number => {
+    // the planned march as the sim will hold it: the step under way (if any) as it is, then the new steps, the first by `first`
+    const marching = army.path.length > 0;
+    const path = marching ? [army.path[0], ...route] : route;
+    const routes: Route[] = marching ? [army.routes?.[0] ?? 'road', first, ...route.slice(1).map((): Route => 'road')] : [first, ...route.slice(1).map((): Route => 'road')];
+    return hoursLeft(view, { ...army, path, routes: routes.slice(0, path.length), progressM: marching ? army.progressM : 0 }) ?? 0;
+  };
+  const road: RouteChoice = { route: 'road', label: 'Main road', hours: hours('road') };
+  return edge?.track && route.length ? [road, { route: 'track', label: 'Track', hours: hours('track') }] : [road];
+}
+
+/** "950", "8.4k", "12k", "1.2M": an amount short enough for the phone's top bar */
+export function shortAmount(n: number): string {
+  const v = Math.max(0, Math.floor(n));
+  const fmt = (x: number) => (x < 10 ? String(Math.round(x * 10) / 10) : String(Math.round(x)));
+  if (v < 1000) return String(v);
+  if (v < 999_500) return `${fmt(v / 1000)}k`;
+  return `${fmt(v / 1_000_000)}M`;
+}
+
+/** The goods shown red in the top bar: food under one day's upkeep, any other good once it has run out. */
+export function lowGoods(view: Pick<NationView, 'stock' | 'upkeep'>): Set<Resource> {
+  const low = new Set<Resource>();
+  for (const g of RESOURCES) if (g === 'food' ? view.stock.food < view.upkeep : view.stock[g] <= 0) low.add(g);
+  return low;
 }
 
 function pick(view: NationView, mode: TargetMode & { army: ArmyId }, province: ProvinceId): { mode: TargetMode } {

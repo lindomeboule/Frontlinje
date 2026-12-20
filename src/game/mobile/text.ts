@@ -19,6 +19,8 @@ export const SHEET = {
   gameSpeed: 'Game speed',
   startTime: 'Start time',
   pause: 'Pause',
+  mapMode: 'Map mode',
+  economy: 'Show my stores',
 } as const;
 
 /** the badge on the Post tab, read aloud */
