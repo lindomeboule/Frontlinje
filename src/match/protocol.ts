@@ -41,6 +41,8 @@ export type ServerMessage =
 
 export const MAX_MESSAGE_CHARS = 16 * 1024;
 export const MAX_KEY_CHARS = 64;
+/** keys are base64url */
+const KEY_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 
 /**
  * Parses one client message, or returns null for anything malformed or too large. Orders are
@@ -60,12 +62,12 @@ export function parseClientMessage(text: string): ClientMessage | null {
     case 'ping':
       return { t: 'ping' };
     case 'hello':
-      return typeof o.key === 'string' && o.key.length <= MAX_KEY_CHARS ? { t: 'hello', key: o.key } : null;
+      return typeof o.key === 'string' && KEY_PATTERN.test(o.key) ? { t: 'hello', key: o.key } : null;
     case 'paper':
-      return Number.isInteger(o.day) && (o.day as number) >= 0 ? { t: 'paper', day: o.day as number } : null;
+      return Number.isSafeInteger(o.day) && (o.day as number) >= 0 ? { t: 'paper', day: o.day as number } : null;
     case 'order': {
       const ord = o.order;
-      if (!Number.isInteger(o.id) || typeof ord !== 'object' || ord === null || Array.isArray(ord)) return null;
+      if (!Number.isSafeInteger(o.id) || typeof ord !== 'object' || ord === null || Array.isArray(ord)) return null;
       if (typeof (ord as Record<string, unknown>).type !== 'string') return null;
       return { t: 'order', id: o.id as number, order: ord as Order };
     }

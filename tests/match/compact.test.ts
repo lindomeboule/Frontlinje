@@ -60,3 +60,25 @@ describe('parseClientMessage', () => {
     expect(parseClientMessage('{"t":"ping"}' + ' '.repeat(16 * 1024))).toBeNull();
   });
 });
+
+describe('parseClientMessage hostile input', () => {
+  it('rejects non-string input and bad keys', () => {
+    for (const x of [5, null, undefined, {}, []]) expect(parseClientMessage(x as unknown as string)).toBeNull();
+    for (const key of ['', 'a/b', 'a b', 'a.b', 'a+b', 'a\u00e4']) expect(parseClientMessage(JSON.stringify({ t: 'hello', key })), key).toBeNull();
+    // base64url-shaped names are only strings that get hashed; they must come back as plain data
+    for (const key of ['__proto__', 'constructor']) expect(parseClientMessage(JSON.stringify({ t: 'hello', key }))).toEqual({ t: 'hello', key });
+    expect(parseClientMessage('{"t":"hello","key":"Ab_-09"}')).toEqual({ t: 'hello', key: 'Ab_-09' });
+  });
+  it('rejects unsafe integers', () => {
+    expect(parseClientMessage('{"t":"order","id":1e308,"order":{"type":"halt"}}')).toBeNull();
+    expect(parseClientMessage('{"t":"order","id":9007199254740993,"order":{"type":"halt"}}')).toBeNull();
+    expect(parseClientMessage(`{"t":"paper","day":${2 ** 60}}`)).toBeNull();
+  });
+  it('survives deeply nested payloads', () => {
+    const deep = '['.repeat(8000) + ']'.repeat(8000);
+    expect(() => parseClientMessage(deep)).not.toThrow();
+    const inOrder = `{"t":"order","id":1,"order":{"type":"halt","x":${deep}}}`;
+    expect(() => parseClientMessage(inOrder)).not.toThrow();
+    expect(deep.length).toBeLessThan(16 * 1024);
+  });
+});
