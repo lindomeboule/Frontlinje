@@ -287,10 +287,15 @@ for (const p of provinces) {
   p.center = [p.center[0] - x0, p.center[1] - y0];
 }
 const width = Math.max(...xs) - x0, height = Math.max(...ys) - y0;
+// outlines for drawing: each nation's border and the coastline of all land
+const unite = (shapes) => roundMulti(shapes.reduce((acc, sh) => pc.union(acc, sh)));
+const outlines = nations.map((n) => unite(n.provinces.map((id) => provinces[id].shape)));
+const land = unite(outlines);
 const world = {
   source: 'world-atlas 2.0.2 countries-110m (Natural Earth), https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/countries-110m.json',
   width, height,
-  nations: nations.map((n) => ({ name: n.name, code: n.code, provinces: n.provinces })),
+  nations: nations.map((n, i) => ({ name: n.name, code: n.code, provinces: n.provinces, outline: outlines[i] })),
+  land,
   provinces: provinces.map((p) => ({ id: p.id, name: p.name, nation: p.nation, center: p.center, areaKm2: p.areaKm2, links: p.links, shape: p.shape })),
 };
 writeFileSync(out, JSON.stringify(world));

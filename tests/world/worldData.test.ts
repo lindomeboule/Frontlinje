@@ -70,3 +70,11 @@ test('the map is wider than tall, like a world map', () => {
   expect(WORLD.width).toBeGreaterThan(WORLD.height * 1.8);
   for (const p of provinces) expect(p.center[0] <= WORLD.width && p.center[1] <= WORLD.height).toBe(true);
 });
+
+test('each nation comes with its outline and the world with its coastline, for drawing borders', () => {
+  for (const n of nations) {
+    expect(n.outline.length).toBeGreaterThan(0);
+    for (const poly of n.outline) expect(poly[0].length).toBeGreaterThanOrEqual(4);
+  }
+  expect(WORLD.land.length).toBeGreaterThan(20);
+});
