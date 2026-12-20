@@ -64,3 +64,18 @@ Gränssnittet hålls enkelt och funktionellt (Alexander: layout och utseende gö
 3. Allians bryts eller nation utslås med öppna förslag/avtal: inget hänger kvar som kan kraschas på.
 4. Sparat spel v2 eller skadat v3: Nytt spel, ingen krasch.
 5. 100 nationer: relationer (4950 par) och minne (100×100) håller prestandan; 1000 steg med AI på några sekunder.
+
+## Beslut under genomförandet (avvikelser från utkastet ovan)
+
+- Arméer som står i (eller är på väg in i) den andres land när fred sluts eller ett avtal sägs upp skickas
+  hem till sin huvudstad. Enklast och kan inte fastna i en enklav. Kostnad om fel: en armé "teleporteras".
+- Seger med allierade kräver att vinnaren själv äger minst 30 % (`VICTORY_OWN_PERCENT`). Utan detta vann ett
+  block av små allierade redan dag 3–11 utan strid. Kostnad om fel: segrar kommer något senare.
+- Ett accepterat byte där någon inte längre har råd vägras som order (inget ändras) i stället för en
+  "misslyckad affär"-händelse. Förslaget ligger kvar tills det går ut.
+- Inget krigsförklaringsintervall per nation i tillståndet: datorn förklarar bara krig när den inte redan är
+  i krig, väljer bland lika svaga grannar den med färst krig, och håller en sluten fred i 10 dygn (läses ur
+  händelserna i vyn; med 200 sparade händelser kan spärren glömmas i mycket stora spel).
+- Vyn visar vad andra tycker om dig (`opinionOfMe`) och vad du själv tycker (`myOpinion`), aldrig vad två
+  andra tycker om varandra. Krig och allianser mellan andra är offentliga (`atWarWith`, `alliedWith`).
+- Sparformat v3 kontrollerar nu även att moral är ett heltal 0–100, och gamla sparnycklar tas bort.
