@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { WebSocket } from 'ws';
-import { startServer } from '../../server/app';
+import { positiveIntOr, startServer } from '../../server/app';
 import { openDb, type Db } from '../../server/db';
 import { AWAY_MS } from '../../server/match';
 import type { PushResult } from '../../server/push';
@@ -380,4 +380,76 @@ test('push key is 404 when push is off, and static files are served with an SPA 
   expect(await (await fetch(base + '/m/ABCDEF')).text()).toContain('Frontlinje');
   expect((await fetch(base + '/..%2f..%2fpackage.json')).status).not.toBe(500);
   expect(await (await fetch(base + '/..%2f..%2fpackage.json')).text()).toContain('Frontlinje');
+});
+
+test('a push sender that throws does not stop this match or another from stepping', async () => {
+  let clock = 1_000_000;
+  let calls = 0;
+  const push = (): Promise<PushResult> => {
+    calls++;
+    throw new Error('sync boom');
+  };
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+  try {
+    const { base } = await serve({ stepMs: 20, now: () => clock, push });
+    const one = await twoPlayers(base);
+    const two = await twoPlayers(base);
+    const subscription = { endpoint: 'https://push.example/x', keys: { p256dh: 'p', auth: 'a' } };
+    for (const key of [one.bo, two.bo]) expect((await api(base, 'POST', '/api/push', { subscription }, key)).status).toBe(200);
+    const a1 = await hello(base, one.anna);
+    const a2 = await hello(base, two.anna);
+    await a1.next('view', (m) => m.view.tick >= 1);
+    clock += AWAY_MS; // both Bos turn away: a takenOver push each, and the sender throws
+    await vi.waitFor(() => expect(calls).toBeGreaterThanOrEqual(2));
+    const t1 = lastTick(a1);
+    const t2 = lastTick(a2);
+    await a1.next('view', (m) => m.view.tick >= t1 + 3);
+    await a2.next('view', (m) => m.view.tick >= t2 + 3);
+  } finally {
+    warn.mockRestore();
+    error.mockRestore();
+  }
+}, 20000);
+
+test('waiting matches not started within 3 days are removed; started ones stay', async () => {
+  let clock = 1_000_000;
+  const { base, server, db } = await serve({ stepMs: 60000, now: () => clock });
+  const old = (await api(base, 'POST', '/api/matches', { name: 'Gammal', playerName: 'Anna', nation: 0 })).json.code;
+  const started = (await twoPlayers(base)).code;
+  clock += 3 * 24 * 3600 * 1000 - 1000;
+  const fresh = (await api(base, 'POST', '/api/matches', { name: 'Ny', playerName: 'Bo', nation: 2 })).json.code;
+  expect(server.removeOldMatches()).toEqual([]);
+  clock += 2000;
+  expect(server.removeOldMatches()).toEqual([old]);
+  expect((await api(base, 'GET', `/api/matches/${old}`)).status).toBe(404);
+  expect((await api(base, 'GET', `/api/matches/${fresh}`)).status).toBe(200);
+  expect((await api(base, 'GET', `/api/matches/${started}`)).status).toBe(200);
+  expect(db.loadMatches('waiting').matches.map((m) => m.code)).toEqual([fresh]);
+  expect(db.playersOf(old)).toEqual([]);
+});
+
+test('no more waiting matches than the cap', async () => {
+  const { base } = await serve({ stepMs: 60000, maxWaiting: 2 });
+  for (const name of ['A', 'B']) expect((await api(base, 'POST', '/api/matches', { name, playerName: 'P', nation: 0 })).status).toBe(200);
+  const third = await api(base, 'POST', '/api/matches', { name: 'C', playerName: 'P', nation: 0 });
+  expect(third.status).toBe(429);
+  expect(third.json).toEqual({ error: 'Servern har för många väntande matcher just nu. Försök senare.' });
+});
+
+test('the order limit follows the player across a reconnect', async () => {
+  const { base } = await serve({ stepMs: 60000, now: () => 5_000 });
+  const { anna } = await twoPlayers(base);
+  const first = await hello(base, anna);
+  for (let i = 1; i <= 20; i++) first.send({ t: 'order', id: i, order: { type: 'halt', nation: 0, army: -1 } });
+  await first.next('result', (m) => m.id === 20);
+  const second = await hello(base, anna);
+  await first.closed;
+  second.send({ t: 'order', id: 21, order: { type: 'halt', nation: 0, army: -1 } });
+  expect((await second.next('result', (m) => m.id === 21)).result).toEqual({ ok: false, reason: 'För många order på en gång.' });
+});
+
+test('positiveIntOr falls back on anything but a positive integer', () => {
+  expect(positiveIntOr('8080', 1)).toBe(8080);
+  for (const bad of [undefined, '', 'abc', '0', '-5', '1.5', 'NaN', '1e400']) expect(positiveIntOr(bad, 8787)).toBe(8787);
 });

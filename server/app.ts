@@ -31,18 +31,23 @@ export interface ServerOptions {
   push?: PushSender;
   /** the VAPID public key for clients; without it GET /api/push-key is 404 */
   pushKey?: string | null;
+  /** most waiting (not yet started) matches at once, server-wide (default 200) */
+  maxWaiting?: number;
 }
 
 export interface RunningServer {
   port: number;
   close(): Promise<void>;
-  /** deletes matches that have been over for more than 7 days; returns their codes */
+  /** deletes matches over for more than 7 days, and matches never started within 3 days; returns their codes */
   removeOldMatches(): string[];
 }
 
 const MAX_BODY = 16 * 1024;
 const MAX_ORDERS_PER_SECOND = 20;
 const KEEP_FINISHED_MS = 7 * 24 * 3600 * 1000;
+const KEEP_WAITING_MS = 3 * 24 * 3600 * 1000;
+const MAX_WAITING = 200;
+const TOO_MANY_WAITING = 'Servern har för många väntande matcher just nu. Försök senare.';
 const KEY_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 
 const TOO_MANY = 'För många order på en gång.';
@@ -77,8 +82,11 @@ interface Conn {
   live: Live | null;
   playerId: number | null;
   helloTimer: NodeJS.Timeout | null;
-  /** start of the current one-second order window, and orders in it */
-  windowStart: number;
+}
+
+/** start of a player's current one-second order window, and the orders in it */
+interface OrderWindow {
+  start: number;
   orders: number;
 }
 
@@ -94,6 +102,15 @@ interface Live {
   near: Map<number, Set<string>>;
   /** players the computer plays for now (already told) */
   away: Set<number>;
+  /** player id -> order rate window; kept across reconnects */
+  windows: Map<number, OrderWindow>;
+}
+
+/** A positive integer from an environment value, or the fallback. */
+export function positiveIntOr(value: string | undefined, fallback: number): number {
+  if (value === undefined || !/^\d+$/.test(value.trim())) return fallback;
+  const n = Number(value);
+  return Number.isSafeInteger(n) && n > 0 ? n : fallback;
 }
 
 const toDbStatus = (s: MatchStatus): DbStatus => (s === 'over' ? 'finished' : s);
@@ -113,6 +130,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
   const now = opts.now ?? (() => Date.now());
   const helloMs = opts.helloMs ?? 10_000;
   const push: PushSender = opts.push ?? ((sub, payload) => sendPush(sub, payload));
+  const maxWaiting = opts.maxWaiting ?? MAX_WAITING;
   const lives = new Map<string, Live>();
   const throttle = new Throttle();
   const pending = new Set<Promise<void>>();
@@ -121,7 +139,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
   // ---- matches from the database ----
 
   const addLive = (match: Match): Live => {
-    const live: Live = { match, timer: null, nextStepAt: 0, conns: new Map(), near: new Map(), away: new Set() };
+    const live: Live = { match, timer: null, nextStepAt: 0, conns: new Map(), near: new Map(), away: new Set(), windows: new Map() };
     lives.set(match.code, live);
     return live;
   };
@@ -183,15 +201,24 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
       console.error(`Match ${m.code}: saving the step failed`, e);
     }
 
-    for (const conn of live.conns.values()) {
-      sendView(conn);
-      if (paper) send(conn.ws, { t: 'paper', paper });
-      if (r.over) sendOver(conn);
+    try {
+      for (const conn of live.conns.values()) {
+        try {
+          sendView(conn);
+          if (paper) send(conn.ws, { t: 'paper', paper });
+          if (r.over) sendOver(conn);
+        } catch (e) {
+          console.error(`Match ${m.code}: sending to player ${conn.playerId} failed`, e);
+        }
+      }
+      notify(live, r.events, t);
+    } catch (e) {
+      console.error(`Match ${m.code}: after the step`, e);
+    } finally {
+      // whatever went wrong above, the clock keeps going
+      if (r.over) live.nextStepAt = 0;
+      else if (!closing && lives.get(m.code) === live) schedule(live);
     }
-    notify(live, r.events, t);
-
-    if (r.over) live.nextStepAt = 0;
-    else schedule(live);
   }
 
   // ---- push notices ----
@@ -199,33 +226,48 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
   function notify(live: Live, events: Parameters<typeof noticesFor>[1], t: number): void {
     const m = live.match;
     for (const stored of db.playersOf(m.code)) {
-      const p = m.player(stored.id);
-      if (!p) continue;
-      let turnedAway = false;
-      if (m.isAway(p, t)) {
-        if (!live.away.has(p.id)) {
-          live.away.add(p.id);
-          turnedAway = true;
-        }
-      } else live.away.delete(p.id);
-
-      if (live.conns.has(p.id) || !stored.push) continue;
-      const near = live.near.get(p.id) ?? new Set<string>();
-      const notices: Notice[] = noticesFor(m.state, events, p.nation, near);
-      if (turnedAway) notices.push({ kind: 'takenOver', text: TAKEN_OVER });
-      for (const n of notices) {
-        if (!throttle.allow(p.id, n.kind, t)) continue;
-        if (n.kind === 'nearWin') {
-          for (const k of nearWinKeys(m.state)) near.add(k);
-          live.near.set(p.id, near);
-        }
-        sendNotice(p.id, stored.push, { text: n.text, url: '/match/' + m.code });
+      try {
+        notifyPlayer(live, stored, events, t);
+      } catch (e) {
+        console.error(`Match ${m.code}: notices for player ${stored.id} failed`, e);
       }
     }
   }
 
+  function notifyPlayer(live: Live, stored: StoredPlayer, events: Parameters<typeof noticesFor>[1], t: number): void {
+    const m = live.match;
+    const p = m.player(stored.id);
+    if (!p) return;
+    let turnedAway = false;
+    if (m.isAway(p, t)) {
+      if (!live.away.has(p.id)) {
+        live.away.add(p.id);
+        turnedAway = true;
+      }
+    } else live.away.delete(p.id);
+
+    if (live.conns.has(p.id) || !stored.push) return;
+    const near = live.near.get(p.id) ?? new Set<string>();
+    const notices: Notice[] = noticesFor(m.state, events, p.nation, near);
+    if (turnedAway) notices.push({ kind: 'takenOver', text: TAKEN_OVER });
+    for (const n of notices) {
+      if (!throttle.allow(p.id, n.kind, t)) continue;
+      if (n.kind === 'nearWin') {
+        for (const k of nearWinKeys(m.state)) near.add(k);
+        live.near.set(p.id, near);
+      }
+      sendNotice(p.id, stored.push, { text: n.text, url: '/match/' + m.code });
+    }
+  }
+
   function sendNotice(playerId: number, subscription: string, payload: { text: string; url: string }): void {
-    const job = push(subscription, payload)
+    let sending: Promise<PushResult>;
+    try {
+      sending = push(subscription, payload);
+    } catch (e) {
+      sending = Promise.reject(e);
+    }
+    const job = Promise.resolve(sending)
       .then((result) => {
         if (result === 'gone') db.setPush(playerId, null);
         else if (result === 'error') console.warn(`Push to player ${playerId} failed`);
@@ -278,6 +320,9 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
     const old = live.conns.get(p.id);
     if (old && old !== conn) {
       live.conns.delete(p.id);
+      // the old socket speaks for nobody any more
+      old.live = null;
+      old.playerId = null;
       old.ws.close(CLOSE_REPLACED, OTHER_DEVICE);
     }
     conn.live = live;
@@ -309,12 +354,13 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
     switch (msg.t) {
       case 'order': {
         const t = now();
-        if (t - conn.windowStart >= 1000) {
-          conn.windowStart = t;
-          conn.orders = 0;
+        let w = live.windows.get(p.id);
+        if (!w || t - w.start >= 1000) {
+          w = { start: t, orders: 0 };
+          live.windows.set(p.id, w);
         }
-        conn.orders++;
-        if (conn.orders > MAX_ORDERS_PER_SECOND) {
+        w.orders++;
+        if (w.orders > MAX_ORDERS_PER_SECOND) {
           send(conn.ws, { t: 'result', id: msg.id, result: { ok: false, reason: TOO_MANY } });
           return;
         }
@@ -433,6 +479,9 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
   async function createRoute(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const body = await readJson(req, res);
     if (body === FAILED) return;
+    let waiting = 0;
+    for (const l of lives.values()) if (l.match.status === 'waiting') waiting++;
+    if (waiting >= maxWaiting) return json(res, 429, { error: TOO_MANY_WAITING });
     for (let attempt = 0; attempt < 5; attempt++) {
       const t = now();
       const r = createMatch(body.name as string, body.playerName as string, body.nation as NationId, randomInt(2 ** 31), t);
@@ -575,7 +624,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
 
   const wss = new WebSocketServer({ server: http, path: '/ws', maxPayload: MAX_BODY });
   wss.on('connection', (ws) => {
-    const conn: Conn = { ws, live: null, playerId: null, helloTimer: null, windowStart: 0, orders: 0 };
+    const conn: Conn = { ws, live: null, playerId: null, helloTimer: null };
     conn.helloTimer = setTimeout(() => ws.close(CLOSE_NO_HELLO, 'Ingen hälsning.'), helloMs);
     ws.on('message', (data, isBinary) => {
       if (isBinary) return;
@@ -619,7 +668,8 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
   return {
     port: (http.address() as AddressInfo).port,
     removeOldMatches() {
-      const codes = db.endedBefore(now() - KEEP_FINISHED_MS);
+      const t = now();
+      const codes = [...db.endedBefore(t - KEEP_FINISHED_MS), ...db.waitingCreatedBefore(t - KEEP_WAITING_MS)];
       for (const code of codes) {
         const live = lives.get(code);
         if (live) {

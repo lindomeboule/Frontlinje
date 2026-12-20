@@ -53,6 +53,8 @@ export interface Db {
   setStatus(code: string, status: MatchStatus, ended?: number): void;
   /** codes of finished matches that ended before `time` (epoch ms) */
   endedBefore(time: number): string[];
+  /** codes of matches still waiting that were created before `time` (epoch ms) */
+  waitingCreatedBefore(time: number): string[];
   addPlayer(p: NewPlayer): number;
   playerByKeyHash(hash: string): StoredPlayer | null;
   playersOf(code: string): StoredPlayer[];
@@ -132,6 +134,7 @@ export function openDb(path: string): Db {
     byStatus: raw.prepare('SELECT * FROM matches WHERE status = ? ORDER BY created, code'),
     setStatus: raw.prepare('UPDATE matches SET status = ?, ended = ? WHERE code = ?'),
     endedBefore: raw.prepare("SELECT code FROM matches WHERE status = 'finished' AND ended IS NOT NULL AND ended < ? ORDER BY ended, code"),
+    waitingBefore: raw.prepare("SELECT code FROM matches WHERE status = 'waiting' AND created < ? ORDER BY created, code"),
     addPlayer: raw.prepare('INSERT INTO players (code, nation, name, key_hash, last_seen, push, last_seen_tick) VALUES (?, ?, ?, ?, ?, ?, ?)'),
     byHash: raw.prepare('SELECT * FROM players WHERE key_hash = ?'),
     playersOf: raw.prepare('SELECT * FROM players WHERE code = ? ORDER BY id'),
@@ -156,8 +159,8 @@ export function openDb(path: string): Db {
       }
       return;
     }
-    depth = 1;
     raw.exec('BEGIN');
+    depth = 1;
     try {
       fn();
       raw.exec('COMMIT');
@@ -208,6 +211,9 @@ export function openDb(path: string): Db {
     },
     setStatus(code, status, ended) {
       q.setStatus.run(status, ended ?? null, code);
+    },
+    waitingCreatedBefore(time) {
+      return (q.waitingBefore.all(time) as unknown as { code: string }[]).map((r) => r.code);
     },
     endedBefore(time) {
       return (q.endedBefore.all(time) as unknown as { code: string }[]).map((r) => r.code);

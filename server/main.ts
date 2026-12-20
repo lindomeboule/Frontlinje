@@ -1,15 +1,19 @@
 import { existsSync, readdirSync, rmSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
-import { startServer } from './app';
+import { positiveIntOr, startServer } from './app';
 import { openDb } from './db';
 import { configurePush, sendPush } from './push';
 
 const HOUR = 3600 * 1000;
 const BACKUPS_KEPT = 7;
 
-const port = Number(process.env.PORT ?? 8787);
+const port = positiveIntOr(process.env.PORT, 8787);
 const dbPath = process.env.FRONTLINJE_DB ?? './frontlinje.db';
-const stepMs = Number(process.env.FRONTLINJE_STEP_MS ?? 75000);
+const stepMs = positiveIntOr(process.env.FRONTLINJE_STEP_MS, 75000);
+
+// one bad request or match must never take every match down
+process.on('uncaughtException', (e) => console.error('Uncaught exception', e));
+process.on('unhandledRejection', (e) => console.error('Unhandled rejection', e));
 
 const vapid = {
   publicKey: process.env.VAPID_PUBLIC_KEY ?? '',
