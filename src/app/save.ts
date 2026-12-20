@@ -81,7 +81,13 @@ export function deserialize(json: string): GameState {
     if (e.type === 'recruited') check(UNITS.includes(e.unit), 'recruited event');
     if (e.type === 'victory') check(Array.isArray(e.allies) && e.allies.every(isNation), 'victory event');
     if (['warDeclared', 'treatyBroken', 'proposed', 'rejected', 'treaty'].includes(e.type))
-      check(isNation(e.nation) && isNation(e.target) && (e.kind === undefined || KINDS.includes(e.kind)), 'diplomacy event');
+      check(
+        isNation(e.nation) && isNation(e.target) &&
+          (e.type === 'warDeclared' ? e.kind === undefined
+            : e.type === 'treatyBroken' ? e.kind === 'passage' || e.kind === 'alliance'
+            : KINDS.includes(e.kind)),
+        'diplomacy event',
+      );
   }
 
   check(Array.isArray(s.relations) && s.relations.length === (nations * (nations - 1)) / 2, 'relations');

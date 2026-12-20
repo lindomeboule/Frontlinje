@@ -213,3 +213,27 @@ test('does not declare war again on a nation it made peace with in the last ten 
   g.tick += 10 * STEPS_PER_DAY;
   expect(ofType(ordersOf(g, 2), 'declareWar')).toEqual([{ type: 'declareWar', nation: 2, target: 3 }]);
 });
+
+test('offered both alliance and passage by a friend, it answers so that the game refuses none of its orders', () => {
+  const g = tiny();
+  g.relations = ['peace'];
+  g.opinion[1][0] = 60;
+  expect(applyOrder(g, { type: 'propose', nation: 0, target: 1, kind: 'alliance' }).ok).toBe(true);
+  expect(applyOrder(g, { type: 'propose', nation: 0, target: 1, kind: 'passage' }).ok).toBe(true);
+  const orders = ordersOf(g, 1);
+  expect(orders.filter((o) => o.type === 'respond').length).toBeGreaterThan(0);
+  for (const o of orders) expect(applyOrder(g, o)).toEqual({ ok: true });
+  expect(relationOf(g, 0, 1)).toBe('alliance');
+});
+
+test('goods coming in from a trade it accepts are not spent before they arrive', () => {
+  const g = tiny();
+  g.relations = ['peace'];
+  g.nations[1].stock = { food: 500, wood: 500, iron: 0, coal: 500, oil: 500, money: 2000 };
+  g.nations[0].stock.iron = 400;
+  expect(applyOrder(g, { type: 'propose', nation: 0, target: 1, kind: 'trade', trade: { give: 'iron', giveAmount: 300, get: 'food', getAmount: 10 } }).ok).toBe(true);
+  const orders = ordersOf(g, 1);
+  expect(orders).toContainEqual(expect.objectContaining({ type: 'respond', accept: true }));
+  g.nations[0].stock.iron = 0; // the offer can no longer be paid
+  for (const o of orders) if (o.type !== 'respond') expect(applyOrder(g, o)).toEqual({ ok: true });
+});
