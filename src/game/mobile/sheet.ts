@@ -31,3 +31,20 @@ export function snapSheet(heightPx: number, velocityPxPerMs: number, h: SheetHei
   for (const s of stops) if (Math.abs(s[1] - heightPx) < Math.abs(best[1] - heightPx)) best = s;
   return best[0];
 }
+
+export interface DragSample { y: number; t: number }
+
+/** Samples older than this (relative to the last one) do not count towards release speed. */
+export const VELOCITY_WINDOW_MS = 80;
+
+/**
+ * Release speed in px/ms (positive = dragged up), measured over the last 80 ms of samples
+ * so one jittery event pair cannot fake a flick. A pause before release means 0.
+ */
+export function releaseVelocity(samples: DragSample[], releaseT: number): number {
+  const last = samples[samples.length - 1];
+  if (!last || releaseT - last.t > VELOCITY_WINDOW_MS) return 0;
+  const first = samples.find((s) => s.t >= last.t - VELOCITY_WINDOW_MS);
+  if (!first || last.t <= first.t) return 0;
+  return (first.y - last.y) / (last.t - first.t);
+}

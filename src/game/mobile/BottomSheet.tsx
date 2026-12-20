@@ -1,6 +1,6 @@
 import { X } from 'lucide-react';
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
-import { sheetHeights, snapSheet, type SheetStop } from './sheet';
+import { releaseVelocity, sheetHeights, snapSheet, type DragSample, type SheetStop } from './sheet';
 
 export interface BottomSheetProps {
   stop: SheetStop;
@@ -13,7 +13,7 @@ export interface BottomSheetProps {
   topOffset?: number;
 }
 
-interface Drag { startY: number; startH: number; lastY: number; lastT: number; v: number }
+interface Drag { pointerId: number; startY: number; startH: number; samples: DragSample[] }
 
 /** A card that slides up from the tab bar: drag the handle to resize, flick to move one stop. */
 export function BottomSheet({ stop, onStop, title, children, bottomOffset, topOffset = 0 }: BottomSheetProps) {
@@ -29,7 +29,9 @@ export function BottomSheet({ stop, onStop, title, children, bottomOffset, topOf
 
   useEffect(() => {
     if (stop === 'closed') return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onStop('closed'); };
+    const onKey = (e: KeyboardEvent) => { if (e.key !== 'Escape' || e.defaultPrevented) return;
+      e.preventDefault();
+      onStop('closed'); };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [stop, onStop]);
@@ -39,35 +41,35 @@ export function BottomSheet({ stop, onStop, title, children, bottomOffset, topOf
   const height = dragH ?? (stop === 'full' ? heights.full : heights.peek);
 
   const down = (e: PointerEvent<HTMLDivElement>) => {
+    if (drag.current || !e.isPrimary) return;
     e.currentTarget.setPointerCapture(e.pointerId);
-    drag.current = { startY: e.clientY, startH: height, lastY: e.clientY, lastT: e.timeStamp, v: 0 };
+    drag.current = { pointerId: e.pointerId, startY: e.clientY, startH: height, samples: [{ y: e.clientY, t: e.timeStamp }] };
   };
   const move = (e: PointerEvent<HTMLDivElement>) => {
     const d = drag.current;
-    if (!d) return;
-    const dt = e.timeStamp - d.lastT;
-    if (dt > 0) d.v = (d.lastY - e.clientY) / dt;
-    d.lastY = e.clientY;
-    d.lastT = e.timeStamp;
+    if (!d || e.pointerId !== d.pointerId) return;
+    d.samples.push({ y: e.clientY, t: e.timeStamp });
+    if (d.samples.length > 40) d.samples.shift();
     setDragH(Math.max(0, Math.min(heights.full, d.startH + d.startY - e.clientY)));
   };
   const up = (e: PointerEvent<HTMLDivElement>) => {
     const d = drag.current;
+    if (!d || e.pointerId !== d.pointerId) return;
     drag.current = null;
-    if (!d) return;
     const h = Math.max(0, Math.min(heights.full, d.startH + d.startY - e.clientY));
-    // a pause before release means the finger had stopped
-    const v = e.timeStamp - d.lastT > 80 ? 0 : d.v;
+    const v = releaseVelocity(d.samples, e.timeStamp);
     setDragH(null);
     onStop(snapSheet(h, v, heights));
   };
-  const cancel = () => { drag.current = null; setDragH(null); };
+  const cancel = (e: PointerEvent<HTMLDivElement>) => {
+    if (drag.current && e.pointerId !== drag.current.pointerId) return;
+    drag.current = null; setDragH(null); };
 
   return (
     <div
       role="dialog"
       aria-label={title}
-      className="wood-frame fixed inset-x-0 z-30 flex flex-col rounded-t-md border border-b-0 border-amber-500/50 p-1.5 pb-0 shadow-[0_-8px_30px_rgba(0,0,0,0.55)]"
+      className="wood-frame fixed overflow-hidden inset-x-0 z-30 flex flex-col rounded-t-md border border-b-0 border-amber-500/50 p-1.5 pb-0 shadow-[0_-8px_30px_rgba(0,0,0,0.55)]"
       style={{ bottom: bottomOffset, height, transition: dragH === null ? 'height 160ms ease-out' : 'none' }}
     >
       <div className="parchment flex min-h-0 flex-1 flex-col rounded-t-[3px] border border-b-0 border-amber-600/40 text-ink">
