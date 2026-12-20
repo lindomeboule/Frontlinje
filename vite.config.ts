@@ -3,5 +3,12 @@ import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
   plugins: [react()],
+  server: {
+    // the game server (npm run server) during development
+    proxy: {
+      '/api': 'http://localhost:8787',
+      '/ws': { target: 'http://localhost:8787', ws: true },
+    },
+  },
   test: { globals: true, environment: 'node', include: ['tests/**/*.test.ts', 'tests/**/*.test.tsx'] },
 });

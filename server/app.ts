@@ -1,0 +1,671 @@
+import { randomInt } from 'node:crypto';
+import { createReadStream, statSync } from 'node:fs';
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { extname, resolve, sep } from 'node:path';
+import { WebSocket, WebSocketServer } from 'ws';
+import { compactView } from '../src/match/compact';
+import { nearWinKeys, noticesFor, Throttle, type Notice } from '../src/match/notices';
+import { parseClientMessage, type ClientMessage, type ServerMessage } from '../src/match/protocol';
+import type { NationId } from '../src/sim/types';
+import { viewFor } from '../src/sim/view';
+import type { Db, MatchStatus as DbStatus, StoredPlayer } from './db';
+import { hashKey, newKey } from './keys';
+import { createMatch, Match, type MatchStatus, type Player } from './match';
+import { sendPush, type PushResult } from './push';
+
+export type PushSender = (subscription: string, payload: { text: string; url: string }) => Promise<PushResult>;
+
+export interface ServerOptions {
+  db: Db;
+  port: number;
+  /** real time per game step */
+  stepMs: number;
+  /** epoch ms; injectable for tests */
+  now?: () => number;
+  /** a built client to serve, with index.html as the fallback for unknown paths */
+  staticDir?: string;
+  /** how long a new WebSocket may wait before its hello (default 10 s) */
+  helloMs?: number;
+  /** sends one push notice; defaults to the real Web Push sender */
+  push?: PushSender;
+  /** the VAPID public key for clients; without it GET /api/push-key is 404 */
+  pushKey?: string | null;
+}
+
+export interface RunningServer {
+  port: number;
+  close(): Promise<void>;
+  /** deletes matches that have been over for more than 7 days; returns their codes */
+  removeOldMatches(): string[];
+}
+
+const MAX_BODY = 16 * 1024;
+const MAX_ORDERS_PER_SECOND = 20;
+const KEEP_FINISHED_MS = 7 * 24 * 3600 * 1000;
+const KEY_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
+
+const TOO_MANY = 'För många order på en gång.';
+const UNKNOWN_KEY = 'Okänd nyckel.';
+const OTHER_DEVICE = 'Du anslöt från en annan enhet.';
+const TAKEN_OVER = 'Datorn har tagit över ditt land.';
+
+/** WebSocket close codes */
+const CLOSE_NO_HELLO = 4000;
+const CLOSE_REPLACED = 4001;
+const CLOSE_UNKNOWN = 4003;
+const CLOSE_GONE = 4004;
+
+const CONTENT_TYPES: Record<string, string> = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.webmanifest': 'application/manifest+json',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.ico': 'image/x-icon',
+  '.woff2': 'font/woff2',
+  '.txt': 'text/plain; charset=utf-8',
+  '.map': 'application/json; charset=utf-8',
+};
+
+interface Conn {
+  ws: WebSocket;
+  live: Live | null;
+  playerId: number | null;
+  helloTimer: NodeJS.Timeout | null;
+  /** start of the current one-second order window, and orders in it */
+  windowStart: number;
+  orders: number;
+}
+
+/** a match in memory with its clock and connections */
+interface Live {
+  match: Match;
+  timer: NodeJS.Timeout | null;
+  /** epoch ms of the next step, 0 when the clock stands still */
+  nextStepAt: number;
+  /** player id -> the one open connection of that player */
+  conns: Map<number, Conn>;
+  /** player id -> nearWin keys already pushed to that player */
+  near: Map<number, Set<string>>;
+  /** players the computer plays for now (already told) */
+  away: Set<number>;
+}
+
+const toDbStatus = (s: MatchStatus): DbStatus => (s === 'over' ? 'finished' : s);
+const fromDbStatus = (s: DbStatus): MatchStatus => (s === 'finished' ? 'over' : s);
+
+/** what a nation's victory event says about its allies */
+function winnersAllies(match: Match): NationId[] {
+  for (let i = match.state.events.length - 1; i >= 0; i--) {
+    const e = match.state.events[i];
+    if (e.type === 'victory') return e.allies;
+  }
+  return [];
+}
+
+export async function startServer(opts: ServerOptions): Promise<RunningServer> {
+  const { db, stepMs } = opts;
+  const now = opts.now ?? (() => Date.now());
+  const helloMs = opts.helloMs ?? 10_000;
+  const push: PushSender = opts.push ?? ((sub, payload) => sendPush(sub, payload));
+  const lives = new Map<string, Live>();
+  const throttle = new Throttle();
+  const pending = new Set<Promise<void>>();
+  let closing = false;
+
+  // ---- matches from the database ----
+
+  const addLive = (match: Match): Live => {
+    const live: Live = { match, timer: null, nextStepAt: 0, conns: new Map(), near: new Map(), away: new Set() };
+    lives.set(match.code, live);
+    return live;
+  };
+
+  for (const status of ['waiting', 'running', 'finished'] as const) {
+    const { matches, skipped } = db.loadMatches(status);
+    for (const code of skipped) console.error(`Match ${code} could not be loaded: its saved state is damaged`);
+    for (const m of matches) {
+      const players = db.playersOf(m.code).map((p) => ({
+        id: p.id, nation: p.nation, name: p.name, lastSeen: p.lastSeen, lastSeenTick: p.lastSeenTick ?? undefined,
+      }));
+      const match = new Match({ code: m.code, name: m.name, state: m.state, players, creator: m.creator, status: fromDbStatus(m.status) });
+      const live = addLive(match);
+      if (match.status === 'over' && m.status !== 'finished') db.setStatus(m.code, 'finished', now());
+      for (const p of match.players) if (match.isAway(p, now())) live.away.add(p.id);
+      // no catch-up: the first step comes a whole step after the start
+      if (match.status === 'running') schedule(live);
+    }
+  }
+
+  // ---- the clock ----
+
+  function schedule(live: Live): void {
+    live.nextStepAt = now() + stepMs;
+    live.timer = setTimeout(() => runStep(live), stepMs);
+  }
+
+  function runStep(live: Live): void {
+    live.timer = null;
+    if (closing) return;
+    const m = live.match;
+    const t = now();
+    // a player with the game open is present
+    for (const id of live.conns.keys()) m.touch(id, t);
+
+    let r;
+    try {
+      r = m.runStep(t);
+    } catch (e) {
+      console.error(`Match ${m.code}: step failed`, e);
+      schedule(live);
+      return;
+    }
+    for (const id of live.conns.keys()) m.touch(id, t);
+    // the paper is made right after the step into a new day; it belongs to the day that just ended
+    const paper = r.paper ? { ...r.paper, day: m.day - 1 } : null;
+
+    try {
+      db.transaction(() => {
+        db.saveStep(m.code, m.state, r.events);
+        if (paper) db.addPaper(m.code, paper);
+        for (const id of live.conns.keys()) {
+          const p = m.player(id);
+          if (p) db.touch(id, p.lastSeen, p.lastSeenTick);
+        }
+        if (r.over) db.setStatus(m.code, 'finished', t);
+      });
+    } catch (e) {
+      console.error(`Match ${m.code}: saving the step failed`, e);
+    }
+
+    for (const conn of live.conns.values()) {
+      sendView(conn);
+      if (paper) send(conn.ws, { t: 'paper', paper });
+      if (r.over) sendOver(conn);
+    }
+    notify(live, r.events, t);
+
+    if (r.over) live.nextStepAt = 0;
+    else schedule(live);
+  }
+
+  // ---- push notices ----
+
+  function notify(live: Live, events: Parameters<typeof noticesFor>[1], t: number): void {
+    const m = live.match;
+    for (const stored of db.playersOf(m.code)) {
+      const p = m.player(stored.id);
+      if (!p) continue;
+      let turnedAway = false;
+      if (m.isAway(p, t)) {
+        if (!live.away.has(p.id)) {
+          live.away.add(p.id);
+          turnedAway = true;
+        }
+      } else live.away.delete(p.id);
+
+      if (live.conns.has(p.id) || !stored.push) continue;
+      const near = live.near.get(p.id) ?? new Set<string>();
+      const notices: Notice[] = noticesFor(m.state, events, p.nation, near);
+      if (turnedAway) notices.push({ kind: 'takenOver', text: TAKEN_OVER });
+      for (const n of notices) {
+        if (!throttle.allow(p.id, n.kind, t)) continue;
+        if (n.kind === 'nearWin') {
+          for (const k of nearWinKeys(m.state)) near.add(k);
+          live.near.set(p.id, near);
+        }
+        sendNotice(p.id, stored.push, { text: n.text, url: '/match/' + m.code });
+      }
+    }
+  }
+
+  function sendNotice(playerId: number, subscription: string, payload: { text: string; url: string }): void {
+    const job = push(subscription, payload)
+      .then((result) => {
+        if (result === 'gone') db.setPush(playerId, null);
+        else if (result === 'error') console.warn(`Push to player ${playerId} failed`);
+      })
+      .catch((e) => console.warn(`Push to player ${playerId} failed`, e))
+      .finally(() => pending.delete(job));
+    pending.add(job);
+  }
+
+  // ---- WebSocket ----
+
+  function send(ws: WebSocket, msg: ServerMessage): void {
+    if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg));
+  }
+
+  function connPlayer(conn: Conn): Player | undefined {
+    return conn.live && conn.playerId !== null ? conn.live.match.player(conn.playerId) : undefined;
+  }
+
+  function sendView(conn: Conn): void {
+    const live = conn.live;
+    const p = connPlayer(conn);
+    if (!live || !p) return;
+    const state = live.match.state;
+    send(conn.ws, {
+      t: 'view',
+      view: compactView(viewFor(state, p.nation)),
+      clock: { tick: state.tick, nextStepAt: live.nextStepAt, stepMs, lastDay: state.rules.lastDay ?? 0 },
+    });
+  }
+
+  function sendOver(conn: Conn): void {
+    if (!conn.live) return;
+    send(conn.ws, { t: 'over', winner: conn.live.match.state.winner, allies: winnersAllies(conn.live.match) });
+  }
+
+  function onHello(conn: Conn, key: string): void {
+    if (conn.playerId !== null) return;
+    const stored = db.playerByKeyHash(hashKey(key));
+    const live = stored ? lives.get(stored.code) : undefined;
+    const p = stored && live ? live.match.player(stored.id) : undefined;
+    if (!stored || !live || !p) {
+      send(conn.ws, { t: 'error', message: UNKNOWN_KEY });
+      conn.ws.close(CLOSE_UNKNOWN, 'Okänd nyckel.');
+      return;
+    }
+    if (conn.helloTimer) clearTimeout(conn.helloTimer);
+    conn.helloTimer = null;
+
+    const old = live.conns.get(p.id);
+    if (old && old !== conn) {
+      live.conns.delete(p.id);
+      old.ws.close(CLOSE_REPLACED, OTHER_DEVICE);
+    }
+    conn.live = live;
+    conn.playerId = p.id;
+    live.conns.set(p.id, conn);
+
+    const m = live.match;
+    // the summary first: touch() moves the last-seen tick
+    const summary = m.awaySummary(p, db.eventsSince(m.code, p.lastSeenTick - 1));
+    const t = now();
+    m.touch(p.id, t);
+    db.touch(p.id, t, p.lastSeenTick);
+    live.away.delete(p.id);
+
+    send(conn.ws, { t: 'welcome', match: m.info(p.id), nation: p.nation, away: summary.events.length > 0 ? summary : null });
+    sendView(conn);
+    if (m.day >= 1) {
+      const paper = db.paper(m.code, m.day - 1);
+      if (paper) send(conn.ws, { t: 'paper', paper });
+    }
+    if (m.status === 'over') sendOver(conn);
+  }
+
+  function onMessage(conn: Conn, msg: ClientMessage): void {
+    if (msg.t === 'hello') return onHello(conn, msg.key);
+    const live = conn.live;
+    const p = connPlayer(conn);
+    if (!live || !p) return; // nothing before hello
+    switch (msg.t) {
+      case 'order': {
+        const t = now();
+        if (t - conn.windowStart >= 1000) {
+          conn.windowStart = t;
+          conn.orders = 0;
+        }
+        conn.orders++;
+        if (conn.orders > MAX_ORDERS_PER_SECOND) {
+          send(conn.ws, { t: 'result', id: msg.id, result: { ok: false, reason: TOO_MANY } });
+          return;
+        }
+        const result = live.match.submit(p.id, msg.order, t);
+        send(conn.ws, { t: 'result', id: msg.id, result });
+        sendView(conn);
+        return;
+      }
+      case 'paper': {
+        const paper = db.paper(live.match.code, msg.day);
+        if (paper) send(conn.ws, { t: 'paper', paper });
+        else send(conn.ws, { t: 'error', message: 'Det finns ingen tidning för den dagen.' });
+        return;
+      }
+      case 'ping':
+        return;
+    }
+  }
+
+  // ---- HTTP ----
+
+  const FAILED = Symbol('failed');
+
+  function json(res: ServerResponse, status: number, body: unknown, close = false): void {
+    if (res.headersSent) return;
+    const headers: Record<string, string> = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' };
+    if (close) headers.connection = 'close';
+    res.writeHead(status, headers);
+    res.end(JSON.stringify(body));
+  }
+
+  const tooLarge = (res: ServerResponse): void => json(res, 413, { error: 'Förfrågan är för stor.' }, true);
+
+  /** the request body as a JSON object; on any problem the answer is sent and FAILED returned */
+  function readJson(req: IncomingMessage, res: ServerResponse): Promise<Record<string, unknown> | typeof FAILED> {
+    if (Number(req.headers['content-length'] ?? 0) > MAX_BODY) {
+      tooLarge(res);
+      return Promise.resolve(FAILED);
+    }
+    return new Promise((done) => {
+      const chunks: Buffer[] = [];
+      let size = 0;
+      let finished = false;
+      const onData = (chunk: Buffer): void => {
+        if (finished) return;
+        size += chunk.length;
+        if (size > MAX_BODY) {
+          // stop reading: nothing more is buffered, and the connection goes once the answer is out
+          finished = true;
+          req.off('data', onData);
+          req.pause();
+          res.once('finish', () => req.destroy());
+          tooLarge(res);
+          done(FAILED);
+          return;
+        }
+        chunks.push(chunk);
+      };
+      req.on('data', onData);
+      req.on('error', () => {
+        if (!finished) {
+          finished = true;
+          done(FAILED);
+        }
+      });
+      req.on('end', () => {
+        if (finished) return;
+        finished = true;
+        const text = Buffer.concat(chunks).toString('utf8');
+        if (text.trim() === '') return done({});
+        try {
+          const body: unknown = JSON.parse(text);
+          if (typeof body === 'object' && body !== null && !Array.isArray(body)) return done(body as Record<string, unknown>);
+        } catch {
+          // falls through to the 400
+        }
+        json(res, 400, { error: 'Ogiltig förfrågan.' });
+        done(FAILED);
+      });
+    });
+  }
+
+  /** the player behind the x-player-key header, looked up only by the key's hash */
+  function playerByHeader(req: IncomingMessage): { stored: StoredPlayer; live: Live; player: Player } | null {
+    const key = req.headers['x-player-key'];
+    if (typeof key !== 'string' || !KEY_PATTERN.test(key)) return null;
+    const stored = db.playerByKeyHash(hashKey(key));
+    const live = stored ? lives.get(stored.code) : undefined;
+    const player = stored && live ? live.match.player(stored.id) : undefined;
+    return stored && live && player ? { stored, live, player } : null;
+  }
+
+  function matchInfo(live: Live, viewer: number | null): unknown {
+    const m = live.match;
+    return { ...m.info(viewer), taken: m.players.map((p) => p.nation), day: m.day };
+  }
+
+  /** stores a player that just joined in memory; on failure the join is undone */
+  function storeNewPlayer(m: Match, p: Player, key: string, t: number, extra: () => void): void {
+    const tempId = p.id;
+    try {
+      db.transaction(() => {
+        // the database id is the player's id from now on
+        p.id = db.addPlayer({ code: m.code, nation: p.nation, name: p.name, keyHash: hashKey(key), lastSeen: t, lastSeenTick: p.lastSeenTick, push: null });
+        extra();
+      });
+    } catch (e) {
+      p.id = tempId;
+      const i = m.players.indexOf(p);
+      if (i >= 0) m.players.splice(i, 1);
+      m.state.nations[p.nation].isHuman = false;
+      throw e;
+    }
+  }
+
+  async function createRoute(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    const body = await readJson(req, res);
+    if (body === FAILED) return;
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const t = now();
+      const r = createMatch(body.name as string, body.playerName as string, body.nation as NationId, randomInt(2 ** 31), t);
+      if (!r.ok) return json(res, 400, { error: r.reason });
+      const m = r.match;
+      if (lives.has(m.code)) continue; // the code is taken: try another
+      const key = newKey();
+      try {
+        storeNewPlayer(m, r.player, key, t, () => {
+          m.creator = r.player.id;
+          db.createMatch({ code: m.code, name: m.name, creator: m.creator, status: 'waiting', state: m.state, created: t, papersFrom: 0 });
+        });
+      } catch (e) {
+        if (e instanceof Error && /UNIQUE|PRIMARY KEY/i.test(e.message)) continue;
+        throw e;
+      }
+      addLive(m);
+      return json(res, 200, { code: m.code, key });
+    }
+    console.error('Could not find a free match code in 5 attempts');
+    json(res, 500, { error: 'Kunde inte skapa matchen. Försök igen.' });
+  }
+
+  async function matchRoute(req: IncomingMessage, res: ServerResponse, code: string, action: string | undefined): Promise<void> {
+    const live = lives.get(code);
+    if (!live) return json(res, 404, { error: 'Matchen finns inte.' });
+    const m = live.match;
+
+    if (action === undefined) {
+      if (req.method !== 'GET') return json(res, 405, { error: 'Fel metod.' });
+      const who = playerByHeader(req);
+      return json(res, 200, matchInfo(live, who && who.live === live ? who.player.id : null));
+    }
+    if (req.method !== 'POST') return json(res, 405, { error: 'Fel metod.' });
+    const body = await readJson(req, res);
+    if (body === FAILED) return;
+    const t = now();
+
+    if (action === 'join') {
+      const r = m.join(body.playerName as string, body.nation as NationId, t);
+      if (!r.ok) return json(res, 400, { error: r.reason });
+      const key = newKey();
+      storeNewPlayer(m, r.player, key, t, () => db.saveState(m.code, m.state));
+      return json(res, 200, { key });
+    }
+
+    const who = playerByHeader(req);
+    if (!who) return json(res, 401, { error: UNKNOWN_KEY });
+    if (who.live !== live) return json(res, 403, { error: 'Du är inte med i den här matchen.' });
+
+    if (action === 'start') {
+      if (m.creator !== who.player.id) return json(res, 403, { error: 'Bara den som skapade matchen kan starta den.' });
+      if (m.status !== 'waiting') return json(res, 400, { error: 'Matchen har redan börjat.' });
+      m.start();
+      db.setStatus(m.code, 'running');
+      schedule(live);
+      for (const conn of live.conns.values()) sendView(conn);
+      return json(res, 200, { ok: true });
+    }
+
+    // rejoin
+    const r = m.rejoin(who.player.id, body.nation as NationId, t);
+    if (!r.ok) return json(res, 400, { error: r.reason });
+    db.transaction(() => {
+      db.setNation(who.player.id, r.player.nation);
+      db.touch(who.player.id, t, r.player.lastSeenTick);
+      db.saveState(m.code, m.state);
+    });
+    const conn = live.conns.get(who.player.id);
+    if (conn) sendView(conn);
+    return json(res, 200, { ok: true });
+  }
+
+  async function pushRoute(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    const body = await readJson(req, res);
+    if (body === FAILED) return;
+    const who = playerByHeader(req);
+    if (!who) return json(res, 401, { error: UNKNOWN_KEY });
+    const s = body.subscription as { endpoint?: unknown; keys?: { p256dh?: unknown; auth?: unknown } } | null | undefined;
+    if (s === null) {
+      db.setPush(who.player.id, null);
+      return json(res, 200, { ok: true });
+    }
+    const valid =
+      typeof s === 'object' && s !== undefined &&
+      typeof s.endpoint === 'string' && /^https:\/\//.test(s.endpoint) && s.endpoint.length <= 2048 &&
+      typeof s.keys === 'object' && s.keys !== null &&
+      typeof s.keys.p256dh === 'string' && s.keys.p256dh.length <= 256 &&
+      typeof s.keys.auth === 'string' && s.keys.auth.length <= 256;
+    if (!valid) return json(res, 400, { error: 'Ogiltig prenumeration.' });
+    db.setPush(who.player.id, JSON.stringify({ endpoint: s.endpoint, keys: { p256dh: s.keys!.p256dh, auth: s.keys!.auth } }));
+    return json(res, 200, { ok: true });
+  }
+
+  function serveStatic(req: IncomingMessage, res: ServerResponse, pathname: string): void {
+    const root = resolve(opts.staticDir!);
+    const index = resolve(root, 'index.html');
+    let file = index;
+    try {
+      const wanted = resolve(root, '.' + decodeURIComponent(pathname));
+      if (wanted.startsWith(root + sep) && statSync(wanted).isFile()) file = wanted;
+    } catch {
+      // unknown, odd or outside the folder: the app's own page
+    }
+    let size: number;
+    try {
+      size = statSync(file).size;
+    } catch {
+      return json(res, 404, { error: 'Finns inte.' });
+    }
+    res.writeHead(200, {
+      'content-type': CONTENT_TYPES[extname(file).toLowerCase()] ?? 'application/octet-stream',
+      'content-length': String(size),
+      'cache-control': file === index ? 'no-cache' : 'public, max-age=3600',
+    });
+    if (req.method === 'HEAD') return void res.end();
+    createReadStream(file).on('error', () => res.destroy()).pipe(res);
+  }
+
+  async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    const url = new URL(req.url ?? '/', 'http://localhost');
+    const path = url.pathname;
+    if (path === '/api/matches' && req.method === 'POST') return createRoute(req, res);
+    const mm = /^\/api\/matches\/([A-Za-z0-9]{1,16})(?:\/(join|start|rejoin))?$/.exec(path);
+    if (mm) return matchRoute(req, res, mm[1].toUpperCase(), mm[2]);
+    if (path === '/api/push-key' && req.method === 'GET') {
+      return opts.pushKey ? json(res, 200, { key: opts.pushKey }) : json(res, 404, { error: 'Notiser är avstängda.' });
+    }
+    if (path === '/api/push' && req.method === 'POST') return pushRoute(req, res);
+    if (!path.startsWith('/api/') && opts.staticDir && (req.method === 'GET' || req.method === 'HEAD')) return serveStatic(req, res, path);
+    json(res, 404, { error: 'Finns inte.' });
+  }
+
+  const http = createServer((req, res) => {
+    route(req, res).catch((e) => {
+      console.error('Request failed', e);
+      json(res, 500, { error: 'Serverfel.' });
+    });
+  });
+
+  const wss = new WebSocketServer({ server: http, path: '/ws', maxPayload: MAX_BODY });
+  wss.on('connection', (ws) => {
+    const conn: Conn = { ws, live: null, playerId: null, helloTimer: null, windowStart: 0, orders: 0 };
+    conn.helloTimer = setTimeout(() => ws.close(CLOSE_NO_HELLO, 'Ingen hälsning.'), helloMs);
+    ws.on('message', (data, isBinary) => {
+      if (isBinary) return;
+      const msg = parseClientMessage(data.toString());
+      if (!msg) return; // junk is ignored
+      try {
+        onMessage(conn, msg);
+      } catch (e) {
+        console.error('Message failed', e);
+      }
+    });
+    ws.on('close', () => {
+      if (conn.helloTimer) clearTimeout(conn.helloTimer);
+      const live = conn.live;
+      if (!live || conn.playerId === null || live.conns.get(conn.playerId) !== conn) return;
+      live.conns.delete(conn.playerId);
+      // present until now: away time counts from here
+      const p = live.match.player(conn.playerId);
+      if (p && !closing) {
+        live.match.touch(p.id, now());
+        try {
+          db.touch(p.id, p.lastSeen, p.lastSeenTick);
+        } catch (e) {
+          console.error('Saving the last visit failed', e);
+        }
+      }
+    });
+    ws.on('error', () => {
+      // e.g. a message over maxPayload; ws closes the socket itself
+    });
+  });
+
+  await new Promise<void>((done, fail) => {
+    http.once('error', fail);
+    http.listen(opts.port, () => {
+      http.off('error', fail);
+      done();
+    });
+  });
+
+  return {
+    port: (http.address() as AddressInfo).port,
+    removeOldMatches() {
+      const codes = db.endedBefore(now() - KEEP_FINISHED_MS);
+      for (const code of codes) {
+        const live = lives.get(code);
+        if (live) {
+          if (live.timer) clearTimeout(live.timer);
+          for (const conn of live.conns.values()) conn.ws.close(CLOSE_GONE, 'Matchen är borttagen.');
+          lives.delete(code);
+        }
+        db.deleteMatch(code);
+      }
+      return codes;
+    },
+    async close() {
+      closing = true;
+      for (const live of lives.values()) {
+        if (live.timer) clearTimeout(live.timer);
+        live.timer = null;
+        // orders given since the last step are kept
+        if (live.match.status === 'running') {
+          try {
+            db.saveState(live.match.code, live.match.state);
+          } catch (e) {
+            console.error(`Match ${live.match.code}: saving on close failed`, e);
+          }
+        }
+      }
+      // a clean close lets every message already sent arrive first
+      await Promise.all(
+        [...wss.clients].map(
+          (ws) =>
+            new Promise<void>((done) => {
+              const timer = setTimeout(() => {
+                ws.terminate();
+                done();
+              }, 1000);
+              ws.once('close', () => {
+                clearTimeout(timer);
+                done();
+              });
+              ws.close(1001, 'Servern stängs.');
+            }),
+        ),
+      );
+      await new Promise<void>((done) => wss.close(() => done()));
+      http.closeAllConnections();
+      await new Promise<void>((done) => http.close(() => done()));
+      await Promise.allSettled([...pending]);
+    },
+  };
+}

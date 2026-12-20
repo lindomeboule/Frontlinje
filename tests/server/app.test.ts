@@ -1,0 +1,383 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { WebSocket } from 'ws';
+import { startServer } from '../../server/app';
+import { openDb, type Db } from '../../server/db';
+import { AWAY_MS } from '../../server/match';
+import type { PushResult } from '../../server/push';
+import type { ServerMessage } from '../../src/match/protocol';
+import { STEPS_PER_DAY } from '../../src/sim/balance';
+import type { Stock } from '../../src/sim/types';
+
+type Server = Awaited<ReturnType<typeof startServer>>;
+type Msg = ServerMessage;
+
+const servers: Server[] = [];
+const dbs: Db[] = [];
+const clients: Client[] = [];
+const dirs: string[] = [];
+
+afterEach(async () => {
+  for (const c of clients.splice(0)) c.ws.terminate();
+  for (const s of servers.splice(0)) await s.close();
+  for (const d of dbs.splice(0)) d.close();
+  for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
+});
+
+async function serve(opts: Partial<Parameters<typeof startServer>[0]> & { db?: Db } = {}): Promise<{ server: Server; db: Db; base: string }> {
+  const db = opts.db ?? openDb(':memory:');
+  if (!opts.db) dbs.push(db);
+  const server = await startServer({ stepMs: 50, port: 0, ...opts, db });
+  servers.push(server);
+  return { server, db, base: `http://127.0.0.1:${server.port}` };
+}
+
+async function api(base: string, method: string, path: string, body?: unknown, key?: string): Promise<{ status: number; json: any }> {
+  const headers: Record<string, string> = { 'content-type': 'application/json' };
+  if (key) headers['x-player-key'] = key;
+  const res = await fetch(base + path, { method, headers, body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body) });
+  const text = await res.text();
+  let json: unknown = null;
+  try {
+    json = JSON.parse(text);
+  } catch {
+    json = text;
+  }
+  return { status: res.status, json };
+}
+
+/** a WebSocket client that keeps every message and lets a test wait for a specific one */
+class Client {
+  readonly all: Msg[] = [];
+  readonly raw: string[] = [];
+  private queue: Msg[] = [];
+  private waiters: { pred: (m: Msg) => boolean; resolve: (m: Msg) => void }[] = [];
+  readonly closed: Promise<{ code: number; reason: string }>;
+
+  constructor(readonly ws: WebSocket) {
+    ws.on('message', (data) => {
+      const text = data.toString();
+      this.raw.push(text);
+      const m = JSON.parse(text) as Msg;
+      this.all.push(m);
+      const w = this.waiters.findIndex((x) => x.pred(m));
+      if (w >= 0) this.waiters.splice(w, 1)[0].resolve(m);
+      else this.queue.push(m);
+    });
+    this.closed = new Promise((resolve) => ws.on('close', (code, reason) => resolve({ code, reason: reason.toString() })));
+  }
+
+  static async open(base: string): Promise<Client> {
+    const ws = new WebSocket(base.replace('http', 'ws') + '/ws');
+    const c = new Client(ws);
+    clients.push(c);
+    await new Promise<void>((resolve, reject) => {
+      ws.once('open', () => resolve());
+      ws.once('error', reject);
+    });
+    return c;
+  }
+
+  send(m: unknown): void {
+    this.ws.send(typeof m === 'string' ? m : JSON.stringify(m));
+  }
+
+  /** the first unconsumed message matching `pred`, now or when it comes */
+  next<T extends Msg['t']>(t: T, pred: (m: Extract<Msg, { t: T }>) => boolean = () => true, ms = 10000): Promise<Extract<Msg, { t: T }>> {
+    const p = (m: Msg): boolean => m.t === t && pred(m as Extract<Msg, { t: T }>);
+    const i = this.queue.findIndex(p);
+    if (i >= 0) return Promise.resolve(this.queue.splice(i, 1)[0] as Extract<Msg, { t: T }>);
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error(`no ${t} message within ${ms} ms`)), ms);
+      this.waiters.push({ pred: p, resolve: (m) => { clearTimeout(timer); resolve(m as Extract<Msg, { t: T }>); } });
+    });
+  }
+}
+
+/** creates a match with Anna on nation 0 and Bo on nation 1, started */
+async function twoPlayers(base: string): Promise<{ code: string; anna: string; bo: string }> {
+  const created = await api(base, 'POST', '/api/matches', { name: 'Testvärlden', playerName: 'Anna', nation: 0 });
+  expect(created.status).toBe(200);
+  const { code, key: anna } = created.json as { code: string; key: string };
+  const joined = await api(base, 'POST', `/api/matches/${code}/join`, { playerName: 'Bo', nation: 1 });
+  expect(joined.status).toBe(200);
+  const bo = (joined.json as { key: string }).key;
+  expect((await api(base, 'POST', `/api/matches/${code}/start`, {}, anna)).status).toBe(200);
+  return { code, anna, bo };
+}
+
+/** the tick of the newest view a client has received */
+function lastTick(c: Client): number {
+  const views = c.all.filter((m): m is Extract<Msg, { t: 'view' }> => m.t === 'view');
+  return views.at(-1)?.view.tick ?? -1;
+}
+
+async function hello(base: string, key: string): Promise<Client> {
+  const c = await Client.open(base);
+  c.send({ t: 'hello', key });
+  await c.next('welcome');
+  return c;
+}
+
+test('create, join, start and receive views', async () => {
+  const { base } = await serve();
+  const created = await api(base, 'POST', '/api/matches', { name: 'Testvärlden', playerName: 'Anna', nation: 0 });
+  expect(created.status).toBe(200);
+  const { code, key: anna } = created.json;
+  expect(code).toMatch(/^[A-Z2-9]{6}$/);
+  expect(anna).toMatch(/^[A-Za-z0-9_-]{22}$/);
+
+  const joined = await api(base, 'POST', `/api/matches/${code}/join`, { playerName: 'Bo', nation: 1 });
+  expect(joined.status).toBe(200);
+  const bo = joined.json.key;
+  expect((await api(base, 'POST', `/api/matches/${code}/join`, { playerName: 'Cecilia', nation: 1 })).json).toEqual({ error: 'Landet är redan taget.' });
+
+  const info = await api(base, 'GET', `/api/matches/${code}`);
+  expect(info.status).toBe(200);
+  expect(info.json).toMatchObject({ code, name: 'Testvärlden', status: 'waiting', creator: false, taken: [0, 1], day: 0 });
+  expect(JSON.stringify(info.json)).not.toContain(anna);
+  expect((await api(base, 'GET', `/api/matches/${code}`, undefined, anna)).json.creator).toBe(true);
+  expect((await api(base, 'GET', '/api/matches/NOPE22')).status).toBe(404);
+
+  // only the creator may start
+  expect((await api(base, 'POST', `/api/matches/${code}/start`, {}, bo)).status).toBe(403);
+  expect((await api(base, 'POST', `/api/matches/${code}/start`, {})).status).toBe(401);
+  expect((await api(base, 'POST', `/api/matches/${code}/start`, {}, anna)).status).toBe(200);
+
+  const a = await Client.open(base);
+  a.send({ t: 'hello', key: anna });
+  const b = await Client.open(base);
+  b.send({ t: 'hello', key: bo });
+  const wa = await a.next('welcome');
+  const wb = await b.next('welcome');
+  expect(wa.nation).toBe(0);
+  expect(wa.match.creator).toBe(true);
+  expect(wb.nation).toBe(1);
+  expect(wb.match.creator).toBe(false);
+  expect((await a.next('view')).view.me).toBe(0);
+  expect((await b.next('view')).view.me).toBe(1);
+  // the clock runs: later views come by themselves
+  const later = await a.next('view', (m) => m.view.tick >= 2);
+  expect(later.view.me).toBe(0);
+  expect(later.clock).toMatchObject({ stepMs: 50, lastDay: 80 });
+  expect((await b.next('view', (m) => m.view.tick >= 2)).view.me).toBe(1);
+});
+
+test('an order for another nation is applied to the sender', async () => {
+  const { base } = await serve({ stepMs: 60000 });
+  const { anna } = await twoPlayers(base);
+  const a = await hello(base, anna);
+  const first = (await a.next('view')).view;
+  const target = first.nations.find((n) => n.id >= 2 && n.alive && n.relation === 'peace' && !n.atWarWith.includes(1));
+  expect(target).toBeDefined();
+  const t = target!.id;
+
+  a.send({ t: 'order', id: 7, order: { type: 'declareWar', nation: 1, target: t } });
+  const r = await a.next('result', (m) => m.id === 7);
+  expect(r.result).toEqual({ ok: true });
+  const after = (await a.next('view')).view;
+  expect(after.nations[t].relation).toBe('war');
+  expect(after.nations[t].atWarWith).toContain(0);
+  expect(after.nations[1].atWarWith).not.toContain(t);
+});
+
+test('junk messages and a missing hello do not crash the server', async () => {
+  const { base } = await serve({ helloMs: 300 });
+  const { anna } = await twoPlayers(base);
+
+  // no hello at all: closed after the hello time
+  const silent = await Client.open(base);
+  const closed = await silent.closed;
+  expect(closed.code).toBe(4000);
+  expect(silent.all).toEqual([]);
+
+  // junk before hello is ignored, a wrong key is refused
+  const junk = await Client.open(base);
+  for (const m of ['nonsense', '{}', '[]', 'null', '{"t":"order","id":1,"order":{"type":"halt"}}', '{"t":"hello","key":42}']) junk.send(m);
+  junk.send({ t: 'hello', key: 'AAAAAAAAAAAAAAAAAAAAAA' });
+  expect((await junk.next('error')).message).toBe('Okänd nyckel.');
+  await junk.closed;
+
+  // a message over the size limit closes only that socket
+  const big = await Client.open(base);
+  big.send('x'.repeat(20 * 1024));
+  await big.closed;
+
+  // junk after hello is ignored too
+  const a = await hello(base, anna);
+  for (const m of ['nonsense', '{"t":"order","id":"x"}', '{"t":"order","id":2,"order":null}', '{"t":"paper","day":-1}', '{"t":"weird"}']) a.send(m);
+  a.send({ t: 'order', id: 3, order: { type: 'move', nation: 0, army: 999999, to: -5 } });
+  expect((await a.next('result', (m) => m.id === 3)).result.ok).toBe(false);
+  a.send({ t: 'ping' });
+  const t1 = lastTick(a);
+  const v2 = await a.next('view', (m) => m.view.tick >= t1 + 3);
+  expect(v2.view.me).toBe(0);
+
+  // HTTP junk
+  expect((await api(base, 'POST', '/api/matches', 'not json')).status).toBe(400);
+  expect((await api(base, 'POST', '/api/matches', { name: 'x'.repeat(20 * 1024), playerName: 'A', nation: 0 })).status).toBe(413);
+  expect((await api(base, 'POST', '/api/matches', { name: '', playerName: 'A', nation: 0 })).json).toEqual({ error: 'Skriv ett namn på matchen.' });
+  expect((await api(base, 'GET', '/api/nothing')).status).toBe(404);
+  const t3 = lastTick(a);
+  await a.next('view', (m) => m.view.tick >= t3 + 2);
+});
+
+test('the 21st order in a second is refused', async () => {
+  const { base } = await serve({ stepMs: 60000 });
+  const { anna } = await twoPlayers(base);
+  const a = await hello(base, anna);
+  for (let i = 1; i <= 21; i++) a.send({ t: 'order', id: i, order: { type: 'halt', nation: 0, army: -1 } });
+  const results = [];
+  for (let i = 1; i <= 21; i++) results.push(await a.next('result', (m) => m.id === i));
+  for (const r of results.slice(0, 20)) expect(r.result).not.toEqual({ ok: false, reason: 'För många order på en gång.' });
+  expect(results[20].result).toEqual({ ok: false, reason: 'För många order på en gång.' });
+});
+
+test('a second connection with the same key replaces the first', async () => {
+  const { base } = await serve({ stepMs: 60000 });
+  const { anna } = await twoPlayers(base);
+  const first = await hello(base, anna);
+  const second = await hello(base, anna);
+  expect(await first.closed).toEqual({ code: 4001, reason: 'Du anslöt från en annan enhet.' });
+  second.send({ t: 'order', id: 1, order: { type: 'halt', nation: 0, army: -1 } });
+  expect((await second.next('result')).id).toBe(1);
+});
+
+test('a restarted server resumes the match at the same tick with the same keys', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'frontlinje-app-'));
+  dirs.push(dir);
+  const file = join(dir, 'game.db');
+
+  const db1 = openDb(file);
+  const one = await serve({ db: db1 });
+  const { anna } = await twoPlayers(one.base);
+  const a = await hello(one.base, anna);
+  await a.next('view', (m) => m.view.tick >= 3);
+  a.ws.terminate();
+  await one.server.close();
+  servers.splice(servers.indexOf(one.server), 1);
+  db1.close();
+
+  const db2 = openDb(file);
+  dbs.push(db2);
+  const { matches, skipped } = db2.loadMatches('running');
+  expect(skipped).toEqual([]);
+  expect(matches).toHaveLength(1);
+  const saved = matches[0].state.tick;
+  expect(saved).toBeGreaterThanOrEqual(3);
+
+  const two = await serve({ db: db2, stepMs: 60000 });
+  const c = await Client.open(two.base);
+  c.send({ t: 'hello', key: anna });
+  const w = await c.next('welcome');
+  expect(w.nation).toBe(0);
+  expect(w.match.status).toBe('running');
+  const v = await c.next('view');
+  expect(v.view.tick).toBe(saved);
+  // no catch-up: the next step is a whole step away
+  expect(v.clock.nextStepAt).toBeGreaterThan(Date.now() + 50000);
+});
+
+/** every path in a message where a key named "stock" appears */
+function stockPaths(x: unknown, path = ''): string[] {
+  if (typeof x !== 'object' || x === null) return [];
+  const out: string[] = [];
+  for (const [k, v] of Object.entries(x)) {
+    const p = path ? `${path}.${k}` : k;
+    if (k === 'stock') out.push(p);
+    out.push(...stockPaths(v, p));
+  }
+  return out;
+}
+
+test('a player only ever receives their own stock', async () => {
+  const { base, db, server } = await serve({ stepMs: 1 });
+  const { anna } = await twoPlayers(base);
+  const a = await hello(base, anna);
+  a.send({ t: 'order', id: 1, order: { type: 'setPolicy', nation: 5, tax: 30, spending: 50, budget: { military: 40, administration: 20, infrastructure: 20, welfare: 20 } } });
+  await a.next('result', (m) => m.id === 1);
+  // a whole day, with its newspaper
+  const paper = await a.next('paper', () => true, 30000);
+  expect(paper.paper.day).toBe(0);
+  await a.next('view', (m) => m.view.tick >= STEPS_PER_DAY + 2, 30000);
+  await server.close();
+  servers.splice(servers.indexOf(server), 1);
+  await a.closed;
+
+  const state = db.loadMatches('running').matches[0].state;
+  const own = state.nations[0].stock;
+  const views = a.all.filter((m): m is Extract<Msg, { t: 'view' }> => m.t === 'view');
+  expect(views.at(-1)!.view.tick).toBe(state.tick);
+  expect(views.at(-1)!.view.stock).toEqual(own);
+  for (const m of a.all) for (const p of stockPaths(m)) expect(p).toBe('view.stock');
+  // the others' stock differs from ours, so the check above means something
+  const others: Stock[] = state.nations.filter((n) => n.id !== 0).map((n) => n.stock);
+  expect(others.some((s) => JSON.stringify(s) !== JSON.stringify(own))).toBe(true);
+  for (const s of others) if (JSON.stringify(s) !== JSON.stringify(own)) for (const text of a.raw.slice(-3)) expect(text).not.toContain(JSON.stringify(s));
+}, 60000);
+
+test('an absent player gets throttled push notices and one takenOver; a gone subscription is cleared', async () => {
+  let clock = 1_000_000;
+  const sent: { sub: string; text: string; url: string }[] = [];
+  let answer: PushResult = 'ok';
+  const push = async (sub: string, payload: { text: string; url: string }): Promise<PushResult> => {
+    sent.push({ sub, ...payload });
+    return answer;
+  };
+  const { base, db } = await serve({ stepMs: 30, now: () => clock, push, pushKey: 'PUBLIC' });
+  expect((await api(base, 'GET', '/api/push-key')).json).toEqual({ key: 'PUBLIC' });
+
+  const { code, anna, bo } = await twoPlayers(base);
+  const subscription = { endpoint: 'https://push.example/abc', keys: { p256dh: 'p', auth: 'a' } };
+  expect((await api(base, 'POST', '/api/push', { subscription })).status).toBe(401);
+  expect((await api(base, 'POST', '/api/push', { subscription: { endpoint: 42 } }, bo)).status).toBe(400);
+  expect((await api(base, 'POST', '/api/push', { subscription }, bo)).status).toBe(200);
+
+  // Anna is connected, Bo is not: Anna declares war on Bo
+  const a = await hello(base, anna);
+  a.send({ t: 'order', id: 1, order: { type: 'declareWar', nation: 0, target: 1 } });
+  expect((await a.next('result', (m) => m.id === 1)).result).toEqual({ ok: true });
+  await a.next('view', (m) => m.view.tick >= 2);
+  await vi.waitFor(() => expect(sent.some((s) => s.text.includes('förklarar dig krig'))).toBe(true));
+  expect(sent.every((s) => s.url === `/match/${code}` && s.sub === JSON.stringify(subscription))).toBe(true);
+  expect(sent.filter((s) => s.text.includes('Krig!'))).toHaveLength(1);
+
+  // 24 h later Bo counts as away: one takenOver push, not more
+  clock += AWAY_MS;
+  const tick = lastTick(a);
+  await a.next('view', (m) => m.view.tick >= tick + 3);
+  await vi.waitFor(() => expect(sent.filter((s) => s.text === 'Datorn har tagit över ditt land.')).toHaveLength(1));
+  await a.next('view', (m) => m.view.tick >= tick + 6);
+  expect(sent.filter((s) => s.text === 'Datorn har tagit över ditt land.')).toHaveLength(1);
+  // Anna was connected the whole time and got nothing
+  expect(sent.every((s) => s.sub === JSON.stringify(subscription))).toBe(true);
+
+  // a gone subscription is cleared
+  answer = 'gone';
+  clock += 31 * 60 * 1000;
+  const b = await hello(base, bo); // back, so not away any more
+  b.ws.close();
+  await b.closed;
+  // let the server see Bo leave (it counts the visit until then) before time jumps again
+  const t2 = lastTick(a);
+  await a.next('view', (m) => m.view.tick >= t2 + 2);
+  clock += AWAY_MS;
+  await vi.waitFor(() => expect(db.playersOf(code).find((p) => p.nation === 1)!.push).toBeNull(), { timeout: 5000 });
+}, 20000);
+
+test('push key is 404 when push is off, and static files are served with an SPA fallback', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'frontlinje-static-'));
+  dirs.push(dir);
+  const { writeFileSync } = await import('node:fs');
+  writeFileSync(join(dir, 'index.html'), '<!doctype html><title>Frontlinje</title>');
+  writeFileSync(join(dir, 'app.js'), 'console.log(1)');
+  const { base } = await serve({ staticDir: dir });
+  expect((await api(base, 'GET', '/api/push-key')).status).toBe(404);
+  const js = await fetch(base + '/app.js');
+  expect(js.headers.get('content-type')).toContain('javascript');
+  expect(await js.text()).toBe('console.log(1)');
+  expect(await (await fetch(base + '/m/ABCDEF')).text()).toContain('Frontlinje');
+  expect((await fetch(base + '/..%2f..%2fpackage.json')).status).not.toBe(500);
+  expect(await (await fetch(base + '/..%2f..%2fpackage.json')).text()).toContain('Frontlinje');
+});

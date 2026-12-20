@@ -20,6 +20,11 @@ export function nearWinKey(members: NationId[]): string {
   return members.join('-');
 }
 
+/** the nearWin keys of every player group close to its line right now */
+export function nearWinKeys(state: GameState): string[] {
+  return candidateGroups(state, state.scores).filter((g) => g.share >= NEAR_WIN_SHARE).map((g) => nearWinKey(g.members));
+}
+
 function names(state: GameState, ids: NationId[]): string {
   const list = ids.map((id) => state.nations[id]?.name ?? '?');
   return list.length <= 1 ? (list[0] ?? '') : `${list.slice(0, -1).join(', ')} och ${list[list.length - 1]}`;

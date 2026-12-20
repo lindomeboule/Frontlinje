@@ -28,27 +28,36 @@ export interface StoredPlayer {
   /** SHA-256 hex of the player key; the raw key is never stored */
   keyHash: string;
   lastSeen: number;
+  /** the game tick of the last contact, null if never recorded */
+  lastSeenTick: number | null;
   /** JSON of a push subscription, or null */
   push: string | null;
 }
 
-export type NewPlayer = Omit<StoredPlayer, 'id'>;
+export type NewPlayer = Omit<StoredPlayer, 'id' | 'lastSeenTick'> & { lastSeenTick?: number | null };
 
 export interface Db {
   /** the underlying connection, for tests */
   raw: DatabaseSync;
   createMatch(m: NewMatch): void;
   saveState(code: string, state: GameState): void;
+  /** the state after a step and that step's events, in one transaction */
+  saveStep(code: string, state: GameState, events: GameEvent[]): void;
+  /** runs `fn` in a transaction; an error rolls everything back and is rethrown */
+  transaction(fn: () => void): void;
   /**
    * Matches with the given status. A match whose saved state is damaged is
    * left out of `matches` and its code is listed in `skipped` - never thrown.
    */
-  loadMatches(status: 'waiting' | 'running'): { matches: StoredMatch[]; skipped: string[] };
+  loadMatches(status: MatchStatus): { matches: StoredMatch[]; skipped: string[] };
   setStatus(code: string, status: MatchStatus, ended?: number): void;
+  /** codes of finished matches that ended before `time` (epoch ms) */
+  endedBefore(time: number): string[];
   addPlayer(p: NewPlayer): number;
   playerByKeyHash(hash: string): StoredPlayer | null;
   playersOf(code: string): StoredPlayer[];
-  touch(playerId: number, now: number): void;
+  /** records a contact at `now`; with a tick, also the game tick of that contact */
+  touch(playerId: number, now: number, tick?: number): void;
   setPush(playerId: number, json: string | null): void;
   setNation(playerId: number, nation: number): void;
   addEvents(code: string, events: GameEvent[]): void;
@@ -80,7 +89,8 @@ CREATE TABLE IF NOT EXISTS players (
   name TEXT NOT NULL,
   key_hash TEXT NOT NULL UNIQUE,
   last_seen INTEGER NOT NULL,
-  push TEXT
+  push TEXT,
+  last_seen_tick INTEGER
 );
 CREATE INDEX IF NOT EXISTS players_code ON players (code);
 CREATE TABLE IF NOT EXISTS events (
@@ -98,26 +108,34 @@ CREATE TABLE IF NOT EXISTS papers (
 `;
 
 interface MatchRow { code: string; name: string; creator: number; status: MatchStatus; state: string; created: number; ended: number | null; papers_from: number }
-interface PlayerRow { id: number; code: string; nation: number; name: string; key_hash: string; last_seen: number; push: string | null }
+interface PlayerRow { id: number; code: string; nation: number; name: string; key_hash: string; last_seen: number; push: string | null; last_seen_tick: number | null }
 
 const toPlayer = (r: PlayerRow): StoredPlayer => ({
-  id: r.id, code: r.code, nation: r.nation, name: r.name, keyHash: r.key_hash, lastSeen: r.last_seen, push: r.push,
+  id: r.id, code: r.code, nation: r.nation, name: r.name, keyHash: r.key_hash, lastSeen: r.last_seen, lastSeenTick: r.last_seen_tick, push: r.push,
 });
+
+/** columns added after the first version; added to an older file on open */
+function migrate(raw: DatabaseSync): void {
+  const cols = (raw.prepare('PRAGMA table_info(players)').all() as unknown as { name: string }[]).map((c) => c.name);
+  if (!cols.includes('last_seen_tick')) raw.exec('ALTER TABLE players ADD COLUMN last_seen_tick INTEGER');
+}
 
 export function openDb(path: string): Db {
   const raw = new DatabaseSync(path);
   raw.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL;');
   raw.exec(SCHEMA);
+  migrate(raw);
 
   const q = {
     createMatch: raw.prepare('INSERT INTO matches (code, name, creator, status, state, created, ended, papers_from) VALUES (?, ?, ?, ?, ?, ?, NULL, ?)'),
     saveState: raw.prepare('UPDATE matches SET state = ? WHERE code = ?'),
     byStatus: raw.prepare('SELECT * FROM matches WHERE status = ? ORDER BY created, code'),
     setStatus: raw.prepare('UPDATE matches SET status = ?, ended = ? WHERE code = ?'),
-    addPlayer: raw.prepare('INSERT INTO players (code, nation, name, key_hash, last_seen, push) VALUES (?, ?, ?, ?, ?, ?)'),
+    endedBefore: raw.prepare("SELECT code FROM matches WHERE status = 'finished' AND ended IS NOT NULL AND ended < ? ORDER BY ended, code"),
+    addPlayer: raw.prepare('INSERT INTO players (code, nation, name, key_hash, last_seen, push, last_seen_tick) VALUES (?, ?, ?, ?, ?, ?, ?)'),
     byHash: raw.prepare('SELECT * FROM players WHERE key_hash = ?'),
     playersOf: raw.prepare('SELECT * FROM players WHERE code = ? ORDER BY id'),
-    touch: raw.prepare('UPDATE players SET last_seen = ? WHERE id = ?'),
+    touch: raw.prepare('UPDATE players SET last_seen = ?, last_seen_tick = COALESCE(?, last_seen_tick) WHERE id = ?'),
     setPush: raw.prepare('UPDATE players SET push = ? WHERE id = ?'),
     setNation: raw.prepare('UPDATE players SET nation = ? WHERE id = ?'),
     addEvent: raw.prepare('INSERT INTO events (code, tick, json) VALUES (?, ?, ?)'),
@@ -126,7 +144,19 @@ export function openDb(path: string): Db {
     paper: raw.prepare('SELECT json FROM papers WHERE code = ? AND day = ?'),
   };
 
+  let depth = 0;
+  /** nests: only the outermost call begins and commits */
   const inTransaction = (fn: () => void): void => {
+    if (depth > 0) {
+      depth++;
+      try {
+        fn();
+      } finally {
+        depth--;
+      }
+      return;
+    }
+    depth = 1;
     raw.exec('BEGIN');
     try {
       fn();
@@ -134,7 +164,13 @@ export function openDb(path: string): Db {
     } catch (e) {
       raw.exec('ROLLBACK');
       throw e;
+    } finally {
+      depth = 0;
     }
+  };
+
+  const addEvents = (code: string, events: GameEvent[]): void => {
+    for (const e of events) q.addEvent.run(code, e.tick, JSON.stringify(e));
   };
 
   return {
@@ -144,6 +180,16 @@ export function openDb(path: string): Db {
     },
     saveState(code, state) {
       q.saveState.run(serialize(state), code);
+    },
+    saveStep(code, state, events) {
+      const text = serialize(state);
+      inTransaction(() => {
+        q.saveState.run(text, code);
+        addEvents(code, events);
+      });
+    },
+    transaction(fn) {
+      inTransaction(fn);
     },
     loadMatches(status) {
       const matches: StoredMatch[] = [];
@@ -163,8 +209,11 @@ export function openDb(path: string): Db {
     setStatus(code, status, ended) {
       q.setStatus.run(status, ended ?? null, code);
     },
+    endedBefore(time) {
+      return (q.endedBefore.all(time) as unknown as { code: string }[]).map((r) => r.code);
+    },
     addPlayer(p) {
-      return Number(q.addPlayer.run(p.code, p.nation, p.name, p.keyHash, p.lastSeen, p.push).lastInsertRowid);
+      return Number(q.addPlayer.run(p.code, p.nation, p.name, p.keyHash, p.lastSeen, p.push, p.lastSeenTick ?? null).lastInsertRowid);
     },
     playerByKeyHash(hash) {
       const r = q.byHash.get(hash) as unknown as PlayerRow | undefined;
@@ -173,8 +222,8 @@ export function openDb(path: string): Db {
     playersOf(code) {
       return (q.playersOf.all(code) as unknown as PlayerRow[]).map(toPlayer);
     },
-    touch(playerId, now) {
-      q.touch.run(now, playerId);
+    touch(playerId, now, tick) {
+      q.touch.run(now, tick ?? null, playerId);
     },
     setPush(playerId, json) {
       q.setPush.run(json, playerId);
@@ -183,9 +232,7 @@ export function openDb(path: string): Db {
       q.setNation.run(nation, playerId);
     },
     addEvents(code, events) {
-      inTransaction(() => {
-        for (const e of events) q.addEvent.run(code, e.tick, JSON.stringify(e));
-      });
+      inTransaction(() => addEvents(code, events));
     },
     eventsSince(code, tick) {
       return (q.eventsSince.all(code, tick) as unknown as { json: string }[]).map((r) => JSON.parse(r.json) as GameEvent);
