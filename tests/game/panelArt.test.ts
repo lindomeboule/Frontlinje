@@ -4,6 +4,8 @@ import { missingFor, missingText, unlockText } from '../../src/game/costText';
 import { countryInfo } from '../../src/game/countryInfo';
 import { CountryPanelBody } from '../../src/game/ui/CountryPanel';
 import { ArmyCardBody } from '../../src/game/ui/ArmyCard';
+import { ProvinceSection } from '../../src/game/ui/ProvinceSection';
+import { tiny } from '../sim/helpers';
 import { SCORE_RULES } from '../../src/sim/balance';
 import { viewFor } from '../../src/sim/view';
 import { createWorldGame } from '../../src/sim/worldSetup';
@@ -69,4 +71,16 @@ test('armyCardShowsFiguresWithCounts, far armies only the unknown figure', () =>
   expect(farUrls.length).toBe(1);
   expect(farUrls[0].endsWith('/unknown.png')).toBe(true);
   expect(far).toContain('A medium army');
+});
+
+test('a building tile says why it cannot be clicked while another building is under way', () => {
+  const g = tiny();
+  const rich = { food: 1000, wood: 1000, iron: 1000, coal: 1000, oil: 1000, money: 1000 };
+  g.provinces[0].construction = { building: 'barracks', done: 50 };
+  const p = viewFor(g, 0).provinces[0];
+  const html = renderToStaticMarkup(h(ProvinceSection, { province: p, ownerName: 'Noll', isCapital: true, stock: rich, tick: 0, onBuild: noop, onRecruit: noop }));
+  // every tile but the one being built shows the reason (and has it as its title)
+  expect(html.match(/already building/g)?.length).toBeGreaterThanOrEqual(2);
+  const idle = renderToStaticMarkup(h(ProvinceSection, { province: viewFor(tiny(), 0).provinces[0], ownerName: 'Noll', isCapital: true, stock: rich, tick: 0, onBuild: noop, onRecruit: noop }));
+  expect(idle).not.toContain('already building');
 });

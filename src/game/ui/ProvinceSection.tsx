@@ -114,7 +114,7 @@ export function ProvinceSection({ province: p, ownerName, isCapital, stock, tick
                     type="button"
                     disabled={built || why !== null}
                     onClick={() => onBuild(b)}
-                    title={BUILDING_HELP[b]}
+                    title={why !== null && !built && !underway ? why : BUILDING_HELP[b]}
                     className={`${TILE} ${built ? 'opacity-70' : why !== null && !underway ? 'opacity-60' : ''}`}
                   >
                     <span className="relative shrink-0 self-start">
@@ -136,6 +136,7 @@ export function ProvinceSection({ province: p, ownerName, isCapital, stock, tick
                             <GoodsCost cost={BUILDING_COST[b]} lacking={lack.map((m) => m.good)} size={14} />
                           </span>
                           <span className="copy block text-[13px] text-ink/70">{HOURS(hoursFor(BUILDING_STEPS[b]))}</span>
+                          {p.construction && <span className="copy block text-[13px] italic text-ink/75">{ALREADY_BUILDING}</span>}
                           {lack.length > 0 && <span className="copy block text-[13px] text-[#8e2a22]">{missingText(lack)}</span>}
                         </>
                       )}
