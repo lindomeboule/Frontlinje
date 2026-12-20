@@ -1,9 +1,9 @@
 import { Crosshair, Merge, Split, Square, X } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { UNIT_TYPES, unitsOf, type ArmyView, type NationView } from '../../sim';
+import { UNIT_TYPES, unitsAtLeast, type ArmyView, type NationView } from '../../sim';
 import { hoursLeft } from '../text';
 import { theNation } from '../../sim/names';
-import { UNKNOWN_NATION } from '../screenText';
+import { sizeText, UNKNOWN_NATION } from '../screenText';
 import { unitNamed, unitsText } from '../words';
 
 const YOUR_ARMY = 'Your army';
@@ -15,7 +15,6 @@ const SPLIT = 'Split in half';
 const DESELECT = 'Deselect army';
 const SELECTED_ARMY = 'Selected army';
 
-const BAND_TEXT = { small: 'A small army', medium: 'A medium army', large: 'A large army' } as const;
 const armyOf = (nation: string): string => `Army of ${theNation(nation)}`;
 const inBattleAt = (where: string): string => `In battle at ${where}.`;
 const marchingTo = (goal: string, hours: number | null): string => `Marching to ${goal}${hours === null ? '' : `, arriving in ${hours} h`}.`;
@@ -58,7 +57,7 @@ export function ArmyCardBody({ view, army, onHalt, onSplit, onMerge, onChooseTar
         <span className="mt-1 h-4 w-5 shrink-0 border border-black/60" style={{ background: owner?.color }} aria-hidden />
         <div className="min-w-0 flex-1">
           <h3 className="font-display break-words text-[16px] font-semibold leading-tight text-amber-200">
-            {mine ? YOUR_ARMY : armyOf(owner?.name ?? UNKNOWN_NATION)} · {army.units === undefined ? BAND_TEXT[army.size ?? 'small'] : unitsText(army.units)}
+            {mine ? YOUR_ARMY : armyOf(owner?.name ?? UNKNOWN_NATION)}{army.units === undefined ? '' : ` · ${unitsText(army.units)}`}
           </h3>
           <p className="copy text-[14px] text-amber-50/80">
             {army.inBattle ? inBattleAt(where) : goal ? marchingTo(goal, mine ? hoursLeft(view, army) : null) : standingIn(where)}
@@ -66,6 +65,7 @@ export function ArmyCardBody({ view, army, onHalt, onSplit, onMerge, onChooseTar
         </div>
         {trailing}
       </header>
+      {army.units === undefined && <p className="copy mb-2 text-[14px] text-amber-50/85">{sizeText(army.size ?? 'small')}</p>}
       {composition && (
         <p className="copy mb-2 text-[14px] text-amber-50/85">
           {UNIT_TYPES.filter((t) => composition[t] > 0).map((t) => unitNamed(t, composition[t])).join(', ')}
@@ -89,14 +89,14 @@ export function ArmyCardBody({ view, army, onHalt, onSplit, onMerge, onChooseTar
                 <Square className="h-4 w-4" aria-hidden /> {HALT}
               </button>
             )}
-            {unitsOf(army) >= 2 && !army.path.length && (
-              <button type="button" className={btn} onClick={() => onSplit(Math.floor(unitsOf(army) / 2))} disabled={army.inBattle}>
+            {unitsAtLeast(army) >= 2 && !army.path.length && (
+              <button type="button" className={btn} onClick={() => onSplit(Math.floor(unitsAtLeast(army) / 2))} disabled={army.inBattle}>
                 <Split className="h-4 w-4" aria-hidden /> {SPLIT}
               </button>
             )}
             {partners.map((p) => (
               <button key={p.id} type="button" className={btn} onClick={() => onMerge(p.id)}>
-                <Merge className="h-4 w-4" aria-hidden /> {mergeWith(unitsOf(p))}
+                <Merge className="h-4 w-4" aria-hidden /> {mergeWith(unitsAtLeast(p))}
               </button>
             ))}
           </div>

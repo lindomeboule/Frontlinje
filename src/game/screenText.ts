@@ -1,4 +1,5 @@
 // The words of the game screens (single player and match): the dialogs, hints and one-line texts. No React.
+import { sizeBand, type ArmySize } from '../sim/view';
 import { joinNames, theNation } from '../sim/names';
 import { unitsText } from './words';
 
@@ -13,9 +14,25 @@ export const GAME_BROKE = 'The game ran into an error and could not go on. Start
 export const TO_START = 'To the start screen';
 export const CLICK_TO_MARCH = 'Click to march here.';
 
-/** an army marker's tooltip: "Your army: 3 units", "France: 12 units" */
-export const armyTitle = (mine: boolean, ownerName: string | undefined, units: number): string =>
-  `${mine ? 'Your army' : (ownerName ?? UNKNOWN_NATION)}: ${unitsText(units)}`;
+/** "A small army" — how a distant army is described when its exact size is not known */
+export const sizeText = (size: ArmySize): string => `A ${size} army`;
+
+/** an army marker's tooltip: "Your army: 3 units", "France: 12 units", "France: a small army" */
+export const armyTitle = (mine: boolean, ownerName: string | undefined, units: number | undefined, size?: ArmySize): string => {
+  const who = mine ? 'Your army' : (ownerName ?? UNKNOWN_NATION);
+  return units === undefined ? `${who}: ${sizeText(size ?? 'small').toLowerCase()}` : `${who}: ${unitsText(units)}`;
+};
+
+/** the text on an army pill: the number of units, or S / M / L for a distant army */
+export const pillLabel = (units: number | undefined, size?: ArmySize): string =>
+  units !== undefined ? String(units) : size === 'large' ? 'L' : size === 'medium' ? 'M' : 'S';
+
+/** "2 small, 1 large" for the visible armies of a foreign nation, by size band */
+export function sizesText(units: (number | undefined)[], sizes: (ArmySize | undefined)[]): string {
+  const count = { small: 0, medium: 0, large: 0 };
+  units.forEach((u, i) => count[u !== undefined ? sizeBand(u) : (sizes[i] ?? 'small')]++);
+  return (['small', 'medium', 'large'] as const).filter((b) => count[b] > 0).map((b) => `${count[b]} ${b}`).join(', ');
+}
 
 /** how a province stands to the player, or null when it is neither theirs, at war with them nor allied */
 export function relationText(mine: boolean, relation: string | null | undefined): string | null {

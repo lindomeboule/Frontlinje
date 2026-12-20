@@ -1,8 +1,9 @@
 // What the country panel shows for a clicked province, and the order a diplomacy button gives.
 // Shared by the single-player game and a match on the server.
-import { STEPS_PER_DAY, unitsOf, type NationView, type Order, type Trade } from '../sim';
+import { STEPS_PER_DAY, type NationView, type Order, type Trade } from '../sim';
 import { WORLD } from '../world/world';
 import { actionsFor, type DiplomacyAction } from './diplomacy';
+import { sizesText } from './screenText';
 import { stateContext } from './text';
 import type { CountryInfo, DiplomacyRow, Relation } from './ui/CountryPanel';
 import { ProvinceSection } from './ui/ProvinceSection';
@@ -46,7 +47,8 @@ export function countryInfo(view: NationView, province: number, canOrder: boolea
         ? { statecraft: view.statecraft, context: stateContext(view), stock: view.stock, income: view.income, upkeep: view.upkeep }
         : null,
     armies: theirs.length,
-    units: theirs.reduce((s, a) => s + unitsOf(a), 0),
+    units: theirs.every((a) => a.units !== undefined) ? theirs.reduce((s, a) => s + (a.units ?? 0), 0) : null,
+    sizes: sizesText(theirs.map((a) => a.units), theirs.map((a) => a.size)),
     day: Math.floor(view.tick / STEPS_PER_DAY),
     relationToPlayer: isPlayer ? null : n.relation,
     opinionOfMe: isPlayer ? undefined : n.opinionOfMe,

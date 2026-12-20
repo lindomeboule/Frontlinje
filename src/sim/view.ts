@@ -20,9 +20,9 @@ export function sizeBand(units: number): ArmySize {
   return units <= 5 ? 'small' : units <= 15 ? 'medium' : 'large';
 }
 
-/** a number to reckon with for an army whose exact size is not known (the middle of its band) */
-export function unitsOf(a: Pick<ArmyView, 'units' | 'size'>): number {
-  return a.units ?? (a.size === 'large' ? 24 : a.size === 'medium' ? 10 : a.size === 'small' ? 3 : 0);
+/** the fewest units an army can have: its exact size, or the bottom of its band */
+export function unitsAtLeast(a: Pick<ArmyView, 'units' | 'size'>): number {
+  return a.units ?? (a.size === 'large' ? 16 : a.size === 'medium' ? 6 : a.size === 'small' ? 1 : 0);
 }
 
 export interface ArmyView {
@@ -34,8 +34,8 @@ export interface ArmyView {
   size?: ArmySize;
   /** units of each type; only for own and allied armies, and for others near one of them */
   composition?: Record<UnitType, number>;
-  /** metres per step on an ordinary road */
-  speedM: number;
+  /** metres per step on an ordinary road; absent for a distant army (the pace would give its make-up away) */
+  speedM?: number;
   at: ProvinceId;
   /** the whole march for own and allied armies; only the next step for anyone else's */
   path: ProvinceId[];
@@ -283,7 +283,6 @@ export function viewFor(state: GameState, nation: NationId): NationView {
       const army: ArmyView = {
         id: a.id,
         owner: a.owner,
-        speedM: armySpeed(a),
         at: a.at,
         path: friend ? [...a.path] : a.path.slice(0, 1),
         onTrack: a.path.length > 0 && routeAt(a, 0) === 'track',
@@ -293,6 +292,7 @@ export function viewFor(state: GameState, nation: NationId): NationView {
       // far from every army of ours (and our allies') only a size band shows; near, the exact make-up
       if (close) {
         army.units = unitCount(a);
+        army.speedM = armySpeed(a);
         army.composition = composition(a.hp);
       } else army.size = sizeBand(unitCount(a));
       // an enemy or neutral army never shows where it means to go

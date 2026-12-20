@@ -1,6 +1,6 @@
 import {
   BUILDING_COST, canAfford, pay, UNIT_COST, UNIT_NEEDS,
-  unitsOf, type ArmyView, type Building, type NationView, type Order, type ProvinceId, type Stock, type UnitType,
+  unitsAtLeast, type ArmyView, type Building, type NationView, type Order, type ProvinceId, type Stock, type UnitType,
 } from '../sim';
 import { diplomacyOrders } from './diplomacyAi';
 
@@ -110,7 +110,7 @@ export function decideOrders(view: NationView): Order[] {
   // visible enemy units standing in, or heading for, each province
   const enemyUnits = new Array<number>(view.provinces.length).fill(0);
   for (const a of view.armies)
-    if (atWar(a.owner)) enemyUnits[a.path.length ? a.path[0] : a.at] += unitsOf(a);
+    if (atWar(a.owner)) enemyUnits[a.path.length ? a.path[0] : a.at] += unitsAtLeast(a);
 
   const ready = view.armies
     .filter((a) => a.owner === me && a.path.length === 0 && !a.inBattle)
@@ -119,17 +119,17 @@ export function decideOrders(view: NationView): Order[] {
 
   // the garrison is the oldest army standing in the capital
   const garrison = ready.find((a) => a.at === capital);
-  let garrisonUnits = garrison ? unitsOf(garrison) : 0;
+  let garrisonUnits = garrison ? unitsAtLeast(garrison) : 0;
   if (garrison) {
     used.add(garrison.id);
     for (const other of ready) {
       if (other === garrison || other.at !== capital || garrisonUnits >= AI_GARRISON) continue;
       orders.push({ type: 'merge', nation: me, army: other.id, into: garrison.id });
-      garrisonUnits += unitsOf(other);
+      garrisonUnits += unitsAtLeast(other);
       used.add(other.id);
     }
-    if (unitsOf(garrison) >= AI_GARRISON + AI_FIELD_ARMY_MIN)
-      orders.push({ type: 'split', nation: me, army: garrison.id, units: unitsOf(garrison) - AI_GARRISON });
+    if (unitsAtLeast(garrison) >= AI_GARRISON + AI_FIELD_ARMY_MIN)
+      orders.push({ type: 'split', nation: me, army: garrison.id, units: unitsAtLeast(garrison) - AI_GARRISON });
   }
 
   // field armies standing together join up
@@ -171,7 +171,7 @@ export function decideOrders(view: NationView): Order[] {
       if (target === -1 || enemyUnits[e.to] < enemyUnits[target]) target = e.to;
     }
     if (target !== -1) {
-      if (unitsOf(army) * 100 >= enemyUnits[target] * AI_ODDS_PERCENT)
+      if (unitsAtLeast(army) * 100 >= enemyUnits[target] * AI_ODDS_PERCENT)
         orders.push({ type: 'move', nation: me, army: army.id, to: target });
       continue;
     }

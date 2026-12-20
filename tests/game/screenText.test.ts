@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import {
-  armyTitle, playAs, endBody, endTitle, matchOverText, provinceHint, provincesToChoose, relationText, savedGameText, CLICK_TO_MARCH,
+  armyTitle, pillLabel, sizesText, playAs, endBody, endTitle, matchOverText, provinceHint, provincesToChoose, relationText, savedGameText, CLICK_TO_MARCH,
 } from '../../src/game/screenText';
 import { CLOSED_TEXT, CREATE, JOIN, NEED_TWO, playPath, takenText } from '../../src/game/lobby/text';
 import { parseRoute } from '../../src/net/routes';
@@ -10,6 +10,16 @@ test('an army marker says whose army it is and how many units', () => {
   expect(armyTitle(true, 'Sweden', 1)).toBe('Your army: 1 unit');
   expect(armyTitle(false, 'France', 12)).toBe('France: 12 units');
   expect(armyTitle(false, undefined, 2)).toBe('Unknown country: 2 units');
+});
+
+test('a distant army is described by its size band, never by a number', () => {
+  expect(armyTitle(false, 'France', undefined, 'small')).toBe('France: a small army');
+  expect(armyTitle(false, 'France', undefined, 'large')).toBe('France: a large army');
+  expect(pillLabel(undefined, 'small')).toBe('S');
+  expect(pillLabel(undefined, 'medium')).toBe('M');
+  expect(pillLabel(undefined, 'large')).toBe('L');
+  expect(pillLabel(7)).toBe('7');
+  expect(sizesText([undefined, undefined, 20], ['small', 'large', undefined])).toBe('1 small, 2 large');
 });
 
 test('a province hover line puts the relation first, then terrain and resource', () => {

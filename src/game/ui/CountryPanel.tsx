@@ -49,7 +49,10 @@ export interface CountryInfo {
   own: OwnBooks | null;
   /** armies the player can see */
   armies: number;
-  units: number;
+  /** exact units of the visible armies; null when some are far off and only their size is known */
+  units: number | null;
+  /** "2 small, 1 large": the visible armies by size, used when `units` is null */
+  sizes: string;
   /** today's day number, for reform waiting time */
   day: number;
   /** the player's relation with this nation; null for the player's own */
@@ -213,7 +216,7 @@ function Overview({ info }: { info: CountryInfo }) {
       <div className="grid grid-cols-2 gap-2">
         <Stat icon={<Crown className="h-5 w-5" />} label={PROVINCES}>{info.provinces}</Stat>
         <Stat icon={<Shield className="h-5 w-5" />} label={info.isPlayer ? 'Armies' : 'Visible armies'}>
-          {info.armies} ({unitsText(info.units)})
+          {info.units === null ? `${info.armies} (sizes: ${info.sizes})` : `${info.armies} (${unitsText(info.units)})`}
         </Stat>
         {info.own && p && (
           <>

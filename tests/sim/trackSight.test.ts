@@ -162,7 +162,8 @@ test('farEnemyShowsSizeBandOnly', () => {
   expect('units' in e).toBe(false);
   expect('composition' in e).toBe(false);
   const wire = JSON.parse(JSON.stringify(compactView(viewFor(g, 0)))).armies.find((a: { id: number }) => a.id === 1);
-  expect('units' in wire || 'composition' in wire).toBe(false);
+  for (const k of ['units', 'composition', 'speedM']) expect(k in wire).toBe(false);
+  expect(wire.size).toBe('small');
 });
 
 test('allyArmyMakesEnemyNear', () => {

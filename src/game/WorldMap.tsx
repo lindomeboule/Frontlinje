@@ -5,7 +5,8 @@ import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import type { World } from '../world/world';
 import { TapTracker } from './mobile/rules';
 import { insideShapes, interiorPoints, labelAxis, outlineOf, svgPath, visibleLabels } from './mapModel';
-import { MAP_LABEL, ZOOM_IN, ZOOM_OUT, ZOOM_RESET } from './screenText';
+import type { ArmySize } from '../sim';
+import { MAP_LABEL, pillLabel, ZOOM_IN, ZOOM_OUT, ZOOM_RESET } from './screenText';
 
 export interface WorldMapProps {
   world: World;
@@ -44,7 +45,9 @@ export interface ArmyMarker {
   x: number;
   y: number;
   color: string;
-  units: number;
+  units?: number;
+  /** rough size, for a distant army whose units are not known */
+  size?: ArmySize;
   stance: 'mine' | 'enemy' | 'ally' | 'neutral';
   inBattle: boolean;
   /** for the selected army: the road ahead, from where it is now */
@@ -74,7 +77,7 @@ const ArmyLayer = memo(function ArmyLayer({ armies, k, selected, onClick, touch 
         const key = Math.round(a.x) + ',' + Math.round(a.y);
         const n = stack.get(key) ?? 0;
         stack.set(key, n + 1);
-        const label = a.units ? String(a.units) : '?';
+        const label = pillLabel(a.units, a.size);
         const w = 22 + label.length * 7.5;
         const sel = a.id === selected;
         return (

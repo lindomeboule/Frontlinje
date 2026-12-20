@@ -53,7 +53,7 @@ export function hoursLeft(view: NationView, army: ArmyView): number {
     metres += (road ? road.km : 0) * 1000;
     from = to;
   }
-  return Math.max(1, Math.ceil(metres / Math.max(1, army.speedM) / STEPS_PER_HOUR));
+  return Math.max(1, Math.ceil(metres / Math.max(1, army.speedM ?? 1) / STEPS_PER_HOUR));
 }
 
 export function describeEvent(view: NationView, e: GameEvent): string | null {
