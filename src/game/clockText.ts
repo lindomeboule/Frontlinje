@@ -1,0 +1,38 @@
+import type { Clock } from '../match/protocol';
+import { STEPS_PER_DAY } from '../sim/balance';
+
+const MINUTES_PER_STEP = (24 * 60) / STEPS_PER_DAY;
+const pad = (n: number): string => String(n).padStart(2, '0');
+
+/** "1 h 20 min", "3 h", "15 min"; at least 1 min */
+function duration(ms: number): string {
+  const total = Math.max(1, Math.ceil(ms / 60_000));
+  const h = Math.floor(total / 60);
+  const m = total % 60;
+  if (h === 0) return `${m} min`;
+  return m === 0 ? `${h} h` : `${h} h ${m} min`;
+}
+
+/**
+ * The match clock for the top bar, e.g. 'Dag 12, 14:30 · ny dag om 1 h 20 min · slut dag 80'.
+ * Days are counted from 1 for people; the match ends when `lastDay` days have run.
+ */
+export function clockText(clock: Clock, now: number): string {
+  const day = Math.floor(clock.tick / STEPS_PER_DAY);
+  const ends = clock.lastDay > 0;
+  if (ends && day >= clock.lastDay) return `Dag ${clock.lastDay} · matchen är slut`;
+
+  const inDay = clock.tick % STEPS_PER_DAY;
+  const minutes = inDay * MINUTES_PER_STEP;
+  const parts = [`Dag ${day + 1}, ${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`];
+  const lastOne = ends && day + 1 === clock.lastDay;
+
+  if (clock.nextStepAt <= 0) parts.push('klockan står still');
+  else {
+    const stepsLeft = STEPS_PER_DAY - inDay;
+    const left = Math.max(0, clock.nextStepAt - now) + (stepsLeft - 1) * clock.stepMs;
+    parts.push(`${lastOne ? 'slut' : 'ny dag'} om ${duration(left)}`);
+  }
+  if (ends && !lastOne) parts.push(`slut dag ${clock.lastDay}`);
+  return parts.join(' · ');
+}

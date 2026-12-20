@@ -15,8 +15,11 @@ export interface TopBarProps {
   stabilityTrend: number;
   influence: number;
   influencePerDay: number;
-  speed: GameSpeed;
-  onSpeed(s: GameSpeed): void;
+  /** single player: the speed buttons */
+  speed?: GameSpeed;
+  onSpeed?(s: GameSpeed): void;
+  /** a match: the clock text, shown instead of pause and speeds */
+  clock?: string;
   onFocusHome(): void;
   right?: ReactNode;
 }
@@ -69,34 +72,40 @@ export function TopBar(p: TopBarProps) {
             <div className="h-full bg-amber-400/80" style={{ width: `${Math.round(p.dayProgress * 100)}%` }} />
           </div>
         </div>
-        <div className="flex overflow-hidden rounded-sm border border-amber-500/40" role="group" aria-label="Spelhastighet">
-          <button
-            type="button"
-            onClick={(e) => {
-              e.currentTarget.blur();
-              p.onSpeed(p.speed === 0 ? 1 : 0);
-            }}
-            className={`flex h-11 w-11 items-center justify-center ${p.speed === 0 ? 'bg-amber-500 text-wood-dark' : 'hover:bg-white/10'}`}
-            aria-label={p.speed === 0 ? 'Starta tiden (mellanslag)' : 'Pausa (mellanslag)'}
-            title={p.speed === 0 ? 'Starta tiden (mellanslag)' : 'Pausa (mellanslag)'}
-          >
-            {p.speed === 0 ? <Play className="h-5 w-5" aria-hidden /> : <Pause className="h-5 w-5" aria-hidden />}
-          </button>
-          {speeds.map(({ s, label }) => (
+        {p.clock !== undefined ? (
+          <div className="max-w-[46ch] rounded-sm border border-amber-500/30 bg-black/20 px-3 py-1.5 font-body text-[14px] leading-tight text-amber-100" role="timer" aria-label="Matchens klocka">
+            {p.clock}
+          </div>
+        ) : (
+          <div className="flex overflow-hidden rounded-sm border border-amber-500/40" role="group" aria-label="Spelhastighet">
             <button
-              key={s}
               type="button"
-              aria-pressed={p.speed === s}
               onClick={(e) => {
                 e.currentTarget.blur();
-                p.onSpeed(s);
+                p.onSpeed?.(p.speed === 0 ? 1 : 0);
               }}
-              className={`h-11 w-11 border-l border-amber-500/30 font-display text-[15px] ${p.speed === s ? 'bg-amber-500 font-bold text-wood-dark' : 'text-amber-100 hover:bg-white/10'}`}
+              className={`flex h-11 w-11 items-center justify-center ${p.speed === 0 ? 'bg-amber-500 text-wood-dark' : 'hover:bg-white/10'}`}
+              aria-label={p.speed === 0 ? 'Starta tiden (mellanslag)' : 'Pausa (mellanslag)'}
+              title={p.speed === 0 ? 'Starta tiden (mellanslag)' : 'Pausa (mellanslag)'}
             >
-              {label}
+              {p.speed === 0 ? <Play className="h-5 w-5" aria-hidden /> : <Pause className="h-5 w-5" aria-hidden />}
             </button>
-          ))}
-        </div>
+            {speeds.map(({ s, label }) => (
+              <button
+                key={s}
+                type="button"
+                aria-pressed={p.speed === s}
+                onClick={(e) => {
+                  e.currentTarget.blur();
+                  p.onSpeed?.(s);
+                }}
+                className={`h-11 w-11 border-l border-amber-500/30 font-display text-[15px] ${p.speed === s ? 'bg-amber-500 font-bold text-wood-dark' : 'text-amber-100 hover:bg-white/10'}`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
         {p.right}
       </div>
     </header>

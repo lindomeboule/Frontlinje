@@ -1,4 +1,4 @@
-import { Play, RotateCcw, Search } from 'lucide-react';
+import { Play, RotateCcw, Search, Users } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
 export interface StartScreenProps {
@@ -13,10 +13,12 @@ export interface StartScreenProps {
   onContinue(): void;
   /** shown above the choice, e.g. why a save could not be read */
   message?: string | null;
+  /** opens the lobby for a match with friends on the server */
+  onFriends?(): void;
 }
 
 /** Pick a country to lead. The map behind follows the choice, and clicking a country on it picks it too. */
-export function StartScreen({ names, provinces, choice, onChoose, onStart, saved, onContinue, message }: StartScreenProps) {
+export function StartScreen({ names, provinces, choice, onChoose, onStart, saved, onContinue, message, onFriends }: StartScreenProps) {
   const [query, setQuery] = useState('');
   const sorted = useMemo(() => names.map((name, id) => ({ name, id })).sort((a, b) => a.name.localeCompare(b.name, 'sv')), [names]);
   const shown = sorted.filter((n) => n.name.toLowerCase().includes(query.trim().toLowerCase()));
@@ -65,6 +67,11 @@ export function StartScreen({ names, provinces, choice, onChoose, onStart, saved
           <button type="button" onClick={onStart} className="flex h-12 items-center justify-center gap-2 rounded-sm bg-[#7a231d] font-display text-[16px] font-semibold tracking-wide text-amber-50 hover:bg-[#8e2a22]">
             <Play className="h-5 w-5" aria-hidden /> Spela som {names[choice]}
           </button>
+          {onFriends && (
+            <button type="button" onClick={onFriends} className="flex min-h-11 items-center justify-center gap-2 rounded-sm border border-ink/40 px-3 py-2 font-display text-[14px] font-semibold tracking-wide hover:bg-ink/10">
+              <Users className="h-4 w-4" aria-hidden /> Spela med vänner
+            </button>
+          )}
           <p className="font-body text-[13px] italic text-ink/65">
             {saved ? 'Ett nytt spel ersätter det sparade. ' : ''}Vinn genom att äga 60 % av världens provinser, ensam eller med allierade.
           </p>
