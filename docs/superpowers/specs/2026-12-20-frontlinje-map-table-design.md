@@ -46,7 +46,7 @@ For the look: real 3D was ruled out (weight, rebuild); the user approved the map
 
 ### Tracks
 
-- **Where.** About half of all land links between neighbours get one track. Which ones is fixed by the world data, so every match on the world map has the same tracks. A link gets a track when at least one end is forest or mountain, or by a seeded draw otherwise, until about 50 % of land links have one. Generated maps (mapgen) get tracks the same way from their seed. Sea links (if any) never do. *(my call)*
+- **Where.** About half of all land links between neighbours get one track. Which links have one is fixed by the world data (chosen once from geometry and a fixed seed), so every match on the world map has the same tracks and the client can rebuild them like it rebuilds neighbours today. Terrain stays rolled per match, so a track's kind — forest or mountain — is derived at runtime from the match's terrain at its two ends (mountain if either end is mountain, else forest). Generated maps (mapgen) choose tracks from their own seed. Sea links never get tracks. *(my call, after the builder check: terrain is not in the world data)*
 - **Speed.** Half the speed of the main road for every unit type. A railway does not speed up a track. *(my call)*
 - **Hidden.** An army on a track is seen only by its owner, its allies, and nations that own the province it is heading to. Everyone else — including neighbours who would see an army on the main road — does not see it. *(my call)*
 - **Surprise.** An army arriving by track that starts a battle in the target province gets **+25 % attack** in that battle's first round. *(my call; tune in play)*
@@ -60,9 +60,13 @@ For the look: real 3D was ruled out (weight, rebuild); the user approved the map
 
 - Each army is a small painted game piece standing on the map: the figure of its **largest unit type** — infantryman, horseman, field gun or armoured car — in the owner's colour, with a little pennant showing the **total units**.
 - Zoomed in past a set level, a row under the piece shows units per type with tiny symbols, e.g. `8 · 3 · 1 · 0`.
-- **Enemies and neutrals** show only figure and total — never the split. (Spies, a later stage, may reveal it.)
+- **Enemies and neutrals** show only figure and total — never the split, neither on the map nor in the army card, and the split is not sent to them at all (`view.ts` drops it for armies that are not the viewer's own or an ally's). Allies see the split. (Spies, a later stage, may reveal it.) *(my call: fairness in multiplayer)*
 - In battle: two small crossed swords over the piece. Marching: a pencil arrow toward the next step.
 - Pieces keep a fixed screen size at any zoom, like today's pills, and keep big touch targets on phones.
+
+### Sea links
+
+Sea crossings (links over water, already in the world data) are drawn as thin dashed blue lines; an army crossing follows that line. No tracks at sea. *(my call)*
 
 ### Goods on the map
 
@@ -85,8 +89,12 @@ For the look: real 3D was ruled out (weight, rebuild); the user approved the map
 - Tracks exist in the world data and mapgen, change speed, sight and first-round attack as above, can be chosen on desktop and phone, and old saves load.
 - Every army shows its figure and total; own armies show the split when zoomed in; enemies never do.
 - Goods icons and the Goods map mode work.
-- The map has the table look in a side-by-side before/after screenshot at 1280×800 and 375×667, and pans/zooms without visible stutter on a mid-range phone profile.
+- The map has the table look in a side-by-side before/after screenshot at 1280×800 and 375×667, and pans/zooms at 30 fps or more with Chrome's 4× CPU throttle at 375×667. To get there, static layers (table, sea, land fills, relief, symbols) may be drawn once in code onto a canvas or image at load and reused; only borders, roads, pieces and overlays stay live SVG. That still counts as art made in code. *(my call)*
 - All tests pass, including new sim tests for track speed, sight, surprise and route choice.
+
+## Base and rollout
+
+Plan against master after the English translation is merged. Server and client are one Railway service built from the same commit, so the new order field and army data roll out together; old matches load with "missing means road".
 
 ## Left to the builder
 
