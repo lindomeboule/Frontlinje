@@ -1,0 +1,47 @@
+import { Crown, Mail, Map as MapIcon, Newspaper, Shield } from 'lucide-react';
+import type { ReactNode } from 'react';
+
+export type MobileTab = 'map' | 'armies' | 'realm' | 'paper' | 'post';
+
+/** Height of the tab bar in CSS px; the sheet and overlays stop above it. */
+export const TAB_BAR_H = 56;
+
+const TAB: Record<MobileTab, { label: string; icon: ReactNode }> = {
+  map: { label: 'Karta', icon: <MapIcon className="h-5 w-5" aria-hidden /> },
+  armies: { label: 'Arméer', icon: <Shield className="h-5 w-5" aria-hidden /> },
+  realm: { label: 'Rike', icon: <Crown className="h-5 w-5" aria-hidden /> },
+  paper: { label: 'Tidning', icon: <Newspaper className="h-5 w-5" aria-hidden /> },
+  post: { label: 'Post', icon: <Mail className="h-5 w-5" aria-hidden /> },
+};
+
+/** The phone's tabs along the bottom edge. Post carries a badge with the number of waiting proposals. */
+export function TabBar({ tabs, active, onTab, postCount }: { tabs: MobileTab[]; active: MobileTab; onTab(t: MobileTab): void; postCount: number }) {
+  return (
+    <nav
+      aria-label="Flikar"
+      className="wood-bar fixed inset-x-0 bottom-0 z-40 flex border-t border-amber-500/40 text-amber-50 shadow-[0_-4px_16px_rgba(0,0,0,0.5)]"
+      style={{ height: TAB_BAR_H }}
+    >
+      {tabs.map((t) => (
+        <button
+          key={t}
+          type="button"
+          aria-current={active === t ? 'page' : undefined}
+          onClick={() => onTab(t)}
+          className={`relative flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 font-body text-[15px] leading-none ${active === t ? 'text-amber-300' : 'text-amber-100/75'}`}
+        >
+          <span className="relative">
+            {TAB[t].icon}
+            {t === 'post' && postCount > 0 && (
+              <span className="absolute -right-3 -top-2 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#9b2a20] px-1 font-body text-[12px] font-bold text-amber-50" aria-label={`${postCount} väntar`}>
+                {postCount}
+              </span>
+            )}
+          </span>
+          <span className="truncate">{TAB[t].label}</span>
+          {active === t && <span aria-hidden className="absolute inset-x-3 top-0 h-0.5 bg-amber-400" />}
+        </button>
+      ))}
+    </nav>
+  );
+}

@@ -1,0 +1,72 @@
+import { viewFor } from '../../src/sim';
+import { armyRows, armyStatus, homeProvince, mayChooseTarget, routeTap } from '../../src/game/mobile/shell';
+import type { TargetMode } from '../../src/game/mobile/rules';
+import { tiny } from '../sim/helpers';
+
+// tiny(): provinces 0-1 are mine (nation 0), 2-3 are nation 1's, at war. Army 0 is mine at 0, army 1 is theirs at 3.
+const mine = () => viewFor(tiny(), 0);
+const OFF: TargetMode = { kind: 'off' };
+
+test('army status words', () => {
+  const v = mine();
+  const a = v.armies.find((x) => x.id === 0)!;
+  expect(armyStatus(a)).toBe('Står still');
+  expect(armyStatus({ ...a, path: [1] })).toBe('Marscherar');
+  expect(armyStatus({ ...a, path: [1], inBattle: true })).toBe('I strid');
+});
+
+test('armyRows lists only own armies with place and status', () => {
+  const g = tiny();
+  g.armies.push({ id: 2, owner: 0, hp: { infantry: 20, cavalry: 0, artillery: 0, armored: 0 }, at: 1, path: [], progressM: 0, inBattle: true });
+  const rows = armyRows(viewFor(g, 0));
+  expect(rows.map((r) => r.id)).toEqual([0, 2]);
+  expect(rows[0]).toMatchObject({ id: 0, place: 'P0', status: 'Står still' });
+  expect(rows[0].units).toBeGreaterThan(0);
+  expect(rows[1]).toMatchObject({ id: 2, place: 'P1', status: 'I strid' });
+});
+
+test('homeProvince is the capital while it is held', () => {
+  expect(homeProvince(mine())).toBe(0);
+});
+test('homeProvince falls back to the first own province when the capital is lost', () => {
+  const g = tiny();
+  g.provinces[0].owner = 1;
+  expect(homeProvince(viewFor(g, 0))).toBe(1);
+});
+
+test('mayChooseTarget needs an own free army and the right to give orders', () => {
+  const v = mine();
+  const own = v.armies.find((a) => a.id === 0)!;
+  const theirs = { ...own, id: 1, owner: 1 };
+  expect(mayChooseTarget(v, own, true)).toBe(true);
+  expect(mayChooseTarget(v, own, false)).toBe(false);
+  expect(mayChooseTarget(v, { ...own, inBattle: true }, true)).toBe(false);
+  expect(mayChooseTarget(v, theirs, true)).toBe(false);
+});
+
+test('a province tap with target mode off selects the province and opens the card', () => {
+  const r = routeTap(OFF, { kind: 'province', province: 2 }, mine());
+  expect(r).toEqual({ mode: OFF, select: { army: null, province: 2 }, sheet: 'peek' });
+});
+test('an army tap with target mode off selects the army and opens the card', () => {
+  const r = routeTap(OFF, { kind: 'army', army: 0 }, mine());
+  expect(r).toEqual({ mode: OFF, select: { army: 0, province: null }, sheet: 'peek' });
+});
+test('a sea tap with target mode off lets go and closes the sheet', () => {
+  const r = routeTap(OFF, { kind: 'sea' }, mine());
+  expect(r).toEqual({ mode: OFF, select: { army: null, province: null }, sheet: 'closed' });
+});
+test('while choosing, a sea tap is refused through targetStep', () => {
+  const choosing: TargetMode = { kind: 'choosing', army: 0, hint: 'Tryck på provinsen armén ska gå till' };
+  const r = routeTap(choosing, { kind: 'sea' }, mine());
+  expect(r.mode).toEqual({ kind: 'choosing', army: 0, hint: 'Dit kan armén inte gå' });
+  expect(r.select).toBeUndefined();
+  expect(r.sheet).toBeUndefined();
+});
+test('while choosing, a province tap asks to confirm and keeps the selection', () => {
+  const choosing: TargetMode = { kind: 'choosing', army: 0, hint: 'Tryck på provinsen armén ska gå till' };
+  const r = routeTap(choosing, { kind: 'province', province: 2 }, mine());
+  expect(r.mode).toEqual({ kind: 'confirm', army: 0, to: 2 });
+  expect(r.select).toBeUndefined();
+  expect(r.order).toBeUndefined();
+});

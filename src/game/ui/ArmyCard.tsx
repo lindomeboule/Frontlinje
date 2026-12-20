@@ -18,10 +18,12 @@ export interface ArmyCardBodyProps extends Omit<ArmyCardProps, 'onClose'> {
   onChooseTarget?(): void;
   /** Shown at the end of the header row; the desktop frame puts its close button here. */
   trailing?: ReactNode;
+  /** Replaces the mouse hint under the composition; null hides it. Left out, the desktop wording shows. */
+  hint?: string | null;
 }
 
 /** The army's content without a frame or close button: owner, status, composition and orders. */
-export function ArmyCardBody({ view, army, onHalt, onSplit, onMerge, onChooseTarget, trailing }: ArmyCardBodyProps) {
+export function ArmyCardBody({ view, army, onHalt, onSplit, onMerge, onChooseTarget, trailing, hint }: ArmyCardBodyProps) {
   const mine = army.owner === view.me;
   const owner = view.nations[army.owner];
   const where = view.provinces[army.at].name;
@@ -49,9 +51,11 @@ export function ArmyCardBody({ view, army, onHalt, onSplit, onMerge, onChooseTar
       </p>
       {mine && (
         <>
-          <p className="mb-2 text-[13px] italic text-amber-50/65">
-            {army.inBattle ? 'Armén kan inte ta order mitt i striden.' : 'Klicka på en provins för att marschera dit, eller på en fientlig armé för att anfalla den.'}
-          </p>
+          {hint !== null && (
+            <p className="mb-2 text-[13px] italic text-amber-50/65">
+              {hint ?? (army.inBattle ? 'Armén kan inte ta order mitt i striden.' : 'Klicka på en provins för att marschera dit, eller på en fientlig armé för att anfalla den.')}
+            </p>
+          )}
           <div className="flex flex-wrap gap-2">
             {onChooseTarget && !army.inBattle && (
               <button type="button" className={btn} onClick={onChooseTarget}>

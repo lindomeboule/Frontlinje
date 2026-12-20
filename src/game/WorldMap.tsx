@@ -1,6 +1,6 @@
 import { select } from 'd3-selection';
 import 'd3-transition';
-import { zoom, zoomIdentity, type ZoomBehavior } from 'd3-zoom';
+import { zoom, zoomIdentity, zoomTransform, type ZoomBehavior } from 'd3-zoom';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import type { World } from '../world/world';
 import { TapTracker } from './mobile/rules';
@@ -24,6 +24,8 @@ export interface WorldMapProps {
   describe?(province: number): string | undefined;
   /** a counter: when it changes the map flies to the player's land */
   focusPlayer?: number;
+  /** a counter: when it changes the map flies to the selected army */
+  focusArmy?: number;
   /** armies to draw, in map km */
   armies?: ArmyMarker[];
   selectedArmy?: number | null;
@@ -321,6 +323,20 @@ export function WorldMap(props: WorldMapProps) {
     (reduce ? sel : sel.transition().duration(900)).call(zoomRef.current.transform as never, t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [props.focusPlayer]);
+
+  // fly to the selected army, keeping the zoom if it is already close enough
+  useEffect(() => {
+    if (props.focusArmy === undefined || !zoomRef.current || !svgRef.current) return;
+    const a = props.armies?.find((m) => m.id === props.selectedArmy);
+    if (!a) return;
+    const k = Math.max(zoomTransform(svgRef.current).k, Math.min(4, MAX_ZOOM * 0.6));
+    const cx = viewBox[0] + viewBox[2] / 2, cy = viewBox[1] + viewBox[3] / 2;
+    const t = zoomIdentity.translate(cx, cy).scale(k).translate(-a.x, -a.y);
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const sel = select(svgRef.current);
+    (reduce ? sel : sel.transition().duration(700)).call(zoomRef.current.transform as never, t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [props.focusArmy]);
 
   const zoomBy = (f: number) => {
     if (!svgRef.current || !zoomRef.current) return;

@@ -1,0 +1,259 @@
+// The phone layout: the map between a slim top bar and a tab bar, with a sheet that slides up from below.
+// It owns only what is on screen (tab, sheet stop, target mode); the game, the selection and orders stay with the caller.
+import { Home } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import type { ArmyId, NationView, Order, Trade } from '../../sim';
+import type { World } from '../../world/world';
+import type { DiplomacyAction } from '../diplomacy';
+import type { Selection } from '../input';
+import { ArmyCardBody } from '../ui/ArmyCard';
+import { CountryPanelBody, type CountryInfo, type CountryPanelProps } from '../ui/CountryPanel';
+import { InboxList } from '../ui/Inbox';
+import { inboxCount } from '../ui/inboxCount';
+import { WorldMap, type WorldMapProps } from '../WorldMap';
+import { ArmyList } from './ArmyList';
+import { BottomSheet } from './BottomSheet';
+import { MobileTopBar, TOP_BAR_H, type MobileTopBarProps } from './MobileTopBar';
+import { targetStep, type TargetMode } from './rules';
+import { sheetHeights, type SheetStop } from './sheet';
+import { homeProvince, mayChooseTarget, routeTap, type MapTap } from './shell';
+import { TAB_BAR_H, TabBar, type MobileTab } from './TabBar';
+
+export type { MobileTab } from './TabBar';
+
+const NONE: Selection = { army: null, province: null };
+const OFF: TargetMode = { kind: 'off' };
+const TITLE: Record<Exclude<MobileTab, 'map'>, string> = { armies: 'Arméer', realm: 'Rike', paper: 'Tidning', post: 'Post' };
+
+export interface MobileShellProps {
+  view: NationView;
+  world: World;
+  /** the map props the desktop layout uses; the shell takes over the tap callbacks */
+  mapProps: WorldMapProps;
+  selection: Selection;
+  onSelection(s: Selection): void;
+  order(o: Order): boolean;
+  canOrder: boolean;
+  countryInfo(view: NationView, province: number, canOrder: boolean, order: (o: Order) => unknown): CountryInfo | null;
+  onDiplomacy(action: DiplomacyAction, target: number, trade?: Trade): void;
+  onPolicy: CountryPanelProps['onPolicy'];
+  onReform: CountryPanelProps['onReform'];
+  topBar: MobileTopBarProps;
+  tabs: MobileTab[];
+  /** what a match adds: the newspaper tab, and extra content under Rike and Post */
+  extraTabs?: { paper?: ReactNode; realmExtra?: ReactNode; postExtra?: ReactNode };
+  /** hint, ribbon, toasts and end dialog: laid between the bars, above the sheet. The wrapper is a Tailwind
+   *  `group` with data-sheet set to the sheet stop, so a part can hide under a full sheet. */
+  overlay?: ReactNode;
+}
+
+function useViewportHeight(): number {
+  const [h, setH] = useState(() => window.innerHeight);
+  useEffect(() => {
+    const on = () => setH(window.innerHeight);
+    window.addEventListener('resize', on);
+    return () => window.removeEventListener('resize', on);
+  }, []);
+  return h;
+}
+
+export function MobileShell(p: MobileShellProps) {
+  const { view, selection, onSelection, order, canOrder } = p;
+  const [tab, setTab] = useState<MobileTab>('map');
+  const [stop, setStop] = useState<SheetStop>(selection.army !== null || selection.province !== null ? 'peek' : 'closed');
+  const [target, setTarget] = useState<TargetMode>(OFF);
+  const [focusArmy, setFocusArmy] = useState(0);
+  const viewportH = useViewportHeight();
+
+  // a new selection (from a tap, the army list or 'Mitt land') shows on the map tab, at least at peek
+  const selKey = `${selection.army},${selection.province}`;
+  useEffect(() => {
+    if (selection.army === null && selection.province === null) return;
+    setTab('map');
+    setStop((s) => (s === 'closed' ? 'peek' : s));
+  }, [selKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // target mode ends by itself when its army is gone, in battle or no longer ours
+  useEffect(() => {
+    setTarget((m) => (m.kind === 'off' ? m : targetStep(m, { kind: 'view' }, view).mode));
+  }, [view]);
+
+  const close = useCallback(() => {
+    setStop('closed');
+    setTab('map');
+    setTarget(OFF);
+    onSelection(NONE);
+  }, [onSelection]);
+  const onStop = useCallback((s: SheetStop) => (s === 'closed' ? close() : setStop(s)), [close]);
+
+  const tap = (t: MapTap) => {
+    const r = routeTap(target, t, view);
+    setTarget(r.mode);
+    if (r.order) order(r.order);
+    if (r.select) onSelection(r.select);
+    if (r.sheet === 'closed') close();
+    else if (r.sheet) {
+      setTab('map');
+      setStop(r.sheet);
+    }
+  };
+
+  const onTab = (t: MobileTab) => {
+    setTarget(OFF);
+    if (t === 'map') return close();
+    setTab(t);
+    setStop('full');
+  };
+
+  const pickArmy = (id: ArmyId) => {
+    onSelection({ army: id, province: null });
+    setFocusArmy((f) => f + 1);
+    setTab('map');
+    setStop('peek');
+  };
+
+  const selectedArmy = selection.army !== null ? (view.armies.find((a) => a.id === selection.army) ?? null) : null;
+  const provinceInfo = useMemo(
+    () => (selection.province !== null ? p.countryInfo(view, selection.province, canOrder, order) : null),
+    [p.countryInfo, view, selection.province, canOrder, order], // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  const realmInfo = useMemo(
+    () => (tab === 'realm' ? p.countryInfo(view, homeProvince(view), canOrder, order) : null),
+    [p.countryInfo, tab, view, canOrder, order], // eslint-disable-line react-hooks/exhaustive-deps
+  );
+
+  const panel = (info: CountryInfo | null) => (
+    <div className="-mx-3 flex flex-col font-body">
+      <CountryPanelBody info={info} onPolicy={p.onPolicy} onReform={p.onReform} onDiplomacy={p.onDiplomacy} />
+    </div>
+  );
+
+  // ---- what the sheet shows ----
+  let title = '';
+  let body: ReactNode = null;
+  const btn = 'flex h-11 flex-1 items-center justify-center rounded-sm font-display text-[15px] font-semibold';
+  if (target.kind !== 'off') {
+    title = 'Välj mål';
+    const cancel = (
+      <button type="button" onClick={() => setTarget(targetStep(target, { kind: 'cancel' }, view).mode)} className={`${btn} border border-ink/40 hover:bg-ink/10`}>
+        Avbryt
+      </button>
+    );
+    body = target.kind === 'choosing' ? (
+      <div className="space-y-3 pt-1">
+        <p role="status" className="text-[16px]">{target.hint}</p>
+        <div className="flex gap-2">{cancel}</div>
+      </div>
+    ) : (
+      <div className="space-y-3 pt-1">
+        <p className="text-[16px]">Mål: <b>{view.provinces[target.to]?.name}</b></p>
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              const r = targetStep(target, { kind: 'march' }, view);
+              setTarget(r.mode);
+              if (r.order) order(r.order);
+            }}
+            className={`${btn} bg-[#7a231d] text-amber-50 hover:bg-[#8e2a22]`}
+          >
+            Marschera
+          </button>
+          {cancel}
+        </div>
+      </div>
+    );
+  } else if (tab === 'armies') {
+    title = TITLE.armies;
+    body = <ArmyList view={view} onPick={pickArmy} />;
+  } else if (tab === 'realm') {
+    title = view.nations[view.me]?.name ?? TITLE.realm;
+    body = (
+      <>
+        {panel(realmInfo)}
+        {p.extraTabs?.realmExtra}
+      </>
+    );
+  } else if (tab === 'post') {
+    title = TITLE.post;
+    body = (
+      <div className="flex flex-col gap-2 pt-1">
+        {inboxCount(view) === 0 && <p className="text-[15px] italic text-ink/75">Inga förslag väntar på svar.</p>}
+        <InboxList view={view} onRespond={(proposal, accept) => order({ type: 'respond', nation: view.me, proposal, accept })} />
+        {p.extraTabs?.postExtra}
+      </div>
+    );
+  } else if (tab === 'paper') {
+    title = TITLE.paper;
+    body = p.extraTabs?.paper ?? null;
+  } else if (selectedArmy) {
+    title = selectedArmy.owner === view.me ? 'Din armé' : 'Armé';
+    body = (
+      <div className="rounded-sm bg-wood p-3 font-body text-amber-50">
+        <ArmyCardBody
+          view={view}
+          army={selectedArmy}
+          hint={selectedArmy.inBattle ? undefined : null}
+          onChooseTarget={mayChooseTarget(view, selectedArmy, canOrder) ? () => {
+            setTarget(targetStep(target, { kind: 'start', army: selectedArmy.id }, view).mode);
+            setStop('peek');
+          } : undefined}
+          onHalt={() => order({ type: 'halt', nation: view.me, army: selectedArmy.id })}
+          onSplit={(units) => order({ type: 'split', nation: view.me, army: selectedArmy.id, units })}
+          onMerge={(into) => {
+            order({ type: 'merge', nation: view.me, army: selectedArmy.id, into });
+            onSelection({ army: into, province: null });
+          }}
+        />
+      </div>
+    );
+  } else if (provinceInfo) {
+    title = provinceInfo.name;
+    body = panel(provinceInfo);
+  }
+  const shown: SheetStop = body === null ? 'closed' : stop;
+
+  // the target being confirmed is drawn as the selected province
+  const mapSel = target.kind === 'confirm' ? target.to : p.mapProps.selectedProvince;
+  const peekH = sheetHeights(viewportH, TOP_BAR_H, TAB_BAR_H).peek;
+
+  return (
+    <div className="relative h-full overflow-hidden">
+      <MobileTopBar {...p.topBar} />
+      <main className="absolute inset-x-0" style={{ top: TOP_BAR_H, bottom: TAB_BAR_H }}>
+        <WorldMap
+          {...p.mapProps}
+          selectedProvince={mapSel}
+          selectedNation={mapSel === null ? null : p.mapProps.owners[mapSel]}
+          touch
+          onSelect={(province) => tap(province === null ? { kind: 'sea' } : { kind: 'province', province })}
+          onArmyClick={(army) => tap({ kind: 'army', army })}
+          onTapEmpty={() => tap({ kind: 'sea' })}
+          focusArmy={focusArmy}
+        />
+      </main>
+      <BottomSheet stop={shown} onStop={onStop} title={title} bottomOffset={TAB_BAR_H} topOffset={TOP_BAR_H}>
+        {body}
+      </BottomSheet>
+      {shown !== 'full' && (
+        <button
+          type="button"
+          onClick={p.topBar.onFocusHome}
+          aria-label="Mitt land"
+          title="Mitt land"
+          className="wood-bar fixed right-3 z-30 flex h-11 w-11 items-center justify-center rounded-full border border-amber-500/60 text-amber-200 shadow-lg"
+          style={{ bottom: TAB_BAR_H + (shown === 'peek' ? peekH : 0) + 10, transition: 'bottom 160ms ease-out' }}
+        >
+          <Home className="h-5 w-5" aria-hidden />
+        </button>
+      )}
+      {p.overlay && (
+        // data-sheet lets overlay parts hide under a full sheet (Tailwind: group-data-[sheet=full]:hidden)
+        <div data-sheet={shown} className="group pointer-events-none fixed inset-x-0 z-40" style={{ top: TOP_BAR_H, bottom: TAB_BAR_H }}>
+          {p.overlay}
+        </div>
+      )}
+      <TabBar tabs={p.tabs} active={tab} onTab={onTab} postCount={inboxCount(view)} />
+    </div>
+  );
+}

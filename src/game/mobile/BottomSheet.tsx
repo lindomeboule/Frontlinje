@@ -32,8 +32,9 @@ export function BottomSheet({ stop, onStop, title, children, bottomOffset, topOf
     const onKey = (e: KeyboardEvent) => { if (e.key !== 'Escape' || e.defaultPrevented) return;
       e.preventDefault();
       onStop('closed'); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    // capture phase: runs before App's own window listener, so one Escape closes only the sheet
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
   }, [stop, onStop]);
 
   const heights = sheetHeights(viewportH, topOffset, bottomOffset);

@@ -126,7 +126,8 @@ export function CountryPanelBody({ info, onPolicy, onReform, onDiplomacy, tab: c
             onClick={() => setTab(t.id)}
             className={`-mb-px flex h-11 min-w-0 flex-1 items-center justify-center gap-1 border-b-2 font-display text-[13px] font-semibold transition-colors ${tab === t.id ? 'border-[#7a231d] text-ink' : 'border-transparent text-ink/55 hover:text-ink'}`}
           >
-            {t.icon}
+            {/* icons only from sm up: a 375 px phone needs the room for the labels */}
+            <span className="hidden sm:inline-flex">{t.icon}</span>
             {t.label}
           </button>
         ))}
