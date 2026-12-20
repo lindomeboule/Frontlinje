@@ -1,0 +1,119 @@
+import { START_UNITS, UNIT_HP } from './balance';
+import { generateMap } from './mapgen';
+import type { GameState, Nation, NationId, Province, ProvinceId } from './types';
+
+export interface NewGameOptions {
+  seed: number;
+  nations: number;
+  provincesPerNation?: number;
+  humanNation?: NationId | null;
+}
+
+const TITLES = ['Kungariket', 'Republiken', 'Hertigdömet', 'Furstendömet', 'Förbundet', 'Kejsardömet'];
+
+function dist2(a: Province, b: Province): number {
+  const dx = a.center[0] - b.center[0], dy = a.center[1] - b.center[1];
+  return dx * dx + dy * dy;
+}
+
+/** Capitals spread out: start nearest the corner, then always the province farthest from those chosen. */
+function pickCapitals(provinces: Province[], count: number): ProvinceId[] {
+  let first = 0;
+  let best = Infinity;
+  for (const p of provinces) {
+    const d = p.center[0] * p.center[0] + p.center[1] * p.center[1];
+    if (d < best) {
+      best = d;
+      first = p.id;
+    }
+  }
+  const chosen = [first];
+  const minDist = provinces.map((p) => dist2(p, provinces[first]));
+  while (chosen.length < count) {
+    let pick = -1;
+    let far = -1;
+    for (const p of provinces)
+      if (minDist[p.id] > far) {
+        far = minDist[p.id];
+        pick = p.id;
+      }
+    chosen.push(pick);
+    for (const p of provinces) minDist[p.id] = Math.min(minDist[p.id], dist2(p, provinces[pick]));
+  }
+  return chosen;
+}
+
+/** Nations take turns claiming the free province next to their land that is closest to their capital. */
+function growTerritories(provinces: Province[], capitals: ProvinceId[]): void {
+  capitals.forEach((c, nation) => (provinces[c].owner = nation));
+  const lands: ProvinceId[][] = capitals.map((c) => [c]);
+  let claimed = true;
+  while (claimed) {
+    claimed = false;
+    for (let nation = 0; nation < capitals.length; nation++) {
+      const capital = provinces[capitals[nation]];
+      let pick = -1;
+      let best = Infinity;
+      for (const id of lands[nation])
+        for (const e of provinces[id].neighbors) {
+          const cand = provinces[e.to];
+          if (cand.owner !== -1) continue;
+          const d = dist2(cand, capital);
+          if (d < best || (d === best && cand.id < pick)) {
+            best = d;
+            pick = cand.id;
+          }
+        }
+      if (pick === -1) continue;
+      provinces[pick].owner = nation;
+      lands[nation].push(pick);
+      claimed = true;
+    }
+  }
+}
+
+export function createGame(opts: NewGameOptions): GameState {
+  const count = opts.nations;
+  const perNation = opts.provincesPerNation ?? 7;
+  if (!Number.isInteger(count) || count < 2 || count > 100) throw new Error('nations must be an integer from 2 to 100');
+  if (!Number.isInteger(perNation) || perNation < 2) throw new Error('provincesPerNation must be an integer of at least 2');
+  const human = opts.humanNation === undefined ? 0 : opts.humanNation;
+
+  const seed = opts.seed >>> 0;
+  const rngState = { rng: seed };
+  const map = generateMap(rngState, count * perNation);
+  const capitals = pickCapitals(map.provinces, count);
+  growTerritories(map.provinces, capitals);
+
+  const nations: Nation[] = capitals.map((capital, id) => ({
+    id,
+    name: `${TITLES[id % TITLES.length]} ${map.provinces[capital].name}`,
+    color: `hsl(${Math.round((id * 360) / count)} 55% ${id % 2 ? 45 : 60}%)`,
+    capital,
+    isHuman: id === human,
+    alive: true,
+  }));
+
+  return {
+    version: 1,
+    seed,
+    rng: rngState.rng,
+    tick: 0,
+    width: map.width,
+    height: map.height,
+    provinces: map.provinces,
+    nations,
+    armies: capitals.map((capital, id) => ({
+      id,
+      owner: id,
+      hp: { infantry: START_UNITS * UNIT_HP },
+      at: capital,
+      path: [],
+      progressM: 0,
+      inBattle: false,
+    })),
+    nextArmyId: count,
+    events: [],
+    winner: null,
+  };
+}
