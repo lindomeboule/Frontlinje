@@ -15,7 +15,7 @@ function Bar({ value, of, tone = 'gold' }: { value: number; of: number; tone?: '
 
 /** The scoreboard: the player's six parts, then every nation and alliance ranked. Public data only. */
 export function ScorePanel({ view, onClose }: { view: NationView; onClose(): void }) {
-  const mine = view.scores[view.me];
+  const mine = view.myScore;
   const nations = rankNations(view.nations, view.scores);
   const groups = rankGroups(view.nations, view.scores);
   const nameOf = (id: number): string => (id === view.me ? `${view.nations[id]?.name ?? ''} (du)` : (view.nations[id]?.name ?? 'Okänt land'));

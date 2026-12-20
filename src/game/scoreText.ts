@@ -1,6 +1,9 @@
-// Words and rankings for the scoreboard. Only public match data: every nation's score card and
+// Words and rankings for the scoreboard. Only public match data: every nation's total score and
 // who is allied to whom.
 import type { NationId, ScoreCard } from '../sim/types';
+
+/** all the ranking needs of a nation's score: its total */
+type Total = { total: number };
 
 export type ScorePart = Exclude<keyof ScoreCard, 'total'>;
 
@@ -24,10 +27,10 @@ interface AllyLike extends NationLike {
   alliedWith: NationId[];
 }
 
-const totalOf = (scores: ScoreCard[], id: NationId): number => scores[id]?.total ?? 0;
+const totalOf = (scores: Total[], id: NationId): number => scores[id]?.total ?? 0;
 
 /** Living nations, highest total first, ties by lowest id. */
-export function rankNations(nations: NationLike[], scores: ScoreCard[]): { nation: NationId; total: number }[] {
+export function rankNations(nations: NationLike[], scores: Total[]): { nation: NationId; total: number }[] {
   return nations
     .filter((n) => n.alive)
     .map((n) => ({ nation: n.id, total: totalOf(scores, n.id) }))
@@ -45,7 +48,7 @@ export interface RankedGroup {
  * Groups of 2-4 living, pairwise allied nations - the same sets as the server's candidateGroups - each
  * listed once at its largest, highest total first.
  */
-export function rankGroups(nations: AllyLike[], scores: ScoreCard[]): RankedGroup[] {
+export function rankGroups(nations: AllyLike[], scores: Total[]): RankedGroup[] {
   const byId = new Map(nations.map((n) => [n.id, n]));
   const allied = (a: NationId, b: NationId): boolean => !!byId.get(a)?.alliedWith.includes(b);
   const sets: NationId[][] = [];

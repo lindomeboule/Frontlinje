@@ -55,6 +55,11 @@ function zeroStock(): Stock {
   return { food: 0, wood: 0, iron: 0, coal: 0, oil: 0, money: 0 };
 }
 
+/** what a viewer sees of another nation's score */
+export interface ScoreTotal {
+  total: number;
+}
+
 export interface NationView {
   tick: number;
   me: NationId;
@@ -76,9 +81,12 @@ export interface NationView {
   /** how the viewer runs its nation, and what that brings per day; null for an unknown nation */
   statecraft: Statecraft | null;
   projection: Projection | null;
-  /** the match rules and every nation's score are public */
+  /** the match rules and every nation's total score are public */
   rules: MatchRules;
-  scores: ScoreCard[];
+  /** per nation, only the total: the parts of other nations' scores are secret */
+  scores: ScoreTotal[];
+  /** the viewer's own score with its six parts; null before the first day is scored */
+  myScore: ScoreCard | null;
 }
 
 /** a nation sees its own land, the land next to it and where its armies are; allies share what they see */
@@ -234,6 +242,7 @@ export function viewFor(state: GameState, nation: NationId): NationView {
     statecraft: self ? { ...self.statecraft, budget: { ...self.statecraft.budget } } : null,
     projection,
     rules: { ...state.rules },
-    scores: state.scores.map((c) => ({ ...c })),
+    scores: state.scores.map((c) => ({ total: c.total })),
+    myScore: state.scores[nation] ? { ...state.scores[nation] } : null,
   };
 }

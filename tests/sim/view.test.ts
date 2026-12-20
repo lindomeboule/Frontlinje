@@ -1,3 +1,4 @@
+import { compactView } from '../../src/match/compact';
 import { viewFor } from '../../src/sim';
 import { SCORE_RULES } from '../../src/sim/balance';
 import { scoreDay } from '../../src/sim/score';
@@ -116,19 +117,54 @@ test('armies show what they are made of, their speed and what the nation eats an
   expect(v.income).toEqual({ food: 16, wood: 0, iron: 0, coal: 0, oil: 0, money: 16 });
 });
 
-test('every nation sees every score', () => {
+test('every nation sees every total, and only its own six parts', () => {
   const g = createWorldGame(WORLD, { seed: 1, human: 0, rules: SCORE_RULES });
   scoreDay(g);
   expect(g.scores.length).toBe(g.nations.length);
   const before = JSON.parse(JSON.stringify(g.scores));
   const v = viewFor(g, 3);
-  expect(v.scores).toEqual(g.scores);
-  expect(v.scores[0]).not.toBe(g.scores[0]);
+  expect(v.scores).toEqual(g.scores.map((c) => ({ total: c.total })));
+  expect(v.myScore).toEqual(g.scores[3]);
+  expect(v.myScore).not.toBe(g.scores[3]);
   v.scores[0].total += 100;
+  v.myScore!.land += 1;
   v.scores.pop();
   expect(g.scores).toEqual(before);
   expect(v.rules).toEqual(g.rules);
   expect(v.rules).not.toBe(g.rules);
   v.rules.lastDay = 1;
   expect(g.rules).toEqual(SCORE_RULES);
+});
+
+test('no other nation\'s score parts reach a view, not even in its compact form', () => {
+  const g = createWorldGame(WORLD, { seed: 1, human: 0, rules: SCORE_RULES });
+  scoreDay(g);
+  // every card distinct, so a leaked one could be told from the viewer's own
+  g.scores = g.scores.map((_, i) => {
+    const c = { land: i % 97, building: (i * 7) % 89, army: (i * 3) % 83, morale: (i * 5) % 79, rule: (i * 11) % 73, economy: (i * 13) % 71 };
+    return { ...c, total: c.land + c.building + c.army + c.morale + c.rule + c.economy };
+  });
+  const me = 3;
+  const v = viewFor(g, me);
+  // every object in the serialized view that carries score parts: only the viewer's own card
+  const parts = ['land', 'building', 'army', 'morale', 'rule', 'economy'];
+  const cards: string[] = [];
+  const walk = (x: unknown, path: string): void => {
+    if (typeof x !== 'object' || x === null) return;
+    if ('total' in x && parts.some((k) => k in x)) cards.push(path);
+    for (const [k, val] of Object.entries(x)) walk(val, `${path}.${k}`);
+  };
+  walk(JSON.parse(JSON.stringify(compactView(v))), 'view');
+  expect(cards).toEqual(['view.myScore']);
+  // and no other nation's card shows up as a sequence of its part values either
+  const text = JSON.stringify(compactView(v));
+  for (const [id, c] of g.scores.entries()) {
+    if (id === me) continue;
+    expect(text).not.toContain(parts.map((k) => `"${k}":${c[k as keyof typeof c]}`).join(','));
+  }
+  for (const c of v.scores) expect(Object.keys(c)).toEqual(['total']);
+  // before the first day is scored there is nothing
+  const fresh = viewFor(createWorldGame(WORLD, { seed: 1, human: 0, rules: SCORE_RULES }), me);
+  expect(fresh.scores).toEqual([]);
+  expect(fresh.myScore).toBeNull();
 });
