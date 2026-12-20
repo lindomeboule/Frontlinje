@@ -28,15 +28,15 @@ test('a proposal already made, or just turned down, cannot be made again', () =>
   const g = tiny();
   setRelation(g, 0, 1, 'peace');
   applyOrder(g, { type: 'propose', nation: 0, target: 1, kind: 'alliance' });
-  expect(actionsFor(viewFor(g, 0), 1).find((a) => a.action === 'alliance')).toMatchObject({ disabled: 'Väntar på svar.' });
+  expect(actionsFor(viewFor(g, 0), 1).find((a) => a.action === 'alliance')).toMatchObject({ disabled: 'Waiting for an answer.' });
   applyOrder(g, { type: 'respond', nation: 1, proposal: 0, accept: false });
-  expect(actionsFor(viewFor(g, 0), 1).find((a) => a.action === 'alliance')).toMatchObject({ disabled: expect.stringContaining('Avböjt') });
+  expect(actionsFor(viewFor(g, 0), 1).find((a) => a.action === 'alliance')).toMatchObject({ disabled: expect.stringContaining('Turned down') });
   expect(actionsFor(viewFor(g, 0), 1).find((a) => a.action === 'passage')!.disabled).toBeNull();
 });
 
 test('attitude in words', () => {
-  expect(attitude(40)).toBe('vänlig');
-  expect(attitude(-40)).toBe('fientlig');
+  expect(attitude(40)).toBe('friendly');
+  expect(attitude(-40)).toBe('hostile');
   expect(attitude(0)).toBe('neutral');
 });
 
@@ -55,8 +55,8 @@ test('proposals in words', () => {
   applyOrder(g, { type: 'propose', nation: 1, target: 0, kind: 'alliance' });
   const v = viewFor(g, 0);
   expect(v.proposals.map((p) => proposalText(v, p))).toEqual([
-    'Ett erbjuder 48 pengar för 20 mat.',
-    'Ett föreslår allians.',
+    'Ett offers 48 money for 20 food.',
+    'Ett proposes an alliance.',
   ]);
 });
 

@@ -8,8 +8,8 @@ test('a paper opens by itself once: when nothing was read, or a later day comes'
 });
 
 test('papers are named by the day they tell about, counted from 1', () => {
-  expect(paperDayText(0)).toBe('Dag 1');
-  expect(paperDayText(11)).toBe('Dag 12');
+  expect(paperDayText(0)).toBe('Day 1');
+  expect(paperDayText(11)).toBe('Day 12');
 });
 
 function memory() {

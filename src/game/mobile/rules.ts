@@ -62,8 +62,8 @@ export type TargetEvent =
   | { kind: 'march' }
   | { kind: 'view' };
 
-const HINT = 'Tryck på provinsen armén ska gå till';
-const REFUSED = 'Dit kan armén inte gå';
+const HINT = 'Tap the province the army should go to';
+const REFUSED = "The army can't go there";
 const OFF: TargetMode = { kind: 'off' };
 
 /**

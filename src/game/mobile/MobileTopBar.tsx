@@ -1,6 +1,7 @@
 import { Coins, Feather, Menu, Pause, Play, Scale } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { GameSpeed } from '../ui/TopBar';
+import { shortDate } from '../text';
 
 /** Height of the phone top bar in CSS px. */
 export const TOP_BAR_H = 48;
@@ -22,8 +23,6 @@ export interface MobileTopBarProps {
   onFocusHome(): void;
 }
 
-/** '12 januari 1910' -> '12 jan 1910': the month cut to three letters so the row fits a narrow phone. */
-const shortDate = (date: string) => date.replace(/^(\d+) (\p{L}{3})\p{L}* /u, '$1 $2 ');
 
 function Value({ icon, value, label }: { icon: ReactNode; value: string; label: string }) {
   return (

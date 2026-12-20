@@ -1,10 +1,11 @@
 // Pure helpers for the game screen: dates, words and where things are drawn. No React, no DOM.
 import { dailyYield, STEPS_PER_DAY, STEPS_PER_HOUR, STOCK_KEYS, type ArmyView, type GameEvent, type NationView, type StateContext, type Stock, type Terrain } from '../sim';
-import { BUILDING_NAME, STOCK_NAME, TREATY_NAME, UNIT_NAME } from './words';
+import { theNation } from '../sim/names';
+import { BUILDING_NAME, STOCK_NAME, TREATY_NAME, UNIT_NAME, unitsText } from './words';
 
-export const TERRAIN_NAME: Record<Terrain, string> = { plain: 'Slätt', forest: 'Skog', mountain: 'Berg', coast: 'Kust' };
+export const TERRAIN_NAME: Record<Terrain, string> = { plain: 'Plain', forest: 'Forest', mountain: 'Mountain', coast: 'Coast' };
 
-const MONTHS = ['januari', 'februari', 'mars', 'april', 'maj', 'juni', 'juli', 'augusti', 'september', 'oktober', 'november', 'december'];
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const DAYS_IN = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 export const START_YEAR = 1910;
 
@@ -17,7 +18,10 @@ export function calendarDate(tick: number): string {
   return `${d + 1} ${MONTHS[m]} ${year}`;
 }
 
-/** A price in words: "40 virke, 60 pengar". */
+/** '12 September 1910' -> '12 Sep 1910': the month cut to three letters so the phone top bar fits. */
+export const shortDate = (date: string): string => date.replace(/^(\d+) (\p{L}{3})\p{L}* /u, '$1 $2 ');
+
+/** A price in words: "40 timber, 60 money". */
 export function costText(cost: Partial<Stock>): string {
   return STOCK_KEYS.filter((k) => cost[k]).map((k) => `${cost[k]} ${STOCK_NAME[k]}`).join(', ');
 }
@@ -53,51 +57,52 @@ export function hoursLeft(view: NationView, army: ArmyView): number {
 }
 
 export function describeEvent(view: NationView, e: GameEvent): string | null {
-  const nation = (id: number) => (id === view.me ? 'du' : (view.nations[id]?.name ?? 'okänd nation'));
-  const province = (id: number) => view.provinces[id]?.name ?? 'okänd provins';
+  // a nation inside a sentence; "you" for the viewer, "the Kingdom of ..." for titled names
+  const nation = (id: number, capital = false) =>
+    id === view.me ? (capital ? 'You' : 'you') : theNation(view.nations[id]?.name ?? 'unknown nation', capital);
+  const province = (id: number) => view.provinces[id]?.name ?? 'unknown province';
   const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+  const list = (ids: number[]) => ids.map((id) => nation(id)).join(' and ');
   switch (e.type) {
     case 'arrived':
-      return e.nation === view.me ? `Din armé kom fram till ${province(e.province)}.` : null;
+      return e.nation === view.me ? `Your army reached ${province(e.province)}.` : null;
     case 'battle':
-      return `Strid i ${province(e.province)} mellan ${e.nations.map(nation).join(' och ')}.`;
+      return `Battle in ${province(e.province)} between ${list(e.nations)}.`;
     case 'armyDestroyed':
       return e.nation === view.me
-        ? `Din armé förintades vid ${province(e.province)}.`
-        : `En armé från ${nation(e.nation)} förintades vid ${province(e.province)}.`;
+        ? `Your army was wiped out at ${province(e.province)}.`
+        : `An army of ${nation(e.nation)} was wiped out at ${province(e.province)}.`;
     case 'conquered':
-      return `${cap(nation(e.nation))} erövrade ${province(e.province)} från ${e.from === view.me ? 'dig' : nation(e.from)}.`;
+      return `${nation(e.nation, true)} conquered ${province(e.province)} from ${nation(e.from)}.`;
     case 'built':
-      return `${cap(BUILDING_NAME[e.building])} färdig i ${province(e.province)}.`;
+      return `${cap(BUILDING_NAME[e.building])} finished in ${province(e.province)}.`;
     case 'recruited':
-      return `Ny enhet (${UNIT_NAME[e.unit]}) i ${province(e.province)}.`;
+      return `New unit (${UNIT_NAME[e.unit]}) in ${province(e.province)}.`;
     case 'starving':
-      return e.nation === view.me
-        ? `Maten är slut! ${e.deserted} ${e.deserted === 1 ? 'enhet deserterade' : 'enheter deserterade'}, och moralen sjunker i hela landet.`
-        : null;
+      return e.nation === view.me ? `Food has run out! ${unitsText(e.deserted)} deserted, and morale is falling across the country.` : null;
     case 'uprising':
       return e.nation === view.me
-        ? `Uppror i ${province(e.province)}: ingen produktion i dag, och bygge och rekrytering avbröts.`
-        : `Uppror i ${province(e.province)}.`;
+        ? `Uprising in ${province(e.province)}: no output today, and building and recruiting were stopped.`
+        : `Uprising in ${province(e.province)}.`;
     case 'eliminated':
-      return e.nation === view.me ? 'Du är utslagen.' : `${cap(nation(e.nation))} är utslaget.`;
+      return e.nation === view.me ? 'You have been eliminated.' : `${nation(e.nation, true)} has been eliminated.`;
     case 'victory': {
-      const together = e.allies.length ? ` tillsammans med ${e.allies.map(nation).join(' och ')}` : '';
-      if (e.nation === view.me) return `Du har vunnit${together}!`;
-      if (e.allies.includes(view.me)) return `Du har vunnit tillsammans med ${nation(e.nation)}!`;
-      return `${cap(nation(e.nation))} har vunnit${together}.`;
+      const together = e.allies.length ? ` together with ${list(e.allies)}` : '';
+      if (e.nation === view.me) return `You have won${together}!`;
+      if (e.allies.includes(view.me)) return `You have won together with ${nation(e.nation)}!`;
+      return `${nation(e.nation, true)} has won${together}.`;
     }
     case 'warDeclared':
-      return `${cap(nation(e.nation))} förklarade krig mot ${e.target === view.me ? 'dig' : nation(e.target)}.`;
+      return `${nation(e.nation, true)} declared war on ${nation(e.target)}.`;
     case 'treatyBroken':
-      return `${cap(nation(e.nation))} sade upp ${TREATY_NAME[e.kind]} med ${e.target === view.me ? 'dig' : nation(e.target)}.`;
+      return `${nation(e.nation, true)} broke off ${TREATY_NAME[e.kind]} with ${nation(e.target)}.`;
     case 'proposed':
-      return e.target === view.me ? `${cap(nation(e.nation))} föreslår ${TREATY_NAME[e.kind]}.` : null;
+      return e.target === view.me ? `${nation(e.nation, true)} proposes ${TREATY_NAME[e.kind]}.` : null;
     case 'rejected':
-      return e.target === view.me ? `${cap(nation(e.nation))} avböjde ditt förslag om ${TREATY_NAME[e.kind]}.` : null;
+      return e.target === view.me ? `${nation(e.nation, true)} turned down your proposal of ${TREATY_NAME[e.kind]}.` : null;
     case 'treaty':
-      if (e.kind === 'trade') return e.target === view.me ? `${cap(nation(e.nation))} tackade ja till din handel.` : 'Handeln är klar.';
-      return `${cap(nation(e.nation))} och ${nation(e.target)} har slutit ${TREATY_NAME[e.kind]}.`;
+      if (e.kind === 'trade') return e.target === view.me ? `${nation(e.nation, true)} accepted your trade.` : 'The trade is done.';
+      return `${nation(e.nation, true)} and ${nation(e.target)} have agreed on ${TREATY_NAME[e.kind]}.`;
   }
 }
 

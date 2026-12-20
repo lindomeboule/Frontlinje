@@ -2,8 +2,8 @@ import { viewFor } from '../../src/sim';
 import { canEnter, isPhoneLayout, PHONE_QUERY, TapTracker, targetStep, type TargetMode } from '../../src/game/mobile/rules';
 import { place, tiny } from '../sim/helpers';
 
-const HINT = 'Tryck på provinsen armén ska gå till';
-const REFUSE = 'Dit kan armén inte gå';
+const HINT = 'Tap the province the army should go to';
+const REFUSE = "The army can't go there";
 
 test('phone when narrow', () => expect(isPhoneLayout({ width: 375, height: 667, coarse: true })).toBe(true));
 test('phone when landscape touch', () => expect(isPhoneLayout({ width: 740, height: 360, coarse: true })).toBe(true));
