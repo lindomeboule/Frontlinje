@@ -352,6 +352,12 @@ export function WorldMap(props: WorldMapProps) {
   const kmNow = kmPerPx() / zoomK;
   const bucket = zoomBucket(kmNow);
   const sides = props.sides;
+  // pieces standing on a province share a row there; its marks make room
+  const armyCounts = useMemo(() => {
+    const m = new Map<number, number>();
+    for (const a of props.armies ?? []) if (a.anchor !== undefined) m.set(a.anchor, (m.get(a.anchor) ?? 0) + 1);
+    return m;
+  }, [props.armies]);
   const fills = useMemo(() => provinceFills(mode, owners, colors, sides ?? []), [mode, ownerKey, colors, sides]); // eslint-disable-line react-hooks/exhaustive-deps
   const orderFrom = props.armies?.find((m) => m.id === props.selectedArmy)?.orderFrom;
   const trackTargets = useMemo(() => (orderFrom === undefined ? [] : trackNeighbours(world, orderFrom)), [world, orderFrom]);
@@ -510,7 +516,7 @@ export function WorldMap(props: WorldMapProps) {
               })}
             </g>
           )}
-          {props.marks && <ProvinceMarks marks={props.marks} bucket={bucket} cull={cull} mode={mode} />}
+          {props.marks && <ProvinceMarks marks={props.marks} bucket={bucket} cull={cull} mode={mode} armyCounts={armyCounts} />}
           {props.armies && <ArmyPieces armies={props.armies} k={zoomK * kmPerPxNow()} selected={props.selectedArmy ?? null} onClick={props.onArmyClick} touch={props.touch} />}
         </g>
       </svg>

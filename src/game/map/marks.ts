@@ -66,6 +66,7 @@ export function armyMarker(view: NationView, a: ArmyView, ctx: { selected: boole
   const hours = friendly ? hoursLeft(view, a) : null;
   const m: ArmyMarker = {
     id: a.id,
+    anchor: a.progressM <= 0 || !marching ? a.at : undefined,
     x,
     y,
     color: owner?.color ?? '#888',
@@ -112,19 +113,40 @@ export interface SlotBox {
   y1: number;
 }
 
-/** where an army piece (figure, badge and its tags) stands over its anchor: feet on the anchor */
-export const ARMY_BOX = (c: [number, number]): SlotBox => ({ x0: c[0] - 22, x1: c[0] + 22, y0: c[1] - PIECE_PX - 30, y1: c[1] + 4 });
+// One piece (figure, badge, tags) takes a cell this wide; its figure is PIECE_PX wide, the tags above it are wider.
+// ArmyPieces draws from these same constants, so the layout below is what is on screen.
+export const BADGE_TOP_GAP = 11; // the badge's top is this far above the figure's top
+export const BADGE_H = 18;
+export const ETA_H = 13;
+export const ETA_MAX_W = 58; // "under 1 h"
+export const SPLIT_H = 12;
+export const CELL_W = ETA_MAX_W + 2;
+/** badge width for a label of `len` characters */
+export const badgeWidth = (len: number): number => Math.max(20, 11 + len * 7.5);
+/** the tag column above a figure: badge, then the eta tag, then the split row */
+const PIECE_TOP = PIECE_PX + BADGE_TOP_GAP + BADGE_H + 3 + ETA_H + 2 + SPLIT_H;
 
 /** the capital's name, just under its anchor; it can be long, so it is wide */
 export const nameBox = (c: [number, number]): SlotBox => ({ x0: c[0] - 70, x1: c[0] + 70, y0: c[1] + 4, y1: c[1] + 32 });
 
+/** x of army piece `i` of `n` standing on one anchor, in px from the anchor: a row, one cell each */
+export const pieceX = (i: number, n: number): number => (i - (n - 1) / 2) * CELL_W;
+
+/** where the army pieces standing on an anchor are, one box each */
+export function pieceBoxes(center: [number, number], n: number): SlotBox[] {
+  return Array.from({ length: n }, (_, i) => {
+    const x = center[0] + pieceX(i, n);
+    return { x0: x - CELL_W / 2, x1: x + CELL_W / 2, y0: center[1] - PIECE_TOP, y1: center[1] + 2 };
+  });
+}
+
+/** the box round all pieces on an anchor (one army by default) */
+export const ARMY_BOX = (c: [number, number], n = 1): SlotBox => ({ x0: c[0] - (n * CELL_W) / 2, x1: c[0] + (n * CELL_W) / 2, y0: c[1] - PIECE_TOP, y1: c[1] + 2 });
+
 /** the most room a goods icon takes (goods mode draws it largest) */
 export const GOODS_SLOT_PX = 26;
-
-// feet of each slot, as an offset from the anchor: a row beside the piece, clear of it and of the name below
+const GAP = 4;
 const ROW_Y = 2;
-const GOODS_AT: [number, number] = [-36, ROW_Y];
-const SLOT_AT: [number, number][] = [[36, ROW_Y], [64, ROW_Y], [-64, ROW_Y], [-92, ROW_Y], [92, ROW_Y]];
 
 export interface Slots {
   goods: [number, number];
@@ -133,14 +155,18 @@ export interface Slots {
 }
 
 /**
- * Where the goods icon, the finished buildings and a building under construction stand round an anchor, as feet positions.
- * `center` is the anchor in the same unit as the result (the layers pass [0, 0] and scale by the screen size).
- * No slot touches the army piece standing on the anchor or the name below it.
+ * Where the goods icon, the finished buildings and a building under construction stand round an anchor, as feet positions,
+ * clear of the row of `armies` pieces standing on it and of the name below it. `center` is the anchor in the same unit as
+ * the result (the layers pass [0, 0] and scale by the screen size).
  */
-export function markSlots(center: [number, number], buildings: Building[], hasConstruction: boolean): Slots {
-  const at = (o: [number, number]): [number, number] => [center[0] + o[0], center[1] + o[1]];
-  const out: Slots = { goods: at(GOODS_AT), buildings: buildings.slice(0, 4).map((_, i) => at(SLOT_AT[i])) };
-  if (hasConstruction) out.construction = at(SLOT_AT[out.buildings.length]);
+export function markSlots(center: [number, number], buildings: Building[], hasConstruction: boolean, armies = 1): Slots {
+  const half = (Math.max(1, armies) * CELL_W) / 2 + GAP;
+  const at = (x: number): [number, number] => [center[0] + x, center[1] + ROW_Y];
+  const right = (k: number) => half + BUILDING_PX / 2 + k * (BUILDING_PX + GAP);
+  const left = (k: number) => -(half + GOODS_SLOT_PX + GAP + BUILDING_PX / 2 + k * (BUILDING_PX + GAP));
+  const order = [right(0), right(1), left(0), left(1), right(2)];
+  const out: Slots = { goods: at(-(half + GOODS_SLOT_PX / 2)), buildings: buildings.slice(0, 4).map((_, i) => at(order[i])) };
+  if (hasConstruction) out.construction = at(order[out.buildings.length]);
   return out;
 }
 
@@ -148,6 +174,12 @@ export function markSlots(center: [number, number], buildings: Building[], hasCo
 export function slotBoxes(s: Slots, goodsPx = GOODS_SLOT_PX): SlotBox[] {
   const box = ([x, y]: [number, number], px: number): SlotBox => ({ x0: x - px / 2, x1: x + px / 2, y0: y - px, y1: y });
   return [box(s.goods, goodsPx), ...s.buildings.map((b) => box(b, BUILDING_PX)), ...(s.construction ? [box(s.construction, BUILDING_PX)] : [])];
+}
+
+/** What each zoom level draws by a capital: goods as sprites, as dots far out, or not at all; buildings or not. */
+export function marksVisible(kmPerPx: number, mode: 'nations' | 'relations' | 'goods'): { goods: 'sprite' | 'dot' | null; buildings: boolean } {
+  const goods = mode === 'goods' ? (kmPerPx <= 12 ? 'sprite' : kmPerPx <= 120 ? 'dot' : null) : kmPerPx <= 3.4 ? 'sprite' : null;
+  return { goods, buildings: kmPerPx <= 2.6 };
 }
 
 // ---- what a province shows ----

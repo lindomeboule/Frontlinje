@@ -138,6 +138,8 @@ export interface ArmyMarker {
   /** how it stands to the viewer: colours the number badge */
   side: Side;
   inBattle: boolean;
+  /** the province it stands on (or has not yet left): pieces there share a row and leave room for its marks */
+  anchor?: number;
   /** the figure: its largest unit type */
   lead: UnitType;
   /** a distant army: the grey unknown figure and a size band */

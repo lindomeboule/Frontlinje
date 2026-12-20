@@ -2,17 +2,14 @@ import { memo, useMemo } from 'react';
 import { FACTORY_BONUS } from '../../sim/balance';
 import { INK, PAPER } from '../art/palette';
 import { buildingSprite, goodsSprite, spriteUrl } from '../art/sprites';
-import { kmPerPxOfBucket, lodFor } from './lod';
-import { BUILDING_PX, closeBoost, markSlots, type ProvinceMark } from './marks';
+import { kmPerPxOfBucket } from './lod';
+import { BUILDING_PX, closeBoost, markSlots, marksVisible, type ProvinceMark } from './marks';
 import { goodsPx, type MapMode } from './relations';
 import type { Box } from './TownLayer';
 
-/** buildings wait until the view is this close (km per px): a province is then a good fifty pixels across */
-const BUILDINGS_KM_PER_PX = 2.6;
-/** goods icons are smaller and show a little earlier; in goods mode they show at every level that has icons at all */
-const GOODS_KM_PER_PX = 3.4;
-/** a typical province, km across: marks shrink with the province on screen, so far out they do not cover their neighbours */
+/** a typical province, km across: goods shrink with the province on screen, so far out they do not cover their neighbours */
 const PROVINCE_KM = 140;
+const GOODS_DOT = { food: '#d9b648', wood: '#8a5a2b', iron: '#7d8a96', coal: '#2f2c2a', oil: '#1f3d4a' } as const;
 
 const dpr = () => (typeof window === 'undefined' ? 1 : window.devicePixelRatio || 1);
 
@@ -26,20 +23,25 @@ export const ProvinceMarks = memo(function ProvinceMarks({
   bucket,
   cull,
   mode,
+  armyCounts,
 }: {
   marks: ProvinceMark[];
   bucket: number;
   cull: Box | null;
   mode: MapMode;
+  /** armies standing on each province: the marks leave room for the row of pieces */
+  armyCounts?: ReadonlyMap<number, number>;
 }) {
   const kmPerPx = kmPerPxOfBucket(bucket);
-  const lod = lodFor(kmPerPx);
-  const showGoods = lod.goods && (mode === 'goods' || kmPerPx <= GOODS_KM_PER_PX);
-  const showBuildings = kmPerPx <= BUILDINGS_KM_PER_PX;
-  // 1 once a province is 60 px across, smaller far out, a little larger when very close
-  const boost = Math.max(0.4, Math.min(1, PROVINCE_KM / kmPerPx / 60)) * closeBoost(kmPerPx);
+  const vis = marksVisible(kmPerPx, mode);
+  const showGoods = vis.goods === 'sprite';
+  const showBuildings = vis.buildings;
+  const close = closeBoost(kmPerPx);
+  // goods shrink with the province (1 once it is 60 px across); buildings only show close, where that is 1
+  const shrink = Math.max(0.4, Math.min(1, PROVINCE_KM / kmPerPx / 60));
+  const boost = shrink * close;
   const gpx = goodsPx(mode) * boost;
-  const bpx = BUILDING_PX * boost;
+  const bpx = BUILDING_PX * close;
 
   const out = useMemo(() => {
     const ratio = dpr();
@@ -47,18 +49,23 @@ export const ProvinceMarks = memo(function ProvinceMarks({
     const inView = (m: ProvinceMark) => !cull || (m.x >= cull.x0 - pad && m.x <= cull.x1 + pad && m.y >= cull.y0 - pad && m.y <= cull.y1 + pad);
     const items: JSX.Element[] = [];
     let rings = '';
+    const dots: Record<string, string> = {};
     const r = 6 * kmPerPx;
+    const dr = 2.2 * kmPerPx;
     for (const m of marks) {
       if (!inView(m)) continue;
-      if (!showBuildings) {
-        if (m.buildings.includes('fortress')) rings += `M${m.x - r} ${m.y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0`;
-        continue;
+      if (!showBuildings && m.buildings.includes('fortress')) rings += `M${m.x - r} ${m.y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0`;
+      if (vis.goods === 'dot') {
+        const cx = m.x + 5 * kmPerPx, cy = m.y - 5 * kmPerPx;
+        dots[m.resource] = (dots[m.resource] ?? '') + `M${cx - dr} ${cy}a${dr} ${dr} 0 1 0 ${2 * dr} 0a${dr} ${dr} 0 1 0 ${-2 * dr} 0`;
       }
-      if (!showGoods && !m.buildings.length && !m.construction) continue;
-      const s = markSlots([0, 0], m.buildings, !!m.construction);
-      const at = (slot: [number, number], px: number) => ({ x: m.x + (slot[0] * boost - px / 2) * kmPerPx, y: m.y + (slot[1] * boost - px) * kmPerPx, w: px * kmPerPx });
+      const wantsBuildings = showBuildings && (m.buildings.length > 0 || !!m.construction);
+      if (!showGoods && !wantsBuildings) continue;
+      const s = markSlots([0, 0], m.buildings, !!m.construction, armyCounts?.get(m.id) ?? 1);
+      // a sprite stands on its feet, centred on its slot
+      const at = (slot: [number, number], px: number, scale: number) => ({ x: m.x + (slot[0] * scale - px / 2) * kmPerPx, y: m.y + (slot[1] * scale - px) * kmPerPx, w: px * kmPerPx });
       if (showGoods) {
-        const g = at(s.goods, gpx);
+        const g = at(s.goods, gpx, boost);
         items.push(<image key={`g${m.id}`} href={spriteUrl(goodsSprite(m.resource), gpx, ratio)} x={g.x} y={g.y} width={g.w} height={g.w} />);
         if (m.factory)
           items.push(
@@ -67,13 +74,14 @@ export const ProvinceMarks = memo(function ProvinceMarks({
             </text>,
           );
       }
+      if (!wantsBuildings) continue;
       m.buildings.forEach((b, i) => {
-        const p = at(s.buildings[i], bpx);
+        const p = at(s.buildings[i], bpx, close);
         items.push(<image key={`b${m.id}${b}`} href={spriteUrl(buildingSprite(b, false), bpx, ratio)} x={p.x} y={p.y} width={p.w} height={p.w} />);
       });
       if (m.construction && s.construction) {
-        const p = at(s.construction, bpx);
-        const bw = 20 * boost * kmPerPx, bh = 3.4 * kmPerPx, bx = p.x + (p.w - bw) / 2, by = p.y + p.w - 7 * boost * kmPerPx;
+        const p = at(s.construction, bpx, close);
+        const bw = 20 * close * kmPerPx, bh = 3.4 * kmPerPx, bx = p.x + (p.w - bw) / 2, by = p.y + p.w - 7 * close * kmPerPx;
         items.push(
           <g key={`c${m.id}`}>
             <image href={spriteUrl(buildingSprite(m.construction.building, true), bpx, ratio)} x={p.x} y={p.y} width={p.w} height={p.w} />
@@ -83,9 +91,10 @@ export const ProvinceMarks = memo(function ProvinceMarks({
         );
       }
     }
+    for (const [res, d] of Object.entries(dots)) items.push(<path key={`d${res}`} d={d} fill={GOODS_DOT[res as keyof typeof GOODS_DOT]} stroke="#fff" strokeWidth={0.6} vectorEffect="non-scaling-stroke" />);
     return { items, rings };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [marks, bucket, cull, showGoods, showBuildings, gpx, bpx]);
+  }, [marks, bucket, cull, vis.goods, showBuildings, gpx, bpx, armyCounts]);
 
   return (
     <g className="province-marks" pointerEvents="none">

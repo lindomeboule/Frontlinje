@@ -1,4 +1,4 @@
-import { armyMarker, etaLabel, hoursLeft, leadType, markSlots, slotBoxes, ARMY_BOX, nameBox, type SlotBox } from '../../src/game/map/marks';
+import { armyMarker, etaLabel, hoursLeft, leadType, markSlots, marksVisible, pieceBoxes, slotBoxes, nameBox, type SlotBox } from '../../src/game/map/marks';
 import { goodsPx, nationFillOpacity, nationSides, provinceFills, SIDE_COLOR, sideOf, type Side } from '../../src/game/map/relations';
 import { applyOrder } from '../../src/sim/orders';
 import { viewFor } from '../../src/sim/view';
@@ -137,27 +137,37 @@ function overlap(a: SlotBox, b: SlotBox): boolean {
 test('markSlotsNeverOverlap', () => {
   const all: Building[] = ['barracks', 'factory', 'fortress', 'railway'];
   const center: [number, number] = [120, 340];
-  const slots = markSlots(center, all, true);
-  expect(slots.buildings.length).toBe(4);
-  expect(slots.construction).toBeDefined();
-  const boxes = slotBoxes(slots);
-  expect(boxes.length).toBe(6); // goods, four buildings, construction
-  for (let i = 0; i < boxes.length; i++)
-    for (let j = i + 1; j < boxes.length; j++) expect(overlap(boxes[i], boxes[j]), `slots ${i} and ${j}`).toBe(false);
-  const army = ARMY_BOX(center);
-  const name = nameBox(center);
-  for (const [i, b] of boxes.entries()) {
-    expect(overlap(b, army), `slot ${i} on the army`).toBe(false);
-    expect(overlap(b, name), `slot ${i} on the name`).toBe(false);
+  for (const armies of [1, 2, 3, 4]) {
+    const slots = markSlots(center, all, true, armies);
+    expect(slots.buildings.length).toBe(4);
+    expect(slots.construction).toBeDefined();
+    // every piece with its badge and eta tag, goods, four buildings, construction, and the name
+    const boxes = [...pieceBoxes(center, armies), ...slotBoxes(slots), nameBox(center)];
+    expect(boxes.length).toBe(armies + 6 + 1);
+    for (let i = 0; i < boxes.length; i++)
+      for (let j = i + 1; j < boxes.length; j++) expect(overlap(boxes[i], boxes[j]), `${armies} armies: boxes ${i} and ${j}`).toBe(false);
   }
 });
 
 test('markSlotsFewerBuildingsStillClear', () => {
-  for (const n of [0, 1, 2, 3]) {
-    const s = markSlots([0, 0], (['barracks', 'factory', 'fortress'] as Building[]).slice(0, n), n % 2 === 0);
-    expect(s.buildings.length).toBe(n);
-    expect(s.construction !== undefined).toBe(n % 2 === 0);
-    const boxes = slotBoxes(s);
-    for (const b of boxes) (expect(overlap(b, ARMY_BOX([0, 0]))).toBe(false), expect(overlap(b, nameBox([0, 0]))).toBe(false));
-  }
+  for (const armies of [1, 3])
+    for (const n of [0, 1, 2, 3]) {
+      const s = markSlots([0, 0], (['barracks', 'factory', 'fortress'] as Building[]).slice(0, n), n % 2 === 0, armies);
+      expect(s.buildings.length).toBe(n);
+      expect(s.construction !== undefined).toBe(n % 2 === 0);
+      const others = [...pieceBoxes([0, 0], armies), nameBox([0, 0])];
+      for (const b of slotBoxes(s)) for (const o of others) expect(overlap(b, o)).toBe(false);
+    }
+});
+
+test('marksVisibleThresholds', () => {
+  expect(marksVisible(3.4, 'nations').goods).toBe('sprite');
+  expect(marksVisible(3.5, 'nations').goods).toBeNull();
+  expect(marksVisible(26, 'nations').goods).toBeNull();
+  // goods mode: sprites up to middle zoom, dots on the desktop and phone world views
+  expect(marksVisible(5, 'goods').goods).toBe('sprite');
+  expect(marksVisible(26, 'goods').goods).toBe('dot');
+  expect(marksVisible(90, 'goods').goods).toBe('dot');
+  expect(marksVisible(2.6, 'nations').buildings).toBe(true);
+  expect(marksVisible(2.7, 'goods').buildings).toBe(false);
 });
