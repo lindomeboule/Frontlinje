@@ -107,7 +107,7 @@ kring en huvudstad. Havet är inte spelbart i första versionen.
 
 ## Spelets gång
 
-**Tid.** Klockan kan stå på paus, 1×, 10×, 60× och 600×. En armé rör
+**Tid.** Klockan kan stå på paus, 1×, 10×, 60×, 600× och 3600×. En armé rör
 sig i en hastighet per enhetstyp och tar den långsammaste enhetens fart.
 
 **Arméer.** En armé står i en provins eller är på väg längs en väg
