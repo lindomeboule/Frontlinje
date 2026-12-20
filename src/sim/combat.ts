@@ -69,14 +69,13 @@ function fightRound(state: GameState, battle: Battle): void {
     const atHome = battle.inProvince && province.owner === nation;
     const power = atHome ? DEFENSE_PER_UNIT : ATTACK_PER_UNIT;
     let strength = 0;
-    for (const army of battle.armies)
-      if (army.owner === nation)
-        {
-        let own = 0;
-        for (const t of UNIT_TYPES) own += Math.ceil(army.hp[t] / UNIT_HP) * power[t];
-        // arrived by track: a surprise, in the first round only
-        strength += army.surprise ? Math.floor((own * 125) / 100) : own;
-      }
+    for (const army of battle.armies) {
+      if (army.owner !== nation) continue;
+      let own = 0;
+      for (const t of UNIT_TYPES) own += Math.ceil(army.hp[t] / UNIT_HP) * power[t];
+      // arrived by track: a surprise, in the first round only
+      strength += army.surprise ? Math.floor((own * 125) / 100) : own;
+    }
     if (atHome)
       strength = Math.floor((strength * (100 + province.morale)) / 200);
     // a nation that spends on its military fights harder

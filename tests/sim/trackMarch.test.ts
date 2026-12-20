@@ -1,4 +1,5 @@
 import { applyOrder } from '../../src/sim/orders';
+import { sendHome } from '../../src/sim/relations';
 import { step } from '../../src/sim/step';
 import { hasTrack } from '../../src/sim/tracks';
 import type { GameState } from '../../src/sim/types';
@@ -217,4 +218,99 @@ test('ownerChangeMidTrackStops', () => {
   expect(a).toMatchObject({ at: 0, path: [], progressM: 0 });
   expect(a.routes ?? []).toEqual([]);
   expect(a.surprise).toBeUndefined();
+});
+
+test('returningEndsWithTheReturnStep', () => {
+  const g = lone();
+  g.provinces[1].owner = 0;
+  g.provinces[2].owner = 0;
+  addTrack(g, 1, 2);
+  applyOrder(g, { type: 'move', nation: 0, army: 0, to: 1, tracks: true });
+  g.armies[0].progressM = 12000;
+  applyOrder(g, { type: 'turnBack', nation: 0, army: 0 });
+  expect(g.armies[0].returning).toBe(true);
+  ticksToStop(g);
+  expect(g.armies[0].returning).toBeUndefined();
+  g.tick = 1; // not on the hour
+  applyOrder(g, { type: 'move', nation: 0, army: 0, to: 2, tracks: true });
+  g.armies[0].progressM = 0;
+  const army = g.armies[0];
+  army.path = [1, 2]; army.routes = ['track', 'track'];
+  for (let i = 0; i < 2000 && army.path.length; i++) { step(g); if (army.path.length === 0) break; }
+  expect(army).toMatchObject({ at: 2, surprise: true });
+});
+
+test('aNewMoveOrderEndsReturning', () => {
+  const g = lone();
+  g.provinces[1].owner = 0;
+  g.provinces[2].owner = 0;
+  addTrack(g, 1, 2);
+  applyOrder(g, { type: 'move', nation: 0, army: 0, to: 1 });
+  g.armies[0].progressM = 12000;
+  applyOrder(g, { type: 'turnBack', nation: 0, army: 0 });
+  applyOrder(g, { type: 'move', nation: 0, army: 0, to: 2, tracks: true });
+  expect(g.armies[0].returning).toBeUndefined();
+});
+
+test('aReturnGetsNoRailwayBonus', () => {
+  const run = (rail: boolean) => {
+    const g = lone();
+    g.provinces[1].owner = 0;
+    if (rail) g.provinces[1].buildings = ['railway']; // at the far end, where the army turns
+    applyOrder(g, { type: 'move', nation: 0, army: 0, to: 1 });
+    g.armies[0].progressM = 12000;
+    applyOrder(g, { type: 'turnBack', nation: 0, army: 0 });
+    return ticksToStop(g);
+  };
+  expect(run(true)).toBe(run(false));
+});
+
+test('aReturningArmyKeepsWalkingBackWhenTheBorderCloses', () => {
+  const g = tiny();
+  g.armies.pop();
+  g.provinces[1].owner = 0;
+  g.provinces[2].owner = 1;
+  Object.assign(g.armies[0], { at: 1, path: [2], routes: ['road'], progressM: 12000 });
+  applyOrder(g, { type: 'turnBack', nation: 0, army: 0 });
+  expect(g.armies[0]).toMatchObject({ at: 2, path: [1] });
+  g.relations = ['peace'];
+  sendHome(g, 0, 1);
+  expect(g.armies[0]).toMatchObject({ at: 2, path: [1], returning: true });
+  ticksToStop(g);
+  expect(g.armies[0]).toMatchObject({ at: 1, path: [] }); // not teleported to the capital at 0
+});
+
+test('routeOrderRefusesToChangeTheStepUnderWay', () => {
+  const g = lone();
+  applyOrder(g, { type: 'move', nation: 0, army: 0, to: 1 });
+  g.armies[0].progressM = 100;
+  expect(applyOrder(g, { type: 'route', nation: 0, army: 0, step: 0, route: 'track' })).toEqual({
+    ok: false,
+    reason: 'The army is already on its way there.',
+  });
+  expect(g.armies[0].routes).toEqual(['road']);
+  expect(applyOrder(g, { type: 'route', nation: 0, army: 0, step: 0, route: 'road' })).toEqual({ ok: true });
+});
+
+test('turnBackAtProgressZeroJustStays', () => {
+  const g = lone();
+  applyOrder(g, { type: 'move', nation: 0, army: 0, to: 1 });
+  expect(applyOrder(g, { type: 'turnBack', nation: 0, army: 0 })).toEqual({ ok: true });
+  expect(g.armies[0]).toMatchObject({ at: 0, path: [], routes: [] });
+  expect(g.armies[0].returning).toBeUndefined();
+});
+
+test('mergeKeepsSurpriseOnlyIfBothHadIt', () => {
+  const merged = (a: boolean, b: boolean) => {
+    const g = tiny();
+    g.armies.pop();
+    g.armies.push({ ...g.armies[0], id: 5, hp: { ...g.armies[0].hp } });
+    if (a) g.armies[0].surprise = true;
+    if (b) g.armies[1].surprise = true;
+    expect(applyOrder(g, { type: 'merge', nation: 0, army: 5, into: 0 })).toEqual({ ok: true });
+    return g.armies[0].surprise;
+  };
+  expect(merged(true, true)).toBe(true);
+  expect(merged(true, false)).toBeUndefined();
+  expect(merged(false, true)).toBeUndefined();
 });

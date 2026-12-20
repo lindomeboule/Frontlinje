@@ -89,12 +89,14 @@ export function applyOrder(state: GameState, order: Order): OrderResult {
       if (army.path.length) {
         // the step it is on keeps its route
         army.routes = [routeAt(army, 0), ...fresh];
+        delete army.returning;
         army.path = [start, ...route];
         return OK;
       }
       if (route.length === 0) return no(MSG.alreadyThere);
       army.path = route;
       army.routes = fresh;
+      delete army.returning;
       army.progressM = 0;
       return OK;
     }
@@ -141,6 +143,7 @@ export function applyOrder(state: GameState, order: Order): OrderResult {
       if (into.inBattle) return no(MSG.armyInBattle);
       if (army.path.length || into.path.length || army.at !== into.at)
         return no(MSG.mergeApart);
+      if (!army.surprise) delete into.surprise; // a surprise is kept only if both had it
       for (const t of UNIT_TYPES) into.hp[t] += army.hp[t];
       state.armies.splice(state.armies.indexOf(army), 1);
       return OK;

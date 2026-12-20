@@ -67,6 +67,8 @@ export function sendHome(state: GameState, a: NationId, b: NationId): void {
   for (const army of state.armies) {
     const other = army.owner === a ? b : army.owner === b ? a : -1;
     if (other === -1) continue;
+    // an army walking back keeps going to the province it came from while that is open to it
+    if (army.returning && army.path.length && canEnter(state, army.owner, army.path[0])) continue;
     if (state.provinces[army.at].owner !== other) {
       // still on this side of the border: just stop the march into their land
       if (army.path.length > 0 && state.provinces[army.path[0]].owner === other) {

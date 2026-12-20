@@ -228,3 +228,27 @@ test('an old world save with Swedish names loads with the current names', () => 
   expect(loaded.nations[0].name).toBe(WORLD.nations[0].name);
   expect(loaded.provinces[0].name).toBe(WORLD.provinces[0].name);
 });
+
+test('routes, surprise and returning survive a round trip; an old save without routes loads', () => {
+  const g = createGame({ seed: 4, nations: 6, humanNation: null });
+  const a = g.armies[0];
+  const [n0, n1] = g.provinces[a.at].neighbors.map((e) => e.to);
+  a.path = [n0, a.at]; a.routes = ['track', 'road']; a.progressM = 100;
+  g.armies[1].surprise = true;
+  g.armies[2].returning = true;
+  const b = deserialize(serialize(g));
+  expect(b.armies[0]).toMatchObject({ path: [n0, a.at], routes: ['track', 'road'] });
+  expect(b.armies[1].surprise).toBe(true);
+  expect(b.armies[2].returning).toBe(true);
+  expect(n1).toBeDefined();
+
+  const old = JSON.parse(serialize(g));
+  delete old.armies[0].routes;
+  const c = deserialize(JSON.stringify(old));
+  expect(c.armies[0].routes).toBeUndefined();
+  expect(c.armies[0].path).toEqual([n0, a.at]);
+
+  const bad = JSON.parse(serialize(g));
+  bad.armies[0].routes = ['track'];
+  expect(() => deserialize(JSON.stringify(bad))).toThrow();
+});

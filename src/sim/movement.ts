@@ -35,6 +35,8 @@ export function stepM(state: GameState, _army: Army, from: number, to: number, _
 /** Metres an army covers per step on a route: a track is half the pace and no railway helps it. */
 export function stepSpeed(state: GameState, army: Army, route: Route): number {
   if (route === 'track') return Math.floor(armySpeed(army) / 2);
+  // a return goes at the pace of its road, whatever railway lies behind it
+  if (army.returning) return armySpeed(army);
   const from = state.provinces[army.at];
   const rail = from.owner === army.owner && from.buildings.includes('railway') ? RAILWAY_SPEED : 1;
   return armySpeed(army) * rail;
@@ -58,6 +60,9 @@ export function moveArmies(state: GameState): void {
     const route = routeAt(army, 0);
     army.progressM += stepSpeed(state, army, route);
     if (army.progressM < stepM(state, army, army.at, army.path[0], route)) continue;
+    // the way back ends with its one step; a later march is an ordinary march
+    const wasReturning = army.returning === true;
+    delete army.returning;
     army.at = army.path.shift()!;
     army.routes?.shift();
     army.progressM = 0;
@@ -68,8 +73,7 @@ export function moveArmies(state: GameState): void {
     if (army.path.length && !canEnter(state, army.owner, army.path[0])) army.path = [];
     if (army.path.length === 0) {
       army.routes = [];
-      if (route === 'track' && !army.returning) army.surprise = true;
-      delete army.returning;
+      if (route === 'track' && !wasReturning) army.surprise = true;
       pushEvent(state, { tick: state.tick, type: 'arrived', nation: army.owner, army: army.id, province: army.at });
     }
   }
