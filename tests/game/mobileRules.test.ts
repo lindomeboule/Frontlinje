@@ -1,0 +1,124 @@
+import { viewFor } from '../../src/sim';
+import { canEnter, isPhoneLayout, PHONE_QUERY, TapTracker, targetStep, type TargetMode } from '../../src/game/mobile/rules';
+import { place, tiny } from '../sim/helpers';
+
+const HINT = 'Tryck på provinsen armén ska gå till';
+const REFUSE = 'Dit kan armén inte gå';
+
+test('phone when narrow', () => expect(isPhoneLayout({ width: 375, height: 667, coarse: true })).toBe(true));
+test('phone when landscape touch', () => expect(isPhoneLayout({ width: 740, height: 360, coarse: true })).toBe(true));
+test('desktop when wide landscape touch tablet', () => expect(isPhoneLayout({ width: 1024, height: 768, coarse: true })).toBe(false));
+test('desktop when fine pointer and short', () => expect(isPhoneLayout({ width: 1280, height: 480, coarse: false })).toBe(false));
+test('narrow desktop window is phone', () => expect(isPhoneLayout({ width: 700, height: 900, coarse: false })).toBe(true));
+test('phone query text', () => expect(PHONE_QUERY).toBe('(max-width: 767px), (pointer: coarse) and (max-height: 499px)'));
+
+test('tapUnderEightPx', () => { const t = new TapTracker(); t.down(1, 10, 10); expect(t.up(1, 17, 10)).toBe(true); });
+test('panIsNotATap', () => { const t = new TapTracker(); t.down(1, 10, 10); t.move(1, 30, 10); expect(t.up(1, 11, 10)).toBe(false); });
+test('twoFingerGestureIsNeverATap', () => {
+  const t = new TapTracker();
+  t.down(1, 10, 10); t.down(2, 50, 50);
+  expect(t.up(2, 50, 50)).toBe(false);
+  expect(t.up(1, 10, 10)).toBe(false);
+});
+test('a new gesture after a two finger one can be a tap', () => {
+  const t = new TapTracker();
+  t.down(1, 10, 10); t.down(2, 50, 50); t.up(2, 50, 50); t.up(1, 10, 10);
+  t.down(3, 5, 5);
+  expect(t.up(3, 5, 5)).toBe(true);
+});
+test('cancel makes the gesture not a tap', () => { const t = new TapTracker(); t.down(1, 10, 10); t.cancel(); expect(t.up(1, 10, 10)).toBe(false); });
+test('up without down is not a tap', () => expect(new TapTracker().up(9, 0, 0)).toBe(false));
+
+// tiny(): provinces 0-1 are mine (nation 0), 2-3 are nation 1's, at war. Army 0 is mine at 0, army 1 is theirs at 3.
+const mine = () => viewFor(tiny(), 0);
+const choosing = (army = 0): TargetMode => ({ kind: 'choosing', army, hint: HINT });
+
+test('startChoosing', () => {
+  expect(targetStep({ kind: 'off' }, { kind: 'start', army: 0 }, mine()).mode).toEqual(choosing());
+});
+test('start with an army that is not mine stays off', () => {
+  expect(targetStep({ kind: 'off' }, { kind: 'start', army: 1 }, mine()).mode).toEqual({ kind: 'off' });
+});
+test('tapReachableProvinceAsksToConfirm', () => {
+  const r = targetStep(choosing(), { kind: 'tapProvince', province: 2 }, mine());
+  expect(r.mode).toEqual({ kind: 'confirm', army: 0, to: 2 });
+  expect(r.order).toBeUndefined();
+});
+test('tapUnreachableKeepsChoosing', () => {
+  const g = tiny();
+  g.relations = ['peace'];
+  const r = targetStep(choosing(), { kind: 'tapProvince', province: 2 }, viewFor(g, 0));
+  expect(r.mode).toEqual({ kind: 'choosing', army: 0, hint: REFUSE });
+  expect(r.order).toBeUndefined();
+});
+test('tapping the province the army stands in is refused', () => {
+  expect(targetStep(choosing(), { kind: 'tapProvince', province: 0 }, mine()).mode).toEqual({ kind: 'choosing', army: 0, hint: REFUSE });
+});
+test('tapSea behaves like an unreachable province', () => {
+  expect(targetStep(choosing(), { kind: 'tapSea' }, mine()).mode).toEqual({ kind: 'choosing', army: 0, hint: REFUSE });
+});
+test('a good tap after a refusal confirms', () => {
+  const refused = targetStep(choosing(), { kind: 'tapSea' }, mine()).mode;
+  expect(targetStep(refused, { kind: 'tapProvince', province: 1 }, mine()).mode).toEqual({ kind: 'confirm', army: 0, to: 1 });
+});
+test('tapOwnArmySwitches', () => {
+  const g = tiny();
+  g.armies.push({ id: 2, owner: 0, hp: { infantry: 20, cavalry: 0, artillery: 0, armored: 0 }, at: 1, path: [], progressM: 0, inBattle: false });
+  const r = targetStep(choosing(), { kind: 'tapArmy', army: 2 }, viewFor(g, 0));
+  expect(r.mode).toEqual({ kind: 'off' });
+  expect(r.select).toEqual({ army: 2, province: null });
+});
+test('tapping an enemy army aims at where it stands', () => {
+  const g = tiny();
+  place(g, 1, 2);
+  expect(targetStep(choosing(), { kind: 'tapArmy', army: 1 }, viewFor(g, 0)).mode).toEqual({ kind: 'confirm', army: 0, to: 2 });
+});
+test('marchSendsMoveOnce', () => {
+  const r = targetStep({ kind: 'confirm', army: 0, to: 2 }, { kind: 'march' }, mine());
+  expect(r.mode).toEqual({ kind: 'off' });
+  expect(r.order).toEqual({ type: 'move', nation: 0, army: 0, to: 2 });
+  expect(targetStep(r.mode, { kind: 'march' }, mine()).order).toBeUndefined();
+});
+test('march while choosing sends nothing', () => {
+  const r = targetStep(choosing(), { kind: 'march' }, mine());
+  expect(r.mode).toEqual(choosing());
+  expect(r.order).toBeUndefined();
+});
+test('cancelEnds', () => {
+  for (const m of [choosing(), { kind: 'confirm', army: 0, to: 2 } as TargetMode]) {
+    const r = targetStep(m, { kind: 'cancel' }, mine());
+    expect(r.mode).toEqual({ kind: 'off' });
+    expect(r.order).toBeUndefined();
+  }
+});
+test('targetModeEndsWhenArmyGone', () => {
+  const confirm: TargetMode = { kind: 'confirm', army: 0, to: 2 };
+  const gone = tiny(); gone.armies = gone.armies.filter((a) => a.id !== 0);
+  const battle = tiny(); battle.armies[0].inBattle = true;
+  const taken = tiny(); taken.armies[0].owner = 1;
+  for (const g of [gone, battle, taken])
+    for (const m of [choosing(), confirm]) {
+      const r = targetStep(m, { kind: 'view' }, viewFor(g, 0));
+      expect(r.mode).toEqual({ kind: 'off' });
+      expect(r.order).toBeUndefined();
+    }
+});
+test('a view with the army still free keeps the mode', () => {
+  expect(targetStep(choosing(), { kind: 'view' }, mine()).mode).toEqual(choosing());
+});
+
+test('canEnter follows the move order rule', () => {
+  const g = tiny();
+  expect(canEnter(viewFor(g, 0), 0, 3)).toBe(true);
+  g.relations = ['peace'];
+  expect(canEnter(viewFor(g, 0), 0, 1)).toBe(true);
+  expect(canEnter(viewFor(g, 0), 0, 2)).toBe(false);
+  g.relations = ['passage'];
+  expect(canEnter(viewFor(g, 0), 0, 3)).toBe(true);
+});
+test('canEnter goes round closed land only through open provinces', () => {
+  const g = tiny();
+  place(g, 0, 1);
+  g.relations = ['peace'];
+  expect(canEnter(viewFor(g, 0), 0, 3)).toBe(false);
+});
