@@ -25,7 +25,7 @@ function PlayRoute({ code, hashKey }: { code: string; hashKey: string | null }) 
         <main className="relative min-h-0 flex-1">
           <LobbyMap choice={null} />
           <LobbyPanel label="Ingen nyckel" title={`Match ${code}`}>
-            <ErrorText>Den här webbläsaren har ingen nyckel till matchen. Öppna din personliga länk, eller gå med via inbjudan.</ErrorText>
+            <ErrorText>Den här webbläsaren har ingen nyckel till matchen. Öppna din personliga länk eller gå med via inbjudan.</ErrorText>
             <a href={`/m/${code}`} className={secondaryButton}>
               Till inbjudan
             </a>

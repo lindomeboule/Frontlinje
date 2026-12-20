@@ -4,17 +4,17 @@ import { Home, WifiOff } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Newspaper } from '../match/newspaper';
 import type { AwaySummary, Clock, MatchInfo } from '../match/protocol';
-import { MatchConnection, type ConnectionStatus } from '../net/connection';
+import { CLOSE_REPLACED, MatchConnection, type ConnectionStatus } from '../net/connection';
 import { colorNations, project, STEPS_PER_DAY, type NationId, type NationView, type Order, type Trade } from '../sim';
 import { WORLD } from '../world/world';
 import { clockText } from './clockText';
-import { actionsFor, armyStance, type DiplomacyAction } from './diplomacy';
+import { countryInfo, diplomacyOrder } from './countryInfo';
+import { armyStance, type DiplomacyAction } from './diplomacy';
 import { armyClicked, type Selection } from './input';
 import { armyPoint, calendarDate, stateContext, TERRAIN_NAME } from './text';
 import { ArmyCard } from './ui/ArmyCard';
-import { CountryPanel, type CountryInfo, type DiplomacyRow, type Relation } from './ui/CountryPanel';
+import { CountryPanel, type CountryInfo } from './ui/CountryPanel';
 import { Inbox } from './ui/Inbox';
-import { ProvinceSection } from './ui/ProvinceSection';
 import { TopBar } from './ui/TopBar';
 import { WorldMap, type ArmyMarker } from './WorldMap';
 import { STOCK_NAME } from './words';
@@ -30,20 +30,29 @@ function namesText(names: string[]): string {
   return names.length <= 1 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} och ${names.at(-1)}`;
 }
 
+/** The clock text, ticking every second on its own so the map is not redrawn with it. */
+function MatchClock({ clock }: { clock: Clock }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+  return <>{clockText(clock, now)}</>;
+}
+
 export function MatchApp({ code, playerKey }: { code: string; playerKey: string }) {
   const connRef = useRef<MatchConnection | null>(null);
   const [view, setView] = useState<NationView | null>(null);
   const [clock, setClock] = useState<Clock | null>(null);
   const [match, setMatch] = useState<MatchInfo | null>(null);
   const [status, setStatus] = useState<ConnectionStatus>('connecting');
-  /** why the connection stopped for good */
-  const [stopped, setStopped] = useState<string | null>(null);
+  /** why the connection stopped for good, and its close code */
+  const [stopped, setStopped] = useState<{ message: string; code: number } | null>(null);
   // kept for the scoreboard, newspaper and away summary (Task 14)
   const [, setPaper] = useState<Newspaper | null>(null);
   const [, setAway] = useState<AwaySummary | null>(null);
   const [over, setOver] = useState<{ winner: NationId | null; allies: NationId[] } | null>(null);
   const [attempt, setAttempt] = useState(0);
-  const [now, setNow] = useState(() => Date.now());
 
   const [selection, setSelection] = useState<Selection>(NONE);
   const [focus, setFocus] = useState(0);
@@ -72,7 +81,7 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
       },
       onPaper: setPaper,
       onOver: (winner, allies) => setOver({ winner, allies }),
-      onError: (message, final) => (final ? setStopped(message) : flash(message)),
+      onError: (message, code) => (code === null ? flash(message) : setStopped({ message, code })),
       onStatus: setStatus,
     });
     connRef.current = conn;
@@ -81,12 +90,6 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
       if (connRef.current === conn) connRef.current = null;
     };
   }, [playerKey, attempt, flash]);
-
-  // the clock text counts down with real time
-  useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => window.clearInterval(timer);
-  }, []);
 
   const canOrder = !!view && view.winner === null && !over && !!view.nations[view.me]?.alive && match?.status !== 'waiting';
   const order = useCallback(
@@ -172,73 +175,14 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
   };
 
   // ---- the country panel ----
-  const info = useMemo<CountryInfo | null>(() => {
-    if (!view || selection.province === null) return null;
-    const pv = view.provinces[selection.province];
-    const n = view.nations[pv.owner];
-    if (!n) return null;
-    const isPlayer = n.id === view.me;
-    const around = new Map<number, boolean>();
-    for (const p of view.provinces)
-      if (p.owner === n.id)
-        for (const l of WORLD.provinces[p.id].links) {
-          const o = view.provinces[l.to].owner;
-          if (o !== n.id) around.set(o, (around.get(o) ?? false) || !l.sea);
-        }
-    const rows: DiplomacyRow[] = [...around].map(([o, land]) => {
-      const other = view.nations[o];
-      const relation: Relation = isPlayer
-        ? (other.relation ?? 'peace')
-        : o === view.me
-          ? (n.relation ?? 'peace')
-          : n.atWarWith.includes(o) ? 'war' : n.alliedWith.includes(o) ? 'alliance' : 'peace';
-      return { nation: o, name: other.name, color: other.color, relation, neighbour: land, opinion: isPlayer ? other.opinionOfMe : undefined };
-    });
-    rows.sort((a, b) => a.name.localeCompare(b.name, 'sv'));
-    const theirs = view.armies.filter((a) => a.owner === n.id);
-    return {
-      id: n.id,
-      name: n.name,
-      color: n.color,
-      isPlayer,
-      alive: n.alive,
-      provinces: n.provinces,
-      government: n.government,
-      stability: n.stability,
-      discontent: n.discontent,
-      own:
-        isPlayer && view.statecraft
-          ? { statecraft: view.statecraft, context: stateContext(view), stock: view.stock, income: view.income, upkeep: view.upkeep }
-          : null,
-      armies: theirs.length,
-      units: theirs.reduce((s, a) => s + a.units, 0),
-      day: Math.floor(view.tick / STEPS_PER_DAY),
-      relationToPlayer: isPlayer ? null : n.relation,
-      opinionOfMe: isPlayer ? undefined : n.opinionOfMe,
-      actions: canOrder ? actionsFor(view, n.id) : [],
-      diplomacy: rows,
-      province: (
-        <ProvinceSection
-          province={pv}
-          ownerName={n.name}
-          isCapital={n.capital === pv.id}
-          stock={isPlayer && canOrder ? view.stock : null}
-          tick={view.tick}
-          onBuild={(building) => void order({ type: 'build', nation: view.me, province: pv.id, building })}
-          onRecruit={(unit) => void order({ type: 'recruit', nation: view.me, province: pv.id, unit })}
-        />
-      ),
-    };
-  }, [view, selection.province, canOrder, order]);
+  const info = useMemo<CountryInfo | null>(
+    () => (view && selection.province !== null ? countryInfo(view, selection.province, canOrder, order) : null),
+    [view, selection.province, canOrder, order],
+  );
 
   const onDiplomacy = (action: DiplomacyAction, target: number, trade?: Trade) => {
-    if (!view) return;
-    const nation = view.me;
-    if (action === 'declareWar') void order({ type: 'declareWar', nation, target });
-    else if (action === 'cancelTreaty') void order({ type: 'cancelTreaty', nation, target });
-    else if (action === 'trade') {
-      if (trade) void order({ type: 'propose', nation, target, kind: 'trade', trade });
-    } else void order({ type: 'propose', nation, target, kind: action });
+    const o = view ? diplomacyOrder(view, action, target, trade) : null;
+    if (o) void order(o);
   };
 
   const me = view ? view.nations[view.me] : undefined;
@@ -260,7 +204,7 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
         stabilityTrend={proj && sc ? Math.sign(proj.stabilityTarget - sc.stability) : 0}
         influence={sc?.influence ?? 0}
         influencePerDay={proj?.influence ?? 0}
-        clock={clock ? clockText(clock, now) : 'Ansluter…'}
+        clock={clock ? <MatchClock clock={clock} /> : 'Ansluter…'}
         onFocusHome={() => {
           setFocus((f) => f + 1);
           if (me) setSelection({ army: null, province: me.capital });
@@ -324,14 +268,20 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
             <section role="dialog" aria-label="Frånkopplad" className="wood-frame w-[min(92vw,420px)] rounded-sm border border-amber-500/50 p-1.5 shadow-2xl">
               <div className="parchment rounded-[2px] p-5 text-center text-ink">
                 <h2 className="font-display text-[24px] font-bold">Frånkopplad</h2>
-                <p className="mt-2 font-body text-[16px]">{stopped}</p>
-                <button
-                  type="button"
-                  onClick={() => setAttempt((a) => a + 1)}
-                  className="mt-4 h-11 w-full rounded-sm bg-[#7a231d] font-display text-[14px] font-semibold text-amber-50 hover:bg-[#8e2a22]"
-                >
-                  Spela här i stället
-                </button>
+                <p className="mt-2 font-body text-[16px]">{stopped.message}</p>
+                {stopped.code === CLOSE_REPLACED ? (
+                  <button
+                    type="button"
+                    onClick={() => setAttempt((a) => a + 1)}
+                    className="mt-4 h-11 w-full rounded-sm bg-[#7a231d] font-display text-[14px] font-semibold text-amber-50 hover:bg-[#8e2a22]"
+                  >
+                    Spela här i stället
+                  </button>
+                ) : (
+                  <a href="/" className="mt-4 flex h-11 w-full items-center justify-center rounded-sm bg-[#7a231d] font-display text-[14px] font-semibold text-amber-50 hover:bg-[#8e2a22]">
+                    Till startsidan
+                  </a>
+                )}
               </div>
             </section>
           </div>

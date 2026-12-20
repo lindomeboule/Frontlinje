@@ -42,21 +42,35 @@ function LinkRow({ label, link, note }: { label: string; link: string; note?: st
 export function WaitingRoom({ code, playerKey, onStarted }: { code: string; playerKey: string; onStarted(): void }) {
   const [info, setInfo] = useState<LobbyInfo | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [badKey, setBadKey] = useState(false);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     let live = true;
-    const load = () =>
-      getMatch(code, playerKey).then(
-        (i) => {
-          if (!live) return;
-          setInfo(i);
-          setError(null);
-          if (i.status !== 'waiting') onStarted();
-        },
-        (e) => live && setError(e instanceof ApiError ? e.message : 'Något gick fel.'),
-      );
-    void load();
+    // one question at a time: a slow answer is not overtaken by the next poll
+    let asking = false;
+    const load = () => {
+      if (asking) return;
+      asking = true;
+      getMatch(code, playerKey)
+        .then(
+          (i) => {
+            if (!live) return;
+            setInfo(i);
+            setError(null);
+            if (i.status !== 'waiting') onStarted();
+          },
+          (e) => {
+            if (!live) return;
+            if (e instanceof ApiError && e.status === 401) setBadKey(true);
+            else setError(e instanceof ApiError ? e.message : 'Något gick fel.');
+          },
+        )
+        .finally(() => {
+          asking = false;
+        });
+    };
+    load();
     const timer = window.setInterval(load, POLL_MS);
     return () => {
       live = false;
@@ -72,12 +86,28 @@ export function WaitingRoom({ code, playerKey, onStarted }: { code: string; play
       await startMatch(code, playerKey);
       onStarted();
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : 'Något gick fel. Försök igen.');
+      if (e instanceof ApiError && e.status === 401) setBadKey(true);
+      else setError(e instanceof ApiError ? e.message : 'Något gick fel. Försök igen.');
       setBusy(false);
     }
   };
 
   const origin = window.location.origin;
+  if (badKey) {
+    return (
+      <div className="flex h-full flex-col">
+        <main className="relative min-h-0 flex-1">
+          <LobbyMap choice={null} />
+          <LobbyPanel label="Okänd nyckel" title={`Match ${code}`}>
+            <ErrorText>Nyckeln i länken hör inte till någon spelare. Kontrollera din personliga länk.</ErrorText>
+            <a href="/" className="text-center font-body text-[14px] text-ink/70 underline">
+              Till startsidan
+            </a>
+          </LobbyPanel>
+        </main>
+      </div>
+    );
+  }
   return (
     <div className="flex h-full flex-col">
       <main className="relative min-h-0 flex-1">

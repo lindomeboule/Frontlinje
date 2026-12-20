@@ -30,11 +30,14 @@ async function call<T>(path: string, init: { method?: string; key?: string | nul
     throw new ApiError(NO_SERVER, 0);
   }
   let data: unknown = null;
+  let json = true;
   try {
     data = await res.json();
   } catch {
     // not JSON: a proxy or a server that is down
+    json = false;
   }
+  if (res.ok && !json) throw new ApiError(NO_SERVER, res.status);
   if (!res.ok) {
     const error = data && typeof data === 'object' && typeof (data as { error?: unknown }).error === 'string' ? (data as { error: string }).error : NO_SERVER;
     throw new ApiError(error, res.status);

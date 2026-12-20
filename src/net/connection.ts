@@ -15,8 +15,11 @@ export interface ConnectionHandlers {
   onView(view: NationView, clock: Clock): void;
   onPaper(paper: Newspaper): void;
   onOver(winner: NationId | null, allies: NationId[]): void;
-  /** final: the connection has stopped for good (e.g. another device took over) */
-  onError(message: string, final: boolean): void;
+  /**
+   * closeCode: null for a passing error from the server; otherwise the close code after which the
+   * connection stopped for good (CLOSE_REPLACED: another device took over, CLOSE_UNKNOWN, CLOSE_GONE)
+   */
+  onError(message: string, closeCode: number | null): void;
   onStatus(status: ConnectionStatus): void;
 }
 
@@ -42,13 +45,14 @@ export const RECONNECT_MS = [1000, 2000, 5000, 10_000, 30_000];
 const OPEN = 1;
 const PING_MS = 25_000;
 /** closes after which trying again cannot help */
-const CLOSE_REPLACED = 4001;
-const CLOSE_UNKNOWN = 4003;
-const CLOSE_GONE = 4004;
+export const CLOSE_REPLACED = 4001;
+export const CLOSE_UNKNOWN = 4003;
+export const CLOSE_GONE = 4004;
+/** the client's own text for each final close; the server's close reason is not shown */
 const FINAL: Record<number, string> = {
-  [CLOSE_REPLACED]: 'Du anslöt från en annan enhet.',
+  [CLOSE_REPLACED]: 'Matchen spelas nu från en annan enhet.',
   [CLOSE_UNKNOWN]: 'Okänd nyckel.',
-  [CLOSE_GONE]: 'Matchen är borttagen.',
+  [CLOSE_GONE]: 'Matchen har tagits bort.',
 };
 const NO_LINE: OrderResult = { ok: false, reason: 'Ingen kontakt med servern just nu.' };
 
@@ -146,7 +150,7 @@ export class MatchConnection {
     ws.onclose = (e) => {
       if (this.ws !== ws) return;
       this.ws = null;
-      this.lost(e.code, e.reason);
+      this.lost(e.code);
     };
   }
 
@@ -174,12 +178,12 @@ export class MatchConnection {
         h.onOver(msg.winner, msg.allies);
         return;
       case 'error':
-        h.onError(msg.message, false);
+        h.onError(msg.message, null);
         return;
     }
   }
 
-  private lost(code: number, reason = ''): void {
+  private lost(code: number): void {
     this.stopPing();
     this.failPending();
     this.handlers.onStatus('closed');
@@ -188,7 +192,7 @@ export class MatchConnection {
     if (final !== undefined) {
       // another device has the match now, or the key or match is gone: trying again cannot help
       this.stopped = true;
-      this.handlers.onError(reason || final, true);
+      this.handlers.onError(final, code);
       return;
     }
     const wait = RECONNECT_MS[Math.min(this.tries, RECONNECT_MS.length - 1)];

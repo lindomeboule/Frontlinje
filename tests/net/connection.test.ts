@@ -36,6 +36,7 @@ function setup() {
   const sockets: FakeSocket[] = [];
   const statuses: string[] = [];
   const errors: string[] = [];
+  const codes: (number | null)[] = [];
   const conn = new MatchConnection(
     'ws://test/ws',
     KEY,
@@ -44,7 +45,10 @@ function setup() {
       onView: () => {},
       onPaper: () => {},
       onOver: () => {},
-      onError: (m) => errors.push(m),
+      onError: (m, code) => {
+        errors.push(m);
+        codes.push(code);
+      },
       onStatus: (s) => statuses.push(s),
     },
     {
@@ -56,7 +60,7 @@ function setup() {
       base: [],
     },
   );
-  return { conn, sockets, statuses, errors };
+  return { conn, sockets, statuses, errors, codes };
 }
 
 const welcome: ServerMessage = {
@@ -104,23 +108,55 @@ test('after a welcome the waiting starts over at 1 s', () => {
   expect(sockets).toHaveLength(4);
 });
 
-test('replaced by another device (4001): the reason is shown and nothing reconnects', () => {
-  const { sockets, errors, statuses } = setup();
+test('replaced by another device (4001): the Swedish text is shown with the code and nothing reconnects', () => {
+  const { sockets, errors, codes, statuses } = setup();
   sockets[0].open();
   sockets[0].receive(welcome);
   sockets[0].drop(4001, 'Du anslöt från en annan enhet.');
   vi.advanceTimersByTime(10 * 60_000);
   expect(sockets).toHaveLength(1);
-  expect(errors).toEqual(['Du anslöt från en annan enhet.']);
+  expect(errors).toEqual(['Matchen spelas nu från en annan enhet.']);
+  expect(codes).toEqual([4001]);
   expect(statuses.at(-1)).toBe('closed');
 });
 
-test('4001 without a reason still gets the Swedish text', () => {
+test('4001 without a reason gets the same text', () => {
   const { sockets, errors } = setup();
   sockets[0].drop(4001);
   vi.advanceTimersByTime(60_000);
   expect(sockets).toHaveLength(1);
-  expect(errors).toEqual(['Du anslöt från en annan enhet.']);
+  expect(errors).toEqual(['Matchen spelas nu från en annan enhet.']);
+});
+
+test('an unknown key (4003) and a removed match (4004) are final too', () => {
+  for (const [code, text] of [
+    [4003, 'Okänd nyckel.'],
+    [4004, 'Matchen har tagits bort.'],
+  ] as const) {
+    const { sockets, errors, codes } = setup();
+    sockets[0].open();
+    sockets[0].drop(code, 'whatever the server says');
+    vi.advanceTimersByTime(10 * 60_000);
+    expect(sockets).toHaveLength(1);
+    expect(errors).toEqual([text]);
+    expect(codes).toEqual([code]);
+  }
+});
+
+test('an error message from the server is not final', () => {
+  const { sockets, errors, codes } = setup();
+  sockets[0].open();
+  sockets[0].receive({ t: 'error', message: 'Det finns ingen tidning för den dagen.' });
+  expect(errors).toEqual(['Det finns ingen tidning för den dagen.']);
+  expect(codes).toEqual([null]);
+});
+
+test('close() during the wait before a new try cancels it', () => {
+  const { conn, sockets } = setup();
+  sockets[0].drop(1006);
+  conn.close();
+  vi.advanceTimersByTime(10 * 60_000);
+  expect(sockets).toHaveLength(1);
 });
 
 test('close() stops for good', () => {

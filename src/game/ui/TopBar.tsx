@@ -18,8 +18,8 @@ export interface TopBarProps {
   /** single player: the speed buttons */
   speed?: GameSpeed;
   onSpeed?(s: GameSpeed): void;
-  /** a match: the clock text, shown instead of pause and speeds */
-  clock?: string;
+  /** a match: the clock, shown instead of pause and speeds */
+  clock?: ReactNode;
   onFocusHome(): void;
   right?: ReactNode;
 }

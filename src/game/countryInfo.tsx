@@ -1,0 +1,76 @@
+// What the country panel shows for a clicked province, and the order a diplomacy button gives.
+// Shared by the single-player game and a match on the server.
+import { STEPS_PER_DAY, type NationView, type Order, type Trade } from '../sim';
+import { WORLD } from '../world/world';
+import { actionsFor, type DiplomacyAction } from './diplomacy';
+import { stateContext } from './text';
+import type { CountryInfo, DiplomacyRow, Relation } from './ui/CountryPanel';
+import { ProvinceSection } from './ui/ProvinceSection';
+
+/** The panel's contents for the nation owning `province`, or null. Orders go through `order`. */
+export function countryInfo(view: NationView, province: number, canOrder: boolean, order: (o: Order) => unknown): CountryInfo | null {
+  const pv = view.provinces[province];
+  const n = view.nations[pv.owner];
+  if (!n) return null;
+  const isPlayer = n.id === view.me;
+  const around = new Map<number, boolean>();
+  for (const p of view.provinces)
+    if (p.owner === n.id)
+      for (const l of WORLD.provinces[p.id].links) {
+        const o = view.provinces[l.to].owner;
+        if (o !== n.id) around.set(o, (around.get(o) ?? false) || !l.sea);
+      }
+  const rows: DiplomacyRow[] = [...around].map(([o, land]) => {
+    const other = view.nations[o];
+    const relation: Relation = isPlayer
+      ? (other.relation ?? 'peace')
+      : o === view.me
+        ? (n.relation ?? 'peace')
+        : n.atWarWith.includes(o) ? 'war' : n.alliedWith.includes(o) ? 'alliance' : 'peace';
+    return { nation: o, name: other.name, color: other.color, relation, neighbour: land, opinion: isPlayer ? other.opinionOfMe : undefined };
+  });
+  rows.sort((a, b) => a.name.localeCompare(b.name, 'sv'));
+  const theirs = view.armies.filter((a) => a.owner === n.id);
+  return {
+    id: n.id,
+    name: n.name,
+    color: n.color,
+    isPlayer,
+    alive: n.alive,
+    provinces: n.provinces,
+    government: n.government,
+    stability: n.stability,
+    discontent: n.discontent,
+    own:
+      isPlayer && view.statecraft
+        ? { statecraft: view.statecraft, context: stateContext(view), stock: view.stock, income: view.income, upkeep: view.upkeep }
+        : null,
+    armies: theirs.length,
+    units: theirs.reduce((s, a) => s + a.units, 0),
+    day: Math.floor(view.tick / STEPS_PER_DAY),
+    relationToPlayer: isPlayer ? null : n.relation,
+    opinionOfMe: isPlayer ? undefined : n.opinionOfMe,
+    actions: canOrder ? actionsFor(view, n.id) : [],
+    diplomacy: rows,
+    province: (
+      <ProvinceSection
+        province={pv}
+        ownerName={n.name}
+        isCapital={n.capital === pv.id}
+        stock={isPlayer && canOrder ? view.stock : null}
+        tick={view.tick}
+        onBuild={(building) => void order({ type: 'build', nation: view.me, province: pv.id, building })}
+        onRecruit={(unit) => void order({ type: 'recruit', nation: view.me, province: pv.id, unit })}
+      />
+    ),
+  };
+}
+
+/** The order a diplomacy button in the panel stands for, or null (a trade without terms). */
+export function diplomacyOrder(view: NationView, action: DiplomacyAction, target: number, trade?: Trade): Order | null {
+  const nation = view.me;
+  if (action === 'declareWar') return { type: 'declareWar', nation, target };
+  if (action === 'cancelTreaty') return { type: 'cancelTreaty', nation, target };
+  if (action === 'trade') return trade ? { type: 'propose', nation, target, kind: 'trade', trade } : null;
+  return { type: 'propose', nation, target, kind: action };
+}
