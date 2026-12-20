@@ -57,3 +57,38 @@ test('600 provinces generate in under 2 seconds', () => {
   gen(1, 600);
   expect(performance.now() - t).toBeLessThan(2000);
 });
+
+function area(poly: [number, number][]): number {
+  let a = 0;
+  for (let i = 0; i < poly.length; i++) {
+    const [x0, y0] = poly[i], [x1, y1] = poly[(i + 1) % poly.length];
+    a += x0 * y1 - x1 * y0;
+  }
+  return Math.abs(a) / 2;
+}
+
+test.each([[1, 42], [9, 42], [2, 600]])('seed %i, %i provinces: the land is a continent, not a filled rectangle', (seed, n) => {
+  const m = gen(seed, n);
+  const land = m.provinces.reduce((sum, p) => sum + area(p.polygon), 0);
+  expect(land).toBeLessThan(m.width * m.height * 0.8);
+  expect(land).toBeGreaterThan(m.width * m.height * 0.3);
+});
+
+test.each([[1, 42], [4, 600]])('seed %i, %i provinces: coast provinces are exactly those that border the sea', (seed, n) => {
+  const m = gen(seed, n);
+  const uses = new Map<string, number>();
+  const sides = (p: { polygon: [number, number][] }) =>
+    p.polygon
+      .map((a, i) => [a, p.polygon[(i + 1) % p.polygon.length]] as const)
+      .filter(([a, b]) => a[0] !== b[0] || a[1] !== b[1])
+      .map(([a, b]) => (a[0] < b[0] || (a[0] === b[0] && a[1] < b[1]) ? `${a}|${b}` : `${b}|${a}`));
+  for (const p of m.provinces) for (const k of sides(p)) uses.set(k, (uses.get(k) ?? 0) + 1);
+  for (const p of m.provinces) expect([p.id, p.terrain === 'coast']).toEqual([p.id, sides(p).some((k) => uses.get(k) === 1)]);
+});
+
+test('the land reaches all four sides of the map box', () => {
+  const m = gen(3, 42);
+  const xs = m.provinces.flatMap((p) => p.polygon.map((q) => q[0]));
+  const ys = m.provinces.flatMap((p) => p.polygon.map((q) => q[1]));
+  expect([Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]).toEqual([0, 0, m.width, m.height]);
+});

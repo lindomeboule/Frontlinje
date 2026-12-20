@@ -58,8 +58,16 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
 .map-wrap { grid-area: map; position: relative; min-height: 0; background: #a9cbe0; }
 svg.map { width: 100%; height: 100%; display: block; cursor: grab; user-select: none; touch-action: none; }
 svg.map.dragging { cursor: grabbing; }
-.sea { fill: #a9cbe0; }
-.province { stroke: rgba(255, 255, 255, 0.55); stroke-width: 0.6; cursor: pointer; }
+.shallows { fill: none; stroke: rgba(214, 240, 247, 0.55); stroke-width: 9; stroke-linejoin: round; pointer-events: none; }
+.shallows.wide { stroke: rgba(200, 232, 244, 0.32); stroke-width: 26; }
+.land-shadow { fill: rgba(18, 40, 62, 0.38); pointer-events: none; }
+.land-side { fill: #6f6552; pointer-events: none; }
+.relief, .terrain-marks { pointer-events: none; }
+.trees { fill: rgba(22, 62, 34, 0.5); }
+.tree-lights { fill: rgba(255, 255, 255, 0.28); }
+.peaks-dark { fill: rgba(30, 30, 40, 0.5); stroke: rgba(30, 30, 40, 0.55); stroke-width: 0.35; stroke-linejoin: round; }
+.peaks-lit { fill: rgba(255, 255, 255, 0.62); stroke: rgba(30, 30, 40, 0.55); stroke-width: 0.35; stroke-linejoin: round; }
+.province { stroke: rgba(255, 255, 255, 0.4); stroke-width: 0.5; stroke-linejoin: round; cursor: pointer; }
 .province:hover { filter: brightness(1.12); }
 .fog { pointer-events: none; }
 .nation-borders { fill: none; stroke: #1d2733; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; pointer-events: none; }

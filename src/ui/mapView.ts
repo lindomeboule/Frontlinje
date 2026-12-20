@@ -1,4 +1,5 @@
-import type { ArmyId, ArmyView, NationView, ProvinceId, ProvinceView, Terrain } from '../sim';
+import type { ArmyId, ArmyView, NationView, ProvinceId, Terrain } from '../sim';
+import { polygonArea, reliefImage, scatter, wobblyEdge, wobblyOutline, type Point } from './terrainArt';
 
 export interface Selection {
   army: ArmyId | null;
@@ -44,7 +45,10 @@ function el<K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string, 
 export function createMapView(svg: SVGSVGElement, on: MapCallbacks): MapView {
   svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
   const layers = {
+    base: el('g', { class: 'base' }),
     provinces: el('g', { class: 'provinces' }),
+    relief: el('image', { class: 'relief', preserveAspectRatio: 'none' }),
+    marks: el('g', { class: 'terrain-marks' }),
     borders: el('path', { class: 'nation-borders' }),
     ownBorder: el('path', { class: 'own-border' }),
     fog: el('path', { class: 'fog', fill: 'url(#fog-hatch)' }),
@@ -59,6 +63,11 @@ export function createMapView(svg: SVGSVGElement, on: MapCallbacks): MapView {
   hatch.appendChild(el('rect', { width: 5, height: 5, fill: 'rgba(244,239,228,0.5)' }));
   hatch.appendChild(el('line', { x1: 0, y1: 0, x2: 0, y2: 5, stroke: 'rgba(29,39,51,0.45)', 'stroke-width': 1.6 }));
   defs.appendChild(hatch);
+  const seaGradient = el('radialGradient', { id: 'sea-depth', gradientUnits: 'userSpaceOnUse' });
+  seaGradient.appendChild(el('stop', { offset: '0', 'stop-color': '#a8d3e6' }));
+  seaGradient.appendChild(el('stop', { offset: '0.55', 'stop-color': '#86bcd8' }));
+  seaGradient.appendChild(el('stop', { offset: '1', 'stop-color': '#5f9cc0' }));
+  defs.appendChild(seaGradient);
   svg.appendChild(defs);
   for (const layer of Object.values(layers)) svg.appendChild(layer);
 
@@ -182,6 +191,8 @@ export function createMapView(svg: SVGSVGElement, on: MapCallbacks): MapView {
     mapW = view.width;
     mapH = view.height;
     layers.provinces.replaceChildren();
+    layers.base.replaceChildren();
+    layers.marks.replaceChildren();
     layers.labels.replaceChildren();
     layers.armies.replaceChildren();
     armyNodes.clear();
@@ -189,15 +200,34 @@ export function createMapView(svg: SVGSVGElement, on: MapCallbacks): MapView {
     fogKey = '';
     provinceShapes = [];
 
-    const sea = el('rect', { class: 'sea', x: -mapW, y: -mapH, width: mapW * 3, height: mapH * 3 });
-    layers.provinces.appendChild(sea);
+    seaGradient.setAttribute('cx', String(mapW / 2));
+    seaGradient.setAttribute('cy', String(mapH / 2));
+    seaGradient.setAttribute('r', String(Math.max(mapW, mapH) * 0.85));
+    layers.base.appendChild(el('rect', { class: 'sea', x: -mapW, y: -mapH, width: mapW * 3, height: mapH * 3, fill: 'url(#sea-depth)' }));
+    const outlines: Point[][] = [];
+    let peaksLit = '', peaksDark = '', trees = '', treeLights = '';
 
     provincePaths = [];
     provinceLabels = [];
     const shared = new Map<string, BorderEdge>();
     for (const p of view.provinces) {
-      const d = 'M' + p.polygon.map(([x, y]) => `${x},${y}`).join('L') + 'Z';
+      const outline = wobblyOutline(p.polygon);
+      outlines.push(outline);
+      const d = 'M' + outline.map(([x, y]) => `${x},${y}`).join('L') + 'Z';
       provinceShapes.push(d);
+
+      const area = polygonArea(p.polygon);
+      if (p.terrain === 'mountain')
+        for (const [x, y] of scatter(p.polygon, p.center, Math.max(3, Math.min(9, Math.round(area / 330))), p.id + 1, 17).sort((a, b) => a[1] - b[1])) {
+          const r = 4.2 + ((x * 7 + y * 13) % 10) / 5;
+          peaksLit += `M${x - r},${y}L${x},${y - r * 1.35}L${x + r * 0.18},${y}Z`;
+          peaksDark += `M${x + r * 0.18},${y}L${x},${y - r * 1.35}L${x + r},${y}Z`;
+        }
+      if (p.terrain === 'forest')
+        for (const [x, y] of scatter(p.polygon, p.center, Math.max(6, Math.min(22, Math.round(area / 130))), p.id + 1, 17)) {
+          trees += `M${x - 1.9},${y}a1.9,1.9 0 1,0 3.8,0a1.9,1.9 0 1,0 -3.8,0`;
+          treeLights += `M${x - 1.5},${y - 0.6}a0.9,0.9 0 1,0 1.8,0a0.9,0.9 0 1,0 -1.8,0`;
+        }
       const path = el('path', { d, class: 'province', 'data-province': p.id });
       path.appendChild(el('title'));
       layers.provinces.appendChild(path);
@@ -215,10 +245,40 @@ export function createMapView(svg: SVGSVGElement, on: MapCallbacks): MapView {
         const key = forward ? `${x1},${y1},${x2},${y2}` : `${x2},${y2},${x1},${y1}`;
         const known = shared.get(key);
         if (known) known.b = p.id;
-        else shared.set(key, { a: p.id, b: -1, d: `M${x1},${y1}L${x2},${y2}` });
+        else shared.set(key, { a: p.id, b: -1, d: 'M' + wobblyEdge([x1, y1], [x2, y2]).map(([x, y]) => `${x},${y}`).join('L') });
       }
     }
     edges = [...shared.values()];
+
+    // the land as one raised slab: shallow water around it and a shadow under its south-east side
+    const land = provinceShapes.join('');
+    layers.base.appendChild(el('path', { d: land, class: 'shallows wide' }));
+    layers.base.appendChild(el('path', { d: land, class: 'shallows' }));
+    layers.base.appendChild(el('path', { d: land, class: 'land-shadow', transform: 'translate(3.2,4.2)' }));
+    layers.base.appendChild(el('path', { d: land, class: 'land-side', transform: 'translate(1.3,1.8)' }));
+
+    layers.marks.appendChild(el('path', { d: trees, class: 'trees' }));
+    layers.marks.appendChild(el('path', { d: treeLights, class: 'tree-lights' }));
+    layers.marks.appendChild(el('path', { d: peaksDark, class: 'peaks-dark' }));
+    layers.marks.appendChild(el('path', { d: peaksLit, class: 'peaks-lit' }));
+
+    layers.relief.removeAttribute('href');
+    try {
+      const rugged: Record<Terrain, number> = { plain: 0.08, coast: 0, forest: 0.3, mountain: 1 };
+      const relief = reliefImage({
+        width: mapW,
+        height: mapH,
+        shapes: view.provinces.map((p) => ({ outline: outlines[p.id], rugged: rugged[p.terrain] })),
+      });
+      if (relief) {
+        layers.relief.setAttribute('href', relief.url);
+        for (const k of ['x', 'y'] as const) layers.relief.setAttribute(k, String(relief[k]));
+        layers.relief.setAttribute('width', String(relief.w));
+        layers.relief.setAttribute('height', String(relief.h));
+      }
+    } catch {
+      // the map works without shading
+    }
     fit();
   }
 
@@ -349,8 +409,7 @@ export function createMapView(svg: SVGSVGElement, on: MapCallbacks): MapView {
       layers.fog.setAttribute('d', hidden.map((id) => provinceShapes[id]).join(''));
     }
 
-    const chosen: ProvinceView | undefined = sel.province === null ? undefined : view.provinces[sel.province];
-    layers.selected.setAttribute('d', chosen ? 'M' + chosen.polygon.map(([x, y]) => `${x},${y}`).join('L') + 'Z' : '');
+    layers.selected.setAttribute('d', sel.province === null ? '' : (provinceShapes[sel.province] ?? ''));
 
     const positions = paintArmies(view, sel);
     const army = sel.army === null ? undefined : view.armies.find((a) => a.id === sel.army);
