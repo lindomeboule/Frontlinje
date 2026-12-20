@@ -58,6 +58,7 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
   const [shownPaper, setShownPaper] = useState<Newspaper | null>(null);
   const [wantedDay, setWantedDay] = useState<number | null>(null);
   const wantedRef = useRef<number | null>(null);
+  const paperTimer = useRef<number | null>(null);
   const [away, setAway] = useState<AwaySummary | null>(null);
   const [scoreOpen, setScoreOpen] = useState(false);
   const [over, setOver] = useState<{ winner: NationId | null; allies: NationId[] } | null>(null);
@@ -132,7 +133,9 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
       wantedRef.current = day;
       setWantedDay(day);
       connRef.current?.askPaper(day);
-      window.setTimeout(() => {
+      if (paperTimer.current !== null) window.clearTimeout(paperTimer.current);
+      paperTimer.current = window.setTimeout(() => {
+        paperTimer.current = null;
         if (wantedRef.current !== day) return;
         wantedRef.current = null;
         setWantedDay(null);
@@ -148,6 +151,12 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
     setShownPaper(latestPaper);
   };
   const closePaper = useCallback(() => setShownPaper(null), []);
+  useEffect(
+    () => () => {
+      if (paperTimer.current !== null) window.clearTimeout(paperTimer.current);
+    },
+    [],
+  );
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

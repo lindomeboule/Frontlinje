@@ -18,3 +18,14 @@ export function urlBase64ToUint8Array(base64url: string): Uint8Array<ArrayBuffer
   for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
   return bytes;
 }
+
+/**
+ * Whether an existing subscription was made with this server key. Unknown (the browser does not say)
+ * counts as different, so the caller subscribes afresh.
+ */
+export function sameServerKey(existing: ArrayBuffer | null | undefined, base64url: string): boolean {
+  if (!existing) return false;
+  const want = urlBase64ToUint8Array(base64url);
+  const have = new Uint8Array(existing);
+  return have.length === want.length && have.every((b, i) => b === want[i]);
+}

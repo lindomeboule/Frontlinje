@@ -69,7 +69,24 @@ test('a click focuses an open window of the match, or opens one', async () => {
 test('a click never opens a link that is not a path of this site', async () => {
   const sw = load();
   const close = () => undefined;
-  for (const url of ['https://evil.example/', '//evil.example/x', 'javascript:alert(1)', 42, null])
-    await sw.fire('notificationclick', { notification: { data: { url }, close } });
-  expect(sw.opened).toEqual(['/', '/', '/', '/', '/']);
+  const bad = ['https://evil.example/', '//evil.example/x', '/\t/evil.example', '/\n/evil.example', '/\r/evil.example', '/\\evil', 'javascript:alert(1)', 42, null];
+  for (const url of bad) await sw.fire('notificationclick', { notification: { data: { url }, close } });
+  expect(sw.opened).toEqual(bad.map(() => '/'));
+});
+
+test('a push carrying a link that bends out of the site is shown with the start page instead', async () => {
+  const sw = load();
+  await sw.fire('push', { data: { json: () => ({ text: 'x', url: '/\t/evil.example' }) } });
+  await sw.fire('push', { data: { json: () => ({ text: 'x', url: '/match/ABC?x=1' }) } });
+  expect(sw.shown.map((s) => s.options.data)).toEqual([{ url: '/' }, { url: '/match/ABC?x=1' }]);
+});
+
+test('a click focuses the open match tab even though its address carries the key after #', async () => {
+  let focused = 0;
+  const open = { url: 'https://frontlinje.example/match/ABC#k=secret', focus: () => ((focused++), Promise.resolve(open)) };
+  const other = { url: 'https://frontlinje.example/match/ABCD', focus: () => Promise.reject(new Error('wrong tab')) };
+  const sw = load([other, open]);
+  await sw.fire('notificationclick', { notification: { data: { url: '/match/ABC' }, close: () => undefined } });
+  expect(focused).toBe(1);
+  expect(sw.opened).toEqual([]);
 });

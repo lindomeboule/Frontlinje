@@ -1,7 +1,7 @@
 import { Bell, BellRing } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { ApiError, getPushKey, savePush } from '../../net/api';
-import { needsHomeScreen, urlBase64ToUint8Array } from '../pushSupport';
+import { needsHomeScreen, sameServerKey, urlBase64ToUint8Array } from '../pushSupport';
 
 export const HOME_SCREEN = 'Lägg till spelet på hemskärmen för att få notiser.';
 export const DENIED = 'Notiser är avstängda i webbläsaren.';
@@ -39,12 +39,16 @@ export function NoticeButton({ code, playerKey, onMessage }: { code: string; pla
 
   useEffect(() => {
     let live = true;
-    void getPushKey().then((key) => {
-      if (!live || key === null) return;
-      if (needsHomeScreen(navigator.userAgent, standalone(), navigator.maxTouchPoints ?? 0)) return setState({ kind: 'homeScreen' });
-      if (!('serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window)) return;
-      setState({ kind: Notification.permission === 'granted' && readFlag(code) ? 'on' : 'off', key });
-    });
+    getPushKey()
+      .then((key) => {
+        if (!live || key === null) return;
+        if (needsHomeScreen(navigator.userAgent, standalone(), navigator.maxTouchPoints ?? 0)) return setState({ kind: 'homeScreen' });
+        if (!('serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window)) return;
+        setState({ kind: Notification.permission === 'granted' && readFlag(code) ? 'on' : 'off', key });
+      })
+      .catch(() => {
+        // an odd browser: no button rather than a broken one
+      });
     return () => {
       live = false;
     };
@@ -63,7 +67,13 @@ export function NoticeButton({ code, playerKey, onMessage }: { code: string; pla
       }
       await navigator.serviceWorker.register('/sw.js');
       const reg = await navigator.serviceWorker.ready;
-      const sub = (await reg.pushManager.getSubscription()) ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(key) }));
+      let sub = await reg.pushManager.getSubscription();
+      // a subscription made with another server key would never get our notices
+      if (sub && !sameServerKey(sub.options.applicationServerKey, key)) {
+        await sub.unsubscribe();
+        sub = null;
+      }
+      sub ??= await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(key) });
       await savePush(playerKey, sub.toJSON());
       setFlag(code);
       setState({ kind: 'on', key });
