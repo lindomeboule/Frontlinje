@@ -175,6 +175,15 @@ describe('submit', () => {
     expect(m.players[0]).toMatchObject({ lastSeen: T0 + 500, lastSeenTick: 77 });
   });
 
+  test('is refused before the match has started, leaving the state untouched', () => {
+    const m = fresh(2);
+    const target = peaceWith(m, 2);
+    const before = JSON.stringify(m.state);
+    const r = m.submit(m.players[0].id, { type: 'declareWar', nation: 2, target }, T0 + 1);
+    expect(r).toEqual({ ok: false, reason: 'Matchen har inte börjat än.' });
+    expect(JSON.stringify(m.state)).toBe(before);
+  });
+
   test('is refused once the match is over', () => {
     const m = running(0);
     m.state.tick = 80 * STEPS_PER_DAY - 1;
@@ -291,6 +300,16 @@ describe('runStep', () => {
     m.state.winner = 0;
     expect(m.runStep(T0).over).toBe(true);
     expect(m.status).toBe('over');
+  });
+
+  test('a winner set from outside on a day boundary ends the match with no paper and no changes', () => {
+    const m = running(0);
+    m.state.tick = STEPS_PER_DAY - 1; // the next step would cross a day
+    m.state.winner = 0;
+    const before = JSON.stringify(m.state);
+    expect(m.runStep(T0)).toEqual({ events: [], paper: null, over: true });
+    expect(m.status).toBe('over');
+    expect(JSON.stringify(m.state)).toBe(before);
   });
 
   test('once over, runStep does nothing', () => {

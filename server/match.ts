@@ -128,6 +128,7 @@ export class Match {
     if (!p) return refuse('Okänd spelare.');
     this.touch(playerId, now);
     if (this.status === 'over') return refuse('Spelet är slut.');
+    if (this.status === 'waiting') return refuse('Matchen har inte börjat än.');
     if (typeof order !== 'object' || order === null || Array.isArray(order)) return refuse('Ogiltig order.');
     // a fresh object: the caller's order is not changed, and an own "__proto__" key stays a plain property
     return applyOrder(this.state, { ...order, nation: p.nation });
@@ -139,6 +140,7 @@ export class Match {
 
   /** One step of game time: the computer's orders, the step itself, and the newspaper at a day change. */
   runStep(now: number): StepResult {
+    if (this.status === 'running' && this.state.winner !== null) this.status = 'over';
     if (this.status === 'over') return { events: [], paper: null, over: true };
     if (this.status === 'waiting') return { events: [], paper: null, over: false };
     const state = this.state;
@@ -164,7 +166,7 @@ export class Match {
     for (const e of events) this.dayEvents.push(e);
 
     let paper: Newspaper | null = null;
-    if (state.tick % STEPS_PER_DAY === 0) {
+    if (crossesDay) {
       paper = makeNewspaper(state, this.dayEvents, yesterday);
       this.dayEvents = [];
     }
