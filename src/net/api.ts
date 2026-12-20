@@ -63,3 +63,18 @@ export function joinMatch(code: string, playerName: string, nation: NationId): P
 export function startMatch(code: string, key: string): Promise<{ ok: true }> {
   return call(`${at(code)}/start`, { method: 'POST', key, body: {} });
 }
+
+/** The server's public key for push notices, or null when notices are off on the server. */
+export async function getPushKey(): Promise<string | null> {
+  try {
+    const r = await call<{ key?: unknown }>('/api/push-key');
+    return typeof r.key === 'string' && r.key !== '' ? r.key : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Tells the server where to send this player's notices. */
+export function savePush(key: string, subscription: PushSubscriptionJSON): Promise<{ ok: true }> {
+  return call('/api/push', { method: 'POST', key, body: { subscription } });
+}

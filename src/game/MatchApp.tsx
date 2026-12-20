@@ -1,6 +1,6 @@
 // A match on the server: the same map and panels as the single-player game, fed with the views the
 // server sends for the player's own nation. Orders go to the server; no pause, no speeds, no browser save.
-import { Home, WifiOff } from 'lucide-react';
+import { Home, Newspaper as PaperIcon, Trophy, WifiOff } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Newspaper } from '../match/newspaper';
 import type { AwaySummary, Clock, MatchInfo } from '../match/protocol';
@@ -11,10 +11,15 @@ import { clockText } from './clockText';
 import { countryInfo, diplomacyOrder } from './countryInfo';
 import { armyStance, type DiplomacyAction } from './diplomacy';
 import { armyClicked, type Selection } from './input';
+import { readLastPaper, shouldOpenPaper, storeLastPaper } from './paperDay';
 import { armyPoint, calendarDate, stateContext, TERRAIN_NAME } from './text';
+import { AwaySummary as AwayDialog } from './ui/AwaySummary';
 import { ArmyCard } from './ui/ArmyCard';
 import { CountryPanel, type CountryInfo } from './ui/CountryPanel';
 import { Inbox } from './ui/Inbox';
+import { Newspaper as PaperPage } from './ui/Newspaper';
+import { NoticeButton } from './ui/NoticeButton';
+import { ScorePanel } from './ui/ScorePanel';
 import { TopBar } from './ui/TopBar';
 import { WorldMap, type ArmyMarker } from './WorldMap';
 import { STOCK_NAME } from './words';
@@ -48,9 +53,13 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
   const [status, setStatus] = useState<ConnectionStatus>('connecting');
   /** why the connection stopped for good, and its close code */
   const [stopped, setStopped] = useState<{ message: string; code: number } | null>(null);
-  // kept for the scoreboard, newspaper and away summary (Task 14)
-  const [, setPaper] = useState<Newspaper | null>(null);
-  const [, setAway] = useState<AwaySummary | null>(null);
+  /** the newest paper, the one on show (null = closed), and a day asked for while leafing */
+  const [latestPaper, setLatestPaper] = useState<Newspaper | null>(null);
+  const [shownPaper, setShownPaper] = useState<Newspaper | null>(null);
+  const [wantedDay, setWantedDay] = useState<number | null>(null);
+  const wantedRef = useRef<number | null>(null);
+  const [away, setAway] = useState<AwaySummary | null>(null);
+  const [scoreOpen, setScoreOpen] = useState(false);
   const [over, setOver] = useState<{ winner: NationId | null; allies: NationId[] } | null>(null);
   const [attempt, setAttempt] = useState(0);
 
@@ -79,7 +88,20 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
           setFocus((f) => f + 1);
         }
       },
-      onPaper: setPaper,
+      onPaper: (paper) => {
+        setLatestPaper((l) => (!l || paper.day >= l.day ? paper : l));
+        if (wantedRef.current === paper.day) {
+          wantedRef.current = null;
+          setWantedDay(null);
+          setShownPaper(paper);
+          return;
+        }
+        const lastRead = readLastPaper(code);
+        if (shouldOpenPaper(paper.day, lastRead)) {
+          storeLastPaper(code, paper.day);
+          setShownPaper(paper);
+        }
+      },
       onOver: (winner, allies) => setOver({ winner, allies }),
       onError: (message, code) => (code === null ? flash(message) : setStopped({ message, code })),
       onStatus: setStatus,
@@ -89,7 +111,7 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
       conn.close();
       if (connRef.current === conn) connRef.current = null;
     };
-  }, [playerKey, attempt, flash]);
+  }, [code, playerKey, attempt, flash]);
 
   const canOrder = !!view && view.winner === null && !over && !!view.nations[view.me]?.alive && match?.status !== 'waiting';
   const order = useCallback(
@@ -102,6 +124,30 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
     },
     [flash],
   );
+
+  /** leafs to another day's paper; the server answers through onPaper, or not at all if it has none */
+  const askPaperDay = useCallback(
+    (day: number) => {
+      if (latestPaper && day === latestPaper.day) return setShownPaper(latestPaper);
+      wantedRef.current = day;
+      setWantedDay(day);
+      connRef.current?.askPaper(day);
+      window.setTimeout(() => {
+        if (wantedRef.current !== day) return;
+        wantedRef.current = null;
+        setWantedDay(null);
+        flash('Ingen tidning för den dagen.');
+      }, 4000);
+    },
+    [latestPaper, flash],
+  );
+  const openPaper = () => {
+    if (shownPaper) return setShownPaper(null);
+    if (!latestPaper) return flash('Den första tidningen kommer när första dagen är slut.');
+    if ((readLastPaper(code) ?? -1) < latestPaper.day) storeLastPaper(code, latestPaper.day);
+    setShownPaper(latestPaper);
+  };
+  const closePaper = useCallback(() => setShownPaper(null), []);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -154,6 +200,7 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
       return;
     }
     setSelection(p === null ? NONE : { army: null, province: p });
+    if (p !== null) setScoreOpen(false);
   };
 
   const onArmy = (id: number) => {
@@ -207,12 +254,39 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
         clock={clock ? <MatchClock clock={clock} /> : 'Ansluter…'}
         onFocusHome={() => {
           setFocus((f) => f + 1);
+          setScoreOpen(false);
           if (me) setSelection({ army: null, province: me.capital });
         }}
         right={
-          <a href="/" aria-label="Till startsidan" title="Till startsidan" className="flex h-11 w-11 items-center justify-center rounded-sm text-amber-100/90 hover:bg-wood-light">
-            <Home className="h-5 w-5" aria-hidden />
-          </a>
+          <>
+            <button
+              type="button"
+              onClick={() => {
+                setScoreOpen((o) => !o);
+                setSelection(NONE);
+              }}
+              aria-label="Poängtavla"
+              title="Poängtavla"
+              aria-pressed={scoreOpen}
+              className={`flex h-11 w-11 items-center justify-center rounded-sm hover:bg-wood-light ${scoreOpen ? 'text-amber-400' : 'text-amber-100/90'}`}
+            >
+              <Trophy className="h-5 w-5" aria-hidden />
+            </button>
+            <button
+              type="button"
+              onClick={openPaper}
+              aria-label="Tidningen"
+              title="Tidningen"
+              aria-pressed={shownPaper !== null}
+              className={`flex h-11 w-11 items-center justify-center rounded-sm hover:bg-wood-light ${shownPaper ? 'text-amber-400' : 'text-amber-100/90'}`}
+            >
+              <PaperIcon className="h-5 w-5" aria-hidden />
+            </button>
+            <NoticeButton code={code} playerKey={playerKey} onMessage={flash} />
+            <a href="/" aria-label="Till startsidan" title="Till startsidan" className="flex h-11 w-11 items-center justify-center rounded-sm text-amber-100/90 hover:bg-wood-light">
+              <Home className="h-5 w-5" aria-hidden />
+            </a>
+          </>
         }
       />
       <main className="relative min-h-0 flex-1">
@@ -241,6 +315,7 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
           onReform={(government) => view && void order({ type: 'reform', nation: view.me, government })}
           onDiplomacy={onDiplomacy}
         />
+        {view && scoreOpen && selection.province === null && <ScorePanel view={view} onClose={() => setScoreOpen(false)} />}
         {view && selectedArmy && (
           <div className="absolute bottom-4 left-20 z-20">
             <ArmyCard
@@ -263,6 +338,17 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
             </div>
           </div>
         )}
+        {view && shownPaper && (
+          <PaperPage
+            paper={shownPaper}
+            nameOf={(id) => view.nations[id]?.name ?? 'Okänt land'}
+            latestDay={latestPaper?.day ?? shownPaper.day}
+            loading={wantedDay !== null}
+            onDay={askPaperDay}
+            onClose={closePaper}
+          />
+        )}
+        {view && away && <AwayDialog view={view} away={away} onClose={() => setAway(null)} />}
         {stopped ? (
           <div className="absolute inset-0 z-40 flex items-center justify-center bg-black/45 p-4">
             <section role="dialog" aria-label="Frånkopplad" className="wood-frame w-[min(92vw,420px)] rounded-sm border border-amber-500/50 p-1.5 shadow-2xl">

@@ -1,0 +1,75 @@
+// Words and rankings for the scoreboard. Only public match data: every nation's score card and
+// who is allied to whom.
+import type { NationId, ScoreCard } from '../sim/types';
+
+export type ScorePart = Exclude<keyof ScoreCard, 'total'>;
+
+export const PART_NAMES: Record<ScorePart, string> = { land: 'Land', building: 'Utbyggnad', army: 'Armé', morale: 'Moral', rule: 'Styre', economy: 'Ekonomi' };
+/** the order the parts are shown in */
+export const PARTS: ScorePart[] = ['land', 'building', 'army', 'morale', 'rule', 'economy'];
+
+/** '612 av 800 – 188 kvar', or '900 av 800 – klart' once the line is reached */
+export function toGoal(total: number, line: number): string {
+  return `${total} av ${line} – ${total >= line ? 'klart' : `${line - total} kvar`}`;
+}
+
+interface NationLike {
+  id: NationId;
+  alive: boolean;
+}
+
+interface AllyLike extends NationLike {
+  isHuman: boolean;
+  /** public: whom this nation is allied to */
+  alliedWith: NationId[];
+}
+
+const totalOf = (scores: ScoreCard[], id: NationId): number => scores[id]?.total ?? 0;
+
+/** Living nations, highest total first, ties by lowest id. */
+export function rankNations(nations: NationLike[], scores: ScoreCard[]): { nation: NationId; total: number }[] {
+  return nations
+    .filter((n) => n.alive)
+    .map((n) => ({ nation: n.id, total: totalOf(scores, n.id) }))
+    .sort((a, b) => b.total - a.total || a.nation - b.nation);
+}
+
+export interface RankedGroup {
+  members: NationId[];
+  total: number;
+  /** only a group with a player can win */
+  hasPlayer: boolean;
+}
+
+/**
+ * Groups of 2-4 living, pairwise allied nations - the same sets as the server's candidateGroups - each
+ * listed once at its largest, highest total first.
+ */
+export function rankGroups(nations: AllyLike[], scores: ScoreCard[]): RankedGroup[] {
+  const byId = new Map(nations.map((n) => [n.id, n]));
+  const allied = (a: NationId, b: NationId): boolean => !!byId.get(a)?.alliedWith.includes(b);
+  const sets: NationId[][] = [];
+  for (const n of nations) {
+    if (!n.alive) continue;
+    // larger groups grow from allies with higher ids, so each set appears once
+    const allies = nations.filter((o) => o.alive && o.id > n.id && allied(n.id, o.id)).map((o) => o.id);
+    const grow = (members: NationId[], from: number): void => {
+      for (let i = from; i < allies.length; i++) {
+        const next = allies[i];
+        if (!members.slice(1).every((m) => allied(m, next))) continue;
+        const set = [...members, next];
+        sets.push(set);
+        if (set.length < 4) grow(set, i + 1);
+      }
+    };
+    grow([n.id], 0);
+  }
+  return sets
+    .filter((s) => !sets.some((o) => o.length > s.length && s.every((m) => o.includes(m))))
+    .map((members) => ({
+      members,
+      total: members.reduce((sum, m) => sum + totalOf(scores, m), 0),
+      hasPlayer: members.some((m) => byId.get(m)?.isHuman),
+    }))
+    .sort((a, b) => b.total - a.total || a.members[0] - b.members[0] || a.members.length - b.members.length);
+}
