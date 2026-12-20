@@ -69,7 +69,7 @@ interface NameDraw extends NameItem {
 }
 
 /**
- * Capital symbols, quays, names and small towns. The picture of a town comes from `buildMarks` (towns.ts); this layer only
+ * Capital symbols, quays, names and small towns. The picture of a town comes from `describeMarks` (towns.ts); this layer only
  * decides which are on screen and which names fit, so another picture can be dropped in without touching it.
  * Symbols keep about the same size on screen: they are redrawn when the zoom has moved a quarter of an octave (`bucket`),
  * and only those inside `cull` are drawn once the view is close.
