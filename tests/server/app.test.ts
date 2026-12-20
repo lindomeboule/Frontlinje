@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { WebSocket } from 'ws';
-import { positiveIntOr, startServer } from '../../server/app';
+import { positiveIntOr, sendMessage, startServer } from '../../server/app';
 import { openDb, type Db } from '../../server/db';
 import { AWAY_MS } from '../../server/match';
 import type { PushResult } from '../../server/push';
@@ -28,7 +28,8 @@ afterEach(async () => {
 async function serve(opts: Partial<Parameters<typeof startServer>[0]> & { db?: Db } = {}): Promise<{ server: Server; db: Db; base: string }> {
   const db = opts.db ?? openDb(':memory:');
   if (!opts.db) dbs.push(db);
-  const server = await startServer({ stepMs: 50, port: 0, ...opts, db });
+  // the idle check runs rarely unless a test asks for it: tests jump the clock by hours
+  const server = await startServer({ stepMs: 50, port: 0, idleCheckMs: 3_600_000, ...opts, db });
   servers.push(server);
   return { server, db, base: `http://127.0.0.1:${server.port}` };
 }
@@ -506,4 +507,70 @@ test('a match needs at least two players to start', async () => {
   expect(alone.json).toEqual({ error: 'Minst två spelare behövs för att starta.' });
   expect((await api(base, 'POST', `/api/matches/${code}/join`, { playerName: 'Bo', nation: 1 })).status).toBe(200);
   expect((await api(base, 'POST', `/api/matches/${code}/start`, {}, key)).status).toBe(200);
+});
+
+/** a socket that only records what happens to it */
+function stubSocket(bufferedAmount: number) {
+  return { readyState: WebSocket.OPEN, bufferedAmount, send: vi.fn(), terminate: vi.fn() };
+}
+
+test('a socket with a full buffer gets no views, and over 4 MB is cut off', () => {
+  const view = { t: 'view', view: {}, clock: { tick: 0, nextStepAt: 0, stepMs: 1, lastDay: 0 } } as unknown as Msg;
+  const result: Msg = { t: 'result', id: 1, result: { ok: true } };
+
+  const fine = stubSocket(0);
+  sendMessage(fine, view);
+  expect(fine.send).toHaveBeenCalledTimes(1);
+
+  const slow = stubSocket(1.5 * 1024 * 1024);
+  sendMessage(slow, view);
+  expect(slow.send).not.toHaveBeenCalled();
+  sendMessage(slow, result);
+  expect(slow.send).toHaveBeenCalledTimes(1);
+  expect(slow.terminate).not.toHaveBeenCalled();
+
+  const stuck = stubSocket(5 * 1024 * 1024);
+  sendMessage(stuck, result);
+  expect(stuck.send).not.toHaveBeenCalled();
+  expect(stuck.terminate).toHaveBeenCalledTimes(1);
+});
+
+test('views after orders are coalesced: at most one per 250 ms, with the latest state', async () => {
+  const { base } = await serve({ stepMs: 60000 });
+  const { anna } = await twoPlayers(base);
+  const a = await hello(base, anna);
+  await a.next('view');
+  await new Promise((r) => setTimeout(r, 300));
+  const before = a.all.length;
+  const budget = { military: 40, administration: 20, infrastructure: 20, welfare: 20 };
+  for (let i = 1; i <= 10; i++) a.send({ t: 'order', id: i, order: { type: 'setPolicy', nation: 0, tax: 10 + i, spending: 100, budget } });
+  await a.next('result', (m) => m.id === 10);
+  await new Promise((r) => setTimeout(r, 700));
+  const views = a.all.slice(before).filter((m): m is Extract<Msg, { t: 'view' }> => m.t === 'view');
+  expect(views.length).toBeGreaterThanOrEqual(1);
+  expect(views.length).toBeLessThanOrEqual(2);
+  expect(views.at(-1)!.view.statecraft!.tax).toBe(20);
+});
+
+test('more than 50 messages in a second closes the connection with 1008', async () => {
+  const { base } = await serve({ stepMs: 60000 });
+  const { anna } = await twoPlayers(base);
+  const a = await hello(base, anna);
+  for (let i = 0; i < 51; i++) a.send({ t: 'ping' });
+  expect((await a.closed).code).toBe(1008);
+});
+
+test('a connection silent for more than 60 s is cut off; one that speaks stays', async () => {
+  let clock = 1_000_000;
+  const { base } = await serve({ stepMs: 60000, now: () => clock, idleCheckMs: 20 });
+  const { anna, bo } = await twoPlayers(base);
+  const a = await hello(base, anna);
+  const b = await hello(base, bo);
+  clock += 59_000;
+  b.send({ t: 'paper', day: 0 });
+  await b.next('error');
+  clock += 2_000;
+  await a.closed;
+  await new Promise((r) => setTimeout(r, 100));
+  expect(b.ws.readyState).toBe(WebSocket.OPEN);
 });

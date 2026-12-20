@@ -37,6 +37,8 @@ export interface ServerOptions {
   maxLive?: number;
   /** take the sender's address from the first x-forwarded-for entry (behind a proxy such as Railway's) */
   trustProxy?: boolean;
+  /** how often silent connections are looked for, in real ms (default 15 s) */
+  idleCheckMs?: number;
 }
 
 export interface RunningServer {
@@ -64,6 +66,18 @@ const TOO_MANY_TRIES = 'För många försök. Vänta en stund.';
 const TOO_FEW_PLAYERS = 'Minst två spelare behövs för att starta.';
 const KEY_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 
+/** a connection that has sent nothing for longer is cut off (the client pings every 25 s) */
+const SILENT_MS = 60_000;
+const IDLE_CHECK_MS = 15_000;
+/** most messages of any kind a connection may send within one second */
+const MAX_MESSAGES_PER_SECOND = 50;
+/** at most one view per connection this often after orders */
+const VIEW_GAP_MS = 250;
+/** over this many bytes waiting to go out, views are skipped (the next step sends a fresh one) */
+const DROP_VIEWS_AT = 1024 * 1024;
+/** over this many bytes waiting to go out, the connection is cut off */
+const CUT_OFF_AT = 4 * 1024 * 1024;
+
 const TOO_MANY = 'För många order på en gång.';
 const UNKNOWN_KEY = 'Okänd nyckel.';
 const OTHER_DEVICE = 'Du anslöt från en annan enhet.';
@@ -74,6 +88,7 @@ const CLOSE_NO_HELLO = 4000;
 const CLOSE_REPLACED = 4001;
 const CLOSE_UNKNOWN = 4003;
 const CLOSE_GONE = 4004;
+const CLOSE_POLICY = 1008;
 
 const CONTENT_TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -96,6 +111,36 @@ interface Conn {
   live: Live | null;
   playerId: number | null;
   helloTimer: NodeJS.Timeout | null;
+  /** epoch ms (server clock) of the last message received */
+  lastHeard: number;
+  /** start of the current one-second message window, and the messages in it */
+  msgStart: number;
+  msgs: number;
+  /** real ms of the last view sent, and the timer of a view coming after orders */
+  lastViewAt: number;
+  viewTimer: NodeJS.Timeout | null;
+}
+
+/** the part of a WebSocket that sendMessage uses; tests pass a stub */
+export interface SocketOut {
+  readonly readyState: number;
+  readonly bufferedAmount: number;
+  send(text: string): void;
+  terminate(): void;
+}
+
+/**
+ * Sends one message, minding the socket's backlog: views are skipped over 1 MB waiting,
+ * and a socket with more than 4 MB waiting is cut off.
+ */
+export function sendMessage(ws: SocketOut, msg: ServerMessage): void {
+  if (ws.readyState !== WebSocket.OPEN) return;
+  if (ws.bufferedAmount > CUT_OFF_AT) {
+    ws.terminate();
+    return;
+  }
+  if (msg.t === 'view' && ws.bufferedAmount > DROP_VIEWS_AT) return;
+  ws.send(JSON.stringify(msg));
 }
 
 /** start of a player's current one-second order window, and the orders in it */
@@ -302,7 +347,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
   // ---- WebSocket ----
 
   function send(ws: WebSocket, msg: ServerMessage): void {
-    if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg));
+    sendMessage(ws, msg);
   }
 
   function connPlayer(conn: Conn): Player | undefined {
@@ -310,6 +355,9 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
   }
 
   function sendView(conn: Conn): void {
+    if (conn.viewTimer) clearTimeout(conn.viewTimer);
+    conn.viewTimer = null;
+    conn.lastViewAt = Date.now();
     const live = conn.live;
     const p = connPlayer(conn);
     if (!live || !p) return;
@@ -319,6 +367,21 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
       view: compactView(viewFor(state, p.nation)),
       clock: { tick: state.tick, nextStepAt: live.nextStepAt, stepMs, lastDay: state.rules.lastDay ?? 0 },
     });
+  }
+
+  /** a view after an order: at once, or once VIEW_GAP_MS has passed since the last one, with the state then */
+  function viewSoon(conn: Conn): void {
+    if (conn.viewTimer) return; // one is coming and will carry the newest state
+    const wait = conn.lastViewAt + VIEW_GAP_MS - Date.now();
+    if (wait <= 0) return sendView(conn);
+    conn.viewTimer = setTimeout(() => {
+      conn.viewTimer = null;
+      try {
+        sendView(conn);
+      } catch (e) {
+        console.error('Sending a view failed', e);
+      }
+    }, wait);
   }
 
   function sendOver(conn: Conn): void {
@@ -388,7 +451,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
         }
         const result = live.match.submit(p.id, msg.order, t);
         send(conn.ws, { t: 'result', id: msg.id, result });
-        sendView(conn);
+        viewSoon(conn);
         return;
       }
       case 'paper': {
@@ -689,10 +752,30 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
   });
 
   const wss = new WebSocketServer({ server: http, path: '/ws', maxPayload: MAX_BODY });
+  /** every open connection, for the silence check */
+  const allConns = new Set<Conn>();
+  const idleTimer = setInterval(() => {
+    const t = now();
+    for (const conn of allConns) if (t - conn.lastHeard > SILENT_MS) conn.ws.terminate();
+  }, opts.idleCheckMs ?? IDLE_CHECK_MS);
+  idleTimer.unref();
+
   wss.on('connection', (ws) => {
-    const conn: Conn = { ws, live: null, playerId: null, helloTimer: null };
+    const t0 = now();
+    const conn: Conn = { ws, live: null, playerId: null, helloTimer: null, lastHeard: t0, msgStart: t0, msgs: 0, lastViewAt: 0, viewTimer: null };
+    allConns.add(conn);
     conn.helloTimer = setTimeout(() => ws.close(CLOSE_NO_HELLO, 'Ingen hälsning.'), helloMs);
     ws.on('message', (data, isBinary) => {
+      const t = now();
+      conn.lastHeard = t;
+      if (t - conn.msgStart >= 1000) {
+        conn.msgStart = t;
+        conn.msgs = 0;
+      }
+      if (++conn.msgs > MAX_MESSAGES_PER_SECOND) {
+        if (conn.msgs === MAX_MESSAGES_PER_SECOND + 1) ws.close(CLOSE_POLICY, 'För många meddelanden.');
+        return;
+      }
       if (isBinary) return;
       const msg = parseClientMessage(data.toString());
       if (!msg) return; // junk is ignored
@@ -703,7 +786,10 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
       }
     });
     ws.on('close', () => {
+      allConns.delete(conn);
       if (conn.helloTimer) clearTimeout(conn.helloTimer);
+      if (conn.viewTimer) clearTimeout(conn.viewTimer);
+      conn.viewTimer = null;
       const live = conn.live;
       if (!live || conn.playerId === null || live.conns.get(conn.playerId) !== conn) return;
       live.conns.delete(conn.playerId);
@@ -749,6 +835,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
     },
     async close() {
       closing = true;
+      clearInterval(idleTimer);
       for (const live of lives.values()) {
         if (live.timer) clearTimeout(live.timer);
         live.timer = null;
