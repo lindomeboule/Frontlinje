@@ -1,10 +1,12 @@
 import { Coins, Crown, Handshake, Landmark, MapPin, ScrollText, Shield, Swords, Users, X } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import {
-  BUDGET_AREAS, GOVERNMENTS, REFORM_INFLUENCE, SPENDING_MAX, SPENDING_MIN, TAX_MAX,
+  BUDGET_AREAS, GOVERNMENTS, REFORM_INFLUENCE, SPENDING_MAX, SPENDING_MIN, STOCK_KEYS, TAX_MAX,
   checkReform, project, setBudgetShare,
-  type BudgetArea, type Government, type Policy, type StateContext, type Statecraft,
-} from '../../sim/statecraft';
+  type BudgetArea, type Government, type Policy, type StateContext, type Statecraft, type Stock, type Trade,
+} from '../../sim';
+import { attitude, type ActionChoice, type DiplomacyAction } from '../diplomacy';
+import { RELATION_NAME, STOCK_ICON, STOCK_NAME } from '../words';
 import { Delta, Meter, Section, Slider, Stat } from './parts';
 
 export type Relation = 'war' | 'peace' | 'passage' | 'alliance';
@@ -14,10 +16,21 @@ export interface DiplomacyRow {
   name: string;
   color: string;
   relation: Relation;
-  /** what the other side thinks of us, −100..100, if known */
+  /** what that nation thinks of the player, −100..100 */
   opinion?: number;
   /** shares a land border */
   neighbour: boolean;
+}
+
+/** What only a nation's own ruler knows about it. */
+export interface OwnBooks {
+  statecraft: Statecraft;
+  context: StateContext;
+  stock: Stock;
+  /** per day after tax and production effects; money is what reaches the treasury */
+  income: Stock;
+  /** food the armies eat per day */
+  upkeep: number;
 }
 
 export interface CountryInfo {
@@ -25,18 +38,27 @@ export interface CountryInfo {
   name: string;
   color: string;
   isPlayer: boolean;
+  alive: boolean;
   provinces: number;
-  provinceName: string | null;
-  treasury: number;
+  /** public: how the nation is run and its mood */
+  government: Government;
+  stability: number;
+  discontent: number;
+  /** the player's own books; null for other nations */
+  own: OwnBooks | null;
+  /** armies the player can see */
   armies: number;
   units: number;
-  statecraft: Statecraft;
-  context: StateContext;
   /** today's day number, for reform waiting time */
   day: number;
-  /** the player's relation with this nation (for foreign nations) */
-  relationToPlayer?: Relation;
+  /** the player's relation with this nation; null for the player's own */
+  relationToPlayer: Relation | null;
+  opinionOfMe?: number;
+  /** what the player may propose or do */
+  actions: ActionChoice[];
   diplomacy: DiplomacyRow[];
+  /** the selected province, drawn by the caller */
+  province?: ReactNode;
 }
 
 export interface CountryPanelProps {
@@ -44,8 +66,7 @@ export interface CountryPanelProps {
   onClose(): void;
   onPolicy(p: Policy): void;
   onReform(g: Government): void;
-  onDiplomacy(action: 'war' | 'peace' | 'passage' | 'alliance', nation: number): void;
-  onBecome?(nation: number): void;
+  onDiplomacy(action: DiplomacyAction, nation: number, trade?: Trade): void;
 }
 
 type Tab = 'overview' | 'economy' | 'politics' | 'diplomacy';
@@ -68,15 +89,22 @@ const AREA_HELP: Record<BudgetArea, string> = {
   infrastructure: 'Provinserna producerar mer.',
   welfare: 'Lägre missnöje.',
 };
-export const RELATION_NAME: Record<Relation, string> = { war: 'Krig', peace: 'Fred', passage: 'Genomfartsrätt', alliance: 'Allians' };
 const RELATION_STYLE: Record<Relation, string> = {
   war: 'bg-[#7a231d] text-amber-50',
   peace: 'bg-ink/10 text-ink',
   passage: 'bg-[#536a7e]/25 text-ink',
   alliance: 'bg-[#55602f] text-amber-50',
 };
+const ACTION_ICON: Record<DiplomacyAction, ReactNode> = {
+  peace: <Handshake className="h-4 w-4" aria-hidden />,
+  passage: <MapPin className="h-4 w-4" aria-hidden />,
+  alliance: <Shield className="h-4 w-4" aria-hidden />,
+  trade: <Coins className="h-4 w-4" aria-hidden />,
+  declareWar: <Swords className="h-4 w-4" aria-hidden />,
+  cancelTreaty: <X className="h-4 w-4" aria-hidden />,
+};
 
-export function CountryPanel({ info, onClose, onPolicy, onReform, onDiplomacy, onBecome }: CountryPanelProps) {
+export function CountryPanel({ info, onClose, onPolicy, onReform, onDiplomacy }: CountryPanelProps) {
   const [tab, setTab] = useState<Tab>('overview');
   const open = info !== null;
   useEffect(() => {
@@ -99,7 +127,7 @@ export function CountryPanel({ info, onClose, onPolicy, onReform, onDiplomacy, o
               <div className="min-w-0 flex-1">
                 <h2 className="font-display text-[26px] font-bold leading-[1.05] tracking-wide">{info.name}</h2>
                 <p className="font-body text-[15px] italic text-ink/75">
-                  {GOVERNMENTS[info.statecraft.government].name}
+                  {info.alive ? GOVERNMENTS[info.government].name : 'Utslaget'}
                   {info.isPlayer ? ' · ditt rike' : info.relationToPlayer ? ` · ${RELATION_NAME[info.relationToPlayer].toLowerCase()} med dig` : ''}
                 </p>
               </div>
@@ -125,7 +153,7 @@ export function CountryPanel({ info, onClose, onPolicy, onReform, onDiplomacy, o
             </nav>
 
             <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 py-4">
-              {tab === 'overview' && <Overview info={info} onBecome={onBecome} />}
+              {tab === 'overview' && <Overview info={info} />}
               {tab === 'economy' && <Economy info={info} onPolicy={onPolicy} />}
               {tab === 'politics' && <Politics info={info} onReform={onReform} />}
               {tab === 'diplomacy' && <Diplomacy info={info} onDiplomacy={onDiplomacy} />}
@@ -137,38 +165,35 @@ export function CountryPanel({ info, onClose, onPolicy, onReform, onDiplomacy, o
   );
 }
 
-function Overview({ info, onBecome }: { info: CountryInfo; onBecome?(n: number): void }) {
-  const p = project(info.statecraft, info.context);
+function Overview({ info }: { info: CountryInfo }) {
+  const p = info.own ? project(info.own.statecraft, info.own.context) : null;
   return (
     <>
-      {info.provinceName && (
-        <p className="flex items-center gap-2 font-body text-[15px] text-ink/80">
-          <MapPin className="h-4 w-4" aria-hidden /> Vald provins: <span className="font-semibold">{info.provinceName}</span>
-        </p>
-      )}
+      {info.province}
       <div className="grid grid-cols-2 gap-2">
         <Stat icon={<Crown className="h-5 w-5" />} label="Provinser">{info.provinces}</Stat>
-        <Stat icon={<Coins className="h-5 w-5" />} label="Statskassa">{info.treasury.toLocaleString('sv-SE')}</Stat>
-        <Stat icon={<Coins className="h-5 w-5" />} label="Netto per dygn"><Delta value={p.net} /></Stat>
-        <Stat icon={<Shield className="h-5 w-5" />} label="Arméer">{info.armies} ({info.units} enheter)</Stat>
+        <Stat icon={<Shield className="h-5 w-5" />} label={info.isPlayer ? 'Arméer' : 'Synliga arméer'}>
+          {info.armies} ({info.units} enheter)
+        </Stat>
+        {info.own && p && (
+          <>
+            <Stat icon={<Coins className="h-5 w-5" />} label="Statskassa">{info.own.stock.money.toLocaleString('sv-SE')}</Stat>
+            <Stat icon={<Coins className="h-5 w-5" />} label="Netto per dygn"><Delta value={p.net} /></Stat>
+          </>
+        )}
       </div>
       <Section title="Rikets tillstånd">
-        <Meter label="Stabilitet" value={info.statecraft.stability} target={p.stabilityTarget} tone="good" />
-        <Meter label="Missnöje" value={info.statecraft.discontent} target={p.discontentTarget} tone="bad" hint={info.statecraft.discontent > 75 ? 'Över 75: risk för uppror i provinserna.' : undefined} />
+        <Meter label="Stabilitet" value={info.stability} target={p?.stabilityTarget} tone="good" />
+        <Meter label="Missnöje" value={info.discontent} target={p?.discontentTarget} tone="bad" hint={info.discontent > 75 ? 'Över 75: risk för uppror i provinserna.' : undefined} />
       </Section>
-      {!info.isPlayer && onBecome && (
-        <button type="button" onClick={() => onBecome(info.id)} className="h-11 w-full rounded-sm border border-ink/40 font-display text-[14px] font-semibold tracking-wide hover:bg-ink/10">
-          Spela som {info.name}
-        </button>
-      )}
     </>
   );
 }
 
 function Economy({ info, onPolicy }: { info: CountryInfo; onPolicy(p: Policy): void }) {
-  const sc = info.statecraft;
-  const now = project(sc, info.context);
-  const edit = info.isPlayer;
+  if (!info.own) return <p className="rounded-sm bg-ink/10 px-3 py-2 font-body text-[15px]">{info.name}s räkenskaper är hemliga. Du ser bara ditt eget rikes ekonomi.</p>;
+  const { statecraft: sc, context, stock, income, upkeep } = info.own;
+  const now = project(sc, context);
   const send = (change: Partial<Policy>) => onPolicy({ tax: sc.tax, spending: sc.spending, budget: sc.budget, ...change });
   return (
     <>
@@ -184,27 +209,33 @@ function Economy({ info, onPolicy }: { info: CountryInfo; onPolicy(p: Policy): v
           </div>
         ))}
       </div>
-      <p className="font-body text-[13px] italic text-ink/70">Per dygn. Provinserna ger {info.context.baseMoney} i grund; skatteeffektivitet {now.efficiency} %.</p>
-      {!edit && <p className="rounded-sm bg-ink/10 px-3 py-2 font-body text-[14px]">Bara ditt eget rike kan styras. Här ser du hur {info.name} sköts.</p>}
+      <p className="font-body text-[13px] italic text-ink/70">Per dygn. Provinserna ger {context.baseMoney} guld i grund; skatteeffektivitet {now.efficiency} %.</p>
+
+      <Section title="Förråd">
+        <ul className="grid grid-cols-2 gap-x-4 gap-y-1 font-body text-[15px]">
+          {STOCK_KEYS.filter((k) => k !== 'money').map((k) => (
+            <li key={k} className="flex items-baseline justify-between gap-2">
+              <span>
+                <span aria-hidden>{STOCK_ICON[k]}</span> {STOCK_NAME[k]}
+              </span>
+              <span>
+                <span className="font-semibold">{stock[k]}</span>{' '}
+                <Delta value={k === 'food' ? income[k] - upkeep : income[k]} />
+              </span>
+            </li>
+          ))}
+        </ul>
+        <p className="font-body text-[13px] italic text-ink/70">Per dygn. Arméerna äter {upkeep} mat om dagen.</p>
+      </Section>
 
       <Section title="Skatter">
-        <Slider
-          id="tax"
-          label="Skattesats"
-          value={sc.tax}
-          min={0}
-          max={TAX_MAX}
-          disabled={!edit}
-          onChange={(tax) => send({ tax })}
-          effect={<Effect now={now} />}
-        />
+        <Slider id="tax" label="Skattesats" value={sc.tax} min={0} max={TAX_MAX} onChange={(tax) => send({ tax })} effect={<Effect now={now} />} />
         <Slider
           id="spending"
           label="Utgiftsnivå"
           value={sc.spending}
           min={SPENDING_MIN}
           max={SPENDING_MAX}
-          disabled={!edit}
           onChange={(spending) => send({ spending })}
           effect="Hur mycket av skatten staten lägger på budgetposterna nedan. Högre nivå ger starkare effekter men mindre till kassan."
         />
@@ -219,7 +250,6 @@ function Economy({ info, onPolicy }: { info: CountryInfo; onPolicy(p: Policy): v
             value={sc.budget[a]}
             min={0}
             max={100}
-            disabled={!edit}
             onChange={(v) => send({ budget: setBudgetShare(sc.budget, a, v) })}
             effect={AREA_HELP[a]}
           />
@@ -235,7 +265,7 @@ function Economy({ info, onPolicy }: { info: CountryInfo; onPolicy(p: Policy): v
   );
 }
 
-/** what the current settings lead to, compared with today's values */
+/** what the current settings lead to */
 function Effect({ now }: { now: ReturnType<typeof project> }) {
   return (
     <span>
@@ -245,39 +275,41 @@ function Effect({ now }: { now: ReturnType<typeof project> }) {
 }
 
 function Politics({ info, onReform }: { info: CountryInfo; onReform(g: Government): void }) {
-  const sc = info.statecraft;
-  const p = project(sc, info.context);
-  const [choice, setChoice] = useState<Government>(sc.government);
-  useEffect(() => setChoice(sc.government), [sc.government]);
-  const refusal = info.isPlayer ? checkReform(sc, choice, info.day) : null;
+  const sc = info.own?.statecraft ?? null;
+  const p = info.own ? project(info.own.statecraft, info.own.context) : null;
+  const [choice, setChoice] = useState<Government>(info.government);
+  useEffect(() => setChoice(info.government), [info.government]);
+  const refusal = sc ? checkReform(sc, choice, info.day) : null;
   return (
     <>
       <Section title="Folket och staten">
-        <Meter label="Stabilitet" value={sc.stability} target={p.stabilityTarget} tone="good" hint="Höjs av förvaltning och rätt styrelseskick; sänks av missnöje, krig och svält." />
-        <Meter label="Missnöje" value={sc.discontent} target={p.discontentTarget} tone="bad" hint="Höjs av hög skatt, krig och svält; sänks av välfärd." />
-        <div className="flex items-center gap-2 font-body text-[15px]">
-          <Users className="h-4 w-4" aria-hidden /> Inflytande: <span className="font-semibold">{sc.influence}</span> <Delta value={p.influence} suffix="/dygn" />
-        </div>
+        <Meter label="Stabilitet" value={info.stability} target={p?.stabilityTarget} tone="good" hint="Höjs av förvaltning och rätt styrelseskick; sänks av missnöje, krig och svält." />
+        <Meter label="Missnöje" value={info.discontent} target={p?.discontentTarget} tone="bad" hint="Höjs av hög skatt, krig och svält; sänks av välfärd." />
+        {sc && p && (
+          <div className="flex items-center gap-2 font-body text-[15px]">
+            <Users className="h-4 w-4" aria-hidden /> Inflytande: <span className="font-semibold">{sc.influence}</span> <Delta value={p.influence} suffix="/dygn" />
+          </div>
+        )}
       </Section>
       <Section title="Styrelseskick">
         <div className="space-y-2" role="radiogroup" aria-label="Styrelseskick">
           {(Object.keys(GOVERNMENTS) as Government[]).map((g) => (
             <label
               key={g}
-              className={`flex cursor-pointer gap-3 rounded-sm border px-3 py-2 font-body ${choice === g ? 'border-[#7a231d] bg-parchment-light' : 'border-ink/15 hover:bg-parchment-light/60'} ${!info.isPlayer ? 'cursor-default' : ''}`}
+              className={`flex gap-3 rounded-sm border px-3 py-2 font-body ${choice === g ? 'border-[#7a231d] bg-parchment-light' : 'border-ink/15 hover:bg-parchment-light/60'} ${sc ? 'cursor-pointer' : 'cursor-default'}`}
             >
-              <input type="radio" name="government" className="mt-1 accent-[#7a231d]" checked={choice === g} disabled={!info.isPlayer} onChange={() => setChoice(g)} />
+              <input type="radio" name="government" className="mt-1 accent-[#7a231d]" checked={choice === g} disabled={!sc} onChange={() => setChoice(g)} />
               <span>
                 <span className="block text-[15px] font-semibold">
                   {GOVERNMENTS[g].name}
-                  {g === sc.government && <span className="ml-2 text-[13px] font-normal italic text-ink/65">nuvarande</span>}
+                  {g === info.government && <span className="ml-2 text-[13px] font-normal italic text-ink/65">nuvarande</span>}
                 </span>
                 <span className="block text-[13px] leading-snug text-ink/75">{GOVERNMENTS[g].help}</span>
               </span>
             </label>
           ))}
         </div>
-        {info.isPlayer && choice !== sc.government && (
+        {sc && choice !== info.government && (
           <div className="space-y-2">
             <button
               type="button"
@@ -296,31 +328,46 @@ function Politics({ info, onReform }: { info: CountryInfo; onReform(g: Governmen
 }
 
 function Diplomacy({ info, onDiplomacy }: { info: CountryInfo; onDiplomacy: CountryPanelProps['onDiplomacy'] }) {
+  const [trading, setTrading] = useState(false);
   if (!info.isPlayer && info.relationToPlayer) {
     const r = info.relationToPlayer;
-    const actions: { id: 'war' | 'peace' | 'passage' | 'alliance'; label: string; icon: ReactNode; show: boolean; danger?: boolean }[] = [
-      { id: 'peace', label: 'Föreslå fred', icon: <Handshake className="h-4 w-4" />, show: r === 'war' },
-      { id: 'passage', label: 'Begär genomfartsrätt', icon: <MapPin className="h-4 w-4" />, show: r === 'peace' },
-      { id: 'alliance', label: 'Föreslå allians', icon: <Shield className="h-4 w-4" />, show: r === 'peace' || r === 'passage' },
-      { id: 'war', label: 'Förklara krig', icon: <Swords className="h-4 w-4" />, show: r !== 'war', danger: true },
-    ];
     return (
       <>
         <Section title={`Du och ${info.name}`}>
           <p className="font-body text-[15px]">
             Relation: <span className={`rounded-sm px-2 py-0.5 text-[14px] font-semibold ${RELATION_STYLE[r]}`}>{RELATION_NAME[r]}</span>
+            {info.opinionOfMe !== undefined && (
+              <span className="ml-3 text-ink/75">
+                De är <span className="font-semibold">{attitude(info.opinionOfMe)}</span> ({info.opinionOfMe > 0 ? '+' : ''}
+                {info.opinionOfMe})
+              </span>
+            )}
           </p>
+          {!info.actions.length && <p className="font-body text-[14px] italic text-ink/70">Inget att göra just nu.</p>}
           <div className="grid gap-2">
-            {actions.filter((a) => a.show).map((a) => (
-              <button
-                key={a.id}
-                type="button"
-                onClick={() => onDiplomacy(a.id, info.id)}
-                className={`flex h-11 items-center justify-center gap-2 rounded-sm font-display text-[14px] font-semibold tracking-wide ${a.danger ? 'bg-[#7a231d] text-amber-50 hover:bg-[#8e2a22]' : 'border border-ink/40 hover:bg-ink/10'}`}
-              >
-                {a.icon}
-                {a.label}
-              </button>
+            {info.actions.map((a) => (
+              <div key={a.action}>
+                <button
+                  type="button"
+                  disabled={a.disabled !== null}
+                  title={a.help}
+                  onClick={() => (a.action === 'trade' ? setTrading((t) => !t) : onDiplomacy(a.action, info.id))}
+                  className={`flex h-11 w-full items-center justify-center gap-2 rounded-sm font-display text-[14px] font-semibold tracking-wide disabled:cursor-not-allowed disabled:opacity-50 ${a.action === 'declareWar' || a.action === 'cancelTreaty' ? 'bg-[#7a231d] text-amber-50 hover:bg-[#8e2a22]' : 'border border-ink/40 hover:bg-ink/10'}`}
+                >
+                  {ACTION_ICON[a.action]}
+                  {a.label}
+                </button>
+                <p className="mt-0.5 font-body text-[13px] italic text-ink/65">{a.disabled ?? a.help}</p>
+                {a.action === 'trade' && trading && a.disabled === null && info.own && (
+                  <TradeForm
+                    stock={info.own.stock}
+                    onSend={(t) => {
+                      onDiplomacy('trade', info.id, t);
+                      setTrading(false);
+                    }}
+                  />
+                )}
+              </div>
             ))}
           </div>
         </Section>
@@ -329,6 +376,43 @@ function Diplomacy({ info, onDiplomacy }: { info: CountryInfo; onDiplomacy: Coun
     );
   }
   return <RelationList rows={info.diplomacy} title={info.isPlayer ? 'Dina grannar och förbindelser' : 'Grannar'} />;
+}
+
+function TradeForm({ stock, onSend }: { stock: Stock; onSend(t: Trade): void }) {
+  const [give, setGive] = useState<keyof Stock>('money');
+  const [get, setGet] = useState<keyof Stock>('food');
+  const [giveAmount, setGiveAmount] = useState(20);
+  const [getAmount, setGetAmount] = useState(20);
+  const field = 'h-10 rounded-sm border border-ink/30 bg-parchment-light px-2 font-body text-[15px]';
+  const ok = give !== get && giveAmount > 0 && getAmount > 0 && giveAmount <= stock[give];
+  return (
+    <form
+      className="mt-2 space-y-2 rounded-sm border border-ink/20 bg-parchment-light/60 p-3 font-body text-[15px]"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (ok) onSend({ give, giveAmount, get, getAmount });
+      }}
+    >
+      <div className="flex flex-wrap items-center gap-2">
+        <span>Ge</span>
+        <input aria-label="Antal att ge" className={`${field} w-20`} type="number" min={1} value={giveAmount} onChange={(e) => setGiveAmount(Math.floor(Number(e.target.value)))} />
+        <select aria-label="Vara att ge" className={field} value={give} onChange={(e) => setGive(e.target.value as keyof Stock)}>
+          {STOCK_KEYS.map((k) => <option key={k} value={k}>{STOCK_NAME[k]}</option>)}
+        </select>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <span>för</span>
+        <input aria-label="Antal att få" className={`${field} w-20`} type="number" min={1} value={getAmount} onChange={(e) => setGetAmount(Math.floor(Number(e.target.value)))} />
+        <select aria-label="Vara att få" className={field} value={get} onChange={(e) => setGet(e.target.value as keyof Stock)}>
+          {STOCK_KEYS.map((k) => <option key={k} value={k}>{STOCK_NAME[k]}</option>)}
+        </select>
+      </div>
+      {giveAmount > stock[give] && <p className="text-[13px] italic text-[#7a231d]">Du har bara {stock[give]} {STOCK_NAME[give]}.</p>}
+      <button type="submit" disabled={!ok} className="h-10 w-full rounded-sm border border-ink/40 font-display text-[14px] font-semibold hover:bg-ink/10 disabled:opacity-50">
+        Skicka förslaget
+      </button>
+    </form>
+  );
 }
 
 function RelationList({ rows, title }: { rows: DiplomacyRow[]; title: string }) {
@@ -343,7 +427,12 @@ function RelationList({ rows, title }: { rows: DiplomacyRow[]; title: string }) 
               {r.name}
               {!r.neighbour && <span className="ml-1 text-[13px] italic text-ink/60">(över havet)</span>}
             </span>
-            {r.opinion !== undefined && <span className="text-[13px] text-ink/70" title="Vad de tycker om dig">{r.opinion > 0 ? '+' : ''}{r.opinion}</span>}
+            {r.opinion !== undefined && (
+              <span className="text-[13px] text-ink/70" title="Vad de tycker om dig">
+                {r.opinion > 0 ? '+' : ''}
+                {r.opinion}
+              </span>
+            )}
             <span className={`rounded-sm px-2 py-0.5 text-[13px] font-semibold ${RELATION_STYLE[r.relation]}`}>{RELATION_NAME[r.relation]}</span>
           </li>
         ))}

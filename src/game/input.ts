@@ -1,5 +1,9 @@
-import type { ArmyId, NationView, Order } from '../sim';
-import type { Selection } from './mapView';
+import type { ArmyId, NationView, Order, ProvinceId } from '../sim';
+/** what the player has picked on the map */
+export interface Selection {
+  army: ArmyId | null;
+  province: ProvinceId | null;
+}
 
 /**
  * What a click on an army means. Your own army is selected. With your own army already

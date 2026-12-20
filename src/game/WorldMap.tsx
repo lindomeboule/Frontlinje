@@ -23,7 +23,72 @@ export interface WorldMapProps {
   describe?(province: number): string | undefined;
   /** a counter: when it changes the map flies to the player's land */
   focusPlayer?: number;
+  /** armies to draw, in map km */
+  armies?: ArmyMarker[];
+  selectedArmy?: number | null;
+  onArmyClick?(id: number): void;
+  /** provinces hidden from the player: drawn under a veil of fog */
+  fogged?: ReadonlySet<number>;
 }
+
+export interface ArmyMarker {
+  id: number;
+  x: number;
+  y: number;
+  color: string;
+  units: number;
+  stance: 'mine' | 'enemy' | 'ally' | 'neutral';
+  inBattle: boolean;
+  /** for the selected army: the road ahead, from where it is now */
+  route?: [number, number][];
+  title: string;
+}
+
+const STANCE_RIM: Record<ArmyMarker['stance'], string> = { mine: '#f0c75e', enemy: '#c0392b', ally: '#9fb35a', neutral: '#1a1209' };
+
+/** Army pills: a little flag in the owner's colour and the number of units, the same size on screen at any zoom. */
+const ArmyLayer = memo(function ArmyLayer({ armies, k, selected, onClick }: { armies: ArmyMarker[]; k: number; selected: number | null; onClick?(id: number): void }) {
+  const px = 1 / k; // km per screen pixel is folded into the group's own scale below
+  const stack = new Map<string, number>();
+  return (
+    <g className="armies">
+      {armies.map((a) =>
+        a.route && a.route.length > 1 ? (
+          <polyline key={'r' + a.id} points={a.route.map((p) => p.join(',')).join(' ')} fill="none" stroke="#f6d27a" strokeWidth={2.2} strokeDasharray="7 5" vectorEffect="non-scaling-stroke" pointerEvents="none" />
+        ) : null,
+      )}
+      {armies.map((a) => {
+        const key = Math.round(a.x) + ',' + Math.round(a.y);
+        const n = stack.get(key) ?? 0;
+        stack.set(key, n + 1);
+        const label = String(a.units);
+        const w = 22 + label.length * 7.5;
+        const sel = a.id === selected;
+        return (
+          <g
+            key={a.id}
+            data-army={a.id}
+            transform={`translate(${a.x} ${a.y}) scale(${px}) translate(0 ${-n * 22})`}
+            className="cursor-pointer"
+            onClick={(e) => {
+              e.stopPropagation();
+              onClick?.(a.id);
+            }}
+          >
+            <title>{a.title}</title>
+            {sel && <rect x={-w / 2 - 4} y={-14} width={w + 8} height={28} rx={5} fill="none" stroke="#fff3cf" strokeWidth={2} />}
+            <rect x={-w / 2} y={-10} width={w} height={20} rx={3} fill="#15100b" fillOpacity={0.92} stroke={STANCE_RIM[a.stance]} strokeWidth={a.stance === 'neutral' ? 1 : 1.8} />
+            <rect x={-w / 2 + 4} y={-6} width={13} height={12} fill={a.color} stroke="#000" strokeOpacity={0.6} strokeWidth={0.8} />
+            <text x={-w / 2 + 21} y={0.5} dominantBaseline="middle" fontSize={13} fontWeight={700} fill="#fbeccb" className="font-body">
+              {label}
+            </text>
+            {a.inBattle && <text x={w / 2 + 3} y={1} dominantBaseline="middle" fontSize={14} fill="#f3a28f">⚔</text>}
+          </g>
+        );
+      })}
+    </g>
+  );
+});
 
 const MAX_ZOOM = 16;
 const MARGIN = 600; // km of sea around the land
@@ -61,6 +126,8 @@ export function WorldMap(props: WorldMapProps) {
   const zoomRef = useRef<ZoomBehavior<SVGSVGElement, unknown> | null>(null);
   const scaleRef = useRef(1);
   const [hover, setHover] = useState<{ province: number; x: number; y: number } | null>(null);
+  const [zoomK, setZoomK] = useState(1);
+  const zoomFrame = useRef(0);
 
   const viewBox = [-MARGIN, -MARGIN, world.width + 2 * MARGIN, world.height + 2 * MARGIN];
   const provincePaths = useMemo(() => world.provinces.map((p) => svgPath(p.shape)), [world]);
@@ -158,6 +225,9 @@ export function WorldMap(props: WorldMapProps) {
     return Math.max(viewBox[2] / Math.max(1, r.width), viewBox[3] / Math.max(1, r.height));
   };
 
+  // screen pixels per km at zoom 1, read once per render (the svg keeps its size while playing)
+  const kmPerPxNow = () => 1 / kmPerPx();
+
   const updateLabels = () => {
     const g = labelsRef.current;
     if (!g) return;
@@ -182,6 +252,9 @@ export function WorldMap(props: WorldMapProps) {
         groupRef.current?.setAttribute('transform', e.transform.toString());
         scaleRef.current = e.transform.k;
         updateLabels();
+        // the army pills keep their screen size: re-render them once per frame at most
+        cancelAnimationFrame(zoomFrame.current);
+        zoomFrame.current = requestAnimationFrame(() => setZoomK(e.transform.k));
       });
     zoomRef.current = z;
     select(svg).call(z).on('dblclick.zoom', null);
@@ -292,6 +365,11 @@ export function WorldMap(props: WorldMapProps) {
           {selectedNation !== null && nationShapes[selectedNation] && (
             <path d={nationShapes[selectedNation]} fill="#f1d58a" fillOpacity={0.16} stroke="#f6d27a" strokeWidth={2.6} vectorEffect="non-scaling-stroke" pointerEvents="none" />
           )}
+          {props.fogged && props.fogged.size > 0 && (
+            <g pointerEvents="none" fill="#0d0905" fillOpacity={0.28}>
+              {[...props.fogged].map((p) => <path key={p} d={provincePaths[p]} />)}
+            </g>
+          )}
           {selectedProvince !== null && (
             <path d={provincePaths[selectedProvince]} fill="none" stroke="#fff3cf" strokeWidth={1.6} strokeDasharray="3 2" vectorEffect="non-scaling-stroke" pointerEvents="none" />
           )}
@@ -328,6 +406,7 @@ export function WorldMap(props: WorldMapProps) {
               </text>
             ))}
           </g>
+          {props.armies && <ArmyLayer armies={props.armies} k={zoomK * kmPerPxNow()} selected={props.selectedArmy ?? null} onClick={props.onArmyClick} />}
         </g>
       </svg>
 

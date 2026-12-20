@@ -1,19 +1,8 @@
 import pc from 'polygon-clipping';
 import type { Polygon, World } from '../world/world';
 
-/** Muted, earthy nation colours: olive, ochre, wine, slate blue and their kin. */
-export const NATION_PALETTE = [
-  '#6f7b45', // olive
-  '#b48a3e', // ochre
-  '#7c3530', // wine
-  '#536a7e', // slate blue
-  '#8c5c3b', // sienna
-  '#859066', // sage
-  '#6d4c5f', // plum
-  '#a67b4f', // tan
-  '#4f6b5a', // pine
-  '#9a6a6a', // dusty rose
-] as const;
+// the nation colours live with the world setup, so a game and its map agree
+export { NATION_PALETTE, colorNations as nationColors } from '../sim/worldSetup';
 
 /** One SVG path for one or more polygons (outer ring and holes); rings are closed with Z. */
 export function svgPath(shape: Polygon[]): string {
@@ -25,34 +14,6 @@ export function svgPath(shape: Polygon[]): string {
       d += 'Z';
     }
   return d;
-}
-
-/**
- * A colour per nation such that nations sharing a land border differ. Greedy, most-connected first,
- * starting each nation at a different place in the palette so the map does not run to one colour.
- */
-export function nationColors(world: World): string[] {
-  const n = world.nations.length;
-  const around: Set<number>[] = world.nations.map(() => new Set());
-  for (const p of world.provinces)
-    for (const l of p.links) {
-      const other = world.provinces[l.to].nation;
-      if (other !== p.nation && !l.sea) around[p.nation].add(other);
-    }
-  const order = [...Array(n).keys()].sort((a, b) => around[b].size - around[a].size || a - b);
-  const color = new Array<number>(n).fill(-1);
-  for (const id of order) {
-    const taken = new Set([...around[id]].map((o) => color[o]));
-    for (let k = 0; k < NATION_PALETTE.length; k++) {
-      const c = (id * 3 + k) % NATION_PALETTE.length;
-      if (!taken.has(c)) {
-        color[id] = c;
-        break;
-      }
-    }
-    if (color[id] === -1) color[id] = id % NATION_PALETTE.length;
-  }
-  return color.map((c) => NATION_PALETTE[c]);
 }
 
 /** The outline of a set of provinces: their union, for drawing a nation's border after conquests. */

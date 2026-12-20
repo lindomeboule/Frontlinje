@@ -255,7 +255,8 @@ for (let guard = 0; guard < 300; guard++) {
 }
 
 // ---- province names: the country's name, with a compass direction when it has several -----------
-const DIRS = ['Östra', 'Sydöstra', 'Södra', 'Sydvästra', 'Västra', 'Nordvästra', 'Norra', 'Nordöstra'];
+// counter-clockwise from east, as atan2(-dy, dx) runs on a map whose y grows downward
+const DIRS = ['Östra', 'Nordöstra', 'Norra', 'Nordvästra', 'Västra', 'Sydvästra', 'Södra', 'Sydöstra'];
 const ROMAN = ['', ' I', ' II', ' III', ' IV', ' V'];
 for (const n of nations) {
   const own = n.provinces.map((id) => provinces[id]);

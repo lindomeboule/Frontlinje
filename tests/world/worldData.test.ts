@@ -78,3 +78,11 @@ test('each nation comes with its outline and the world with its coastline, for d
   }
   expect(WORLD.land.length).toBeGreaterThan(20);
 });
+
+test('compass names point the right way: north is up on the map (smaller y)', () => {
+  const at = (name: string) => provinces.find((p) => p.name === name)!.center;
+  expect(at('Norra Sverige')[1]).toBeLessThan(at('Södra Sverige')[1]);
+  const usa = provinces.filter((p) => p.name.endsWith('USA') || p.name.includes('USA '));
+  const east = usa.filter((p) => p.name.startsWith('Östra')), west = usa.filter((p) => p.name.startsWith('Västra'));
+  if (east.length && west.length) expect(east[0].center[0]).toBeGreaterThan(west[0].center[0]);
+});

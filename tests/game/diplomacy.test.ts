@@ -1,7 +1,7 @@
 import { applyOrder, createGame, viewFor } from '../../src/sim';
 import { setRelation } from '../../src/sim/relations';
-import { actionsFor, armyStance, attitude, diplomacyKey, proposalText } from '../../src/ui/diplomacyPanel';
-import { armyClicked } from '../../src/ui/input';
+import { actionsFor, armyStance, attitude, diplomacyKey, proposalText } from '../../src/game/diplomacy';
+import { armyClicked } from '../../src/game/input';
 import { place, tiny } from '../sim/helpers';
 
 const kinds = (g: ReturnType<typeof tiny>, other = 1) => actionsFor(viewFor(g, 0), other).map((a) => a.action);

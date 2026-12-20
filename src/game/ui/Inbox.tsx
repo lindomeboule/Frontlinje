@@ -1,0 +1,53 @@
+import { Check, ScrollText, X } from 'lucide-react';
+import { useState } from 'react';
+import type { NationView } from '../../sim';
+import { proposalText } from '../diplomacy';
+import { calendarDate, describeEvent } from '../text';
+
+const LOG_LINES = 8;
+
+/** Proposals waiting for the player's answer, and a short chronicle of what has happened. */
+export function Inbox({ view, onRespond }: { view: NationView; onRespond(proposal: number, accept: boolean): void }) {
+  const [chronicle, setChronicle] = useState(true);
+  const waiting = view.proposals.filter((p) => p.to === view.me && !p.rejected);
+  const lines: { key: string; when: string; text: string }[] = [];
+  for (let i = view.events.length - 1; i >= 0 && lines.length < LOG_LINES; i--) {
+    const text = describeEvent(view, view.events[i]);
+    if (text) lines.push({ key: `${i}-${view.events[i].tick}`, when: calendarDate(view.events[i].tick), text });
+  }
+  return (
+    <div className="pointer-events-none absolute left-3 top-3 z-10 flex w-[min(88vw,340px)] flex-col gap-2">
+      {waiting.map((p) => (
+        <section key={p.id} role="alert" className="parchment pointer-events-auto rounded-sm border border-amber-600/60 px-3 py-2 font-body text-ink shadow-xl">
+          <p className="text-[15px]">{proposalText(view, p)}</p>
+          <div className="mt-2 flex gap-2">
+            <button type="button" onClick={() => onRespond(p.id, true)} className="flex h-11 flex-1 items-center justify-center gap-1 rounded-sm bg-[#55602f] font-display text-[14px] font-semibold text-amber-50 hover:bg-[#66733a]">
+              <Check className="h-4 w-4" aria-hidden /> Ja
+            </button>
+            <button type="button" onClick={() => onRespond(p.id, false)} className="flex h-11 flex-1 items-center justify-center gap-1 rounded-sm border border-ink/40 font-display text-[14px] font-semibold hover:bg-ink/10">
+              <X className="h-4 w-4" aria-hidden /> Nej
+            </button>
+          </div>
+        </section>
+      ))}
+      {lines.length > 0 && (
+        <section className="pointer-events-auto rounded-sm border border-amber-500/40 bg-[#15100b]/85 font-body text-amber-50 shadow-lg">
+          <button type="button" onClick={() => setChronicle((c) => !c)} aria-expanded={chronicle} className="flex h-10 w-full items-center gap-2 px-3 font-display text-[13px] font-semibold tracking-wider text-amber-200">
+            <ScrollText className="h-4 w-4" aria-hidden /> Krönika
+            <span className="ml-auto text-amber-50/60">{chronicle ? '−' : '+'}</span>
+          </button>
+          {chronicle && (
+            <ol className="max-h-52 space-y-1 overflow-y-auto px-3 pb-2 text-[14px] leading-snug" aria-live="polite">
+              {lines.map((l) => (
+                <li key={l.key}>
+                  <span className="text-[12px] text-amber-50/55">{l.when} · </span>
+                  {l.text}
+                </li>
+              ))}
+            </ol>
+          )}
+        </section>
+      )}
+    </div>
+  );
+}
