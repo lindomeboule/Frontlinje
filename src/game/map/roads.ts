@@ -85,36 +85,3 @@ export function buildLines(world: World, hidden?: ReadonlySet<number>): Lines {
   }
   return { roads: roads.join(''), tracks: tracks.join(''), sea: sea.join('') };
 }
-
-/** the neighbours of a province reached by a track (land links only) */
-export function trackNeighbours(world: World, province: number): number[] {
-  return world.provinces[province].links.filter((l) => !l.sea && l.track).map((l) => l.to);
-}
-
-/** one step of a march, for drawing */
-export interface Leg {
-  a: P;
-  b: P;
-  track: boolean;
-  /** share of the leg already walked (the first leg of a march under way) */
-  from: number;
-}
-
-/** The legs of an army's march, from where it is now; steps by track are marked. Missing routes mean road. */
-export function routeLegs(
-  view: { provinces: { center: P; neighbors: { to: number; km: number }[] }[] },
-  army: { at: number; path: number[]; routes?: ('road' | 'track')[]; progressM: number },
-): Leg[] {
-  const legs: Leg[] = [];
-  let from = army.at;
-  army.path.forEach((to, i) => {
-    let share = 0;
-    if (i === 0) {
-      const e = view.provinces[from].neighbors.find((n) => n.to === to);
-      share = e ? Math.min(0.999, Math.max(0, army.progressM / (e.km * 1000))) : 0;
-    }
-    legs.push({ a: view.provinces[from].center, b: view.provinces[to].center, track: army.routes?.[i] === 'track', from: share });
-    from = to;
-  });
-  return legs;
-}

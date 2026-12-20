@@ -1,7 +1,11 @@
 import { WORLD } from '../../src/world/world';
 import { roadCurve, trackCurve, legPath, legPoint, buildLines } from '../../src/game/map/roads';
-import { townSpots, townNames, layoutNames, capitalMark, nationCapitals, coastalProvinces, fitName } from '../../src/game/map/towns';
-import { lodFor, capitalNamesShown, markPx } from '../../src/game/map/lod';
+import { routeLegs, trackNeighbours, marchStart, trackMarchOrders } from '../../src/game/map/routeOrders';
+import { createWorldGame } from '../../src/sim/worldSetup';
+import { applyOrder, type Order } from '../../src/sim';
+import { hasTrack } from '../../src/sim/tracks';
+import { townSpots, townNames, layoutNames, capitalMark, nationCapitals, coastalProvinces, fitName, mainlandOf, capitalName, describeMarks } from '../../src/game/map/towns';
+import { lodFor, capitalNamesShown, markPx, NAMES_FROM_KM_PER_PX } from '../../src/game/map/lod';
 
 function inRing(ring: number[][], x: number, y: number): boolean {
   let inside = false;
@@ -17,15 +21,7 @@ function inPolygon(poly: number[][][], x: number, y: number): boolean {
   return true;
 }
 
-/** the polygon a province's towns must lie in: the piece of land its centre is on, else its biggest */
-function mainland(p: (typeof WORLD.provinces)[number]) {
-  const area = (r: number[][]) => {
-    let v = 0;
-    for (let i = 0, j = r.length - 1; i < r.length; j = i++) v += (r[j][0] + r[i][0]) * (r[j][1] - r[i][1]);
-    return Math.abs(v) / 2;
-  };
-  return p.shape.reduce((a, b) => (area(b[0]) > area(a[0]) ? b : a));
-}
+const mainland = (p: (typeof WORLD.provinces)[number]) => mainlandOf(p.shape);
 
 test('townSpotsInsidePolygon: two points inside the polygon, the same every time', () => {
   const step = Math.floor(WORLD.provinces.length / 50);
@@ -104,11 +100,42 @@ test('capital marks stay small when the world is in view and grow as you come cl
   expect(markPx(90, false)).toBeLessThan(markPx(26, false));
   expect(markPx(26, false)).toBeLessThan(markPx(2, false));
   expect(markPx(26, true)).toBeGreaterThan(markPx(26, false));
-  const m = capitalMark('province', 100, 100, 10, false);
-  expect(m.body.length).toBeGreaterThan(5);
-  const coast = capitalMark('province', 100, 100, 10, true);
-  expect(coast.quay).not.toBe('');
-  expect(m.quay).toBe('');
+});
+
+test('a mark is a descriptor: kind, quay on coastal ones, a nation capital larger', () => {
+  const caps = nationCapitals(WORLD);
+  const coast = coastalProvinces(WORLD);
+  const marks = describeMarks(WORLD, new Set(caps), coast, 26);
+  const byId = new Map(marks.filter((m) => m.kind !== 'town').map((m) => [m.id, m]));
+  expect(byId.size).toBe(WORLD.provinces.length);
+  for (const [id, m] of byId) {
+    expect(m.kind).toBe(caps.includes(id) ? 'nationCapital' : 'capital');
+    expect(m.quay).toBe(coast.has(id));
+    expect(m.x).toBe(WORLD.provinces[id].center[0]);
+    expect(m.size).toBe(markPx(26, m.kind === 'nationCapital'));
+  }
+  expect(markPx(26, true)).toBeGreaterThan(markPx(26, false));
+  expect(capitalMark('town', 1, 2, true, 5).quay).toBe(false);
+  expect(capitalMark('capital', 1, 2, true, 5)).toEqual({ x: 1, y: 2, kind: 'capital', quay: true, size: 5 });
+  // small towns only when asked for
+  expect(describeMarks(WORLD, new Set(caps), coast, 2, undefined, true).filter((m) => m.kind === 'town')).toHaveLength(WORLD.provinces.length * 2);
+});
+
+test('capital names: from middle zoom, short ones whole, long ones cut to at least six letters', () => {
+  const mid = NAMES_FROM_KM_PER_PX;
+  expect(capitalNamesShown(mid)).toBe(true);
+  expect(capitalNamesShown(mid + 1)).toBe(false);
+  const px = (p: (typeof WORLD.provinces)[number]) => Math.sqrt(p.areaKm2) / mid;
+  const shown = WORLD.provinces.filter((p) => capitalName(p.name, false, px(p), mid) !== '');
+  expect(shown.length / WORLD.provinces.length).toBeGreaterThanOrEqual(0.8);
+  expect(capitalName('Chad', false, 3, mid)).toBe('Chad');
+  const longest = WORLD.provinces.reduce((a, b) => (b.name.length > a.length ? b.name : a), '');
+  const cut = capitalName(longest, false, 3, mid);
+  expect(cut.length).toBeGreaterThanOrEqual(6);
+  expect(cut.endsWith('…')).toBe(true);
+  // a nation capital always has its name; nothing is shown when zoomed out
+  for (const c of nationCapitals(WORLD)) expect(capitalName(WORLD.provinces[c].name, true, 1, mid)).not.toBe('');
+  expect(capitalName('Chad', true, 50, mid + 1)).toBe('');
 });
 
 test('every nation has a capital in its own land, and coastal provinces are found', () => {
@@ -142,4 +169,70 @@ test('name layout drops a name that would land on a better one, and keeps order 
   expect(shown).toEqual([1, 3]);
   const first = layoutNames([items[1], items[0]], 1, 10).map((s) => s.id);
   expect(first[0]).toBe(1); // lower rank first
+});
+
+// ---- the choice of route ----
+
+function game() {
+  return createWorldGame(WORLD, { seed: 1, human: 0 });
+}
+const run = (g: ReturnType<typeof game>, orders: Order[]) => orders.map((o) => applyOrder(g, o).ok);
+
+test('a standing army: the track is chosen for the first step', () => {
+  const g = game();
+  const army = g.armies.find((a) => a.owner === 0)!;
+  const to = g.provinces[army.at].neighbors.find((e) => e.track)!.to;
+  expect(marchStart(army)).toEqual({ from: army.at, step: 0 });
+  expect(run(g, trackMarchOrders(0, army, to))).toEqual([true, true]);
+  expect(army.path).toEqual([to]);
+  expect(army.routes).toEqual(['track']);
+});
+
+test('a marching army: the step it is on is never offered, the track goes on step 1 of the new path', () => {
+  const g = game();
+  const army = g.armies.find((a) => a.owner === 0)!;
+  let b = -1, c = -1;
+  for (const e of g.provinces[army.at].neighbors) {
+    const next = g.provinces[e.to].neighbors.find((f) => f.track && f.to !== army.at);
+    if (next && hasTrack(g, army.at, e.to)) (b = e.to), (c = next.to);
+    if (b >= 0) break;
+  }
+  if (b < 0) for (const e of g.provinces[army.at].neighbors) { const n = g.provinces[e.to].neighbors.find((f) => f.track && f.to !== army.at); if (n) { b = e.to; c = n.to; break; } }
+  expect(b).toBeGreaterThanOrEqual(0);
+  army.path = [b];
+  army.routes = ['road'];
+  army.progressM = 1000;
+  expect(marchStart(army)).toEqual({ from: b, step: 1 });
+  const orders = trackMarchOrders(0, army, c);
+  expect(orders[1]).toMatchObject({ type: 'route', step: 1, route: 'track' });
+  expect(run(g, orders)).toEqual([true, true]);
+  expect(army.path).toEqual([b, c]);
+  expect(army.routes).toEqual(['road', 'track']);
+  // the sim itself refuses to change the step being walked, so the UI must not ask
+  if (hasTrack(g, army.at, b)) expect(applyOrder(g, { type: 'route', nation: 0, army: army.id, step: 0, route: 'track' }).ok).toBe(false);
+});
+
+test('routes missing (an old save) count as road; a march under way draws from where it is', () => {
+  const g = game();
+  const army = g.armies.find((a) => a.owner === 0)!;
+  const e = g.provinces[army.at].neighbors[0];
+  const next = g.provinces[e.to].neighbors.find((f) => f.to !== army.at)!;
+  army.path = [e.to, next.to];
+  army.progressM = e.km * 500;
+  delete army.routes;
+  const legs = routeLegs(g, army);
+  expect(legs).toHaveLength(2);
+  expect(legs.every((l) => !l.track)).toBe(true);
+  expect(legs[0].from).toBeCloseTo(0.5, 2);
+  expect(legs[1].from).toBe(0);
+  army.routes = ['road', 'track'];
+  expect(routeLegs(g, army).map((l) => l.track)).toEqual([false, true]);
+});
+
+test('track neighbours are the land links with a track', () => {
+  for (const p of WORLD.provinces.slice(0, 200)) {
+    const t = trackNeighbours(WORLD, p.id);
+    for (const to of t) expect(p.links.find((l) => l.to === to)?.sea).toBeUndefined();
+    expect(t).toHaveLength(p.links.filter((l) => !l.sea && l.track).length);
+  }
 });

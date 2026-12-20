@@ -2,6 +2,7 @@
 // Pure: TownLayer draws what this returns. `capitalMark` is the only place that knows what a town looks like on the map,
 // so the drawing can be swapped for another picture without touching the layer.
 import { nextU32 } from '../../sim/rng';
+import { capitalNamesShown, markPx } from './lod';
 import { makeNames } from '../../sim/names';
 import type { Polygon, World, WorldProvince } from '../../world/world';
 
@@ -138,86 +139,55 @@ export function coastalProvinces(world: World): ReadonlySet<number> {
 
 // ---- the mark ----
 
-export type MarkKind = 'province' | 'nation' | 'town';
+export type MarkKind = 'nationCapital' | 'capital' | 'town';
+
+/**
+ * What the map must show at a place: where, what, whether it has a quay, and how big on screen (pixels).
+ * How it looks is the renderer's business (TownLayer draws it in vector today; a sprite or canvas renderer can take the same
+ * descriptors), so nothing here knows a shape or a colour.
+ */
 export interface Mark {
-  /** walls: paper fill, ink line */
-  body: string;
-  /** roofs and pennant */
-  roof: string;
-  /** a small jetty; empty when the town is not by the sea */
-  quay: string;
+  x: number;
+  y: number;
+  kind: MarkKind;
+  quay: boolean;
+  /** screen pixels, whatever the zoom */
+  size: number;
+}
+
+/** a small town's size on screen, px */
+export const TOWN_PX = 5;
+
+/** the descriptor of one town; a town has no quay */
+export function capitalMark(kind: MarkKind, x: number, y: number, coastal: boolean, size: number): Mark {
+  return { x, y, kind, quay: coastal && kind !== 'town', size };
+}
+
+export interface PlacedMark extends Mark {
+  /** the province it belongs to */
+  id: number;
 }
 
 /**
- * The map symbol of a town, `s` km wide, centred on (x, y). A province capital is a small walled town with a tower,
- * a nation's capital a bigger one with a keep and a flag, a town a single roof.
+ * Every capital of the world (and, when asked, its two small towns) as descriptors, sized for `kmPerPx`.
+ * `only` limits it to provinces in view.
  */
-export function capitalMark(kind: MarkKind, x: number, y: number, s: number, coastal: boolean): Mark {
-  const pt = (u: number, v: number) => `${Math.round((x + u * s) * 10) / 10} ${Math.round((y + (v + 0.15) * s) * 10) / 10}`;
-  const poly = (...c: [number, number][]) => 'M' + c.map(([u, v]) => pt(u, v)).join('L') + 'Z';
-  let body = '', roof = '';
-  if (kind === 'town') {
-    body = poly([-0.3, 0.3], [-0.3, -0.05], [0.3, -0.05], [0.3, 0.3]);
-    roof = poly([-0.4, -0.05], [0, -0.45], [0.4, -0.05]);
-  } else if (kind === 'province') {
-    body = poly([-0.5, 0.35], [-0.5, -0.1], [0.15, -0.1], [0.15, 0.35]) + poly([0.15, 0.35], [0.15, -0.35], [0.5, -0.35], [0.5, 0.35]);
-    roof = poly([-0.58, -0.1], [-0.175, -0.45], [0.23, -0.1]) + poly([0.1, -0.35], [0.325, -0.65], [0.55, -0.35]);
-  } else {
-    body =
-      poly([-0.55, 0.35], [-0.55, -0.05], [0.55, -0.05], [0.55, 0.35]) +
-      poly([-0.55, -0.05], [-0.55, -0.4], [-0.25, -0.4], [-0.25, -0.05]) +
-      poly([0.25, -0.05], [0.25, -0.4], [0.55, -0.4], [0.55, -0.05]) +
-      poly([-0.18, -0.05], [-0.18, -0.5], [0.18, -0.5], [0.18, -0.05]) +
-      `M${pt(0, -0.5)}L${pt(0, -0.95)}`;
-    roof =
-      poly([-0.62, -0.4], [-0.4, -0.7], [-0.18, -0.4]) +
-      poly([0.18, -0.4], [0.4, -0.7], [0.62, -0.4]) +
-      poly([-0.24, -0.5], [0, -0.78], [0.24, -0.5]) +
-      poly([0, -0.95], [0.32, -0.85], [0, -0.75]);
-  }
-  const quay = coastal && kind !== 'town' ? poly([-0.95, 0.5], [-0.35, 0.5], [-0.35, 0.62], [-0.95, 0.62]) + poly([-0.9, 0.62], [-0.9, 0.78], [-0.84, 0.78], [-0.84, 0.62]) : '';
-  return { body, roof, quay };
-}
-
-export interface MarkPaths {
-  body: string;
-  roof: string;
-  quay: string;
-}
-export interface Marks {
-  province: MarkPaths;
-  nation: MarkPaths;
-  town: MarkPaths;
-}
-
-/** Every capital mark of the world as three groups of paths (province capitals, nation capitals, small towns). */
-export function buildMarks(
+export function describeMarks(
   world: World,
   nationCaps: ReadonlySet<number>,
   coastal: ReadonlySet<number>,
-  size: { province: number; nation: number; town: number },
-  /** provinces to draw; all when absent */
+  kmPerPx: number,
   only?: (p: WorldProvince) => boolean,
   withTowns = false,
-): Marks {
-  const acc = { province: { body: '', roof: '', quay: '' }, nation: { body: '', roof: '', quay: '' }, town: { body: '', roof: '', quay: '' } };
+): PlacedMark[] {
+  const out: PlacedMark[] = [];
   for (const p of world.provinces) {
     if (only && !only(p)) continue;
     const nat = nationCaps.has(p.id);
-    const kind: MarkKind = nat ? 'nation' : 'province';
-    const m = capitalMark(kind, p.center[0], p.center[1], size[kind], coastal.has(p.id) && size[kind] > 0);
-    const g = acc[kind];
-    g.body += m.body;
-    g.roof += m.roof;
-    g.quay += m.quay;
-    if (withTowns)
-      for (const [tx, ty] of townsOf(p)) {
-        const t = capitalMark('town', tx, ty, size.town, false);
-        acc.town.body += t.body;
-        acc.town.roof += t.roof;
-      }
+    out.push({ id: p.id, ...capitalMark(nat ? 'nationCapital' : 'capital', p.center[0], p.center[1], coastal.has(p.id), markPx(kmPerPx, nat)) });
+    if (withTowns) for (const [tx, ty] of townsOf(p)) out.push({ id: p.id, ...capitalMark('town', tx, ty, false, TOWN_PX) });
   }
-  return acc;
+  return out;
 }
 
 // ---- names ----
@@ -256,4 +226,16 @@ export function layoutNames<T extends NameItem>(items: T[], kmPerPx: number, fon
     out.push(it);
   }
   return out;
+}
+
+/**
+ * The name to write by a capital at this zoom, or '' for none. Short names stand whole; a longer one is cut with an ellipsis
+ * to the room its province gives it, but never below six letters. A nation's capital always has its name. Nothing before middle zoom.
+ */
+export function capitalName(name: string, nation: boolean, provincePx: number, kmPerPx: number): string {
+  if (!capitalNamesShown(kmPerPx)) return '';
+  const fontPx = kmPerPx <= 3.2 ? 12 : 10.5;
+  let room = Math.min(nation ? 26 : 22, Math.floor((provincePx * 1.6) / (fontPx * 0.52)));
+  room = Math.max(room, nation ? 12 : 6);
+  return name.length <= room ? name : fitName(name, room);
 }

@@ -25,9 +25,11 @@ export function lodFor(kmPerPx: number): Lod {
   };
 }
 
-/** capital names show from middle zoom */
+/** capital names show from here: middle zoom (a desktop view of a few countries; the whole world is about 26) */
+export const NAMES_FROM_KM_PER_PX = 10;
+
 export function capitalNamesShown(kmPerPx: number): boolean {
-  return kmPerPx <= 10;
+  return kmPerPx <= NAMES_FROM_KM_PER_PX;
 }
 
 /** size on screen of a capital symbol, in pixels: small with the world in view, clearer close up; a nation's capital is larger */

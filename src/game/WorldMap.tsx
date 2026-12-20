@@ -7,7 +7,8 @@ import { TapTracker } from './mobile/rules';
 import { insideShapes, interiorPoints, labelAxis, outlineOf, svgPath, visibleLabels } from './mapModel';
 import type { ArmySize } from '../sim';
 import { MAP_LABEL, pillLabel, TRACK_TITLE, ZOOM_IN, ZOOM_OUT, ZOOM_RESET } from './screenText';
-import { buildLines, legPath, roadCurve, trackCurve, trackNeighbours, type Leg } from './map/roads';
+import { buildLines, legPath, roadCurve, trackCurve } from './map/roads';
+import { trackNeighbours, type Leg } from './map/routeOrders';
 import { RoadLayer } from './map/RoadLayer';
 import { TownLayer, type Box } from './map/TownLayer';
 import { nationCapitals as worldCapitals } from './map/towns';
@@ -61,7 +62,7 @@ export interface ArmyMarker {
   inBattle: boolean;
   /** for the selected army: the road ahead, from where it is now */
   route?: [number, number][];
-  /** the same road ahead step by step, so track steps can be drawn dashed (own and allied armies only) */
+  /** the same road ahead step by step, so track steps can be drawn dashed (the selected own army only) */
   legs?: Leg[];
   /** the province its next new step starts from: set only when the army can be given a march order now */
   orderFrom?: number;

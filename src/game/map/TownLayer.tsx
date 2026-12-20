@@ -2,7 +2,7 @@ import { memo, useMemo } from 'react';
 import type { World } from '../../world/world';
 import { INK, PAPER, PIGMENT } from '../art/palette';
 import { capitalNamesShown, kmPerPxOfBucket, lodFor, markPx } from './lod';
-import { buildMarks, coastalProvinces, fitName, layoutNames, townNames, townsOf, type NameItem } from './towns';
+import { capitalName, coastalProvinces, describeMarks, fitName, layoutNames, townNames, townsOf, TOWN_PX, type Mark, type NameItem } from './towns';
 
 /** a box in map km: what is on screen now, with some room round it */
 export interface Box {
@@ -14,7 +14,47 @@ export interface Box {
 
 const ROOF = '#a4503a';
 const MAX_NAMES = 200;
-const MIN_ROOM = 12;
+
+interface Paths {
+  body: string;
+  roof: string;
+  quay: string;
+}
+
+/**
+ * The vector picture of the marks: small walled towns in ink and paper. This is the only place that knows a shape or a colour;
+ * a sprite or canvas renderer takes the same descriptors and replaces this function.
+ */
+function vectorMarks(marks: Mark[], kmPerPx: number): Record<'town' | 'capital' | 'nationCapital', Paths> {
+  const acc = { town: { body: '', roof: '', quay: '' }, capital: { body: '', roof: '', quay: '' }, nationCapital: { body: '', roof: '', quay: '' } };
+  for (const m of marks) {
+    const s = m.size * kmPerPx;
+    const pt = (u: number, v: number) => `${Math.round((m.x + u * s) * 10) / 10} ${Math.round((m.y + (v + 0.15) * s) * 10) / 10}`;
+    const poly = (...c: [number, number][]) => 'M' + c.map(([u, v]) => pt(u, v)).join('L') + 'Z';
+    const g = acc[m.kind];
+    if (m.kind === 'town') {
+      g.body += poly([-0.3, 0.3], [-0.3, -0.05], [0.3, -0.05], [0.3, 0.3]);
+      g.roof += poly([-0.4, -0.05], [0, -0.45], [0.4, -0.05]);
+    } else if (m.kind === 'capital') {
+      g.body += poly([-0.5, 0.35], [-0.5, -0.1], [0.15, -0.1], [0.15, 0.35]) + poly([0.15, 0.35], [0.15, -0.35], [0.5, -0.35], [0.5, 0.35]);
+      g.roof += poly([-0.58, -0.1], [-0.175, -0.45], [0.23, -0.1]) + poly([0.1, -0.35], [0.325, -0.65], [0.55, -0.35]);
+    } else {
+      g.body +=
+        poly([-0.55, 0.35], [-0.55, -0.05], [0.55, -0.05], [0.55, 0.35]) +
+        poly([-0.55, -0.05], [-0.55, -0.4], [-0.25, -0.4], [-0.25, -0.05]) +
+        poly([0.25, -0.05], [0.25, -0.4], [0.55, -0.4], [0.55, -0.05]) +
+        poly([-0.18, -0.05], [-0.18, -0.5], [0.18, -0.5], [0.18, -0.05]) +
+        `M${pt(0, -0.5)}L${pt(0, -0.95)}`;
+      g.roof +=
+        poly([-0.62, -0.4], [-0.4, -0.7], [-0.18, -0.4]) +
+        poly([0.18, -0.4], [0.4, -0.7], [0.62, -0.4]) +
+        poly([-0.24, -0.5], [0, -0.78], [0.24, -0.5]) +
+        poly([0, -0.95], [0.32, -0.85], [0, -0.75]);
+    }
+    if (m.quay) g.quay += poly([-0.95, 0.5], [-0.35, 0.5], [-0.35, 0.62], [-0.95, 0.62]) + poly([-0.9, 0.62], [-0.9, 0.78], [-0.84, 0.78], [-0.84, 0.62]);
+  }
+  return acc;
+}
 
 interface NameDraw extends NameItem {
   px: number;
@@ -44,37 +84,32 @@ export const TownLayer = memo(function TownLayer({
   const near = kmPerPx <= 10 && cull !== null;
   const inCull = (c: [number, number], pad = 0) => !near || (c[0] >= cull!.x0 - pad && c[0] <= cull!.x1 + pad && c[1] >= cull!.y0 - pad && c[1] <= cull!.y1 + pad);
 
-  const sizes = useMemo(() => {
-    const province = markPx(kmPerPx, false) * kmPerPx, nation = markPx(kmPerPx, true) * kmPerPx;
-    return { province, nation, town: Math.max(province * 0.8, 4.5 * kmPerPx) };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [bucket]);
-
+  const sizePad = 80 * kmPerPx;
   const marks = useMemo(
-    () => buildMarks(world, nationCaps, coastal, sizes, (p) => inCull(p.center, sizes.nation * 2), lod.towns),
+    () => describeMarks(world, nationCaps, coastal, kmPerPx, (p) => inCull(p.center, sizePad), lod.towns),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [world, nationCaps, coastal, sizes, cull, lod.towns],
+    [world, nationCaps, coastal, bucket, cull, lod.towns],
   );
+  const paths = useMemo(() => vectorMarks(marks, kmPerPx), [marks]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const names = useMemo<NameDraw[]>(() => {
     if (!capitalNamesShown(kmPerPx)) return [];
     const fontPx = kmPerPx <= 3.2 ? 12 : 10.5;
     const items: NameDraw[] = [];
     for (const p of world.provinces) {
-      if (!inCull(p.center, sizes.nation * 4)) continue;
+      if (!inCull(p.center, sizePad * 2)) continue;
       const nat = nationCaps.has(p.id);
       const provPx = Math.sqrt(p.areaKm2) / kmPerPx;
-      const room = Math.min(nat ? 26 : 22, Math.floor((provPx * 1.6) / (fontPx * 0.52)));
-      // a name cut to a few letters says nothing: leave it out until there is room for a real piece of it
-      const text = room < MIN_ROOM ? '' : fitName(p.name, room);
+      const text = capitalName(p.name, nat, provPx, kmPerPx);
       if (!text) continue;
-      const half = (nat ? sizes.nation : sizes.province) * 0.5;
+      const half = markPx(kmPerPx, nat) * 0.5 * kmPerPx;
       items.push({ id: p.id, text, x: p.center[0], y: p.center[1] + half + fontPx * 0.7 * kmPerPx, rank: nat ? 0 : 1 + 1e5 / p.areaKm2, px: fontPx, bold: nat });
       if (lod.towns) {
         const spots = townsOf(p), tn = townNames(p.id);
         spots.forEach(([tx, ty], i) => {
-          const t = fitName(tn[i], Math.max(0, Math.floor((provPx * 1.2) / (9 * 0.52))));
-          if (t && inCull([tx, ty])) items.push({ id: 100000 + p.id * 2 + i, text: t, x: tx, y: ty + (sizes.town * 0.5 + 7 * kmPerPx), rank: 1e7 + p.id * 2 + i, px: 9, bold: false });
+          const room = Math.max(6, Math.floor((provPx * 1.2) / (9 * 0.52)));
+          const t = fitName(tn[i], room);
+          if (t && inCull([tx, ty])) items.push({ id: 100000 + p.id * 2 + i, text: t, x: tx, y: ty + ((TOWN_PX * 0.5 + 7) * kmPerPx), rank: 1e7 + p.id * 2 + i, px: 9, bold: false });
         });
       }
     }
@@ -85,7 +120,7 @@ export const TownLayer = memo(function TownLayer({
   const bodyStyle = { fill: PAPER, stroke: INK, strokeWidth: 0.8, vectorEffect: 'non-scaling-stroke' as const, strokeLinejoin: 'round' as const };
   const roofStyle = { fill: ROOF, stroke: INK, strokeWidth: 0.6, vectorEffect: 'non-scaling-stroke' as const, strokeLinejoin: 'round' as const };
   const quayStyle = { fill: PIGMENT.wood, stroke: INK, strokeWidth: 0.6, vectorEffect: 'non-scaling-stroke' as const };
-  const groups = [marks.town, marks.province, marks.nation];
+  const groups = [paths.town, paths.capital, paths.nationCapital];
   return (
     <g className="towns" pointerEvents="none">
       {groups.map((g, i) => (

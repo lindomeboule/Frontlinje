@@ -16,7 +16,7 @@ import { MobileShell } from './mobile/MobileShell';
 import { useIsPhone } from './mobile/useIsPhone';
 import { StartScreen } from './StartScreen';
 import { armyPoint, calendarDate, stateContext, TERRAIN_NAME } from './text';
-import { routeLegs } from './map/roads';
+import { marchStart, routeLegs, trackMarchOrders } from './map/routeOrders';
 import {
   armyTitle, CLICK_TO_MARCH, END_LABEL, endBody, endTitle, GAME_BROKE, HINT_DESKTOP, HINT_PHONE, LOOK_AT_MAP, MENU, NEW_GAME, PAUSED, provinceHint, provincesToChoose, relationText, YOU_LEAD,
 } from './screenText';
@@ -204,7 +204,7 @@ export function App({ onPlayWithFriends }: { onPlayWithFriends?(): void } = {}) 
         route,
         legs: route ? routeLegs(view, a) : undefined,
         // the next new step starts where the step under way ends (a step being walked cannot change its way)
-        orderFrom: mine && canOrder && !a.inBattle ? (a.path.length ? a.path[0] : a.at) : undefined,
+        orderFrom: mine && canOrder && !a.inBattle ? marchStart(a).from : undefined,
         title: armyTitle(a.owner === view.me, owner?.name, a.units, a.size),
       };
     });
@@ -223,11 +223,9 @@ export function App({ onPlayWithFriends }: { onPlayWithFriends?(): void } = {}) 
   /** a click on a track line: march to the province at its far end, the first new step by the track */
   const onTrack = (to: number) => {
     if (!view || !selectedArmy || selectedArmy.owner !== view.me || !canOrder || selectedArmy.inBattle) return;
-    const army = selectedArmy.id;
-    // the step already being walked keeps its way; the new march starts after it
-    const step = selectedArmy.path.length ? 1 : 0;
-    if (!order({ type: 'move', nation: view.me, army, to })) return;
-    order({ type: 'route', nation: view.me, army, step, route: 'track' });
+    const [move, route] = trackMarchOrders(view.me, selectedArmy, to);
+    if (!order(move)) return;
+    order(route);
     setSelection(NONE);
   };
 
