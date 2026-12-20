@@ -139,10 +139,12 @@ granne. Alla är i krig med alla.
 **Etapp 2 – ekonomi.** Fem resurser (mat, virke, järn, kol, olja) och
 pengar. Provinser producerar, enheter och byggnader förbrukar. Brist
 sänker moralen, låg moral sänker produktionen och kan ge uppror.
-Byggnader: kasern, fabrik, fästning, järnväg. Enheter rekryteras och
+Byggnader: kasern, fabrik, fästning, järnväg. Varje byggnad ger
+en egen fördel eller låser upp en viss enhetstyp (Alexanders krav). Enheter rekryteras och
 kostar resurser: infanteri, kavalleri, artilleri, pansarbil.
 
-**Etapp 3 – diplomati.** Krig, fred, genomfartsrätt och allians.
+**Etapp 3 – diplomati.** Krig, fred, genomfartsrätt och allians
+(Alexander: man ska kunna sluta fred och bilda allianser).
 Datornationerna håller reda på hur de har behandlats och väljer
 därefter. Handel mellan nationer.
 
@@ -151,7 +153,19 @@ som skickar order över WebSocket, konton, matcher som pågår i dagar,
 upp till 100 spelare. Hav, hamnar och flotta hör också hit eller till
 en egen etapp.
 
+**Premiumkonto (hör till multiplayer).** Alexander vill ha ett
+premiumkonto med fördelar som inte är stora. Riktlinje: premium ger
+bekvämlighet och utseende, aldrig styrka. Förslag (Claudes): längre
+byggkö och orderkö, fler samtidiga matcher, egen flagga och färg,
+utökad statistik och repriser, aviseringar, reklamfritt. Aldrig:
+snabbare produktion eller marsch, köpta resurser eller enheter, mer
+sikt på kartan.
+
 ## Vad spelaren ser (etapp 1)
+
+Kartan ska vara tydlig och enkel att förstå (Alexanders krav): tydliga
+gränser, namn på provinser, egen nation lätt att känna igen, och en
+förklaring av symbolerna.
 
 ```
 +--------------------------------------------------+-----------+

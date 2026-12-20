@@ -1,0 +1,74 @@
+import { GameLoop, MAX_STEPS_PER_ADVANCE } from '../../src/app/loop';
+import { createGame, STEPS_PER_DAY } from '../../src/sim';
+
+test('paused loop runs nothing', () => {
+  const l = new GameLoop(createGame({ seed: 1, nations: 6 }));
+  expect(l.speed).toBe(0);
+  expect(l.advance(10_000)).toBe(0);
+});
+
+test('600x runs one step per real second', () => {
+  const l = new GameLoop(createGame({ seed: 1, nations: 6 }));
+  l.speed = 600;
+  expect(l.advance(1000)).toBe(1);
+  expect(l.advance(500)).toBe(0);
+  expect(l.advance(500)).toBe(1);
+  expect(l.state.tick).toBe(2);
+});
+
+test('pausing forgets the fraction of a step that was owed', () => {
+  const l = new GameLoop(createGame({ seed: 1, nations: 6 }));
+  l.speed = 600;
+  l.advance(900);
+  l.speed = 0;
+  l.advance(0);
+  l.speed = 600;
+  expect(l.advance(200)).toBe(0);
+});
+
+test('a huge gap is capped and the backlog dropped', () => {
+  const l = new GameLoop(createGame({ seed: 1, nations: 6 }));
+  l.speed = 3600;
+  expect(l.advance(3_600_000)).toBe(MAX_STEPS_PER_ADVANCE);
+  expect(l.advance(0)).toBe(0);
+});
+
+test('bad time values run nothing', () => {
+  const l = new GameLoop(createGame({ seed: 1, nations: 6 }));
+  l.speed = 600;
+  expect(l.advance(NaN)).toBe(0);
+  expect(l.advance(-5000)).toBe(0);
+  expect(l.advance(1000)).toBe(1);
+});
+
+test('submitted orders apply before the next step; rejected ones are reported', () => {
+  const rejected: string[] = [];
+  const g = createGame({ seed: 1, nations: 6 });
+  const l = new GameLoop(g, { onRejected: (_o, r) => rejected.push(r) });
+  l.speed = 600;
+  const mine = g.armies.find((a) => a.owner === 0)!;
+  const target = g.provinces[mine.at].neighbors[0].to;
+  l.submit({ type: 'move', nation: 0, army: mine.id, to: target });
+  l.submit({ type: 'move', nation: 0, army: 999, to: target });
+  expect(mine.path.length).toBe(0);
+  l.advance(1000);
+  expect(mine.path.length).toBeGreaterThan(0);
+  expect(rejected.length).toBe(1);
+});
+
+test('AI nations act, the human nation does not', () => {
+  const g = createGame({ seed: 1, nations: 6 });
+  const l = new GameLoop(g);
+  l.speed = 3600;
+  for (let i = 0; i < 300; i++) l.advance(10_000);
+  expect(g.armies.filter((a) => a.owner === 0).every((a) => a.path.length === 0 && a.at === g.nations[0].capital)).toBe(true);
+  expect(g.events.some((e) => e.type === 'conquered' && e.nation !== 0)).toBe(true);
+});
+
+test('onDay fires once per game day', () => {
+  let days = 0;
+  const l = new GameLoop(createGame({ seed: 1, nations: 6 }), { onDay: () => days++ });
+  l.speed = 3600;
+  while (l.state.tick < 2 * STEPS_PER_DAY) l.advance(10_000);
+  expect(days).toBe(2);
+});
