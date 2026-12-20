@@ -5,7 +5,7 @@ import { createWorldGame } from '../../src/sim/worldSetup';
 import { applyOrder, type Order } from '../../src/sim';
 import { hasTrack } from '../../src/sim/tracks';
 import { townSpots, townNames, layoutNames, capitalMark, nationCapitals, coastalProvinces, fitName, mainlandOf, capitalName, describeMarks } from '../../src/game/map/towns';
-import { lodFor, capitalNamesShown, markPx, NAMES_FROM_KM_PER_PX } from '../../src/game/map/lod';
+import { lodFor, capitalNamesShown, markPx, NAMES_FROM_KM_PER_PX, capitalAsDot, CAPITAL_SPRITE_MIN_PROVINCE_PX } from '../../src/game/map/lod';
 
 function inRing(ring: number[][], x: number, y: number): boolean {
   let inside = false;
@@ -121,20 +121,22 @@ test('a mark is a descriptor: kind, quay on coastal ones, a nation capital large
   expect(describeMarks(WORLD, new Set(caps), coast, 2, undefined, true).filter((m) => m.kind === 'town')).toHaveLength(WORLD.provinces.length * 2);
 });
 
-test('capital names: from middle zoom, short ones whole, long ones cut to at least six letters', () => {
+test('capital names: from middle zoom, only whole ones; a name that does not fit is left out, never cut', () => {
   const mid = NAMES_FROM_KM_PER_PX;
   expect(capitalNamesShown(mid)).toBe(true);
   expect(capitalNamesShown(mid + 1)).toBe(false);
   const px = (p: (typeof WORLD.provinces)[number]) => Math.sqrt(p.areaKm2) / mid;
   const shown = WORLD.provinces.filter((p) => capitalName(p.name, false, px(p), mid) !== '');
-  expect(shown.length / WORLD.provinces.length).toBeGreaterThanOrEqual(0.8);
-  expect(capitalName('Chad', false, 3, mid)).toBe('Chad');
+  for (const p of shown) expect(capitalName(p.name, false, px(p), mid)).toBe(p.name);
+  for (const p of WORLD.provinces) expect(capitalName(p.name, false, px(p), mid).endsWith('…')).toBe(false);
+  expect(capitalName('Chad', false, 14, mid)).toBe('Chad');
   const longest = WORLD.provinces.reduce((a, b) => (b.name.length > a.length ? b.name : a), '');
-  const cut = capitalName(longest, false, 3, mid);
-  expect(cut.length).toBeGreaterThanOrEqual(6);
-  expect(cut.endsWith('…')).toBe(true);
-  // a nation capital always has its name; nothing is shown when zoomed out
-  for (const c of nationCapitals(WORLD)) expect(capitalName(WORLD.provinces[c].name, true, 1, mid)).not.toBe('');
+  expect(capitalName(longest, false, 3, mid)).toBe('');
+  // closer in, with the room, the same name stands whole
+  expect(capitalName('Inner West Sweden', false, 80, 3)).toBe('Inner West Sweden');
+  // a nation capital whose name fits keeps it even in a small province; nothing is shown when zoomed out
+  expect(capitalName('Northwest Germany', true, 14, mid)).toBe('Northwest Germany');
+  expect(capitalName(longest, true, 14, mid)).toBe('');
   expect(capitalName('Chad', true, 50, mid + 1)).toBe('');
 });
 
@@ -147,17 +149,25 @@ test('every nation has a capital in its own land, and coastal provinces are foun
   expect(coast.size).toBeLessThan(WORLD.provinces.length);
 });
 
-test('names fit or are cut short, never longer than the room', () => {
+test('a name fits whole or is left out: never cut, never longer than the room', () => {
   const longest = WORLD.provinces.reduce((a, b) => (b.name.length > a.length ? b.name : a), '');
   expect(longest.length).toBeGreaterThan(40);
   for (const room of [4, 8, 12, 20, 30]) {
     const t = fitName(longest, room);
-    expect(t.length).toBeLessThanOrEqual(room);
+    expect(t).toBe('');
   }
+  expect(fitName(longest, longest.length)).toBe(longest);
   expect(fitName('Westwick', 12)).toBe('Westwick');
-  expect(fitName(longest, 12).endsWith('…')).toBe(true);
-  expect(fitName(longest, 3)).toBe('');
+  expect(fitName('Westwickshire', 12)).toBe('');
 });
+
+test('ordinary capitals are dots until the province is about 40 px across; nation capitals keep their sprite', () => {
+  expect(CAPITAL_SPRITE_MIN_PROVINCE_PX).toBe(40);
+  expect(capitalAsDot(17)).toBe(true); // a province at 8 km/px
+  expect(capitalAsDot(39.9)).toBe(true);
+  expect(capitalAsDot(40)).toBe(false);
+  expect(capitalAsDot(80)).toBe(false);
+}); 
 
 test('name layout drops a name that would land on a better one, and keeps order of priority', () => {
   const items = [

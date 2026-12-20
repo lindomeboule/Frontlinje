@@ -1,6 +1,6 @@
 import { insideShapes } from '../../src/game/mapModel';
 import { canvasBudget, canvasCovers, landColor, needsRepaint, opsForZoom, overscan, roadLayerSpec, ROAD_STYLE, SEA_COLOR, staticLayerSpec, type DrawOp } from '../../src/game/map/staticLayer';
-import { lodFor } from '../../src/game/map/lod';
+import { lodFor, DECOR_THIN_ABOVE_KM_PER_PX } from '../../src/game/map/lod';
 import { WORLD } from '../../src/world/world';
 import type { Terrain } from '../../src/sim/types';
 
@@ -69,6 +69,22 @@ test('noDetailOpsAtWorldZoomPass', () => {
   expect(world.filter((o) => o.kind === 'fill').length).toBe(WORLD.provinces.length);
   const close = opsForZoom(spec, 3);
   expect(close.length).toBe(spec.drawOps.length);
+});
+
+test('middle zoom thins the terrain decoration: about half of it, the same sprites every time, all of it close up', () => {
+  const spec = staticLayerSpec(WORLD, owners, colors, { terrain: mixed });
+  const sprites = (z: number) => opsForZoom(spec, z).filter((o) => o.group === 'symbols');
+  const all = sprites(DECOR_THIN_ABOVE_KM_PER_PX).length;
+  expect(all).toBeGreaterThan(500);
+  const mid = sprites(8);
+  expect(mid.length).toBeLessThan(all * 0.65);
+  expect(mid.length).toBeGreaterThan(all * 0.35);
+  // the kept ones are a subset of the close-up ones, and a repaint keeps the same ones
+  const keys = new Set(sprites(2).map((o) => JSON.stringify(o)));
+  for (const o of mid) expect(keys.has(JSON.stringify(o))).toBe(true);
+  expect(JSON.stringify(sprites(8))).toBe(JSON.stringify(mid));
+  // the road and land ops are untouched by the thinning
+  expect(opsForZoom(spec, 8).filter((o) => o.group === 'base').length).toBe(opsForZoom(spec, 2).filter((o) => o.group === 'base').length);
 });
 
 test('flatLightLandAndSea', () => {

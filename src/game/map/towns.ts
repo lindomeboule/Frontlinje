@@ -192,11 +192,9 @@ export function describeMarks(
 
 // ---- names ----
 
-/** a name cut to `room` characters with an ellipsis; nothing when there is no room for a useful piece */
+/** a name whole, or nothing when it does not fit in `room` characters: a name is never cut short */
 export function fitName(text: string, room: number): string {
-  if (text.length <= room) return text;
-  if (room < 4) return '';
-  return text.slice(0, room - 1).trimEnd() + '…';
+  return text.length <= room ? text : '';
 }
 
 export interface NameItem {
@@ -229,13 +227,13 @@ export function layoutNames<T extends NameItem>(items: T[], kmPerPx: number, fon
 }
 
 /**
- * The name to write by a capital at this zoom, or '' for none. Short names stand whole; a longer one is cut with an ellipsis
- * to the room its province gives it, but never below six letters. A nation's capital always has its name. Nothing before middle zoom.
+ * The name to write by a capital at this zoom, or '' for none. A name stands whole or not at all: it is shown when it fits the room
+ * its province gives it (a nation's capital always has room for 18 letters), never cut short. Nothing before middle zoom.
  */
 export function capitalName(name: string, nation: boolean, provincePx: number, kmPerPx: number): string {
   if (!capitalNamesShown(kmPerPx)) return '';
   const fontPx = kmPerPx <= 3.2 ? 12 : 10.5;
   let room = Math.min(nation ? 26 : 22, Math.floor((provincePx * 1.6) / (fontPx * 0.52)));
-  room = Math.max(room, nation ? 12 : 6);
-  return name.length <= room ? name : fitName(name, room);
+  if (nation) room = Math.max(room, 18);
+  return fitName(name, room);
 }

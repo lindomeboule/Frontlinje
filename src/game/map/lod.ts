@@ -38,6 +38,19 @@ export function markPx(kmPerPx: number, nation: boolean): number {
   return nation ? Math.round(base * 1.8 * 10) / 10 : base;
 }
 
+/**
+ * An ordinary province capital is a small dot until its province is this many px across on screen (a province is about 140 km,
+ * so this is about 3.5 km/px, a close view): in between, a sprite per province would be a carpet. Nation capitals keep their sprite.
+ */
+export const CAPITAL_SPRITE_MIN_PROVINCE_PX = 40;
+
+export function capitalAsDot(provincePx: number): boolean {
+  return provincePx < CAPITAL_SPRITE_MIN_PROVINCE_PX;
+}
+
+/** the terrain decoration is thinned to about half from here out (middle zoom); closer in it is all there */
+export const DECOR_THIN_ABOVE_KM_PER_PX = 4;
+
 /** zoom steps for redrawing: a quarter of an octave, so symbols stay close to their screen size without a redraw every frame */
 export function zoomBucket(kmPerPx: number): number {
   return Math.round(Math.log2(Math.max(0.05, kmPerPx)) * 4);

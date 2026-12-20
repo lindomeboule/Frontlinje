@@ -2,8 +2,8 @@ import { memo, useMemo } from 'react';
 import type { World } from '../../world/world';
 import { INK, PAPER } from '../art/palette';
 import { spriteUrl } from '../art/sprites';
-import { capitalNamesShown, capitalsAsDots, kmPerPxOfBucket, lodFor, markPx } from './lod';
-import { capitalName, coastalProvinces, describeMarks, fitName, layoutNames, townNames, townsOf, TOWN_PX, type Mark, type NameItem } from './towns';
+import { capitalAsDot, capitalNamesShown, capitalsAsDots, kmPerPxOfBucket, lodFor, markPx } from './lod';
+import { capitalName, coastalProvinces, describeMarks, fitName, layoutNames, townNames, townsOf, TOWN_PX, type Mark, type NameItem, type PlacedMark } from './towns';
 
 /** a box in map km: what is on screen now, with some room round it */
 export interface Box {
@@ -36,7 +36,7 @@ interface Drawn {
  * Marks too small for a sprite become one path of dots. This is the only place that knows how a mark looks;
  * the descriptors come from `describeMarks` (towns.ts).
  */
-function spriteMarks(marks: Mark[], kmPerPx: number, dotsOnly: boolean): { images: Drawn[]; dots: string } {
+function spriteMarks(marks: PlacedMark[], kmPerPx: number, dotsOnly: boolean, provincePx: (id: number) => number): { images: Drawn[]; dots: string } {
   const ratio = dpr();
   const images: Drawn[] = [];
   let dots = '';
@@ -44,7 +44,8 @@ function spriteMarks(marks: Mark[], kmPerPx: number, dotsOnly: boolean): { image
   const sorted = [...marks].sort((a, b) => a.y - b.y);
   sorted.forEach((m, i) => {
     const px = Math.min(SPRITE_MAX, m.size * SPRITE_SCALE[m.kind]);
-    if (dotsOnly || px < SPRITE_MIN_PX) {
+    // an ordinary capital stays a dot until its province is big enough on screen to carry a sprite; nation capitals keep theirs
+    if (dotsOnly || px < SPRITE_MIN_PX || (m.kind === 'capital' && capitalAsDot(provincePx(m.id)))) {
       const r = (m.kind === 'nationCapital' ? 2.2 : 1.4) * kmPerPx;
       const cx = Math.round(m.x * 10) / 10, cy = Math.round(m.y * 10) / 10;
       dots += `M${cx - r} ${cy}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0`;
@@ -100,7 +101,7 @@ export const TownLayer = memo(function TownLayer({
     [world, nationCaps, coastal, bucket, cull, lod.towns],
   );
   const dotsOnly = capitalsAsDots(kmPerPx, !!touch);
-  const drawn = useMemo(() => spriteMarks(marks, kmPerPx, dotsOnly), [marks, dotsOnly]); // eslint-disable-line react-hooks/exhaustive-deps
+  const drawn = useMemo(() => spriteMarks(marks, kmPerPx, dotsOnly, (id) => Math.sqrt(world.provinces[id].areaKm2) / kmPerPx), [marks, dotsOnly, world]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const names = useMemo<NameDraw[]>(() => {
     if (!capitalNamesShown(kmPerPx)) return [];
@@ -114,13 +115,14 @@ export const TownLayer = memo(function TownLayer({
       if (!text) continue;
       // the name goes under the sprite's feet
       const sp = Math.min(SPRITE_MAX, markPx(kmPerPx, nat) * SPRITE_SCALE[nat ? 'nationCapital' : 'capital']);
-      const half = (sp >= SPRITE_MIN_PX ? sp * 0.2 : 3) * kmPerPx;
+      const dot = sp < SPRITE_MIN_PX || (!nat && capitalAsDot(provPx)) || capitalsAsDots(kmPerPx, !!touch);
+      const half = (dot ? 3 : sp * 0.2) * kmPerPx;
       items.push({ id: p.id, text, x: p.center[0], y: p.center[1] + half + fontPx * 0.7 * kmPerPx, rank: nat ? 0 : 1 + 1e5 / p.areaKm2, px: fontPx, bold: nat });
       if (lod.towns) {
         const spots = townsOf(p), tn = townNames(p.id);
         spots.forEach(([tx, ty], i) => {
           const room = Math.max(6, Math.floor((provPx * 1.2) / (9 * 0.52)));
-          const t = fitName(tn[i], room);
+          const t = fitName(tn[i], room); // whole or not at all
           if (t && inCull([tx, ty])) items.push({ id: 100000 + p.id * 2 + i, text: t, x: tx, y: ty + ((TOWN_PX * 0.5 + 7) * kmPerPx), rank: 1e7 + p.id * 2 + i, px: 9, bold: false });
         });
       }

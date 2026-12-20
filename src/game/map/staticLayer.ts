@@ -7,7 +7,7 @@ import type { Terrain } from '../../sim/types';
 import { grey, mix } from '../art/palette';
 import { insideShapes } from '../mapModel';
 import type { SpriteName } from '../art/sprites';
-import { lodFor } from './lod';
+import { DECOR_THIN_ABOVE_KM_PER_PX, lodFor } from './lod';
 import type { Lines } from './roads';
 import { nationFillOpacity, provinceFills, type MapMode, type Side } from './relations';
 
@@ -167,7 +167,13 @@ export function roadLayerSpec(lines: Lines): StaticSpec {
 export function opsForZoom(spec: StaticSpec, kmPerPx: number): DrawOp[] {
   const symbols = lodFor(kmPerPx).symbols;
   const detail = kmPerPx < ROAD_DETAIL_BELOW_KM_PER_PX;
-  return spec.drawOps.filter((o) => o.group === 'base' || (o.group === 'symbols' ? symbols : detail));
+  const thin = kmPerPx > DECOR_THIN_ABOVE_KM_PER_PX;
+  return spec.drawOps.filter((o) => o.group === 'base' || (o.group === 'symbols' ? symbols && (!thin || decorKept(o)) : detail));
+}
+
+/** at middle zoom about every other decoration sprite stays: a fixed pick of the sprite's own place, so a repaint keeps the same ones */
+function decorKept(o: Extract<DrawOp, { group: 'symbols' }>): boolean {
+  return (((Math.imul(o.x, 73856093) ^ Math.imul(o.y, 19349663)) >>> 8) & 1) === 0;
 }
 
 // ---- the painter (browser) ----
