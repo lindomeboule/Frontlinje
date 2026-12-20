@@ -1,6 +1,7 @@
 import { memo, useMemo } from 'react';
 import type { World } from '../../world/world';
-import { INK, PAPER, PIGMENT } from '../art/palette';
+import { INK, PAPER } from '../art/palette';
+import { spriteUrl } from '../art/sprites';
 import { capitalNamesShown, kmPerPxOfBucket, lodFor, markPx } from './lod';
 import { capitalName, coastalProvinces, describeMarks, fitName, layoutNames, townNames, townsOf, TOWN_PX, type Mark, type NameItem } from './towns';
 
@@ -12,48 +13,53 @@ export interface Box {
   y1: number;
 }
 
-const ROOF = '#a4503a';
 const MAX_NAMES = 200;
 
-interface Paths {
-  body: string;
-  roof: string;
-  quay: string;
+/** the screen size of a mark's sprite, px: a little more than the descriptor's size, which is the footprint of the town itself */
+const SPRITE_SCALE: Record<Mark['kind'], number> = { town: 2.6, capital: 1.5, nationCapital: 1.7 };
+const SPRITE_MAX = 44;
+/** below this a sprite is a smudge: the mark is drawn as a dot instead (the world view keeps its nation capitals as sprites) */
+const SPRITE_MIN_PX = 11;
+
+const dpr = () => (typeof window === 'undefined' ? 1 : window.devicePixelRatio || 1);
+
+interface Drawn {
+  key: string;
+  href: string;
+  x: number;
+  y: number;
+  w: number;
 }
 
 /**
- * The vector picture of the marks: small walled towns in ink and paper. This is the only place that knows a shape or a colour;
- * a sprite or canvas renderer takes the same descriptors and replaces this function.
+ * The picture of the marks: a town, capital or quay sprite standing on the map, the same size on screen at any zoom.
+ * Marks too small for a sprite become one path of dots. This is the only place that knows how a mark looks;
+ * the descriptors come from `describeMarks` (towns.ts).
  */
-function vectorMarks(marks: Mark[], kmPerPx: number): Record<'town' | 'capital' | 'nationCapital', Paths> {
-  const acc = { town: { body: '', roof: '', quay: '' }, capital: { body: '', roof: '', quay: '' }, nationCapital: { body: '', roof: '', quay: '' } };
-  for (const m of marks) {
-    const s = m.size * kmPerPx;
-    const pt = (u: number, v: number) => `${Math.round((m.x + u * s) * 10) / 10} ${Math.round((m.y + (v + 0.15) * s) * 10) / 10}`;
-    const poly = (...c: [number, number][]) => 'M' + c.map(([u, v]) => pt(u, v)).join('L') + 'Z';
-    const g = acc[m.kind];
-    if (m.kind === 'town') {
-      g.body += poly([-0.3, 0.3], [-0.3, -0.05], [0.3, -0.05], [0.3, 0.3]);
-      g.roof += poly([-0.4, -0.05], [0, -0.45], [0.4, -0.05]);
-    } else if (m.kind === 'capital') {
-      g.body += poly([-0.5, 0.35], [-0.5, -0.1], [0.15, -0.1], [0.15, 0.35]) + poly([0.15, 0.35], [0.15, -0.35], [0.5, -0.35], [0.5, 0.35]);
-      g.roof += poly([-0.58, -0.1], [-0.175, -0.45], [0.23, -0.1]) + poly([0.1, -0.35], [0.325, -0.65], [0.55, -0.35]);
-    } else {
-      g.body +=
-        poly([-0.55, 0.35], [-0.55, -0.05], [0.55, -0.05], [0.55, 0.35]) +
-        poly([-0.55, -0.05], [-0.55, -0.4], [-0.25, -0.4], [-0.25, -0.05]) +
-        poly([0.25, -0.05], [0.25, -0.4], [0.55, -0.4], [0.55, -0.05]) +
-        poly([-0.18, -0.05], [-0.18, -0.5], [0.18, -0.5], [0.18, -0.05]) +
-        `M${pt(0, -0.5)}L${pt(0, -0.95)}`;
-      g.roof +=
-        poly([-0.62, -0.4], [-0.4, -0.7], [-0.18, -0.4]) +
-        poly([0.18, -0.4], [0.4, -0.7], [0.62, -0.4]) +
-        poly([-0.24, -0.5], [0, -0.78], [0.24, -0.5]) +
-        poly([0, -0.95], [0.32, -0.85], [0, -0.75]);
+function spriteMarks(marks: Mark[], kmPerPx: number): { images: Drawn[]; dots: string } {
+  const ratio = dpr();
+  const images: Drawn[] = [];
+  let dots = '';
+  const r = 1.4 * kmPerPx;
+  // painter's order: the ones further down the map stand in front
+  const sorted = [...marks].sort((a, b) => a.y - b.y);
+  sorted.forEach((m, i) => {
+    const px = Math.min(SPRITE_MAX, m.size * SPRITE_SCALE[m.kind]);
+    if (px < SPRITE_MIN_PX) {
+      const cx = Math.round(m.x * 10) / 10, cy = Math.round(m.y * 10) / 10;
+      dots += `M${cx - r} ${cy}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0`;
+      return;
     }
-    if (m.quay) g.quay += poly([-0.95, 0.5], [-0.35, 0.5], [-0.35, 0.62], [-0.95, 0.62]) + poly([-0.9, 0.62], [-0.9, 0.78], [-0.84, 0.78], [-0.84, 0.62]);
-  }
-  return acc;
+    const w = px * kmPerPx;
+    // the sprite stands on its bottom edge: its feet a little below the mark's point
+    const feet = m.y + w * 0.2;
+    if (m.quay) {
+      const qw = w * 0.62;
+      images.push({ key: `q${i}`, href: spriteUrl('quay', px * 0.62, ratio), x: m.x - w * 0.5 - qw * 0.55, y: feet - qw * 0.9, w: qw });
+    }
+    images.push({ key: `m${i}`, href: spriteUrl(m.kind === 'town' ? 'town' : 'capital', px, ratio), x: m.x - w / 2, y: feet - w, w });
+  });
+  return { images, dots };
 }
 
 interface NameDraw extends NameItem {
@@ -90,7 +96,7 @@ export const TownLayer = memo(function TownLayer({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [world, nationCaps, coastal, bucket, cull, lod.towns],
   );
-  const paths = useMemo(() => vectorMarks(marks, kmPerPx), [marks]); // eslint-disable-line react-hooks/exhaustive-deps
+  const drawn = useMemo(() => spriteMarks(marks, kmPerPx), [marks]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const names = useMemo<NameDraw[]>(() => {
     if (!capitalNamesShown(kmPerPx)) return [];
@@ -102,7 +108,9 @@ export const TownLayer = memo(function TownLayer({
       const provPx = Math.sqrt(p.areaKm2) / kmPerPx;
       const text = capitalName(p.name, nat, provPx, kmPerPx);
       if (!text) continue;
-      const half = markPx(kmPerPx, nat) * 0.5 * kmPerPx;
+      // the name goes under the sprite's feet
+      const sp = Math.min(SPRITE_MAX, markPx(kmPerPx, nat) * SPRITE_SCALE[nat ? 'nationCapital' : 'capital']);
+      const half = (sp >= SPRITE_MIN_PX ? sp * 0.2 : 3) * kmPerPx;
       items.push({ id: p.id, text, x: p.center[0], y: p.center[1] + half + fontPx * 0.7 * kmPerPx, rank: nat ? 0 : 1 + 1e5 / p.areaKm2, px: fontPx, bold: nat });
       if (lod.towns) {
         const spots = townsOf(p), tn = townNames(p.id);
@@ -117,18 +125,11 @@ export const TownLayer = memo(function TownLayer({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [world, nationCaps, bucket, cull, lod.towns]);
 
-  const bodyStyle = { fill: PAPER, stroke: INK, strokeWidth: 0.8, vectorEffect: 'non-scaling-stroke' as const, strokeLinejoin: 'round' as const };
-  const roofStyle = { fill: ROOF, stroke: INK, strokeWidth: 0.6, vectorEffect: 'non-scaling-stroke' as const, strokeLinejoin: 'round' as const };
-  const quayStyle = { fill: PIGMENT.wood, stroke: INK, strokeWidth: 0.6, vectorEffect: 'non-scaling-stroke' as const };
-  const groups = [paths.town, paths.capital, paths.nationCapital];
   return (
     <g className="towns" pointerEvents="none">
-      {groups.map((g, i) => (
-        <g key={i}>
-          {g.quay && <path d={g.quay} {...quayStyle} />}
-          {g.body && <path d={g.body} {...bodyStyle} />}
-          {g.roof && <path d={g.roof} {...roofStyle} />}
-        </g>
+      {drawn.dots && <path d={drawn.dots} fill="#f3efe4" stroke="#4a4742" strokeWidth={0.6} vectorEffect="non-scaling-stroke" />}
+      {drawn.images.map((im) => (
+        <image key={im.key} href={im.href} x={im.x} y={im.y} width={im.w} height={im.w} />
       ))}
       {names.length > 0 && (
         <g className="font-body" textAnchor="middle" dominantBaseline="middle" fontStyle="italic">

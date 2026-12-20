@@ -4,15 +4,21 @@ import { zoom, zoomIdentity, zoomTransform, type ZoomBehavior, type ZoomTransfor
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import type { World } from '../world/world';
 import { TapTracker } from './mobile/rules';
-import { insideShapes, interiorPoints, labelAxis, outlineOf, svgPath, visibleLabels } from './mapModel';
-import type { ArmySize } from '../sim';
-import { MAP_LABEL, pillLabel, TRACK_TITLE, ZOOM_IN, ZOOM_OUT, ZOOM_RESET } from './screenText';
-import { buildLines, legPath, roadCurve, trackCurve } from './map/roads';
-import { trackNeighbours, type Leg } from './map/routeOrders';
+import { insideShapes, interiorPoints, labelAxis, outlineOf, svgPath, visibleLabels, type ArmyMarker } from './mapModel';
+import { MAP_LABEL, TRACK_TITLE, ZOOM_IN, ZOOM_OUT, ZOOM_RESET } from './screenText';
+import { buildLines, roadCurve, trackCurve } from './map/roads';
+import { trackNeighbours } from './map/routeOrders';
+import { ArmyPieces } from './map/ArmyPieces';
+import { ProvinceMarks } from './map/ProvinceMarks';
+import type { ProvinceMark } from './map/marks';
+import { RelationLayer } from './map/RelationLayer';
+import { MAP_MODE_LABEL, MAP_MODES, nationFillOpacity, provinceFills, type MapMode, type Side } from './map/relations';
 import { RoadLayer } from './map/RoadLayer';
 import { TownLayer, type Box } from './map/TownLayer';
 import { nationCapitals as worldCapitals } from './map/towns';
-import { zoomBucket } from './map/lod';
+import { kmPerPxOfBucket, zoomBucket } from './map/lod';
+
+export type { ArmyMarker };
 
 export interface WorldMapProps {
   world: World;
@@ -21,8 +27,13 @@ export interface WorldMapProps {
   /** colour of each nation */
   colors: string[];
   player: number | null;
-  /** nations the player is at war with: drawn hatched */
-  enemies?: ReadonlySet<number>;
+  /** how each nation stands to the player (friend or foe): hatching, washes and borders; the map modes need it */
+  sides?: Side[];
+  /** what every province shows by its capital: goods, buildings, construction */
+  marks?: ProvinceMark[];
+  /** the map mode, when the parent keeps it (otherwise the map does) */
+  mapMode?: MapMode;
+  onMapMode?(mode: MapMode): void;
   selectedNation: number | null;
   selectedProvince: number | null;
   /** names to show for each nation (defaults to the world's names) */
@@ -50,97 +61,6 @@ export interface WorldMapProps {
   onTrackClick?(to: number): void;
 }
 
-export interface ArmyMarker {
-  id: number;
-  x: number;
-  y: number;
-  color: string;
-  units?: number;
-  /** rough size, for a distant army whose units are not known */
-  size?: ArmySize;
-  stance: 'mine' | 'enemy' | 'ally' | 'neutral';
-  inBattle: boolean;
-  /** for the selected army: the road ahead, from where it is now */
-  route?: [number, number][];
-  /** the same road ahead step by step, so track steps can be drawn dashed (the selected own army only) */
-  legs?: Leg[];
-  /** the province its next new step starts from: set only when the army can be given a march order now */
-  orderFrom?: number;
-  title: string;
-}
-
-const STANCE_RIM: Record<ArmyMarker['stance'], string> = { mine: '#f0c75e', enemy: '#c0392b', ally: '#9fb35a', neutral: '#1a1209' };
-
-/** Army pills: a little flag in the owner's colour and the number of units, the same size on screen at any zoom. */
-const ArmyLayer = memo(function ArmyLayer({ armies, k, selected, onClick, touch }: { armies: ArmyMarker[]; k: number; selected: number | null; onClick?(id: number): void; touch?: boolean }) {
-  const px = 1 / k; // km per screen pixel is folded into the group's own scale below
-  const stack = new Map<string, number>();
-  return (
-    <g className="armies">
-      {armies.map((a) =>
-        a.route && a.route.length > 1 ? (
-          <g key={'r' + a.id} pointerEvents="none">
-            {a.legs && a.legs.length ? (
-              // the road ahead along the drawn roads: a main road lit solid, a track step dashed
-              a.legs.map((l, i) => {
-                const d = legPath(l.a, l.b, l.track ? 'track' : 'road', l.from, i === 0 && l.from > 0 ? [a.x, a.y] : undefined);
-                return (
-                  <g key={i}>
-                    <path d={d} fill="none" stroke="#1a1209" strokeOpacity={0.7} strokeWidth={4.5} strokeLinecap="round" vectorEffect="non-scaling-stroke" />
-                    <path d={d} fill="none" stroke="#f6d27a" strokeWidth={2.4} strokeLinecap="round" strokeDasharray={l.track ? '6 4' : undefined} vectorEffect="non-scaling-stroke" />
-                  </g>
-                );
-              })
-            ) : (
-              <>
-                <polyline points={a.route.map((p) => p.join(',')).join(' ')} fill="none" stroke="#1a1209" strokeOpacity={0.7} strokeWidth={4.5} strokeLinecap="round" vectorEffect="non-scaling-stroke" />
-                <polyline points={a.route.map((p) => p.join(',')).join(' ')} fill="none" stroke="#f6d27a" strokeWidth={2.4} strokeDasharray="7 5" vectorEffect="non-scaling-stroke" />
-              </>
-            )}
-            {/* the goal: a ring of the same screen size at any zoom */}
-            <circle cx={a.route[a.route.length - 1][0]} cy={a.route[a.route.length - 1][1]} r={7 * px} fill="none" stroke="#f6d27a" strokeWidth={2.4} vectorEffect="non-scaling-stroke" />
-          </g>
-        ) : null,
-      )}
-      {armies.map((a) => {
-        const key = Math.round(a.x) + ',' + Math.round(a.y);
-        const n = stack.get(key) ?? 0;
-        stack.set(key, n + 1);
-        const label = pillLabel(a.units, a.size);
-        const w = 22 + label.length * 7.5;
-        const sel = a.id === selected;
-        return (
-          <g
-            key={a.id}
-            data-army={a.id}
-            transform={`translate(${a.x} ${a.y}) scale(${px}) translate(0 ${-n * (touch ? 44 : 22)})`}
-            className="cursor-pointer"
-            onClick={
-              touch
-                ? undefined // a tap is resolved by the map's TapTracker through data-army
-                : (e) => {
-                    e.stopPropagation();
-                    onClick?.(a.id);
-                  }
-            }
-          >
-            <title>{a.title}</title>
-            {/* touch: an invisible hit area of 22 screen px radius (the group is already scaled by 1/k) */}
-            {touch && <circle r={22} fill="transparent" pointerEvents="all" />}
-            {sel && <rect x={-w / 2 - 4} y={-14} width={w + 8} height={28} rx={5} fill="none" stroke="#fff3cf" strokeWidth={2} />}
-            <rect x={-w / 2} y={-10} width={w} height={20} rx={3} fill="#15100b" fillOpacity={0.92} stroke={STANCE_RIM[a.stance]} strokeWidth={a.stance === 'neutral' ? 1 : 1.8} />
-            <rect x={-w / 2 + 4} y={-6} width={13} height={12} fill={a.color} stroke="#000" strokeOpacity={0.6} strokeWidth={0.8} />
-            <text x={-w / 2 + 21} y={0.5} dominantBaseline="middle" fontSize={13} fontWeight={700} fill="#fbeccb" className="font-body">
-              {label}
-            </text>
-            {a.inBattle && <text x={w / 2 + 3} y={1} dominantBaseline="middle" fontSize={14} fill="#f3a28f">⚔</text>}
-          </g>
-        );
-      })}
-    </g>
-  );
-});
-
 // 1400 provinces: a province is about 140 km across, so a phone needs to come much closer than the old map did
 const MAX_ZOOM_DESKTOP = 20;
 const MAX_ZOOM_TOUCH = 36;
@@ -160,18 +80,18 @@ interface Label {
 }
 
 /** Provinces as one memoised layer: a hover never re-renders 500 paths. */
-const ProvinceLayer = memo(function ProvinceLayer({ paths, owners, colors }: { paths: string[]; owners: number[]; colors: string[] }) {
+const ProvinceLayer = memo(function ProvinceLayer({ paths, fills, opacity }: { paths: string[]; fills: string[]; opacity: number }) {
   return (
     <g className="provinces">
       {paths.map((d, id) => (
-        <path key={id} data-p={id} d={d} fill={colors[owners[id]]} stroke="#2a1d12" strokeOpacity={0.28} strokeWidth={0.5} vectorEffect="non-scaling-stroke" />
+        <path key={id} data-p={id} d={d} fill={fills[id]} fillOpacity={opacity} stroke="#2a1d12" strokeOpacity={0.28} strokeWidth={0.5} vectorEffect="non-scaling-stroke" />
       ))}
     </g>
   );
 });
 
 export function WorldMap(props: WorldMapProps) {
-  const { world, owners, colors, player, enemies, selectedNation, selectedProvince, onSelect } = props;
+  const { world, owners, colors, player, selectedNation, selectedProvince, onSelect } = props;
   const names = props.nationNames ?? world.nations.map((n) => n.name);
   const MAX_ZOOM = props.touch ? MAX_ZOOM_TOUCH : MAX_ZOOM_DESKTOP;
   const svgRef = useRef<SVGSVGElement>(null);
@@ -186,6 +106,9 @@ export function WorldMap(props: WorldMapProps) {
   const [cull, setCull] = useState<Box | null>(null);
   const cullRef = useRef<Box | null>(null);
   const [trackHover, setTrackHover] = useState<number | null>(null);
+  const [ownMode, setOwnMode] = useState<MapMode>('nations');
+  const mode = props.mapMode ?? ownMode;
+  const setMode = (m: MapMode) => (props.onMapMode ? props.onMapMode(m) : setOwnMode(m));
   const tracker = useRef<TapTracker | null>(null);
   const taps = () => (tracker.current ??= new TapTracker());
   // the svg's size: a resize re-renders, so the army pills get the right screen scale
@@ -428,6 +351,8 @@ export function WorldMap(props: WorldMapProps) {
   // how close the view is: km on the map under one screen pixel
   const kmNow = kmPerPx() / zoomK;
   const bucket = zoomBucket(kmNow);
+  const sides = props.sides;
+  const fills = useMemo(() => provinceFills(mode, owners, colors, sides ?? []), [mode, ownerKey, colors, sides]); // eslint-disable-line react-hooks/exhaustive-deps
   const orderFrom = props.armies?.find((m) => m.id === props.selectedArmy)?.orderFrom;
   const trackTargets = useMemo(() => (orderFrom === undefined ? [] : trackNeighbours(world, orderFrom)), [world, orderFrom]);
 
@@ -476,10 +401,6 @@ export function WorldMap(props: WorldMapProps) {
             <stop offset="65%" stopColor="#1d3040" />
             <stop offset="100%" stopColor="#101c26" />
           </radialGradient>
-          <pattern id="war-hatch" width="60" height="60" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-            <rect width="60" height="60" fill="none" />
-            <line x1="0" y1="0" x2="0" y2="60" stroke="#5a0f0c" strokeWidth="22" strokeOpacity="0.5" />
-          </pattern>
           {/* painted relief: lit noise, laid over the nation colours as a multiply layer */}
           <filter id="relief" filterUnits="userSpaceOnUse" x={viewBox[0]} y={viewBox[1]} width={viewBox[2]} height={viewBox[3]} colorInterpolationFilters="sRGB">
             <feTurbulence type="fractalNoise" baseFrequency="0.0022" numOctaves={5} seed={7} result="noise" />
@@ -494,21 +415,15 @@ export function WorldMap(props: WorldMapProps) {
           {/* a pale halo along the coasts, then a dark ink coastline */}
           <path d={landPath} fill="none" stroke="#e9d6a6" strokeOpacity={0.16} strokeWidth={70} strokeLinejoin="round" />
           <path d={landPath} fill="none" stroke="#e9d6a6" strokeOpacity={0.14} strokeWidth={28} strokeLinejoin="round" />
-          <ProvinceLayer paths={provincePaths} owners={owners} colors={colors} />
+          {mode === 'goods' && <path d={landPath} fill="#d8d3c3" pointerEvents="none" />}
+          <ProvinceLayer paths={provincePaths} fills={fills} opacity={nationFillOpacity(mode)} />
           <path d={landPath} fill="#fff" filter="url(#relief)" opacity={0.55} style={{ mixBlendMode: 'multiply' }} pointerEvents="none" />
-          {enemies && (
-            <g pointerEvents="none">
-              {[...enemies].map((n) => nationShapes[n] && <path key={n} d={nationShapes[n]} fill="url(#war-hatch)" />)}
-            </g>
-          )}
+          {sides && <RelationLayer shapes={nationShapes} sides={sides} mode={mode} kmPerPx={kmPerPxOfBucket(bucket)} />}
           <g pointerEvents="none" fill="none" stroke="#21160d" strokeOpacity={0.85} strokeWidth={1.1} vectorEffect="non-scaling-stroke">
             {nationShapes.map((d, n) => d && <path key={n} d={d} vectorEffect="non-scaling-stroke" />)}
           </g>
           <path d={landPath} fill="none" stroke="#1a1209" strokeWidth={1.3} vectorEffect="non-scaling-stroke" pointerEvents="none" />
           <RoadLayer lines={lines} world={kmNow >= 14} />
-          {player !== null && nationShapes[player] && (
-            <path d={nationShapes[player]} fill="none" stroke="#f0c75e" strokeOpacity={0.85} strokeWidth={2} strokeDasharray="5 3" vectorEffect="non-scaling-stroke" pointerEvents="none" />
-          )}
           {hoverNation !== null && nationShapes[hoverNation] && (
             <path d={nationShapes[hoverNation]} fill="#e2b04f" fillOpacity={0.4} stroke="#f6d27a" strokeWidth={1.6} vectorEffect="non-scaling-stroke" pointerEvents="none" />
           )}
@@ -595,7 +510,8 @@ export function WorldMap(props: WorldMapProps) {
               })}
             </g>
           )}
-          {props.armies && <ArmyLayer armies={props.armies} k={zoomK * kmPerPxNow()} selected={props.selectedArmy ?? null} onClick={props.onArmyClick} touch={props.touch} />}
+          {props.marks && <ProvinceMarks marks={props.marks} bucket={bucket} cull={cull} mode={mode} />}
+          {props.armies && <ArmyPieces armies={props.armies} k={zoomK * kmPerPxNow()} selected={props.selectedArmy ?? null} onClick={props.onArmyClick} touch={props.touch} />}
         </g>
       </svg>
 
@@ -613,6 +529,26 @@ export function WorldMap(props: WorldMapProps) {
             <div className="text-[14px] italic leading-snug text-amber-50/85">{world.provinces[hover.province].name}</div>
           ) : null}
           {description && <div className="text-[13px] leading-snug text-amber-50/70">{description}</div>}
+        </div>
+      )}
+
+      {sides && (
+        <div
+          role="group"
+          aria-label="Map mode"
+          className={`absolute z-20 flex overflow-hidden rounded-sm border border-amber-500/40 bg-wood/90 shadow-lg ${props.touch ? 'bottom-3 left-3' : 'bottom-4 left-[4.5rem]'}`}
+        >
+          {MAP_MODES.map((m) => (
+            <button
+              key={m}
+              type="button"
+              aria-pressed={mode === m}
+              onClick={() => setMode(m)}
+              className={`h-11 px-3 font-display text-[14px] tracking-wide focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400 ${mode === m ? 'bg-wood-light text-amber-100' : 'text-amber-100/70 hover:bg-wood-light'}`}
+            >
+              {MAP_MODE_LABEL[m]}
+            </button>
+          ))}
         </div>
       )}
 

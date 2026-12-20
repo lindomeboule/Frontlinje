@@ -1,5 +1,9 @@
 import pc from 'polygon-clipping';
+import type { ArmySize } from '../sim';
+import type { UnitType } from '../sim/types';
 import type { Polygon, World } from '../world/world';
+import type { Leg } from './map/routeOrders';
+import type { Side } from './map/relations';
 
 // the nation colours live with the world setup, so a game and its map agree
 export { NATION_PALETTE, colorNations as nationColors } from '../sim/worldSetup';
@@ -119,4 +123,37 @@ export function insideShapes(shapes: Polygon[], x: number, y: number): boolean {
       for (let i = 0, j = r.length - 1; i < r.length; j = i++)
         if (r[i][1] > y !== r[j][1] > y && x < ((r[j][0] - r[i][0]) * (y - r[i][1])) / (r[j][1] - r[i][1]) + r[i][0]) inside = !inside;
   return inside;
+}
+
+/** One army as the map draws it: a piece standing at (x, y), in map km. Built by `armyMarker` (map/marks.ts). */
+export interface ArmyMarker {
+  id: number;
+  x: number;
+  y: number;
+  /** the owner's colour: the thin edge of the badge */
+  color: string;
+  units?: number;
+  /** rough size, for a distant army whose units are not known */
+  size?: ArmySize;
+  /** how it stands to the viewer: colours the number badge */
+  side: Side;
+  inBattle: boolean;
+  /** the figure: its largest unit type */
+  lead: UnitType;
+  /** a distant army: the grey unknown figure and a size band */
+  far: boolean;
+  /** units of each type, when known (own and allied armies, and those near them) */
+  split?: Record<UnitType, number>;
+  /** the centre of the next province on its way: the arrow points there (everyone's armies) */
+  marching?: [number, number];
+  /** own and allied armies only: where the march ends, and the time left ("5 h") */
+  goal?: [number, number];
+  eta?: string;
+  /** for the selected army: the road ahead, from where it is now */
+  route?: [number, number][];
+  /** the road ahead step by step, so track steps can be drawn dashed (own and allied marching armies) */
+  legs?: Leg[];
+  /** the province its next new step starts from: set only when the army can be given a march order now */
+  orderFrom?: number;
+  title: string;
 }

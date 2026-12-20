@@ -10,15 +10,15 @@ import {
 } from '../sim';
 import { OLD_MAP_TEXT, WORLD } from '../world/world';
 import { countryInfo, diplomacyOrder } from './countryInfo';
-import { armyStance, type DiplomacyAction } from './diplomacy';
+import { type DiplomacyAction } from './diplomacy';
 import { armyClicked, type Selection } from './input';
 import { MobileShell } from './mobile/MobileShell';
 import { useIsPhone } from './mobile/useIsPhone';
 import { StartScreen } from './StartScreen';
-import { armyPoint, calendarDate, stateContext, TERRAIN_NAME } from './text';
-import { marchStart, routeLegs, trackMarchOrders } from './map/routeOrders';
+import { calendarDate, stateContext, TERRAIN_NAME } from './text';
+import { trackMarchOrders } from './map/routeOrders';
 import {
-  armyTitle, CLICK_TO_MARCH, END_LABEL, endBody, endTitle, GAME_BROKE, HINT_DESKTOP, HINT_PHONE, LOOK_AT_MAP, MENU, NEW_GAME, PAUSED, provinceHint, provincesToChoose, relationText, YOU_LEAD,
+  CLICK_TO_MARCH, END_LABEL, endBody, endTitle, GAME_BROKE, HINT_DESKTOP, HINT_PHONE, LOOK_AT_MAP, MENU, NEW_GAME, PAUSED, provinceHint, provincesToChoose, relationText, YOU_LEAD,
 } from './screenText';
 import { theNation } from '../sim/names';
 import { ViewThrottle } from './refresh';
@@ -27,6 +27,8 @@ import { CountryPanel, type CountryInfo } from './ui/CountryPanel';
 import { Inbox } from './ui/Inbox';
 import { TopBar, type GameSpeed } from './ui/TopBar';
 import { WorldMap, type ArmyMarker, type WorldMapProps } from './WorldMap';
+import { armyMarker, provinceMarks, provinceMarksKey } from './map/marks';
+import { nationSides } from './map/relations';
 import { STOCK_NAME } from './words';
 
 const SWEDEN = Math.max(0, WORLD.nations.findIndex((n) => n.name === 'Sweden'));
@@ -175,8 +177,10 @@ export function App({ onPlayWithFriends }: { onPlayWithFriends?(): void } = {}) 
   const owners = useMemo(() => (view ? view.provinces.map((p) => p.owner) : WORLD.provinces.map((p) => p.nation)), [ownerKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const worldColors = useMemo(() => colorNations(WORLD), []);
   const colors = useMemo(() => (view ? view.nations.map((n) => n.color) : worldColors), [view?.nations.length, worldColors]); // eslint-disable-line react-hooks/exhaustive-deps
-  const enemyKey = view ? view.nations.filter((n) => n.relation === 'war').map((n) => n.id).join(',') : '';
-  const enemies = useMemo(() => new Set(enemyKey ? enemyKey.split(',').map(Number) : []), [enemyKey]);
+  const sideKey = view ? view.nations.map((n) => n.relation ?? '-').join(',') + '/' + view.me : '';
+  const sides = useMemo(() => (view ? nationSides(view) : undefined), [sideKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const marksKey = view ? provinceMarksKey(view) : '';
+  const provMarks = useMemo(() => (view ? provinceMarks(view) : undefined), [marksKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const fogKey = view ? view.provinces.filter((p) => !p.visible).map((p) => p.id).join(',') : '';
   const fogged = useMemo(() => new Set(fogKey ? fogKey.split(',').map(Number) : []), [fogKey]);
   const selectedArmy = view && selection.army !== null ? (view.armies.find((a) => a.id === selection.army) ?? null) : null;
@@ -187,27 +191,7 @@ export function App({ onPlayWithFriends }: { onPlayWithFriends?(): void } = {}) 
 
   const markers = useMemo<ArmyMarker[]>(() => {
     if (!view) return [];
-    return view.armies.map((a) => {
-      const [x, y] = armyPoint(view, a);
-      const owner = view.nations[a.owner];
-      const mine = a.id === selection.army && a.owner === view.me;
-      const route = mine && a.path.length ? [[x, y] as [number, number], ...a.path.map((p) => view.provinces[p].center)] : undefined;
-      return {
-        id: a.id,
-        x,
-        y,
-        color: owner?.color ?? '#888',
-        units: a.units,
-        size: a.size,
-        stance: armyStance(view, a.owner),
-        inBattle: a.inBattle,
-        route,
-        legs: route ? routeLegs(view, a) : undefined,
-        // the next new step starts where the step under way ends (a step being walked cannot change its way)
-        orderFrom: mine && canOrder && !a.inBattle ? marchStart(a).from : undefined,
-        title: armyTitle(a.owner === view.me, owner?.name, a.units, a.size),
-      };
-    });
+    return view.armies.map((a) => armyMarker(view, a, { selected: a.id === selection.army, canOrder }));
   }, [view, selection.army, canOrder]);
 
   const onProvince = (p: number | null) => {
@@ -327,7 +311,8 @@ export function App({ onPlayWithFriends }: { onPlayWithFriends?(): void } = {}) 
     owners,
     colors,
     player: view.me,
-    enemies,
+    sides,
+    marks: provMarks,
     fogged,
     selectedNation: selection.province === null ? null : owners[selection.province],
     selectedProvince: selection.province,

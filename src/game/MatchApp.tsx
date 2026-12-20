@@ -10,14 +10,14 @@ import { colorNations, project, STEPS_PER_DAY, type NationId, type NationView, t
 import { WORLD } from '../world/world';
 import { clockText } from './clockText';
 import { countryInfo, diplomacyOrder } from './countryInfo';
-import { armyStance, type DiplomacyAction } from './diplomacy';
+import { type DiplomacyAction } from './diplomacy';
 import { armyClicked, type Selection } from './input';
 import { readLastPaper, shouldOpenPaper, storeLastPaper } from './paperDay';
 import { eliminatedText, rejoinChoices } from './rejoin';
 import { MobileShell } from './mobile/MobileShell';
 import { useIsPhone } from './mobile/useIsPhone';
-import { armyPoint, calendarDate, stateContext, TERRAIN_NAME } from './text';
-import { marchStart, routeLegs, trackMarchOrders } from './map/routeOrders';
+import { calendarDate, stateContext, TERRAIN_NAME } from './text';
+import { trackMarchOrders } from './map/routeOrders';
 import { AwaySummary as AwayDialog, AwaySummaryBody } from './ui/AwaySummary';
 import { ArmyCard } from './ui/ArmyCard';
 import { CountryPanel, type CountryInfo } from './ui/CountryPanel';
@@ -28,9 +28,11 @@ import { NoticeButton } from './ui/NoticeButton';
 import { ScoreBody, ScorePanel } from './ui/ScorePanel';
 import { TopBar } from './ui/TopBar';
 import { WorldMap, type ArmyMarker, type WorldMapProps } from './WorldMap';
+import { armyMarker, provinceMarks, provinceMarksKey } from './map/marks';
+import { nationSides } from './map/relations';
 import { STOCK_NAME } from './words';
 import {
-  armyTitle, CLICK_TO_MARCH, CONNECTING, CONNECTING_MATCH, CONNECTION_LOST, DISCONNECTED, FIRST_PAPER_COMES, KEEP_PLAYING, matchOverText, NO_PAPER_THAT_DAY, PLAY_HERE, provinceHint, relationText, SCOREBOARD, SOMETHING_WRONG, THE_PAPER, TO_START, UNKNOWN_NATION,
+  CLICK_TO_MARCH, CONNECTING, CONNECTING_MATCH, CONNECTION_LOST, DISCONNECTED, FIRST_PAPER_COMES, KEEP_PLAYING, matchOverText, NO_PAPER_THAT_DAY, PLAY_HERE, provinceHint, relationText, SCOREBOARD, SOMETHING_WRONG, THE_PAPER, TO_START, UNKNOWN_NATION,
 } from './screenText';
 
 const NONE: Selection = { army: null, province: null };
@@ -228,8 +230,10 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
   const ownerKey = view ? view.provinces.map((p) => p.owner).join(',') : '';
   const owners = useMemo(() => (view ? view.provinces.map((p) => p.owner) : WORLD.provinces.map((p) => p.nation)), [ownerKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const colors = useMemo(() => (view ? view.nations.map((n) => n.color) : worldColors), [view?.nations.length, worldColors]); // eslint-disable-line react-hooks/exhaustive-deps
-  const enemyKey = view ? view.nations.filter((n) => n.relation === 'war').map((n) => n.id).join(',') : '';
-  const enemies = useMemo(() => new Set(enemyKey ? enemyKey.split(',').map(Number) : []), [enemyKey]);
+  const sideKey = view ? view.nations.map((n) => n.relation ?? '-').join(',') + '/' + view.me : '';
+  const sides = useMemo(() => (view ? nationSides(view) : undefined), [sideKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const marksKey = view ? provinceMarksKey(view) : '';
+  const provMarks = useMemo(() => (view ? provinceMarks(view) : undefined), [marksKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const fogKey = view ? view.provinces.filter((p) => !p.visible).map((p) => p.id).join(',') : '';
   const fogged = useMemo(() => new Set(fogKey ? fogKey.split(',').map(Number) : []), [fogKey]);
   const selectedArmy = view && selection.army !== null ? (view.armies.find((a) => a.id === selection.army) ?? null) : null;
@@ -240,27 +244,7 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
 
   const markers = useMemo<ArmyMarker[]>(() => {
     if (!view) return [];
-    return view.armies.map((a) => {
-      const [x, y] = armyPoint(view, a);
-      const owner = view.nations[a.owner];
-      const mine = a.id === selection.army && a.owner === view.me;
-      const route = mine && a.path.length ? [[x, y] as [number, number], ...a.path.map((p) => view.provinces[p].center)] : undefined;
-      return {
-        id: a.id,
-        x,
-        y,
-        color: owner?.color ?? '#888',
-        units: a.units,
-        size: a.size,
-        stance: armyStance(view, a.owner),
-        inBattle: a.inBattle,
-        route,
-        legs: route ? routeLegs(view, a) : undefined,
-        // the next new step starts where the step under way ends (a step being walked cannot change its way)
-        orderFrom: mine && canOrder && !a.inBattle ? marchStart(a).from : undefined,
-        title: armyTitle(a.owner === view.me, owner?.name, a.units, a.size),
-      };
-    });
+    return view.armies.map((a) => armyMarker(view, a, { selected: a.id === selection.army, canOrder }));
   }, [view, selection.army, canOrder]);
 
   const onProvince = (p: number | null) => {
@@ -392,7 +376,8 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
       owners,
       colors,
       player: view.me,
-      enemies,
+      sides,
+    marks: provMarks,
       fogged,
       selectedNation: selection.province === null ? null : owners[selection.province],
       selectedProvince: selection.province,
@@ -570,7 +555,8 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
           owners={owners}
           colors={colors}
           player={view?.me ?? null}
-          enemies={enemies}
+          sides={sides}
+          marks={provMarks}
           fogged={fogged}
           selectedNation={selection.province === null ? null : owners[selection.province]}
           selectedProvince={selection.province}
