@@ -29,7 +29,8 @@ function reserve(view: NationView, good: keyof Stock): number {
 /**
  * Declaring war, answering proposals, seeking allies and food. Pure: the same view gives the same
  * orders. Every order fits the relations in the view, so the game accepts them. `budget` is the
- * stock left for building and recruiting; accepted trades and open trade offers are taken from it.
+ * stock left for building and recruiting; what accepted trades and open trade offers give away is
+ * taken from it, and what accepted trades bring in is not added until it has arrived.
  */
 export function diplomacyOrders(view: NationView, budget: Stock): Order[] {
   const me = view.me;
@@ -47,19 +48,20 @@ export function diplomacyOrders(view: NationView, budget: Stock): Order[] {
   for (const p of view.proposals)
     if (p.from === me && p.kind === 'trade' && !p.rejected && p.trade) budget[p.trade.give] -= p.trade.giveAmount;
 
-  // 1. answer what others proposed
+  // 1. answer what others proposed; once one treaty with a nation is accepted, the game drops its
+  // other treaty proposals to us, so they are left unanswered
+  const treatyWith = new Set<number>();
   for (const p of view.proposals) {
     if (p.to !== me || p.rejected || p.expires <= view.tick) continue;
+    if (p.kind !== 'trade' && treatyWith.has(p.from)) continue;
     const from = view.nations[p.from];
     const accept = from.alive && wants(view, p, from, budget, threat, sharesEnemy(from));
     orders.push({ type: 'respond', nation: me, proposal: p.id, accept });
     if (accept) {
       friendly.add(p.from);
-      if (p.kind === 'trade') {
-        const t = p.trade!;
-        budget[t.get] -= t.getAmount;
-        budget[t.give] += t.giveAmount;
-      }
+      if (p.kind !== 'trade') treatyWith.add(p.from);
+      // what we give leaves the store now; what we get is not counted until it has arrived
+      else budget[p.trade!.get] -= p.trade!.getAmount;
     }
   }
 

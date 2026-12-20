@@ -393,3 +393,43 @@ test('when a province is conquered, armies of nations at peace with the new owne
   expect(army.at).toBe(3);
   expect(army.inBattle).toBe(false);
 });
+
+test('an army in its own land heading for land that closes stops where it is instead of going home', () => {
+  const g = at('passage');
+  place(g, 0, 1);
+  expect(applyOrder(g, { type: 'move', nation: 0, army: 0, to: 2 }).ok).toBe(true);
+  step(g);
+  expect(cancel(g, 0, 1).ok).toBe(true);
+  const army = g.armies.find((a) => a.owner === 0)!;
+  expect(army.at).toBe(1);
+  expect(army.path).toEqual([]);
+  expect(army.progressM).toBe(0);
+});
+
+test('accepting a treaty drops the other open treaty proposals between the two, but not trades', () => {
+  const g = at('peace');
+  propose(g, 0, 1, 'alliance');
+  propose(g, 0, 1, 'passage');
+  propose(g, 0, 1, 'trade', { give: 'food', giveAmount: 5, get: 'iron', getAmount: 5 });
+  expect(respond(g, 1, g.proposals[0].id, true).ok).toBe(true);
+  expect(g.proposals.map((p) => p.kind)).toEqual(['trade']);
+});
+
+test('cancelling a treaty drops the open treaty proposals between the two', () => {
+  const g = at('passage');
+  propose(g, 1, 0, 'alliance');
+  expect(cancel(g, 1, 0).ok).toBe(true);
+  expect(g.proposals).toEqual([]);
+});
+
+test('an army stopped at a closed border while itself standing in closed land goes home', () => {
+  const g = at('passage');
+  place(g, 0, 2);
+  expect(applyOrder(g, { type: 'move', nation: 0, army: 0, to: 3 }).ok).toBe(true);
+  step(g);
+  setRelation(g, 0, 1, 'peace'); // closed without anyone sending the army home (as when a province changes hands)
+  step(g);
+  const army = g.armies.find((a) => a.owner === 0)!;
+  expect(army.at).toBe(g.nations[0].capital);
+  expect(army.path).toEqual([]);
+});

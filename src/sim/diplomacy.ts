@@ -66,6 +66,7 @@ export function applyDiplomacy(state: GameState, nation: Nation, order: Diplomac
   if (order.type === 'cancelTreaty') {
     if (relation !== 'passage' && relation !== 'alliance') return no('Ni har inget avtal att säga upp.');
     setRelation(state, nation.id, target.id, 'peace');
+    dropTreatyProposals(state, nation.id, target.id);
     sendHome(state, nation.id, target.id);
     remember(state, target.id, nation.id, OPINION_TREATY_BROKEN);
     pushEvent(state, { tick: state.tick, type: 'treatyBroken', nation: nation.id, target: target.id, kind: relation });
@@ -129,14 +130,20 @@ function respond(state: GameState, nation: Nation, order: Extract<Order, { type:
     remember(state, p.to, p.from, OPINION_TRADE);
   } else {
     setRelation(state, p.from, p.to, p.kind);
+    dropTreatyProposals(state, p.from, p.to);
     if (p.kind === 'peace') {
       sendHome(state, p.from, p.to);
       state.peaceMade[pairIndex(state.nations.length, p.from, p.to)] = state.tick;
     }
   }
-  state.proposals.splice(state.proposals.indexOf(p), 1);
+  state.proposals = state.proposals.filter((q) => q !== p);
   pushEvent(state, { tick: state.tick, type: 'treaty', nation: nation.id, target: p.from, kind: p.kind });
   return OK;
+}
+
+/** Once the relation between a and b changes, their other open peace, passage and alliance proposals no longer fit. */
+function dropTreatyProposals(state: GameState, a: number, b: number): void {
+  state.proposals = state.proposals.filter((p) => p.kind === 'trade' || !between(p, a, b));
 }
 
 /** Every step: proposals that ran out or whose nations are out disappear. */

@@ -27,6 +27,8 @@ export function moveArmies(state: GameState): void {
     if (!canEnter(state, army.owner, army.path[0])) {
       army.path = [];
       army.progressM = 0;
+      // and if the land it is leaving has closed too, it may not stay: back to its capital
+      if (!canEnter(state, army.owner, army.at)) army.at = state.nations[army.owner].capital;
       pushEvent(state, { tick: state.tick, type: 'arrived', nation: army.owner, army: army.id, province: army.at });
       continue;
     }
