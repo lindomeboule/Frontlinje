@@ -22,7 +22,7 @@ export function tiny(): GameState {
   }));
   const stock = () => ({ food: 1000, wood: 1000, iron: 1000, coal: 1000, oil: 1000, money: 1000 });
   return {
-    version: 5,
+    version: 6,
     seed: 1,
     rng: 1,
     tick: 0,

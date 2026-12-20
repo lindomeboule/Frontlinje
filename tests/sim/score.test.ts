@@ -5,19 +5,19 @@ import { WORLD } from '../../src/world/world';
 const fresh = () => createWorldGame(WORLD, { seed: 1, human: 0 });
 
 test('full land is 10 percent rounded up', () => {
-  expect(fullLand(506)).toBe(51);
+  expect(fullLand(875)).toBe(88);
+  expect(fullLand(WORLD.provinces.length)).toBe(88);
   expect(fullLand(10)).toBe(1);
 });
 
-test('a one-province nation cannot score high', () => {
+test('a nation with only its five starting provinces cannot score high', () => {
   const g = fresh();
-  const owned = (id: number) => g.provinces.filter((p) => p.owner === id).length;
-  const small = g.nations.find((n) => owned(n.id) === 1);
-  expect(small).toBeDefined();
-  const s = scoreNation(g, small!.id);
-  expect(s.land).toBe(9);
-  expect(s.morale).toBeLessThanOrEqual(9);
-  expect(s.rule).toBeLessThanOrEqual(9);
+  for (const n of g.nations) {
+    const s = scoreNation(g, n.id);
+    expect(s.land).toBe(28);
+    expect(s.morale).toBeLessThanOrEqual(28);
+    expect(s.rule).toBeLessThanOrEqual(28);
+  }
 });
 
 test('parts cap at 500 and total is their sum', () => {

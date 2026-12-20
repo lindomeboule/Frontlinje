@@ -1,8 +1,8 @@
 import { checkPolicy, GOVERNMENTS, INFLUENCE_MAX, STEPS_PER_DAY, type Budget, type GameState } from '../sim';
 
-export const SAVE_KEY = 'frontlinje.save.v5';
+export const SAVE_KEY = 'frontlinje.save.v6';
 /** keys of older versions, removed when a game is saved */
-const OLD_KEYS = ['frontlinje.save.v1', 'frontlinje.save.v2', 'frontlinje.save.v3', 'frontlinje.save.v4'];
+const OLD_KEYS = ['frontlinje.save.v1', 'frontlinje.save.v2', 'frontlinje.save.v3', 'frontlinje.save.v4', 'frontlinje.save.v5'];
 
 export function serialize(state: GameState): string {
   return JSON.stringify(state);
@@ -34,7 +34,7 @@ const isPoint = (v: unknown) => Array.isArray(v) && v.length === 2 && isNum(v[0]
 export function deserialize(json: string): GameState {
   const s: unknown = JSON.parse(json);
   check(isObj(s), 'not a saved game');
-  check(s.version === 5, 'unknown version');
+  check(s.version === 6, 'unknown version');
   check(Array.isArray(s.provinces) && Array.isArray(s.nations) && Array.isArray(s.armies) && Array.isArray(s.events), 'lists');
   check(isNat(s.tick) && isNat(s.rng) && isNat(s.seed) && isNat(s.nextArmyId), 'counters');
   check(isNum(s.width) && isNum(s.height) && s.width > 0 && s.height > 0, 'map size');

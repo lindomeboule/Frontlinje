@@ -60,5 +60,5 @@ test('defaults to conquest rules', () => {
   const g = createWorldGame(WORLD, { seed: 1, human: 0 });
   expect(g.rules).toEqual(CONQUEST_RULES);
   expect(g.scores).toEqual([]);
-  expect(g.version).toBe(5);
+  expect(g.version).toBe(6);
 });

@@ -137,7 +137,7 @@ export interface ScoreCard {
 }
 
 export interface GameState {
-  version: 5;
+  version: 6;
   seed: number;
   rng: number;
   tick: number;

@@ -136,7 +136,7 @@ export function createWorldGame(world: World, opts: WorldGameOptions): GameState
 
   const count = nations.length;
   return {
-    version: 5,
+    version: 6,
     seed,
     rng: rng.rng,
     tick: 0,

@@ -146,7 +146,32 @@ describe('saves that parse but are damaged inside', () => {
   });
 });
 
-describe('match rules and scores (save version 5)', () => {
+describe('saves from the old map', () => {
+  const oldSave = () => {
+    const s = JSON.parse(serialize(createWorldGame(WORLD, { seed: 1, human: 0 })));
+    s.version = 5;
+    return JSON.stringify(s);
+  };
+
+  test('the save key is new, so the browser never reads an old-map save as the current one', () => {
+    expect(SAVE_KEY).toBe('frontlinje.save.v6');
+  });
+
+  test('a game saved under the old key is not offered for loading, and saving removes it', () => {
+    const store = fakeStorage({ 'frontlinje.save.v5': oldSave() });
+    expect(loadFromBrowser()).toBeNull();
+    saveToBrowser(createGame({ seed: 4, nations: 6 }));
+    expect(store['frontlinje.save.v5']).toBeUndefined();
+  });
+
+  test('an old-version save found under the current key is thrown away, not loaded', () => {
+    const store = fakeStorage({ [SAVE_KEY]: oldSave() });
+    expect(loadFromBrowser()).toBeNull();
+    expect(store[SAVE_KEY]).toBeUndefined();
+  });
+});
+
+describe('match rules and scores (save version 6)', () => {
   const card = (n: number) => ({ land: n, building: 1, army: 2, morale: 3, rule: 4, economy: 5, total: n + 15 });
   const scoreGame = () => {
     const g = createWorldGame(WORLD, { seed: 1, human: 0, rules: SCORE_RULES });
@@ -166,6 +191,10 @@ describe('match rules and scores (save version 5)', () => {
 
   test('refuses version 4', () => {
     expect(() => deserialize(damaged((s) => (s.version = 4)))).toThrow(/unknown version/);
+  });
+
+  test('refuses version 5: it was made on the old map of some 500 provinces', () => {
+    expect(() => deserialize(damaged((s) => (s.version = 5)))).toThrow(/unknown version/);
   });
 
   test.each<[string, (s: any) => void]>([

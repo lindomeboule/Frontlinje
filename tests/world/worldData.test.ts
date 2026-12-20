@@ -2,10 +2,10 @@ import { WORLD } from '../../src/world/world';
 
 const { nations, provinces } = WORLD;
 
-test('the world has about 175 nations split into some 500 provinces', () => {
-  expect(nations.length).toBeGreaterThan(160);
-  expect(provinces.length).toBeGreaterThan(400);
-  expect(provinces.length).toBeLessThan(700);
+test('the world has 175 nations of exactly five provinces each', () => {
+  expect(nations.length).toBe(175);
+  expect(provinces.length).toBe(875);
+  for (const n of nations) expect([n.name, n.provinces.length]).toEqual([n.name, 5]);
 });
 
 test('every nation owns its provinces and every province belongs to exactly one nation', () => {

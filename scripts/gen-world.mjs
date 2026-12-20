@@ -4,7 +4,7 @@
 // Usage: node scripts/gen-world.mjs data/countries-110m.json src/world/worldData.json
 import { readFileSync, writeFileSync } from 'node:fs';
 import { feature } from 'topojson-client';
-import { geoNaturalEarth1, geoArea, geoCentroid } from 'd3-geo';
+import { geoNaturalEarth1 } from 'd3-geo';
 import { Delaunay } from 'd3-delaunay';
 import pc from 'polygon-clipping';
 
@@ -25,10 +25,12 @@ function swedishName(c) {
   return sv.of(a2);
 }
 const SKIP = new Set(['010', '260']); // Antarctica, Fr. S. Antarctic Lands: nobody lives there
-const KM2_PER_PROVINCE = 45_000;
-const MAX_PER_COUNTRY = 20;
+const PROVINCES_PER_NATION = 5;
+const SPLIT_ATTEMPTS = 200;
+const LLOYD_ROUNDS = 3;
 const SEA_LINK_KM = 260; // coasts this close get a sea crossing
 const RES = 4; // km: polygon coordinates are rounded to this grid
+const MIN_CELL_KM2 = RES * RES * 4; // a cell smaller than this cannot be drawn
 
 // projection in roughly km at the equator
 const proj = geoNaturalEarth1().scale(EARTH_KM).translate([0, 0]);
@@ -143,7 +145,25 @@ const roundMulti = (m) =>
   }).filter((r) => r.length >= 4)).filter((p) => p.length);
 
 // ---- split every country ----------------------------------------------------------------
+/** Voronoi cells around n random seeds inside the shape, relaxed by Lloyd rounds; only the drawable cells are returned */
+function splitInto(shape, box, n) {
+  let seeds = Array.from({ length: n }, () => sampleInside(shape, box));
+  const pad = 10;
+  const clipBox = [box[0] - pad, box[1] - pad, box[2] + pad, box[3] + pad];
+  let cells = [];
+  for (let round = 0; round <= LLOYD_ROUNDS; round++) {
+    const vor = Delaunay.from(seeds).voronoi(clipBox);
+    cells = seeds.map((_, i) => {
+      const poly = vor.cellPolygon(i);
+      if (!poly) return [];
+      try { return pc.intersection(shape, [poly]); } catch { return []; }
+    });
+    if (round < LLOYD_ROUNDS) seeds = cells.map((cell, i) => (cell.length && multiArea(cell) > 0 ? labelPoint(cell) : seeds[i]));
+  }
+  return cells.map(roundMulti).filter((m) => m.length && multiArea(m) >= MIN_CELL_KM2);
+}
 const provinces = [];
+const short = [];
 const nations = [];
 for (const c of countries) {
   const code = c.id ?? c.properties.name;
@@ -151,39 +171,29 @@ for (const c of countries) {
   let shape = projectFeature(c);
   // a sliver cut off by the antimeridian (Russia east of 180°) is dropped; a country split evenly keeps its larger side
   { const total = multiArea(shape); const box0 = bbox(shape); if (box0[2] - box0[0] > 20000) { const mid = (box0[0] + box0[2]) / 2; const left = shape.filter((p) => bbox([p])[0] < mid), right = shape.filter((p) => bbox([p])[0] >= mid); shape = multiArea(left) >= multiArea(right) ? left : right; } }
-  const areaKm2 = geoArea(c) * EARTH_KM * EARTH_KM;
-  const lat = Math.abs(geoCentroid(c)[1]);
-  const habitable = lat < 55 ? 1 : Math.max(0.2, 1 - (lat - 55) / 22);
-  const n = Math.max(1, Math.min(MAX_PER_COUNTRY, Math.round(Math.sqrt((areaKm2 * habitable) / KM2_PER_PROVINCE))));
   const box = bbox(shape);
   const nation = { code, name: swedishName(c), atlasName: c.properties.name, provinces: [] };
   nations.push(nation);
 
-  let cells;
-  if (n === 1) cells = [shape];
-  else {
-    let seeds = Array.from({ length: n }, () => sampleInside(shape, box));
-    const pad = 10;
-    const clipBox = [box[0] - pad, box[1] - pad, box[2] + pad, box[3] + pad];
-    for (let round = 0; round <= 3; round++) {
-      const vor = Delaunay.from(seeds).voronoi(clipBox);
-      cells = seeds.map((_, i) => {
-        const poly = vor.cellPolygon(i);
-        if (!poly) return [];
-        try { return pc.intersection(shape, [poly]); } catch { return []; }
-      });
-      if (round < 3) seeds = cells.map((cell, i) => (cell.length && multiArea(cell) > 0 ? labelPoint(cell) : seeds[i]));
-    }
+  // every nation gets the same number of provinces; a split where a cell comes out empty or too small
+  // to draw is thrown away and tried again with new seeds (the rng is fixed, so this stays the same every run)
+  let cells = null, best = null;
+  for (let attempt = 0; attempt < SPLIT_ATTEMPTS && !cells; attempt++) {
+    const tried = splitInto(shape, box, PROVINCES_PER_NATION);
+    if (tried.length === PROVINCES_PER_NATION) cells = tried;
+    else if (!best || tried.length > best.length) best = tried;
   }
-  for (const cell of cells) {
-    const m = roundMulti(cell);
-    if (!m.length || multiArea(m) < RES * RES * 4) continue;
-    // islands far smaller than the province stay drawn with it
+  if (!cells) {
+    short.push(`${nation.name} (${c.properties.name}): ${best.length}`);
+    cells = best;
+  }
+  for (const m of cells) {
     const id = provinces.length;
     provinces.push({ id, nation: nations.length - 1, shape: m, center: labelPoint(m).map(Math.round), areaKm2: Math.round(multiArea(m)), links: [] });
     nation.provinces.push(id);
   }
 }
+if (short.length) console.log('nations with fewer than ' + PROVINCES_PER_NATION + ' drawable provinces:', short.join('; '));
 
 // ---- land borders: provinces whose outlines come within 2 grid steps ---------------------
 const boxes = provinces.map((p) => bbox(p.shape));
