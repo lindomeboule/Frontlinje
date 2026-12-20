@@ -12,8 +12,13 @@ export function useIsPhone(): boolean {
     if (!mq) return;
     const update = () => setPhone(mq.matches);
     update();
-    mq.addEventListener('change', update);
-    return () => mq.removeEventListener('change', update);
+    // older Safari only has addListener/removeListener
+    if (mq.addEventListener) {
+      mq.addEventListener('change', update);
+      return () => mq.removeEventListener('change', update);
+    }
+    mq.addListener(update);
+    return () => mq.removeListener(update);
   }, []);
   return phone;
 }

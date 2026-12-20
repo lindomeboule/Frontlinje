@@ -2,7 +2,7 @@ import { findPath, type ArmyId, type NationView, type Order, type Province, type
 import type { Selection } from '../input';
 
 /** The phone layout is used on narrow screens, and on short touch screens (a phone held sideways). */
-export const PHONE_QUERY = '(max-width: 767px), (pointer: coarse) and (max-height: 499px)';
+export const PHONE_QUERY = '(max-width: 767.98px), (pointer: coarse) and (max-height: 499.98px)';
 
 export function isPhoneLayout(m: { width: number; height: number; coarse: boolean }): boolean {
   return m.width < 768 || (m.coarse && m.height < 500);
@@ -40,8 +40,11 @@ export class TapTracker {
     return !this.moved && !this.multi;
   }
 
+  /** A pointercancel: no pointerup follows, so forget every pointer; the next down starts fresh. */
   cancel(): void {
+    this.start.clear();
     this.moved = true;
+    this.multi = false;
   }
 }
 

@@ -10,7 +10,13 @@ test('phone when landscape touch', () => expect(isPhoneLayout({ width: 740, heig
 test('desktop when wide landscape touch tablet', () => expect(isPhoneLayout({ width: 1024, height: 768, coarse: true })).toBe(false));
 test('desktop when fine pointer and short', () => expect(isPhoneLayout({ width: 1280, height: 480, coarse: false })).toBe(false));
 test('narrow desktop window is phone', () => expect(isPhoneLayout({ width: 700, height: 900, coarse: false })).toBe(true));
-test('phone query text', () => expect(PHONE_QUERY).toBe('(max-width: 767px), (pointer: coarse) and (max-height: 499px)'));
+test('phone query text', () => expect(PHONE_QUERY).toBe('(max-width: 767.98px), (pointer: coarse) and (max-height: 499.98px)'));
+test('fractional boundaries', () => {
+  expect(isPhoneLayout({ width: 767.5, height: 900, coarse: false })).toBe(true);
+  expect(isPhoneLayout({ width: 768, height: 900, coarse: false })).toBe(false);
+  expect(isPhoneLayout({ width: 1024, height: 499.5, coarse: true })).toBe(true);
+  expect(isPhoneLayout({ width: 1024, height: 500, coarse: true })).toBe(false);
+});
 
 test('tapUnderEightPx', () => { const t = new TapTracker(); t.down(1, 10, 10); expect(t.up(1, 17, 10)).toBe(true); });
 test('panIsNotATap', () => { const t = new TapTracker(); t.down(1, 10, 10); t.move(1, 30, 10); expect(t.up(1, 11, 10)).toBe(false); });
@@ -27,6 +33,18 @@ test('a new gesture after a two finger one can be a tap', () => {
   expect(t.up(3, 5, 5)).toBe(true);
 });
 test('cancel makes the gesture not a tap', () => { const t = new TapTracker(); t.down(1, 10, 10); t.cancel(); expect(t.up(1, 10, 10)).toBe(false); });
+test('after cancel the next gesture is a tap again', () => {
+  const t = new TapTracker();
+  t.down(1, 10, 10); t.cancel();
+  t.down(2, 40, 40);
+  expect(t.up(2, 40, 40)).toBe(true);
+});
+test('cancel with two pointers down also resets', () => {
+  const t = new TapTracker();
+  t.down(1, 10, 10); t.down(2, 50, 50); t.cancel();
+  t.down(3, 5, 5);
+  expect(t.up(3, 5, 5)).toBe(true);
+});
 test('up without down is not a tap', () => expect(new TapTracker().up(9, 0, 0)).toBe(false));
 
 // tiny(): provinces 0-1 are mine (nation 0), 2-3 are nation 1's, at war. Army 0 is mine at 0, army 1 is theirs at 3.
