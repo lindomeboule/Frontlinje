@@ -6,21 +6,7 @@ import { join, relative, sep } from 'node:path'
  * slashes. Each translation task removes its own files from this list; the
  * last task leaves it empty.
  */
-export const STILL_SWEDISH: string[] = [
-  'src/game/App.tsx',
-  'src/game/MatchApp.tsx',
-  'src/game/StartScreen.tsx',
-  'src/game/WorldMap.tsx',
-  'src/game/lobby/CreateMatch.tsx',
-  'src/game/lobby/JoinMatch.tsx',
-  'src/game/lobby/LobbyParts.tsx',
-  'src/game/lobby/WaitingRoom.tsx',
-  'src/game/main.tsx',
-  'src/game/mobile/BottomSheet.tsx',
-  'src/game/mobile/MobileShell.tsx',
-  'src/game/mobile/MobileTopBar.tsx',
-  'src/game/mobile/TabBar.tsx',
-]
+export const STILL_SWEDISH: string[] = []
 
 const SWEDISH_WORDS = [
   'och', 'inte', 'eller', 'avbryt', 'marschera', 'spela', 'välj', 'ansluter',
@@ -29,6 +15,7 @@ const SWEDISH_WORDS = [
   'du', 'ditt', 'inga', 'har', 'enheter', 'strid', 'kvar', 'klart', 'av', 'dag',
   'utbyggnad', 'styre', 'ekonomi', 'armé', 'arméer', 'karta', 'tidning', 'nej',
   'skapa', 'skicka', 'namn', 'krig', 'rike',
+  'meny', 'nytt', 'spel', 'pausat', 'tillbaka', 'starta', 'till', 'med', 'din', 'mitt', 'tidningen', 'ingen', 'vinner',
 ]
 
 // Whole-word match that also works next to non-ASCII letters.

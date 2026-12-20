@@ -3,6 +3,7 @@ import { Check, Copy, Play } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { ApiError, getMatch, startMatch, type LobbyInfo } from '../../net/api';
 import { inviteLink, personalLink } from '../../net/routes';
+import { NEED_TWO, SENDING_ERROR, LOAD_ERROR, TO_START, takenText, WAITING } from './text';
 import { ErrorText, LobbyMap, LobbyPanel, nationName, primaryButton } from './LobbyParts';
 
 /** how often the room asks the server who is in */
@@ -32,7 +33,7 @@ function LinkRow({ label, link, note }: { label: string; link: string; note?: st
           onFocus={(e) => e.currentTarget.select()}
           className="h-11 min-w-0 flex-1 rounded-sm border border-ink/30 bg-parchment-light px-2 font-body text-[14px] outline-none"
         />
-        <button type="button" onClick={copy} className="flex h-11 w-11 items-center justify-center rounded-sm border border-ink/40 hover:bg-ink/10" aria-label={`Kopiera ${label.toLowerCase()}`} title="Kopiera">
+        <button type="button" onClick={copy} className="flex h-11 w-11 items-center justify-center rounded-sm border border-ink/40 hover:bg-ink/10" aria-label={WAITING.copyLabel(label)} title={WAITING.copy}>
           {copied ? <Check className="h-4 w-4" aria-hidden /> : <Copy className="h-4 w-4" aria-hidden />}
         </button>
       </div>
@@ -65,7 +66,7 @@ export function WaitingRoom({ code, playerKey, onStarted }: { code: string; play
           (e) => {
             if (!live) return;
             if (e instanceof ApiError && e.status === 401) setBadKey(true);
-            else setError(e instanceof ApiError ? e.message : 'Något gick fel.');
+            else setError(e instanceof ApiError ? e.message : LOAD_ERROR);
           },
         )
         .finally(() => {
@@ -89,7 +90,7 @@ export function WaitingRoom({ code, playerKey, onStarted }: { code: string; play
       onStarted();
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) setBadKey(true);
-      else setError(e instanceof ApiError ? e.message : 'Något gick fel. Försök igen.');
+      else setError(e instanceof ApiError ? e.message : SENDING_ERROR);
       setBusy(false);
     }
   };
@@ -100,10 +101,10 @@ export function WaitingRoom({ code, playerKey, onStarted }: { code: string; play
       <div className="flex h-full flex-col">
         <main className="relative min-h-0 flex-1">
           <LobbyMap choice={null} />
-          <LobbyPanel label="Okänd nyckel" title={`Match ${code}`}>
-            <ErrorText>Nyckeln i länken hör inte till någon spelare. Kontrollera din personliga länk.</ErrorText>
+          <LobbyPanel label={WAITING.badKeyLabel} title={`Match ${code}`}>
+            <ErrorText>{WAITING.badKey}</ErrorText>
             <a href="/" className="text-center font-body text-[14px] text-ink/70 underline">
-              Till startsidan
+              {TO_START}
             </a>
           </LobbyPanel>
         </main>
@@ -114,14 +115,14 @@ export function WaitingRoom({ code, playerKey, onStarted }: { code: string; play
     <div className="flex h-full flex-col">
       <main className="relative min-h-0 flex-1">
         <LobbyMap choice={null} taken={new Set(info?.taken ?? [])} />
-        <LobbyPanel label="Väntrum" title={info?.name ?? 'Väntrum'} lead={`Match ${code} · väntar på start`}>
+        <LobbyPanel label={WAITING.label} title={info?.name ?? WAITING.title} lead={WAITING.lead(code)}>
           {error && <ErrorText>{error}</ErrorText>}
-          <LinkRow label="Inbjudningslänk" link={inviteLink(origin, code)} note="Skicka den till dina vänner." />
-          <LinkRow label="Din personliga länk" link={personalLink(origin, code, playerKey)} note="Spara din personliga länk – den är din nyckel till matchen." />
+          <LinkRow label={WAITING.inviteLink} link={inviteLink(origin, code)} note={WAITING.inviteNote} />
+          <LinkRow label={WAITING.personalLink} link={personalLink(origin, code, playerKey)} note={WAITING.personalNote} />
           <div>
-            <h2 className="font-display text-[15px] font-semibold tracking-wide">Spelare</h2>
+            <h2 className="font-display text-[15px] font-semibold tracking-wide">{WAITING.players}</h2>
             {!info ? (
-              <p className="font-body italic text-ink/70">Hämtar…</p>
+              <p className="font-body italic text-ink/70">{WAITING.fetching}</p>
             ) : (
               <ul className="mt-1 divide-y divide-ink/10 rounded-sm border border-ink/15 bg-parchment-light/50">
                 {info.players.map((p) => (
@@ -134,19 +135,19 @@ export function WaitingRoom({ code, playerKey, onStarted }: { code: string; play
             )}
             {info && (
               <p className="mt-1 font-body text-[13px] italic text-ink/65">
-                Tagna länder: {info.taken.map(nationName).join(', ') || 'inga'}. Övriga styrs av datorn.
+                {takenText(info.taken.map(nationName))}
               </p>
             )}
           </div>
           {info?.creator ? (
             <>
               <button type="button" onClick={start} disabled={busy || info.players.length < MIN_PLAYERS} className={primaryButton}>
-                <Play className="h-5 w-5" aria-hidden /> Starta matchen
+                <Play className="h-5 w-5" aria-hidden /> {WAITING.start}
               </button>
-              {info.players.length < MIN_PLAYERS && <p className="font-body text-[14px] italic text-ink/75">Minst två spelare behövs. Skicka inbjudningslänken till en vän.</p>}
+              {info.players.length < MIN_PLAYERS && <p className="font-body text-[14px] italic text-ink/75">{NEED_TWO}</p>}
             </>
           ) : (
-            info && <p className="font-body text-[14px] italic text-ink/75">Väntar på att den som skapade matchen startar den.</p>
+            info && <p className="font-body text-[14px] italic text-ink/75">{WAITING.waitForCreator}</p>
           )}
         </LobbyPanel>
       </main>

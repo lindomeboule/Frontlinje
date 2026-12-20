@@ -28,16 +28,14 @@ import { ScoreBody, ScorePanel } from './ui/ScorePanel';
 import { TopBar } from './ui/TopBar';
 import { WorldMap, type ArmyMarker, type WorldMapProps } from './WorldMap';
 import { STOCK_NAME } from './words';
+import {
+  armyTitle, CLICK_TO_MARCH, CONNECTING, CONNECTING_MATCH, CONNECTION_LOST, DISCONNECTED, FIRST_PAPER_COMES, KEEP_PLAYING, matchOverText, NO_PAPER_THAT_DAY, PLAY_HERE, provinceHint, relationText, SCOREBOARD, SOMETHING_WRONG, THE_PAPER, TO_START, UNKNOWN_NATION,
+} from './screenText';
 
 const NONE: Selection = { army: null, province: null };
 
 function socketUrl(): string {
   return `${window.location.protocol === 'https:' ? 'wss:' : 'ws:'}//${window.location.host}/ws`;
-}
-
-/** "Frankrike", "Frankrike och Italien", "Frankrike, Italien och Spanien" */
-function namesText(names: string[]): string {
-  return names.length <= 1 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} och ${names.at(-1)}`;
 }
 
 /** The clock text, ticking every second on its own so the map is not redrawn with it. */
@@ -50,7 +48,7 @@ function MatchClock({ clock }: { clock: Clock }) {
   return <>{clockText(clock, now)}</>;
 }
 
-/** Runs `onShow` when the phone's Tidning tab opens and `onHide` when it closes; the callbacks are read fresh. */
+/** Runs `onShow` when the phone's Paper tab opens and `onHide` when it closes; the callbacks are read fresh. */
 function PaperTab({ day, onShow, onHide, children }: { day: number | null; onShow(): void; onHide(): void; children: ReactNode }) {
   const calls = useRef({ onShow, onHide });
   calls.current = { onShow, onHide };
@@ -116,7 +114,7 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
           setShownPaper(paper);
           return;
         }
-        // the phone shows a new paper only in its Tidning tab, which marks it read itself (PaperTab onShow)
+        // the phone shows a new paper only in its Paper tab, which marks it read itself (PaperTab onShow)
         if (phoneRef.current) return;
         const lastRead = readLastPaper(code);
         if (shouldOpenPaper(paper.day, lastRead)) {
@@ -153,7 +151,7 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
       try {
         await rejoin(code, playerKey, nation);
       } catch (e) {
-        return e instanceof ApiError ? e.message : 'Något gick fel. Försök igen.';
+        return e instanceof ApiError ? e.message : SOMETHING_WRONG;
       }
       firstView.current = true;
       setSelection(NONE);
@@ -197,14 +195,14 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
         if (wantedRef.current !== day) return;
         wantedRef.current = null;
         setWantedDay(null);
-        flash('Ingen tidning för den dagen.');
+        flash(NO_PAPER_THAT_DAY);
       }, 4000);
     },
     [latestPaper, flash],
   );
   const openPaper = () => {
     if (shownPaper) return setShownPaper(null);
-    if (!latestPaper) return flash('Den första tidningen kommer när första dagen är slut.');
+    if (!latestPaper) return flash(FIRST_PAPER_COMES);
     if ((readLastPaper(code) ?? -1) < latestPaper.day) storeLastPaper(code, latestPaper.day);
     setShownPaper(latestPaper);
   };
@@ -254,7 +252,7 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
         stance: armyStance(view, a.owner),
         inBattle: a.inBattle,
         route,
-        title: `${a.owner === view.me ? 'Din armé' : (owner?.name ?? 'Okänd')}: ${a.units} enheter`,
+        title: armyTitle(a.owner === view.me, owner?.name, a.units),
       };
     });
   }, [view, selection.army]);
@@ -281,11 +279,10 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
 
   const describe = (p: number): string | undefined => {
     if (!view) return undefined;
-    if (selectedArmy && selectedArmy.owner === view.me && canOrder && !selectedArmy.inBattle) return 'Klicka för att marschera hit.';
+    if (selectedArmy && selectedArmy.owner === view.me && canOrder && !selectedArmy.inBattle) return CLICK_TO_MARCH;
     const pv = view.provinces[p];
     const owner = view.nations[pv.owner];
-    const rel = pv.owner === view.me ? 'Ditt rike' : owner?.relation === 'war' ? 'I krig med dig' : owner?.relation === 'alliance' ? 'Allierad' : null;
-    return [rel, TERRAIN_NAME[pv.terrain], STOCK_NAME[pv.resource]].filter(Boolean).join(' · ');
+    return provinceHint(relationText(pv.owner === view.me, owner?.relation), TERRAIN_NAME[pv.terrain], STOCK_NAME[pv.resource]);
   };
 
   // ---- the country panel ----
@@ -306,13 +303,13 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
   const ended = !!over || (view !== null && view.winner !== null);
   const outOfGame = !!view && !ended && view.nations[view.me]?.alive === false;
   const out = outOfGame && view ? eliminatedText(match?.status === 'over' ? 'over' : 'running', view.tick) : null;
-  const winnerNames = view && winner !== null ? namesText([winner, ...(over?.allies ?? [])].map((id) => view.nations[id]?.name ?? 'Okänt land')) : null;
+  const overText = matchOverText(view && winner !== null ? [winner, ...(over?.allies ?? [])].map((id) => view.nations[id]?.name ?? UNKNOWN_NATION) : []);
 
   const stoppedDialog = stopped ? (
     <div className="pointer-events-auto absolute inset-0 z-40 flex items-center justify-center bg-black/45 p-4">
-      <section role="dialog" aria-label="Frånkopplad" className="wood-frame max-h-full w-[min(92vw,420px)] overflow-y-auto rounded-sm border border-amber-500/50 p-1.5 shadow-2xl">
+      <section role="dialog" aria-label={DISCONNECTED} className="wood-frame max-h-full w-[min(92vw,420px)] overflow-y-auto rounded-sm border border-amber-500/50 p-1.5 shadow-2xl">
         <div className="parchment rounded-[2px] p-5 text-center text-ink">
-          <h2 className="font-display text-[24px] font-bold">Frånkopplad</h2>
+          <h2 className="font-display text-[24px] font-bold">{DISCONNECTED}</h2>
           <p className="mt-2 font-body text-[16px]">{stopped.message}</p>
           {stopped.code === CLOSE_REPLACED ? (
             <button
@@ -320,11 +317,11 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
               onClick={() => setAttempt((a) => a + 1)}
               className="mt-4 h-11 w-full rounded-sm bg-[#7a231d] font-display text-[15px] font-semibold text-amber-50 hover:bg-[#8e2a22]"
             >
-              Spela här i stället
+              {PLAY_HERE}
             </button>
           ) : (
             <a href="/" className="mt-4 flex h-11 w-full items-center justify-center rounded-sm bg-[#7a231d] font-display text-[15px] font-semibold text-amber-50 hover:bg-[#8e2a22]">
-              Till startsidan
+              {TO_START}
             </a>
           )}
         </div>
@@ -334,7 +331,7 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
   const connectionNotice = (
     <div role="status" className="flex items-center gap-2 rounded-sm border border-amber-500/50 bg-wood/95 px-4 py-2 font-body text-[15px] text-amber-50 shadow-lg">
       <WifiOff className="h-4 w-4 shrink-0" aria-hidden />
-      {view ? 'Kontakten med servern bröts – försöker igen…' : 'Ansluter till matchen…'}
+      {view ? CONNECTION_LOST : CONNECTING_MATCH}
     </div>
   );
 
@@ -346,7 +343,7 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
           <>
             {connectionNotice}
             <a href="/" className="flex h-11 items-center justify-center rounded-sm border border-amber-500/50 px-4 font-display text-[15px] font-semibold text-amber-100 hover:bg-wood-light">
-              Till startsidan
+              {TO_START}
             </a>
           </>
         )}
@@ -392,14 +389,14 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
           <div className="-mx-3 flex flex-col text-ink">
             <NewspaperBody
               paper={shownOrLatest}
-              nameOf={(id) => view.nations[id]?.name ?? 'Okänt land'}
+              nameOf={(id) => view.nations[id]?.name ?? UNKNOWN_NATION}
               latestDay={latestPaper?.day ?? shownOrLatest.day}
               loading={wantedDay !== null}
               onDay={askPaperDay}
             />
           </div>
         ) : (
-          <p className="pt-1 font-body text-[15px] italic text-ink/75">Den första tidningen kommer när första dagen är slut.</p>
+          <p className="pt-1 font-body text-[15px] italic text-ink/75">{FIRST_PAPER_COMES}</p>
         )}
       </PaperTab>
     );
@@ -422,7 +419,7 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
           gold: view.stock.money,
           stability: sc?.stability ?? 0,
           influence: sc?.influence ?? 0,
-          clock: clock ? <MatchClock clock={clock} /> : 'Ansluter…',
+          clock: clock ? <MatchClock clock={clock} /> : CONNECTING,
           onMenu: () => window.location.assign('/'),
           onFocusHome,
         }}
@@ -442,7 +439,7 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
             <div className="flex flex-col border-t border-ink/25 pt-3">
               <AwaySummaryBody view={view} away={away} />
               <button type="button" onClick={() => setAway(null)} className="mt-4 h-11 w-full shrink-0 rounded-sm bg-[#7a231d] font-display text-[15px] font-semibold text-amber-50 hover:bg-[#8e2a22]">
-                Fortsätt spela
+                {KEEP_PLAYING}
               </button>
             </div>
           ),
@@ -452,7 +449,7 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
             {ended && (
               <div className="pointer-events-none absolute left-1/2 top-3 z-20 w-max max-w-[94vw] -translate-x-1/2 group-data-[sheet=full]:hidden" role="status">
                 <div className="pause-ribbon px-6 py-1 text-center font-display text-[17px] font-semibold tracking-[0.08em] text-amber-50">
-                  {winnerNames ? `Matchen är slut – ${winnerNames} vinner` : 'Matchen är slut – ingen vinner'}
+                  {overText}
                 </div>
               </div>
             )}
@@ -492,7 +489,7 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
         stabilityTrend={proj && sc ? Math.sign(proj.stabilityTarget - sc.stability) : 0}
         influence={sc?.influence ?? 0}
         influencePerDay={proj?.influence ?? 0}
-        clock={clock ? <MatchClock clock={clock} /> : 'Ansluter…'}
+        clock={clock ? <MatchClock clock={clock} /> : CONNECTING}
         onFocusHome={() => {
           setFocus((f) => f + 1);
           setScoreOpen(false);
@@ -506,8 +503,8 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
                 setScoreOpen((o) => !o);
                 setSelection(NONE);
               }}
-              aria-label="Poängtavla"
-              title="Poängtavla"
+              aria-label={SCOREBOARD}
+              title={SCOREBOARD}
               aria-pressed={scoreOpen}
               className={`flex h-11 w-11 items-center justify-center rounded-sm hover:bg-wood-light ${scoreOpen ? 'text-amber-400' : 'text-amber-100/90'}`}
             >
@@ -516,15 +513,15 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
             <button
               type="button"
               onClick={openPaper}
-              aria-label="Tidningen"
-              title="Tidningen"
+              aria-label={THE_PAPER}
+              title={THE_PAPER}
               aria-pressed={shownPaper !== null}
               className={`flex h-11 w-11 items-center justify-center rounded-sm hover:bg-wood-light ${shownPaper ? 'text-amber-400' : 'text-amber-100/90'}`}
             >
               <PaperIcon className="h-5 w-5" aria-hidden />
             </button>
             <NoticeButton code={code} playerKey={playerKey} onMessage={flash} />
-            <a href="/" aria-label="Till startsidan" title="Till startsidan" className="flex h-11 w-11 items-center justify-center rounded-sm text-amber-100/90 hover:bg-wood-light">
+            <a href="/" aria-label={TO_START} title={TO_START} className="flex h-11 w-11 items-center justify-center rounded-sm text-amber-100/90 hover:bg-wood-light">
               <Home className="h-5 w-5" aria-hidden />
             </a>
           </>
@@ -575,7 +572,7 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
         {ended && (
           <div className="pointer-events-none absolute left-1/2 top-3 z-20 -translate-x-1/2" role="status">
             <div className="pause-ribbon px-10 py-1 font-display text-[17px] font-semibold tracking-[0.12em] text-amber-50">
-              {winnerNames ? `Matchen är slut – ${winnerNames} vinner` : 'Matchen är slut – ingen vinner'}
+              {overText}
             </div>
           </div>
         )}
@@ -596,7 +593,7 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
         {view && shownPaper && (
           <PaperPage
             paper={shownPaper}
-            nameOf={(id) => view.nations[id]?.name ?? 'Okänt land'}
+            nameOf={(id) => view.nations[id]?.name ?? UNKNOWN_NATION}
             latestDay={latestPaper?.day ?? shownPaper.day}
             loading={wantedDay !== null}
             onDay={askPaperDay}

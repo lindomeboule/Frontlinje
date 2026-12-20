@@ -69,3 +69,14 @@ describe('repo text', () => {
     expect(stale, `No Swedish left in these files; remove them from STILL_SWEDISH:\n${stale.join('\n')}`).toEqual([])
   })
 })
+
+describe('the screen words the first list missed', () => {
+  it('flags Swedish screen words without å/ä/ö', () => {
+    for (const w of ['Meny', 'PAUSAT', 'Nytt spel', 'Tillbaka', 'Starta tiden', 'Till startsidan', 'Din armé', 'Ingen'])
+      expect(findSwedish(`const a = "${w}";`), w).toHaveLength(1);
+  });
+  it('leaves their English look-alikes alone', () => {
+    for (const w of ['Menu', 'PAUSED', 'New game', 'Back', 'Start the match', 'Your army', 'Match 4', 'Keep playing'])
+      expect(findSwedish(`const a = "${w}";`), w).toEqual([]);
+  });
+});

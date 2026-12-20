@@ -1,6 +1,7 @@
 import { X } from 'lucide-react';
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import { peekFor, releaseVelocity, sheetHeights, snapSheet, type DragSample, type SheetStop } from './sheet';
+import { SHEET } from './text';
 
 export interface BottomSheetProps {
   stop: SheetStop;
@@ -94,7 +95,7 @@ export function BottomSheet({ stop, onStop, title, children, bottomOffset, topOf
           </div>
           {action}
           <button
-            type="button" onClick={() => onStop('closed')} aria-label="Stäng"
+            type="button" onClick={() => onStop('closed')} aria-label={SHEET.close}
             className="flex h-11 w-11 shrink-0 items-center justify-center rounded-sm hover:bg-parchment-light/60"
           >
             <X size={20} aria-hidden />
