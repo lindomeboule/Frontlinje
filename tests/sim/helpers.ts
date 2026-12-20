@@ -1,0 +1,43 @@
+import type { ArmyId, GameState, Province, ProvinceId } from '../../src/sim/types';
+
+/** Four provinces in a row 0–1–2–3, 30 km apart. Nation 0 owns 0–1, nation 1 owns 2–3. One 5-unit army each. */
+export function tiny(): GameState {
+  const provinces: Province[] = [0, 1, 2, 3].map((id) => ({
+    id,
+    name: `P${id}`,
+    center: [id * 30, 0] as [number, number],
+    polygon: [[id * 30 - 15, -15], [id * 30 + 15, -15], [id * 30 + 15, 15], [id * 30 - 15, 15]] as [number, number][],
+    neighbors: [id - 1, id + 1].filter((n) => n >= 0 && n <= 3).map((to) => ({ to, km: 30 })),
+    terrain: 'plain' as const,
+    owner: id < 2 ? 0 : 1,
+    morale: 80,
+  }));
+  return {
+    version: 1,
+    seed: 1,
+    rng: 1,
+    tick: 0,
+    width: 120,
+    height: 30,
+    provinces,
+    nations: [
+      { id: 0, name: 'Noll', color: '#c33', capital: 0, isHuman: true, alive: true },
+      { id: 1, name: 'Ett', color: '#33c', capital: 3, isHuman: false, alive: true },
+    ],
+    armies: [
+      { id: 0, owner: 0, hp: { infantry: 50 }, at: 0, path: [], progressM: 0, inBattle: false },
+      { id: 1, owner: 1, hp: { infantry: 50 }, at: 3, path: [], progressM: 0, inBattle: false },
+    ],
+    nextArmyId: 2,
+    events: [],
+    winner: null,
+  };
+}
+
+/** Put an army standing still in a province. */
+export function place(g: GameState, army: ArmyId, province: ProvinceId): void {
+  const a = g.armies.find((x) => x.id === army)!;
+  a.at = province;
+  a.path = [];
+  a.progressM = 0;
+}
