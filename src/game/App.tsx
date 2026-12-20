@@ -39,6 +39,15 @@ const NONE: Selection = { army: null, province: null };
 const isWorldGame = (s: GameState) => s.provinces.length === WORLD.provinces.length && s.nations.length === WORLD.nations.length;
 const humanOf = (s: GameState) => s.nations.find((n) => n.isHuman)?.id ?? 0;
 
+/** what the end dialog says of the winner: who (null when you are out), its allies by name, and the points together */
+function endFacts(view: NationView): [{ name: string } | null, string[], number] {
+  if (view.winner === null) return [null, [], 0];
+  const won = [...view.events].reverse().find((e) => e.type === 'victory' && e.nation === view.winner);
+  const allies = won && won.type === 'victory' ? won.allies : [];
+  const points = [view.winner, ...allies].reduce((sum, id) => sum + (view.scores[id]?.total ?? 0), 0);
+  return [view.nations[view.winner], allies.map((id) => theNation(view.nations[id].name)), points];
+}
+
 function readSave(): GameState | null {
   const s = loadFromBrowser();
   return s && isWorldGame(s) && s.winner === null ? s : null;
@@ -344,7 +353,7 @@ export function App({ onPlayWithFriends }: { onPlayWithFriends?(): void } = {}) 
             {endTitle(view.winner === null ? 'out' : view.winner === view.me || me?.alliedWith.includes(view.winner) ? 'won' : 'lost', view.winner === null ? '' : view.nations[view.winner].name)}
           </h2>
           <p className="mt-2 font-body text-[16px]">
-            {endBody(view.winner === null ? null : view.nations[view.winner], view.provinces.length)}
+            {endBody(...endFacts(view))}
           </p>
           <div className="mt-4 flex gap-2">
             <button type="button" onClick={() => setEndSeen(true)} className="h-11 flex-1 rounded-sm border border-ink/40 font-display text-[14px] font-semibold hover:bg-ink/10">

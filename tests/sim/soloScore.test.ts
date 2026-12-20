@@ -1,5 +1,5 @@
 import { loadFromBrowser, saveToBrowser, serialize, deserialize } from '../../src/app/save';
-import { ALLIANCE_WIN, CONQUEST_RULES, SCORE_RULES, SOLO_RULES, SOLO_WIN } from '../../src/sim/balance';
+import { ALLIANCE_WIN, STEPS_PER_DAY, SCORE_RULES, SOLO_RULES, SOLO_WIN } from '../../src/sim/balance';
 import { scoreDay } from '../../src/sim/score';
 import { createWorldGame } from '../../src/sim/worldSetup';
 import { step } from '../../src/sim/step';
@@ -64,9 +64,15 @@ test('holding60PercentNoLongerWinsSolo', () => {
   const g = soloGame();
   const need = Math.ceil(g.provinces.length * 0.6) + 2;
   for (const p of g.provinces.slice(0, need)) p.owner = 0;
-  for (let i = 0; i < 3; i++) step(g);
+  // the old rule would end the game on the next step; now nothing happens until a score day
+  for (let i = 0; i < STEPS_PER_DAY - 2; i++) step(g);
   expect(g.winner).toBeNull();
-  expect(CONQUEST_RULES.victory).toBe('conquest'); // the old rule still exists for tests
+  expect(g.scores).toEqual([]);
+  // the score day runs: the win now comes from points, not from the share of provinces
+  for (let i = 0; i < 4; i++) step(g);
+  expect(g.scores.length).toBeGreaterThan(0);
+  expect(g.scores[0].total).toBeGreaterThanOrEqual(SOLO_WIN);
+  expect(g.winner).toBe(0);
 });
 
 test('oldConquestSaveLoadsAsPoints', () => {
@@ -100,5 +106,5 @@ test('howToWinText', () => {
 
 test('the end screen text names a computer winner', () => {
   expect(endTitle('lost', 'Germany')).toMatch(/Germany has won/);
-  expect(endBody({ name: 'Germany', provinces: 12 }, 40)).toMatch(/Germany/);
+  expect(endBody({ name: 'Germany' }, [], 900)).toMatch(/Germany has reached 900/);
 });

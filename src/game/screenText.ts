@@ -59,8 +59,13 @@ export function endTitle(kind: EndKind, winnerName = ''): string {
   return kind === 'won' ? 'Victory!' : `${theNation(winnerName, true)} has won`;
 }
 
-export const endBody = (winner: { name: string; provinces: number } | null, totalProvinces: number): string =>
-  winner ? `${theNation(winner.name, true)} holds ${winner.provinces} of ${totalProvinces} provinces.` : 'Your country is no more.';
+/** the winner's points; with allies, the points of the whole alliance */
+export function endBody(winner: { name: string } | null, allyNames: string[], points: number): string {
+  if (!winner) return 'Your country is no more.';
+  const who = theNation(winner.name, true);
+  if (!allyNames.length) return `${who} has reached ${points} points.`;
+  return `${who} and its ${allyNames.length === 1 ? 'ally' : 'allies'} ${joinNames(allyNames)} have reached ${points} points together.`;
+}
 
 // ---- a match ----
 export const DISCONNECTED = 'Disconnected';

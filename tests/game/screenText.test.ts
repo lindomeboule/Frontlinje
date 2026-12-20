@@ -42,9 +42,11 @@ test('the end dialog names a titled nation with "the"', () => {
   expect(endTitle('won')).toBe('Victory!');
   expect(endTitle('lost', 'France')).toBe('France has won');
   expect(endTitle('lost', 'Kingdom of Westwick')).toBe('The Kingdom of Westwick has won');
-  expect(endBody(null, 0)).toBe('Your country is no more.');
-  expect(endBody({ name: 'Poland', provinces: 40 }, 875)).toBe('Poland holds 40 of 875 provinces.');
-  expect(endBody({ name: 'United Kingdom', provinces: 1 }, 875)).toBe('The United Kingdom holds 1 of 875 provinces.');
+  expect(endBody(null, [], 0)).toBe('Your country is no more.');
+  expect(endBody({ name: 'Poland' }, [], 812)).toBe('Poland has reached 812 points.');
+  expect(endBody({ name: 'United Kingdom' }, [], 800)).toBe('The United Kingdom has reached 800 points.');
+  expect(endBody({ name: 'Tanzania' }, ['Kenya', 'Uganda'], 1530)).toBe('Tanzania and its allies Kenya and Uganda have reached 1530 points together.');
+  expect(endBody({ name: 'Tanzania' }, ['Kenya'], 1500)).toBe('Tanzania and its ally Kenya have reached 1500 points together.');
 });
 
 test('the match-over ribbon has one winner, several, or none', () => {
