@@ -80,6 +80,22 @@ describe('saves that parse but are damaged inside', () => {
     ['event that is not an object', (s) => s.events.push(7)],
     ['battle event without nations', (s) => s.events.push({ tick: 1, type: 'battle', province: 0 })],
     ['map without a size', (s) => (s.width = 'wide')],
+    ['a save from the first version', (s) => (s.version = 1)],
+    ['nation without a stock', (s) => delete s.nations[0].stock],
+    ['negative stock', (s) => (s.nations[0].stock.food = -1)],
+    ['fractional stock', (s) => (s.nations[0].stock.money = 1.5)],
+    ['province without a resource', (s) => delete s.provinces[0].resource],
+    ['unknown resource', (s) => (s.provinces[0].resource = 'gold')],
+    ['unknown building', (s) => (s.provinces[0].buildings = ['castle'])],
+    ['the same building twice', (s) => (s.provinces[0].buildings = ['barracks', 'barracks'])],
+    ['buildings that are not a list', (s) => (s.provinces[0].buildings = 'barracks')],
+    ['construction of nothing known', (s) => (s.provinces[0].construction = { building: 'x', done: 5 })],
+    ['construction without an end', (s) => (s.provinces[0].construction = { building: 'factory' })],
+    ['recruiting an unknown unit', (s) => (s.provinces[0].recruiting = { unit: 'dragon', done: 5 })],
+    ['missing recruiting field', (s) => delete s.provinces[0].recruiting],
+    ['army missing a unit type', (s) => delete s.armies[0].hp.armored],
+    ['army with no units at all', (s) => (s.armies[0].hp.infantry = 0)],
+    ['built event without a building', (s) => s.events.push({ tick: 1, type: 'built', nation: 0, province: 0 })],
   ];
   test.each(broken)('rejects %s', (_name, damage) => {
     const s = JSON.parse(serialize(createGame({ seed: 4, nations: 6 })));

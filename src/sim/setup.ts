@@ -1,6 +1,6 @@
-import { START_UNITS, UNIT_HP } from './balance';
+import { START_STOCK, START_UNITS, UNIT_HP } from './balance';
 import { generateMap } from './mapgen';
-import type { GameState, Nation, NationId, Province, ProvinceId } from './types';
+import { noUnits, type GameState, type Nation, type NationId, type Province, type ProvinceId } from './types';
 
 export interface NewGameOptions {
   seed: number;
@@ -92,10 +92,12 @@ export function createGame(opts: NewGameOptions): GameState {
     capital,
     isHuman: id === human,
     alive: true,
+    stock: { ...START_STOCK },
   }));
+  for (const capital of capitals) map.provinces[capital].buildings = ['barracks'];
 
   return {
-    version: 1,
+    version: 2,
     seed,
     rng: rngState.rng,
     tick: 0,
@@ -106,7 +108,7 @@ export function createGame(opts: NewGameOptions): GameState {
     armies: capitals.map((capital, id) => ({
       id,
       owner: id,
-      hp: { infantry: START_UNITS * UNIT_HP },
+      hp: { ...noUnits(), infantry: START_UNITS * UNIT_HP },
       at: capital,
       path: [],
       progressM: 0,

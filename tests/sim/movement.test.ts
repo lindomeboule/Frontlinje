@@ -59,3 +59,28 @@ test('step does nothing once there is a winner', () => {
   step(g);
   expect(g.tick).toBe(0);
 });
+
+test('a railway doubles the pace out of your own province, but not out of anybody else\'s', () => {
+  const walk = (prep: (g: ReturnType<typeof tiny>) => void) => {
+    const g = tiny();
+    prep(g);
+    applyOrder(g, { type: 'move', nation: 0, army: 0, to: 1 });
+    let n = 0;
+    while (g.armies[0].at !== 1 && n < 500) {
+      step(g);
+      n++;
+    }
+    return n;
+  };
+  const plain = walk(() => {});
+  const rail = walk((g) => (g.provinces[0].buildings = ['railway']));
+  const foreign = walk((g) => {
+    g.provinces[0].buildings = ['railway'];
+    g.provinces[0].owner = 1;
+    g.provinces[1].owner = 1;
+    g.armies = g.armies.filter((a) => a.id === 0);
+  });
+  expect(plain).toBe(45);
+  expect(rail).toBe(23);
+  expect(foreign).toBe(45);
+});

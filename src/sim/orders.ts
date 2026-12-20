@@ -1,6 +1,7 @@
-import { UNIT_HP } from './balance';
+import { BUILDING_COST, BUILDING_STEPS, UNIT_COST, UNIT_HP, UNIT_NEEDS, UNIT_STEPS } from './balance';
+import { canAfford, pay } from './economy';
 import { findPath } from './path';
-import { UNIT_TYPES, unitCount, type Army, type GameState, type Order, type OrderResult } from './types';
+import { BUILDINGS, noUnits, UNIT_TYPES, unitCount, type Army, type GameState, type Order, type OrderResult } from './types';
 
 const OK: OrderResult = { ok: true };
 const no = (reason: string): OrderResult => ({ ok: false, reason });
@@ -17,6 +18,28 @@ export function applyOrder(state: GameState, order: Order): OrderResult {
   const nation = state.nations[order.nation];
   if (!nation) return no('Okänd nation.');
   if (!nation.alive) return no('Nationen är utslagen.');
+  if (order.type === 'build' || order.type === 'recruit') {
+    if (!isId(order.province)) return no('Ogiltig order.');
+    const province = state.provinces[order.province];
+    if (!province) return no('Okänd provins.');
+    if (province.owner !== nation.id) return no('Provinsen är inte din.');
+    if (order.type === 'build') {
+      if (!BUILDINGS.includes(order.building)) return no('Okänd byggnad.');
+      if (province.buildings.includes(order.building)) return no('Byggnaden finns redan där.');
+      if (province.construction) return no('Provinsen bygger redan något.');
+      if (!canAfford(nation.stock, BUILDING_COST[order.building])) return no('Du har inte råd.');
+      pay(nation.stock, BUILDING_COST[order.building]);
+      province.construction = { building: order.building, done: state.tick + BUILDING_STEPS[order.building] };
+      return OK;
+    }
+    if (!UNIT_TYPES.includes(order.unit)) return no('Okänd enhetstyp.');
+    if (!province.buildings.includes(UNIT_NEEDS[order.unit])) return no('Provinsen saknar byggnaden som krävs.');
+    if (province.recruiting) return no('Provinsen rekryterar redan.');
+    if (!canAfford(nation.stock, UNIT_COST[order.unit])) return no('Du har inte råd.');
+    pay(nation.stock, UNIT_COST[order.unit]);
+    province.recruiting = { unit: order.unit, done: state.tick + UNIT_STEPS[order.unit] };
+    return OK;
+  }
   if (!isId(order.army)) return no('Ogiltig order.');
   const army = state.armies.find((a) => a.id === order.army);
   if (!army || army.owner !== nation.id) return no('Armén finns inte eller är inte din.');
@@ -58,7 +81,7 @@ export function applyOrder(state: GameState, order: Order): OrderResult {
       const fresh: Army = {
         id: state.nextArmyId++,
         owner: army.owner,
-        hp: { infantry: 0 },
+        hp: noUnits(),
         at: army.at,
         path: [],
         progressM: 0,

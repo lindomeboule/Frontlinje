@@ -1,8 +1,8 @@
 import { Delaunay } from 'd3-delaunay';
-import { PROVINCE_SPACING_KM, START_MORALE } from './balance';
+import { PROVINCE_SPACING_KM, RESOURCE_ODDS, START_MORALE } from './balance';
 import { makeNames } from './names';
 import { randInt, type RngState } from './rng';
-import type { Edge, Province, Terrain } from './types';
+import { RESOURCES, type Edge, type Province, type Resource, type Terrain } from './types';
 
 export interface GeneratedMap {
   width: number;
@@ -134,6 +134,15 @@ export function generateMap(s: RngState, provinceCount: number): GeneratedMap {
     let terrain: Terrain = 'coast';
     const roll = randInt(s, 1, 100);
     if (!byTheSea) terrain = roll <= 50 ? 'plain' : roll <= 80 ? 'forest' : 'mountain';
+    let pick = randInt(s, 1, 100);
+    let resource: Resource = 'food';
+    for (const r of RESOURCES) {
+      if (pick <= RESOURCE_ODDS[terrain][r]) {
+        resource = r;
+        break;
+      }
+      pick -= RESOURCE_ODDS[terrain][r];
+    }
     const [cx, cy] = centroid(voronoi.cellPolygon(c));
     provinces.push({
       id: i,
@@ -144,6 +153,10 @@ export function generateMap(s: RngState, provinceCount: number): GeneratedMap {
       terrain,
       owner: -1,
       morale: START_MORALE,
+      resource,
+      buildings: [],
+      construction: null,
+      recruiting: null,
     });
   }
 

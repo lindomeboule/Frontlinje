@@ -1,4 +1,6 @@
-import { ATTACK_PER_UNIT, DAMAGE_ROLL_MAX, DAMAGE_ROLL_MIN, STEPS_PER_HOUR, TERRAIN_DEFENSE, UNIT_HP } from './balance';
+import {
+  ATTACK_PER_UNIT, DAMAGE_ROLL_MAX, DAMAGE_ROLL_MIN, DEFENSE_PER_UNIT, FORTRESS_DEFENSE, STEPS_PER_HOUR, TERRAIN_DEFENSE, UNIT_HP,
+} from './balance';
 import { pushEvent, roadM } from './movement';
 import { areAtWar } from './relations';
 import { randInt } from './rng';
@@ -66,11 +68,13 @@ function fightRound(state: GameState, battle: Battle): void {
   const incoming = new Map<NationId, number>(nations.map((n) => [n, 0]));
 
   for (const nation of nations) {
+    const atHome = battle.inProvince && province.owner === nation;
+    const power = atHome ? DEFENSE_PER_UNIT : ATTACK_PER_UNIT;
     let strength = 0;
     for (const army of battle.armies)
       if (army.owner === nation)
-        for (const t of UNIT_TYPES) strength += Math.ceil(army.hp[t] / UNIT_HP) * ATTACK_PER_UNIT[t];
-    if (battle.inProvince && province.owner === nation)
+        for (const t of UNIT_TYPES) strength += Math.ceil(army.hp[t] / UNIT_HP) * power[t];
+    if (atHome)
       strength = Math.floor((strength * (100 + province.morale)) / 200);
     const damage = Math.floor((strength * randInt(state, DAMAGE_ROLL_MIN, DAMAGE_ROLL_MAX)) / 100);
     const enemies = nations.filter((other) => areAtWar(state, nation, other));
@@ -82,8 +86,10 @@ function fightRound(state: GameState, battle: Battle): void {
   for (const nation of nations) {
     let damage = incoming.get(nation)!;
     if (damage <= 0) continue;
-    if (battle.inProvince && province.owner === nation)
-      damage = Math.max(1, Math.floor((damage * (100 - TERRAIN_DEFENSE[province.terrain])) / 100));
+    if (battle.inProvince && province.owner === nation) {
+      const fortress = province.buildings.includes('fortress') ? 100 - FORTRESS_DEFENSE : 100;
+      damage = Math.max(1, Math.floor((damage * (100 - TERRAIN_DEFENSE[province.terrain]) * fortress) / 10000));
+    }
     for (const army of battle.armies) {
       if (army.owner !== nation || damage <= 0) continue;
       for (const t of UNIT_TYPES) {

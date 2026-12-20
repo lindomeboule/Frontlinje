@@ -1,6 +1,7 @@
 import { STEPS_PER_DAY } from './balance';
 import { resolveCombat } from './combat';
-import { dailyUpdate, resolveConquest } from './conquest';
+import { resolveConquest } from './conquest';
+import { dailyUpdate, finishWork } from './economy';
 import { moveArmies } from './movement';
 import type { GameState } from './types';
 
@@ -11,5 +12,6 @@ export function step(state: GameState): void {
   resolveCombat(state);
   resolveConquest(state);
   state.tick += 1;
+  if (state.winner === null) finishWork(state);
   if (state.winner === null && state.tick % STEPS_PER_DAY === 0) dailyUpdate(state);
 }

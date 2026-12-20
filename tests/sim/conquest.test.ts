@@ -74,27 +74,12 @@ test('owning 60 percent wins and freezes the game', () => {
   expect(g.tick).toBe(t);
 });
 
-test('each capital gains one unit per day and morale recovers up to the cap', () => {
+test('morale recovers every day up to the cap', () => {
   const g = tiny();
   g.provinces[1].morale = 25;
   g.provinces[2].morale = 78;
   for (let i = 0; i < STEPS_PER_DAY; i++) step(g);
-  expect(g.armies.map(unitCount)).toEqual([6, 6]);
   expect(g.provinces[1].morale).toBe(30);
   expect(g.provinces[2].morale).toBe(80);
   expect(g.provinces[0].morale).toBe(80);
-});
-
-test('an empty capital gets a new army; a capital with an enemy in it gets nothing', () => {
-  const g = five();
-  place(g, 0, 1);
-  for (let i = 0; i < STEPS_PER_DAY; i++) step(g);
-  const fresh = g.armies.filter((a) => a.owner === 0 && a.at === 0);
-  expect(fresh.map(unitCount)).toEqual([1]);
-
-  const h = five();
-  place(h, 1, 0); // enemy fighting inside nation 0's capital
-  h.tick = STEPS_PER_DAY - 1;
-  step(h);
-  expect(h.armies.filter((a) => a.owner === 0).map((a) => a.hp.infantry)).toEqual([50]);
 });

@@ -1,4 +1,7 @@
-import { unitCount, type ArmyId, type GameEvent, type GameState, type NationId, type Province, type ProvinceId } from './types';
+import { UNIT_HP } from './balance';
+import { dailyYield } from './economy';
+import { armySpeed } from './movement';
+import { noUnits, STOCK_KEYS, UNIT_TYPES, unitCount, type Stock, type UnitType, type ArmyId, type GameEvent, type GameState, type NationId, type Province, type ProvinceId } from './types';
 
 export interface ProvinceView extends Omit<Province, 'morale'> {
   /** null when the province is out of sight */
@@ -10,6 +13,10 @@ export interface ArmyView {
   id: ArmyId;
   owner: NationId;
   units: number;
+  /** units of each type */
+  composition: Record<UnitType, number>;
+  /** metres per step on an ordinary road */
+  speedM: number;
   at: ProvinceId;
   path: ProvinceId[];
   progressM: number;
@@ -26,12 +33,22 @@ export interface NationSummary {
   provinces: number;
 }
 
+function zeroStock(): Stock {
+  return { food: 0, wood: 0, iron: 0, coal: 0, oil: 0, money: 0 };
+}
+
 export interface NationView {
   tick: number;
   me: NationId;
   width: number;
   height: number;
   winner: NationId | null;
+  /** what this nation has in store */
+  stock: Stock;
+  /** what its provinces yield per day at their present morale, before the units have eaten */
+  income: Stock;
+  /** food its units eat per day */
+  upkeep: number;
   nations: NationSummary[];
   provinces: ProvinceView[];
   armies: ArmyView[];
@@ -61,23 +78,57 @@ export function viewFor(state: GameState, nation: NationId): NationView {
   const sees = (e: GameEvent): boolean => {
     if (e.type === 'eliminated' || e.type === 'victory') return true;
     if (e.type === 'battle') return e.nations.includes(nation) || visible[e.province];
+    if (e.type === 'starving') return e.nation === nation;
+    if (e.type === 'built' || e.type === 'recruited') return e.nation === nation;
     if (e.nation === nation || visible[e.province]) return true;
     return e.type === 'conquered' && e.from === nation;
   };
 
+  const self = state.nations[nation];
+  const stock = zeroStock();
+  if (self) for (const k of STOCK_KEYS) stock[k] = self.stock[k];
+  const income = zeroStock();
+  let upkeep = 0;
+  for (const p of state.provinces)
+    if (p.owner === nation) {
+      const [amount, money] = dailyYield(p);
+      income[p.resource] += amount;
+      income.money += money;
+    }
+  for (const a of state.armies) if (a.owner === nation) upkeep += unitCount(a);
+  const composition = (hp: Record<UnitType, number>) => {
+    const c = noUnits();
+    for (const t of UNIT_TYPES) c[t] = Math.ceil(hp[t] / UNIT_HP);
+    return c;
+  };
+
   return {
     tick: state.tick,
+    stock,
+    income,
+    upkeep,
     me: nation,
     width: state.width,
     height: state.height,
     winner: state.winner,
-    nations: state.nations.map((n) => ({ ...n, provinces: owned[n.id] })),
+    nations: state.nations.map((n) => ({
+      id: n.id,
+      name: n.name,
+      color: n.color,
+      capital: n.capital,
+      alive: n.alive,
+      isHuman: n.isHuman,
+      provinces: owned[n.id],
+    })),
     provinces: state.provinces.map((p) => ({
       ...p,
       center: [p.center[0], p.center[1]],
       polygon: p.polygon.map(([x, y]) => [x, y] as [number, number]),
       neighbors: p.neighbors.map((e) => ({ ...e })),
       morale: visible[p.id] ? p.morale : null,
+      buildings: visible[p.id] ? [...p.buildings] : [],
+      construction: p.owner === nation && p.construction ? { ...p.construction } : null,
+      recruiting: p.owner === nation && p.recruiting ? { ...p.recruiting } : null,
       visible: visible[p.id],
     })),
     armies: state.armies
@@ -86,6 +137,8 @@ export function viewFor(state: GameState, nation: NationId): NationView {
         id: a.id,
         owner: a.owner,
         units: unitCount(a),
+        composition: composition(a.hp),
+        speedM: armySpeed(a),
         at: a.at,
         path: a.owner === nation ? [...a.path] : a.path.slice(0, 1),
         progressM: a.progressM,

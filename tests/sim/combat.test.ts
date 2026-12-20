@@ -89,7 +89,7 @@ test('arriving in a province with an enemy army stops the march', () => {
 test('three nations in one province: nobody crashes, damage is shared', () => {
   const g = tiny();
   g.nations.push({ ...g.nations[1], id: 2, name: 'Tredje' });
-  g.armies.push({ id: 2, owner: 2, hp: { infantry: 50 }, at: 1, path: [], progressM: 0, inBattle: false });
+  g.armies.push({ id: 2, owner: 2, hp: { infantry: 50, cavalry: 0, artillery: 0, armored: 0 }, at: 1, path: [], progressM: 0, inBattle: false });
   g.nextArmyId = 3;
   place(g, 0, 1);
   place(g, 1, 1);
@@ -104,7 +104,7 @@ test('five nations of one unit each do not stall forever', () => {
   g.armies = [];
   for (let n = 0; n < 5; n++) {
     if (n > 1) g.nations.push({ ...g.nations[1], id: n, name: `N${n}` });
-    g.armies.push({ id: n, owner: n, hp: { infantry: 10 }, at: 1, path: [], progressM: 0, inBattle: false });
+    g.armies.push({ id: n, owner: n, hp: { infantry: 10, cavalry: 0, artillery: 0, armored: 0 }, at: 1, path: [], progressM: 0, inBattle: false });
   }
   for (let i = 0; i < 6 * 40; i++) step(g);
   expect(g.armies.filter((a) => a.at === 1).length).toBeLessThanOrEqual(1);
@@ -125,4 +125,69 @@ test('two armies of the same nation share a province in peace', () => {
   applyOrder(g, { type: 'split', nation: 0, army: 0, units: 2 });
   step(g);
   expect(g.armies.some((a) => a.inBattle)).toBe(false);
+});
+
+// ---- stage 2: unit types, fortress ----
+import { armySpeed } from '../../src/sim/movement';
+
+function duel(setup: (g: ReturnType<typeof tiny>) => void): [number, number] {
+  let lostAttacker = 0, lostDefender = 0;
+  for (let seed = 1; seed <= 30; seed++) {
+    const g = tiny();
+    g.rng = seed;
+    place(g, 1, 1); // nation 1 attacks province 1, owned by nation 0
+    place(g, 0, 1);
+    g.provinces[1].morale = 100;
+    setup(g);
+    const total = (i: number) => Object.values(g.armies[i].hp).reduce((a, b) => a + b, 0);
+    const before = [total(0), total(1)];
+    step(g);
+    lostDefender += before[0] - total(0);
+    lostAttacker += before[1] - total(1);
+  }
+  return [lostAttacker / 30, lostDefender / 30];
+}
+
+test('artillery hits harder than infantry when attacking', () => {
+  const [, infantry] = duel(() => {});
+  const [, artillery] = duel((g) => (g.armies[1].hp = { infantry: 0, cavalry: 0, artillery: 50, armored: 0 }));
+  expect(infantry).toBeGreaterThan(8);
+  expect(infantry).toBeLessThan(12);
+  expect(artillery).toBeGreaterThan(22);
+  expect(artillery).toBeLessThan(28);
+});
+
+test('cavalry is strong in attack and weak when defending its own province', () => {
+  const [, attacking] = duel((g) => (g.armies[1].hp = { infantry: 0, cavalry: 50, artillery: 0, armored: 0 }));
+  const [defending] = duel((g) => (g.armies[0].hp = { infantry: 0, cavalry: 50, artillery: 0, armored: 0 }));
+  expect(attacking).toBeGreaterThan(13);
+  expect(attacking).toBeLessThan(17);
+  expect(defending).toBeGreaterThan(3);
+  expect(defending).toBeLessThan(7);
+});
+
+test('a fortress spares its owner 40 percent of the damage, on top of the terrain', () => {
+  const [, open] = duel(() => {});
+  const [, fort] = duel((g) => (g.provinces[1].buildings = ['fortress']));
+  const [, fortInForest] = duel((g) => {
+    g.provinces[1].buildings = ['fortress'];
+    g.provinces[1].terrain = 'forest';
+  });
+  expect(fort / open).toBeGreaterThan(0.5);
+  expect(fort / open).toBeLessThan(0.7);
+  expect(fortInForest / open).toBeLessThan(0.5);
+  const [attackerOpen] = duel(() => {});
+  const [attackerFort] = duel((g) => (g.provinces[1].buildings = ['fortress']));
+  expect(attackerFort).toBe(attackerOpen);
+});
+
+test('an army moves at the pace of its slowest unit type', () => {
+  const g = tiny();
+  const a = g.armies[0];
+  a.hp = { infantry: 0, cavalry: 10, artillery: 0, armored: 10 };
+  expect(armySpeed(a)).toBe(1333);
+  a.hp = { infantry: 10, cavalry: 10, artillery: 10, armored: 10 };
+  expect(armySpeed(a)).toBe(500);
+  a.hp = { infantry: 0, cavalry: 0, artillery: 0, armored: 20 };
+  expect(armySpeed(a)).toBe(2000);
 });

@@ -1,3 +1,4 @@
+import { BUILDING_NAME, UNIT_NAME } from './words';
 import { SPEEDS, type Speed } from '../app/loop';
 import {
   SPEED_M_PER_STEP, STEPS_PER_DAY, STEPS_PER_HOUR,
@@ -65,6 +66,16 @@ export function describeEvent(view: NationView, e: GameEvent): string | null {
         : `En armé från ${nation(e.nation)} förintades vid ${province(e.province)}.`;
     case 'conquered':
       return `${cap(nation(e.nation))} erövrade ${province(e.province)} från ${e.from === view.me ? 'dig' : nation(e.from)}.`;
+    case 'built':
+      return `${cap(BUILDING_NAME[e.building])} färdig i ${province(e.province)}.`;
+    case 'recruited':
+      return `Ny enhet (${UNIT_NAME[e.unit]}) i ${province(e.province)}.`;
+    case 'starving':
+      return 'Maten är slut! Dina enheter svälter och moralen sjunker i hela landet.';
+    case 'uprising':
+      return e.nation === view.me
+        ? `Uppror i ${province(e.province)}: ingen produktion i dag, och bygge och rekrytering avbröts.`
+        : `Uppror i ${province(e.province)}.`;
     case 'eliminated':
       return e.nation === view.me ? 'Du är utslagen.' : `${cap(nation(e.nation))} är utslaget.`;
     case 'victory':

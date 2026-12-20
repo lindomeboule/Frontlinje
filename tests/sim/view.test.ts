@@ -74,3 +74,40 @@ test('eliminated or unknown nation still gets a view', () => {
   expect(viewFor(g, 1).provinces.every((p) => !p.visible)).toBe(true);
   expect(() => viewFor(g, 99)).not.toThrow();
 });
+
+// ---- stage 2 ----
+test('a nation sees its own stock and nobody else\'s', () => {
+  const g = tiny();
+  g.nations[0].stock.food = 7;
+  g.nations[1].stock.food = 99;
+  const v = viewFor(g, 0);
+  expect(v.stock).toEqual(g.nations[0].stock);
+  expect(v.stock).not.toBe(g.nations[0].stock);
+  expect(JSON.stringify(v.nations)).not.toContain('stock');
+  expect(JSON.stringify(v)).not.toContain('99');
+});
+
+test('buildings and work in progress are hidden where the nation cannot see', () => {
+  const g = tiny();
+  g.provinces[3].buildings = ['fortress'];
+  g.provinces[3].construction = { building: 'factory', done: 500 };
+  g.provinces[2].buildings = ['barracks'];
+  g.provinces[2].recruiting = { unit: 'infantry', done: 500 };
+  g.provinces[1].construction = { building: 'railway', done: 500 };
+  const v = viewFor(g, 0);
+  expect(v.provinces[3].buildings).toEqual([]); // out of sight
+  expect(v.provinces[3].construction).toBeNull();
+  expect(v.provinces[2].buildings).toEqual(['barracks']); // in sight, not ours
+  expect(v.provinces[2].recruiting).toBeNull();
+  expect(v.provinces[1].construction).toEqual({ building: 'railway', done: 500 });
+  expect(v.provinces[3].resource).toBe('food');
+});
+
+test('armies show what they are made of, their speed and what the nation eats and earns', () => {
+  const g = tiny();
+  g.armies[0].hp = { infantry: 25, cavalry: 0, artillery: 10, armored: 0 };
+  const v = viewFor(g, 0);
+  expect(v.armies.find((a) => a.id === 0)).toMatchObject({ units: 4, composition: { infantry: 3, cavalry: 0, artillery: 1, armored: 0 }, speedM: 500 });
+  expect(v.upkeep).toBe(4);
+  expect(v.income).toEqual({ food: 16, wood: 0, iron: 0, coal: 0, oil: 0, money: 16 });
+});

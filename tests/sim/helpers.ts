@@ -11,9 +11,14 @@ export function tiny(): GameState {
     terrain: 'plain' as const,
     owner: id < 2 ? 0 : 1,
     morale: 80,
+    resource: 'food' as const,
+    buildings: [],
+    construction: null,
+    recruiting: null,
   }));
+  const stock = () => ({ food: 1000, wood: 1000, iron: 1000, coal: 1000, oil: 1000, money: 1000 });
   return {
-    version: 1,
+    version: 2,
     seed: 1,
     rng: 1,
     tick: 0,
@@ -21,12 +26,12 @@ export function tiny(): GameState {
     height: 30,
     provinces,
     nations: [
-      { id: 0, name: 'Noll', color: '#c33', capital: 0, isHuman: true, alive: true },
-      { id: 1, name: 'Ett', color: '#33c', capital: 3, isHuman: false, alive: true },
+      { id: 0, name: 'Noll', color: '#c33', capital: 0, isHuman: true, alive: true, stock: stock() },
+      { id: 1, name: 'Ett', color: '#33c', capital: 3, isHuman: false, alive: true, stock: stock() },
     ],
     armies: [
-      { id: 0, owner: 0, hp: { infantry: 50 }, at: 0, path: [], progressM: 0, inBattle: false },
-      { id: 1, owner: 1, hp: { infantry: 50 }, at: 3, path: [], progressM: 0, inBattle: false },
+      { id: 0, owner: 0, hp: { infantry: 50, cavalry: 0, artillery: 0, armored: 0 }, at: 0, path: [], progressM: 0, inBattle: false },
+      { id: 1, owner: 1, hp: { infantry: 50, cavalry: 0, artillery: 0, armored: 0 }, at: 3, path: [], progressM: 0, inBattle: false },
     ],
     nextArmyId: 2,
     events: [],

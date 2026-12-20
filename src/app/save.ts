@@ -1,13 +1,17 @@
 import type { GameState } from '../sim';
 
-export const SAVE_KEY = 'frontlinje.save.v1';
+export const SAVE_KEY = 'frontlinje.save.v2';
 
 export function serialize(state: GameState): string {
   return JSON.stringify(state);
 }
 
 const TERRAINS = ['plain', 'forest', 'mountain', 'coast'];
-const EVENT_TYPES = ['arrived', 'battle', 'armyDestroyed', 'conquered', 'eliminated', 'victory'];
+const EVENT_TYPES = ['arrived', 'battle', 'armyDestroyed', 'conquered', 'eliminated', 'victory', 'built', 'recruited', 'starving', 'uprising'];
+const RESOURCES = ['food', 'wood', 'iron', 'coal', 'oil'];
+const STOCK = [...RESOURCES, 'money'];
+const BUILDINGS = ['barracks', 'factory', 'fortress', 'railway'];
+const UNITS = ['infantry', 'cavalry', 'artillery', 'armored'];
 
 function check(ok: boolean, what: string): asserts ok {
   if (!ok) throw new Error(`saved game is damaged: ${what}`);
@@ -25,7 +29,7 @@ const isPoint = (v: unknown) => Array.isArray(v) && v.length === 2 && isNum(v[0]
 export function deserialize(json: string): GameState {
   const s: unknown = JSON.parse(json);
   check(isObj(s), 'not a saved game');
-  check(s.version === 1, 'unknown version');
+  check(s.version === 2, 'unknown version');
   check(Array.isArray(s.provinces) && Array.isArray(s.nations) && Array.isArray(s.armies) && Array.isArray(s.events), 'lists');
   check(isNat(s.tick) && isNat(s.rng) && isNat(s.seed) && isNat(s.nextArmyId), 'counters');
   check(isNum(s.width) && isNum(s.height) && s.width > 0 && s.height > 0, 'map size');
@@ -40,22 +44,30 @@ export function deserialize(json: string): GameState {
     check(isPoint(p.center) && Array.isArray(p.polygon) && p.polygon.length >= 3 && p.polygon.every(isPoint), 'province shape');
     check(Array.isArray(p.neighbors) && p.neighbors.every((e: unknown) => isObj(e) && isProvince(e.to) && isInt(e.km) && e.km > 0), 'roads');
     check(TERRAINS.includes(p.terrain) && isNation(p.owner) && isNum(p.morale), 'province state');
+    check(RESOURCES.includes(p.resource) && Array.isArray(p.buildings), 'province economy');
+    check(p.buildings.every((b: unknown) => BUILDINGS.includes(b as string)) && new Set(p.buildings).size === p.buildings.length, 'buildings');
+    check(p.construction === null || (isObj(p.construction) && BUILDINGS.includes(p.construction.building) && isNat(p.construction.done)), 'construction');
+    check(p.recruiting === null || (isObj(p.recruiting) && UNITS.includes(p.recruiting.unit) && isNat(p.recruiting.done)), 'recruiting');
   });
   s.nations.forEach((n: unknown, i: number) => {
     check(isObj(n) && n.id === i && typeof n.name === 'string' && typeof n.color === 'string', 'nation');
     check(isProvince(n.capital) && typeof n.isHuman === 'boolean' && typeof n.alive === 'boolean', 'nation state');
+    check(isObj(n.stock) && STOCK.every((k) => isNat(n.stock[k])), 'stock');
   });
   const ids = new Set<number>();
   for (const a of s.armies as unknown[]) {
     check(isObj(a) && isNat(a.id) && a.id < s.nextArmyId && !ids.has(a.id), 'army id');
     ids.add(a.id);
-    check(isNation(a.owner) && isObj(a.hp) && isNat(a.hp.infantry) && a.hp.infantry > 0, 'army strength');
+    check(isNation(a.owner) && isObj(a.hp) && UNITS.every((u) => isNat(a.hp[u])), 'army strength');
+    check(UNITS.some((u) => a.hp[u] > 0), 'empty army');
     check(isProvince(a.at) && Array.isArray(a.path) && a.path.every(isProvince), 'army position');
     check(isNum(a.progressM) && a.progressM >= 0 && typeof a.inBattle === 'boolean', 'army state');
   }
   for (const e of s.events as unknown[]) {
     check(isObj(e) && isNat(e.tick) && EVENT_TYPES.includes(e.type), 'event');
     if (e.type === 'battle') check(Array.isArray(e.nations) && e.nations.every(isNation), 'battle event');
+    if (e.type === 'built') check(BUILDINGS.includes(e.building), 'built event');
+    if (e.type === 'recruited') check(UNITS.includes(e.unit), 'recruited event');
   }
   return s as unknown as GameState;
 }

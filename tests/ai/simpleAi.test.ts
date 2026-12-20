@@ -56,11 +56,11 @@ test('deterministic: same view gives same orders', () => {
 
 test('attacks the weakest neighbouring enemy province when odds are good, holds when they are not', () => {
   const g = tiny(); // nation 0: capital 0, province 1. Enemy province 2 next to province 1.
-  g.armies.push({ id: 2, owner: 0, hp: { infantry: 60 }, at: 1, path: [], progressM: 0, inBattle: false });
+  g.armies.push({ id: 2, owner: 0, hp: { infantry: 60, cavalry: 0, artillery: 0, armored: 0 }, at: 1, path: [], progressM: 0, inBattle: false });
   g.nextArmyId = 3;
   expect(decideOrders(viewFor(g, 0))).toContainEqual({ type: 'move', nation: 0, army: 2, to: 2 });
   g.armies[1].at = 2; // 5 defenders: 6 x 100 < 5 x 150
-  expect(decideOrders(viewFor(g, 0)).some((o) => o.army === 2 && o.type === 'move')).toBe(false);
+  expect(decideOrders(viewFor(g, 0)).some((o) => o.type === 'move' && o.army === 2)).toBe(false);
 });
 
 test('eliminated nation gets no orders', () => {

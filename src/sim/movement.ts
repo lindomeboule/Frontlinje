@@ -1,4 +1,4 @@
-import { MAX_EVENTS, SPEED_M_PER_STEP } from './balance';
+import { MAX_EVENTS, RAILWAY_SPEED, SPEED_M_PER_STEP } from './balance';
 import { areAtWar } from './relations';
 import { UNIT_TYPES, type Army, type GameEvent, type GameState } from './types';
 
@@ -23,7 +23,9 @@ export function roadM(state: GameState, from: number, to: number): number {
 export function moveArmies(state: GameState): void {
   for (const army of state.armies) {
     if (army.inBattle || army.path.length === 0) continue;
-    army.progressM += armySpeed(army);
+    const from = state.provinces[army.at];
+    const rail = from.owner === army.owner && from.buildings.includes('railway') ? RAILWAY_SPEED : 1;
+    army.progressM += armySpeed(army) * rail;
     if (army.progressM < roadM(state, army.at, army.path[0])) continue;
     army.at = army.path.shift()!;
     army.progressM = 0;

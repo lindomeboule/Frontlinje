@@ -1,5 +1,5 @@
 import {
-  CAPITAL_UNITS_PER_DAY, CONQUERED_MORALE, MORALE_CAP, MORALE_PER_DAY, UNIT_HP, VICTORY_PERCENT,
+  CONQUERED_MORALE, VICTORY_PERCENT,
 } from './balance';
 import { pushEvent } from './movement';
 import { areAtWar } from './relations';
@@ -42,6 +42,8 @@ export function resolveConquest(state: GameState): void {
     const from = province.owner;
     province.owner = army.owner;
     province.morale = CONQUERED_MORALE;
+    province.construction = null;
+    province.recruiting = null;
     pushEvent(state, { tick: state.tick, type: 'conquered', nation: army.owner, from, province: province.id });
     const loser = state.nations[from];
     if (loser && loser.alive) afterLoss(state, loser);
@@ -50,25 +52,3 @@ export function resolveConquest(state: GameState): void {
   if (changed) checkVictory(state);
 }
 
-/** Once per game day: reinforcements in every capital, and morale recovers. */
-export function dailyUpdate(state: GameState): void {
-  for (const nation of state.nations) {
-    if (!nation.alive) continue;
-    const here = state.armies.filter((a) => a.at === nation.capital && a.path.length === 0);
-    if (here.some((a) => areAtWar(state, a.owner, nation.id))) continue; // capital under attack
-    const hp = CAPITAL_UNITS_PER_DAY * UNIT_HP;
-    const garrison = here.find((a) => a.owner === nation.id && !a.inBattle);
-    if (garrison) garrison.hp.infantry += hp;
-    else
-      state.armies.push({
-        id: state.nextArmyId++,
-        owner: nation.id,
-        hp: { infantry: hp },
-        at: nation.capital,
-        path: [],
-        progressM: 0,
-        inBattle: false,
-      });
-  }
-  for (const p of state.provinces) if (p.morale < MORALE_CAP) p.morale = Math.min(MORALE_CAP, p.morale + MORALE_PER_DAY);
-}
