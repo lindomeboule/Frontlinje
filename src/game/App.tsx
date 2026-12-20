@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { GameLoop, UI_SPEEDS } from '../app/loop';
 import { clearOldMapNotice, clearSave, loadFromBrowser, readOldMapNotice, saveToBrowser } from '../app/save';
 import {
-  createWorldGame, colorNations, project, STEPS_PER_DAY, viewFor,
+  createWorldGame, colorNations, project, SOLO_RULES, STEPS_PER_DAY, viewFor,
   type GameState, type Government, type NationView, type Order, type Policy, type Trade,
 } from '../sim';
 import { OLD_MAP_TEXT, WORLD } from '../world/world';
@@ -275,7 +275,7 @@ export function App({ onPlayWithFriends }: { onPlayWithFriends?(): void } = {}) 
             }}
             onStart={() => {
               setMessage(null);
-              start(createWorldGame(WORLD, { seed: Date.now() >>> 0, human: choice }));
+              start(createWorldGame(WORLD, { seed: Date.now() >>> 0, human: choice, rules: SOLO_RULES }));
             }}
             saved={savedNation && saved ? { nation: savedNation.name, date: calendarDate(saved.tick) } : null}
             onContinue={() => {

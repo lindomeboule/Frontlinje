@@ -1,5 +1,5 @@
 import { refreshFromWorld } from '../sim/worldSetup';
-import { checkPolicy, GOVERNMENTS, INFLUENCE_MAX, STEPS_PER_DAY, type Budget, type GameState } from '../sim';
+import { checkPolicy, GOVERNMENTS, INFLUENCE_MAX, SOLO_RULES, STEPS_PER_DAY, type Budget, type GameState } from '../sim';
 
 export const SAVE_KEY = 'frontlinje.save.v7';
 /** keys of older versions, removed when a game is saved */
@@ -136,7 +136,8 @@ function read(json: string, versions: number[]): GameState {
   check(
     isObj(r) && (r.victory === 'conquest' || r.victory === 'score') &&
       (r.lastDay === null || (isInt(r.lastDay) && r.lastDay >= 1)) &&
-      (r.maxAllies === null || (isInt(r.maxAllies) && r.maxAllies >= 1)),
+      (r.maxAllies === null || (isInt(r.maxAllies) && r.maxAllies >= 1)) &&
+      (r.aiCanWin === undefined || typeof r.aiCanWin === 'boolean'),
     'rules',
   );
   check(Array.isArray(s.scores) && (s.scores.length === 0 || s.scores.length === nations), 'scores');
@@ -168,6 +169,8 @@ export function loadFromBrowser(): GameState | null {
   if (text === null) return null;
   try {
     const state = deserialize(text);
+    // a game saved under the old conquest rules goes on by points
+    if (state.rules.victory === 'conquest') state.rules = { ...SOLO_RULES };
     refreshFromWorld(state);
     return state;
   } catch {

@@ -1,5 +1,6 @@
 // The words of the game screens (single player and match): the dialogs, hints and one-line texts. No React.
 import { sizeBand, type ArmySize } from '../sim/view';
+import { ALLIANCE_WIN, SOLO_WIN } from '../sim/balance';
 import { joinNames, theNation } from '../sim/names';
 import { unitsText } from './words';
 
@@ -88,7 +89,7 @@ export const COUNTRIES_LABEL = 'Countries';
 export const NO_SUCH_COUNTRY = 'No country goes by that name.';
 export const PLAY_WITH_FRIENDS = 'Play with friends';
 export const REPLACES_SAVE = 'A new game replaces the saved one. ';
-export const HOW_TO_WIN = "Win by owning 60% of the world's provinces, alone or with allies.";
+export const HOW_TO_WIN = `Win by reaching ${SOLO_WIN} points alone, or ${ALLIANCE_WIN} together with allies.`;
 export const playAs = (name: string): string => `Play as ${theNation(name)}`;
 export const provincesShort = (n: number): string => `${n} prov.`;
 

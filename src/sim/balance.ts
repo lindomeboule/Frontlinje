@@ -86,6 +86,8 @@ export const OPINION_MAX = 100;
 
 export const CONQUEST_RULES: MatchRules = { victory: 'conquest', lastDay: null, maxAllies: null };
 export const SCORE_RULES: MatchRules = { victory: 'score', lastDay: 80, maxAllies: 3 };
+/** single player: points like a match, no last day, and a computer nation can win too */
+export const SOLO_RULES: MatchRules = { victory: 'score', lastDay: null, maxAllies: 3, aiCanWin: true };
 
 /** daily score: every part is worth at most SCORE_PART_MAX */
 export const SCORE_PART_MAX = 500;

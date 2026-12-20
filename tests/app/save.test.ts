@@ -1,6 +1,6 @@
 import { clearSave, deserialize, loadFromBrowser, SAVE_KEY, saveToBrowser, serialize } from '../../src/app/save';
 import { createGame } from '../../src/sim';
-import { SCORE_RULES } from '../../src/sim/balance';
+import { SCORE_RULES, SOLO_RULES } from '../../src/sim/balance';
 import { createWorldGame } from '../../src/sim/worldSetup';
 import { WORLD } from '../../src/world/world';
 import { runWithAi } from '../sim/helpers';
@@ -35,7 +35,7 @@ test.each(['', 'not json', '{}', '{"version":3}', '{"version":1,"provinces":"x"}
 
 test('save and load through the browser store', () => {
   const store = fakeStorage();
-  const g = createGame({ seed: 4, nations: 6 });
+  const g = createGame({ seed: 4, nations: 6, rules: SOLO_RULES });
   saveToBrowser(g);
   expect(typeof store[SAVE_KEY]).toBe('string');
   expect(loadFromBrowser()).toEqual(g);

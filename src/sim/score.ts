@@ -129,14 +129,14 @@ export function scoreDay(state: GameState): void {
   for (const p of state.provinces) held.set(p.owner, (held.get(p.owner) ?? 0) + 1);
   const lastDay = state.rules.lastDay !== null && Math.floor(state.tick / STEPS_PER_DAY) >= state.rules.lastDay;
   const group = pickWinner(
-    candidateGroups(state, state.scores),
+    candidateGroups(state, state.scores, { requirePlayer: !state.rules.aiCanWin }),
     (members) => members.reduce((sum, m) => sum + (held.get(m) ?? 0), 0),
     lastDay,
   );
   if (!group) return;
   let winner = -1;
   for (const m of group.members) {
-    if (!state.nations[m].isHuman) continue;
+    if (!state.nations[m].isHuman && !state.rules.aiCanWin) continue;
     if (winner === -1 || state.scores[m].total > state.scores[winner].total) winner = m;
   }
   if (winner === -1) return;

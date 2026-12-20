@@ -125,13 +125,15 @@ export type GameEvent =
   /** `nation` accepted what `target` proposed */
   | { tick: number; type: 'treaty'; nation: NationId; target: NationId; kind: ProposalKind };
 
-/** How a match is won and how long it lasts; single-player uses conquest, a multiplayer match uses score. */
+/** How a match is won and how long it lasts; single player and a multiplayer match both use score. */
 export interface MatchRules {
   victory: 'conquest' | 'score';
   /** the game day the match ends on, null = no limit */
   lastDay: number | null;
   /** most allies a nation may have at once, null = no limit */
   maxAllies: number | null;
+  /** a computer nation (or an alliance of them) can win; single player only, absent in matches */
+  aiCanWin?: boolean;
 }
 
 /** A nation's daily score: six parts of 0–500 each, `total` is their sum. */
