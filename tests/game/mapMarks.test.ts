@@ -1,4 +1,4 @@
-import { armyMarker, etaLabel, hoursLeft, leadType, markSlots, marksVisible, pieceBoxes, slotBoxes, nameBox, type SlotBox } from '../../src/game/map/marks';
+import { armyMarker, etaLabel, goodsDrawKind, GOODS_SPRITES_MAX, goodsPlacement, hoursLeft, leadType, markSlots, marksVisible, pieceBoxes, slotBoxes, nameBox, type SlotBox } from '../../src/game/map/marks';
 import { goodsPx, nationFillOpacity, nationSides, provinceFills, SIDE_COLOR, sideOf, type Side } from '../../src/game/map/relations';
 import { applyOrder } from '../../src/sim/orders';
 import { viewFor } from '../../src/sim/view';
@@ -170,4 +170,33 @@ test('marksVisibleThresholds', () => {
   expect(marksVisible(90, 'goods').goods).toBe('dot');
   expect(marksVisible(2.6, 'nations').buildings).toBe(true);
   expect(marksVisible(2.7, 'goods').buildings).toBe(false);
+});
+
+test('goodsNeverUnderAPieceAtAnyScale', () => {
+  const all: Building[] = ['barracks', 'factory', 'fortress', 'railway'];
+  const scale = (b: SlotBox, k: number): SlotBox => ({ x0: b.x0 * k, x1: b.x1 * k, y0: b.y0 * k, y1: b.y1 * k });
+  // the goods icon shrinks with the province (down to a fifth here, below the old floor of 0.4) while the pieces keep their size;
+  // both grow with the close-up boost
+  for (const base of [17, 26])
+    for (const shrink of [0.1, 0.2, 0.3, 0.4, 0.55, 0.8, 1])
+      for (const close of [1, 1.2, 1.35])
+        for (const armies of [1, 2, 3, 4]) {
+          const g = goodsPlacement(armies, base, shrink, close);
+          expect(g.px).toBeCloseTo(base * shrink * close, 6);
+          const box: SlotBox = { x0: g.x - g.px / 2, x1: g.x + g.px / 2, y0: g.y - g.px, y1: g.y };
+          const slots = markSlots([0, 0], all, true, armies);
+          const others = [...pieceBoxes([0, 0], armies), ...slotBoxes({ ...slots, goods: [1e6, 0] }).slice(1)].map((b) => scale(b, close));
+          for (const o of others) expect(overlap(box, o), `${base}px x${shrink} close ${close}, ${armies} armies`).toBe(false);
+          expect(overlap(box, nameBox([0, 0]))).toBe(false);
+        }
+});
+
+test('aCrowdOfGoodsIconsBecomesDots', () => {
+  // goods mode at the default view of a big country shows about 500 provinces: sprites for a few, dots for a crowd
+  expect(goodsDrawKind('sprite', 40)).toBe('sprite');
+  expect(goodsDrawKind('sprite', GOODS_SPRITES_MAX)).toBe('sprite');
+  expect(goodsDrawKind('sprite', 501)).toBe('dot');
+  expect(goodsDrawKind('dot', 501)).toBe('dot');
+  expect(goodsDrawKind(null, 501)).toBeNull();
+  expect(GOODS_SPRITES_MAX).toBeLessThan(200);
 });

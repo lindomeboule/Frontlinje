@@ -50,3 +50,8 @@ body { background: #0f1c26; color: #2a1d12; overflow: hidden; font-variant-numer
 
 /* phone sheet: reading copy (marked .copy) is at least 15 px; desktop panels keep their smaller sizes */
 .sheet-body .copy { font-size: 15px; }
+
+/* the map while its scale is changing: svg text is laid out again on every frame of a zoom, so it waits */
+svg.zooming text {
+  display: none;
+}

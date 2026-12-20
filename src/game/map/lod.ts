@@ -46,3 +46,10 @@ export function zoomBucket(kmPerPx: number): number {
 export function kmPerPxOfBucket(bucket: number): number {
   return Math.pow(2, bucket / 4);
 }
+
+/** a phone drawing the whole world: every capital, a nation's too, is a dot (about 175 sprites less to decode and paint each frame) */
+export const TOUCH_DOTS_FROM_KM_PER_PX = 40;
+
+export function capitalsAsDots(kmPerPx: number, touch: boolean): boolean {
+  return touch && kmPerPx > TOUCH_DOTS_FROM_KM_PER_PX;
+}

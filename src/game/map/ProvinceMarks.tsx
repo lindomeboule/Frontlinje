@@ -3,7 +3,7 @@ import { FACTORY_BONUS } from '../../sim/balance';
 import { INK, PAPER } from '../art/palette';
 import { buildingSprite, goodsSprite, spriteUrl } from '../art/sprites';
 import { kmPerPxOfBucket } from './lod';
-import { BUILDING_PX, closeBoost, markSlots, marksVisible, type ProvinceMark } from './marks';
+import { BUILDING_PX, closeBoost, goodsDrawKind, goodsPlacement, markSlots, marksVisible, type ProvinceMark } from './marks';
 import { goodsPx, type MapMode } from './relations';
 import type { Box } from './TownLayer';
 
@@ -34,13 +34,11 @@ export const ProvinceMarks = memo(function ProvinceMarks({
 }) {
   const kmPerPx = kmPerPxOfBucket(bucket);
   const vis = marksVisible(kmPerPx, mode);
-  const showGoods = vis.goods === 'sprite';
   const showBuildings = vis.buildings;
   const close = closeBoost(kmPerPx);
   // goods shrink with the province (1 once it is 60 px across); buildings only show close, where that is 1
   const shrink = Math.max(0.4, Math.min(1, PROVINCE_KM / kmPerPx / 60));
-  const boost = shrink * close;
-  const gpx = goodsPx(mode) * boost;
+  const gpx = goodsPx(mode) * shrink * close;
   const bpx = BUILDING_PX * close;
 
   const out = useMemo(() => {
@@ -48,28 +46,33 @@ export const ProvinceMarks = memo(function ProvinceMarks({
     const pad = 130 * kmPerPx;
     const inView = (m: ProvinceMark) => !cull || (m.x >= cull.x0 - pad && m.x <= cull.x1 + pad && m.y >= cull.y0 - pad && m.y <= cull.y1 + pad);
     const items: JSX.Element[] = [];
+    const inSight = marks.filter(inView);
+    // a crowd of goods icons is drawn as dots: sprites for a few, so the view stays smooth
+    const goodsKind = goodsDrawKind(vis.goods, inSight.length);
+    const sprites = goodsKind === 'sprite';
     let rings = '';
     const dots: Record<string, string> = {};
     const r = 6 * kmPerPx;
     const dr = 2.2 * kmPerPx;
-    for (const m of marks) {
-      if (!inView(m)) continue;
+    for (const m of inSight) {
       if (!showBuildings && m.buildings.includes('fortress')) rings += `M${m.x - r} ${m.y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0`;
-      if (vis.goods === 'dot') {
+      if (goodsKind === 'dot') {
         const cx = m.x + 5 * kmPerPx, cy = m.y - 5 * kmPerPx;
         dots[m.resource] = (dots[m.resource] ?? '') + `M${cx - dr} ${cy}a${dr} ${dr} 0 1 0 ${2 * dr} 0a${dr} ${dr} 0 1 0 ${-2 * dr} 0`;
       }
       const wantsBuildings = showBuildings && (m.buildings.length > 0 || !!m.construction);
-      if (!showGoods && !wantsBuildings) continue;
+      if (!sprites && !wantsBuildings) continue;
       const s = markSlots([0, 0], m.buildings, !!m.construction, armyCounts?.get(m.id) ?? 1);
       // a sprite stands on its feet, centred on its slot
       const at = (slot: [number, number], px: number, scale: number) => ({ x: m.x + (slot[0] * scale - px / 2) * kmPerPx, y: m.y + (slot[1] * scale - px) * kmPerPx, w: px * kmPerPx });
-      if (showGoods) {
-        const g = at(s.goods, gpx, boost);
+      if (sprites) {
+        // the icon's right edge stays at the left edge of the pieces' row, however small it has grown
+        const gp = goodsPlacement(armyCounts?.get(m.id) ?? 1, goodsPx(mode), shrink, close);
+        const g = { x: m.x + (gp.x - gp.px / 2) * kmPerPx, y: m.y + (gp.y - gp.px) * kmPerPx, w: gp.px * kmPerPx };
         items.push(<image key={`g${m.id}`} href={spriteUrl(goodsSprite(m.resource), gpx, ratio)} x={g.x} y={g.y} width={g.w} height={g.w} />);
         if (m.factory)
           items.push(
-            <text key={`f${m.id}`} x={m.x + s.goods[0] * boost * kmPerPx} y={g.y - 2 * kmPerPx} fontSize={9.5 * boost * kmPerPx} fontWeight={700} textAnchor="middle" fill={INK} stroke={PAPER} strokeWidth={2.6 * kmPerPx} strokeLinejoin="round" paintOrder="stroke" className="font-body">
+            <text key={`f${m.id}`} x={m.x + gp.x * kmPerPx} y={g.y - 2 * kmPerPx} fontSize={9.5 * shrink * close * kmPerPx} fontWeight={700} textAnchor="middle" fill={INK} stroke={PAPER} strokeWidth={2.6 * kmPerPx} strokeLinejoin="round" paintOrder="stroke" className="font-body">
               +{FACTORY_BONUS}%
             </text>,
           );

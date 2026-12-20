@@ -170,6 +170,17 @@ export function markSlots(center: [number, number], buildings: Building[], hasCo
   return out;
 }
 
+/**
+ * Where the goods icon stands on screen, in px from the anchor, its feet at (x, y): `basePx` is its size at full scale, `shrink` (below 1 when the
+ * province is small on screen) makes it smaller, `close` is the close-up boost the pieces share. Its right edge sits at the left edge of the row of
+ * `armies` pieces whatever its size, so a shrunken icon never lands under a piece (it used to move in with its own scale).
+ */
+export function goodsPlacement(armies: number, basePx: number, shrink: number, close: number): { x: number; y: number; px: number } {
+  const px = basePx * shrink * close;
+  const half = ((Math.max(1, armies) * CELL_W) / 2 + GAP) * close;
+  return { x: -(half + px / 2), y: ROW_Y * close, px };
+}
+
 /** the boxes the slots occupy (a sprite stands on its bottom edge), for checking they do not collide */
 export function slotBoxes(s: Slots, goodsPx = GOODS_SLOT_PX): SlotBox[] {
   const box = ([x, y]: [number, number], px: number): SlotBox => ({ x0: x - px / 2, x1: x + px / 2, y0: y - px, y1: y });
@@ -180,6 +191,13 @@ export function slotBoxes(s: Slots, goodsPx = GOODS_SLOT_PX): SlotBox[] {
 export function marksVisible(kmPerPx: number, mode: 'nations' | 'relations' | 'goods'): { goods: 'sprite' | 'dot' | null; buildings: boolean } {
   const goods = mode === 'goods' ? (kmPerPx <= 12 ? 'sprite' : kmPerPx <= 120 ? 'dot' : null) : kmPerPx <= 3.4 ? 'sprite' : null;
   return { goods, buildings: kmPerPx <= 2.6 };
+}
+
+/** more goods icons than this in view and they are drawn as dots: the default goods view of a big country would be 500 sprites */
+export const GOODS_SPRITES_MAX = 120;
+
+export function goodsDrawKind(kind: 'sprite' | 'dot' | null, inView: number): 'sprite' | 'dot' | null {
+  return kind === 'sprite' && inView > GOODS_SPRITES_MAX ? 'dot' : kind;
 }
 
 // ---- what a province shows ----

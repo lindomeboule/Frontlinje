@@ -1,0 +1,126 @@
+import { insideShapes } from '../../src/game/mapModel';
+import { landColor, opsForZoom, roadLayerSpec, ROAD_STYLE, SEA_COLOR, staticLayerSpec, type DrawOp } from '../../src/game/map/staticLayer';
+import { lodFor } from '../../src/game/map/lod';
+import { WORLD } from '../../src/world/world';
+import type { Terrain } from '../../src/sim/types';
+
+const owners = WORLD.provinces.map((p) => p.nation);
+const colors = WORLD.nations.map((_, i) => `#${((i * 2654435) % 0xffffff).toString(16).padStart(6, '0')}`);
+const mixed: Terrain[] = WORLD.provinces.map((p) => (['plain', 'forest', 'mountain', 'coast'] as Terrain[])[p.id % 4]);
+
+test('staticSpecDeterministic', () => {
+  const a = staticLayerSpec(WORLD, owners, colors, { terrain: mixed });
+  const b = staticLayerSpec(WORLD, [...owners], [...colors], { terrain: [...mixed] });
+  expect(JSON.stringify(a)).toBe(JSON.stringify(b));
+});
+
+test('staticSpecChangesOnlyWithOwners', () => {
+  const base = staticLayerSpec(WORLD, owners, colors, { terrain: mixed });
+  // the spec takes no view at all: pan and zoom cannot be inputs
+  expect(staticLayerSpec.length).toBeLessThanOrEqual(4);
+  // a conquest changes the fill of that province and the nation lines
+  const moved = [...owners];
+  const target = WORLD.provinces.find((p) => p.nation !== owners[0])!.id;
+  moved[target] = owners[0];
+  const after = staticLayerSpec(WORLD, moved, colors, { terrain: mixed });
+  expect(JSON.stringify(after)).not.toBe(JSON.stringify(base));
+  const fill = (s: { drawOps: DrawOp[] }) => s.drawOps.find((o) => o.kind === 'fill' && o.province === target);
+  expect(fill(after)).not.toEqual(fill(base));
+  // ... but not the decoration, which follows the terrain only
+  const symbols = (s: { drawOps: DrawOp[] }) => JSON.stringify(s.drawOps.filter((o) => o.group === 'symbols'));
+  expect(symbols(after)).toBe(symbols(base));
+});
+
+test('mountainAndTreeSymbolsFollowTerrainOnly', () => {
+  const allowed: Record<Terrain, string[]> = { forest: ['forest'], mountain: ['mountains', 'hills'], plain: ['hills'], coast: [] };
+  const spec = staticLayerSpec(WORLD, owners, colors, { terrain: mixed });
+  const symbols = spec.drawOps.filter((o): o is Extract<DrawOp, { kind: 'sprite' }> => o.kind === 'sprite');
+  expect(symbols.length).toBeGreaterThan(500);
+  const seen = new Set<string>();
+  for (const s of symbols) {
+    expect(allowed[mixed[s.province]], `province ${s.province} is ${mixed[s.province]}`).toContain(s.sprite);
+    seen.add(s.sprite);
+  }
+  expect([...seen].sort()).toEqual(['forest', 'hills', 'mountains']);
+  // a province of the coast gets none
+  expect(symbols.some((s) => mixed[s.province] === 'coast')).toBe(false);
+  // each stands on its own province
+  for (const s of symbols.slice(0, 400)) expect(insideShapes(WORLD.provinces[s.province].shape, s.x, s.y), `sprite of ${s.province}`).toBe(true);
+  // no terrain, no decoration
+  expect(staticLayerSpec(WORLD, owners, colors).drawOps.some((o) => o.group === 'symbols')).toBe(false);
+});
+
+test('goodsModeHasNoDecoration', () => {
+  expect(staticLayerSpec(WORLD, owners, colors, { terrain: mixed, mode: 'goods' }).drawOps.some((o) => o.group === 'symbols')).toBe(false);
+  expect(staticLayerSpec(WORLD, owners, colors, { terrain: mixed, mode: 'relations', sides: WORLD.nations.map(() => 'neutral' as const) }).drawOps.some((o) => o.group === 'symbols')).toBe(true);
+});
+
+test('noDetailOpsAtWorldZoomPass', () => {
+  const spec = staticLayerSpec(WORLD, owners, colors, { terrain: mixed });
+  // every op is in exactly one group: the base, or the symbols the renderer skips under lodFor
+  for (const o of spec.drawOps) expect(['base', 'symbols']).toContain(o.group);
+  const world = opsForZoom(spec, 26); // a desktop world view
+  const phone = opsForZoom(spec, 90);
+  expect(lodFor(26).symbols).toBe(false);
+  expect(world.some((o) => o.group === 'symbols')).toBe(false);
+  expect(phone.some((o) => o.group === 'symbols')).toBe(false);
+  expect(world.length).toBeLessThan(spec.drawOps.length);
+  // the land is still all there
+  expect(world.filter((o) => o.kind === 'fill').length).toBe(WORLD.provinces.length);
+  const close = opsForZoom(spec, 3);
+  expect(close.length).toBe(spec.drawOps.length);
+});
+
+test('flatLightLandAndSea', () => {
+  const lum = (c: string) => 0.3 * parseInt(c.slice(1, 3), 16) + 0.59 * parseInt(c.slice(3, 5), 16) + 0.11 * parseInt(c.slice(5, 7), 16);
+  const sat = (c: string) => {
+    const v = [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
+    return Math.max(...v) - Math.min(...v);
+  };
+  for (const c of ['#8b3a2a', '#3a5f8b', '#7a8b3a', '#5a2d6b']) {
+    const l = landColor(c);
+    expect(lum(l)).toBeGreaterThan(lum(c) + 40); // lighter
+    expect(sat(l)).toBeLessThan(sat(c)); // and desaturated
+  }
+  expect(lum(SEA_COLOR)).toBeGreaterThan(150);
+  const spec = staticLayerSpec(WORLD, owners, colors);
+  expect(spec.drawOps[0]).toMatchObject({ kind: 'sea', color: SEA_COLOR });
+  // thin white lines between provinces, a darker one between nations
+  const lines = spec.drawOps.filter((o) => o.kind === 'provinceLines' || o.kind === 'nationLines');
+  const province = lines.find((o) => o.kind === 'provinceLines') as Extract<DrawOp, { kind: 'provinceLines' }>;
+  const nation = lines.find((o) => o.kind === 'nationLines') as Extract<DrawOp, { kind: 'nationLines' }>;
+  expect(province.color.toLowerCase()).toMatch(/^#f[ef]f[ef]f[ef]|rgba\(255, ?255, ?255/);
+  expect(lum(nation.color)).toBeLessThan(120);
+  expect(nation.width).toBeGreaterThan(province.width);
+});
+
+describe('roads layer', () => {
+  const lines = { roads: 'M0 0L10 10', tracks: 'M0 5L10 20', sea: 'M0 0L50 50' };
+
+  test('greyRoadsWithCrossTiesThinGreyTracksBlueGreySea', () => {
+    const spec = roadLayerSpec(lines);
+    const near = opsForZoom(spec, 3);
+    const kinds = near.map((o) => o.kind).sort();
+    expect(kinds).toEqual(['road', 'sea', 'ties', 'track']);
+    // the ties are a wide stroke cut into short stubs: a short dash on a width many times the road's
+    expect(ROAD_STYLE.ties.width).toBeGreaterThan(ROAD_STYLE.road.width * 2.5);
+    expect(ROAD_STYLE.ties.dash[0]).toBeLessThan(ROAD_STYLE.ties.dash[1]);
+    // grey, not the old brown ink; tracks thin and dashed; sea links dashed and blue-grey
+    const grey = (c: string) => Math.max(...[1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16))) - Math.min(...[1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)));
+    expect(grey(ROAD_STYLE.road.color)).toBeLessThan(12);
+    expect(grey(ROAD_STYLE.track.color)).toBeLessThan(12);
+    expect(ROAD_STYLE.track.width).toBeLessThanOrEqual(1);
+    expect(ROAD_STYLE.track.dash.length).toBe(2);
+    expect(parseInt(ROAD_STYLE.sea.color.slice(5, 7), 16)).toBeGreaterThan(parseInt(ROAD_STYLE.sea.color.slice(1, 3), 16) + 20);
+    expect(ROAD_STYLE.sea.dash.length).toBe(2);
+  });
+
+  test('worldZoomKeepsOnlyTheRoadsAndTheSeaLinks', () => {
+    const far = opsForZoom(roadLayerSpec(lines), 26).map((o) => o.kind).sort();
+    expect(far).toEqual(['road', 'sea']);
+  });
+
+  test('aWorldWithoutLinesDrawsNothing', () => {
+    expect(roadLayerSpec({ roads: '', tracks: '', sea: '' }).drawOps).toEqual([]);
+  });
+});

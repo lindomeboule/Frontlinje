@@ -2,7 +2,7 @@ import { memo, useMemo } from 'react';
 import type { World } from '../../world/world';
 import { INK, PAPER } from '../art/palette';
 import { spriteUrl } from '../art/sprites';
-import { capitalNamesShown, kmPerPxOfBucket, lodFor, markPx } from './lod';
+import { capitalNamesShown, capitalsAsDots, kmPerPxOfBucket, lodFor, markPx } from './lod';
 import { capitalName, coastalProvinces, describeMarks, fitName, layoutNames, townNames, townsOf, TOWN_PX, type Mark, type NameItem } from './towns';
 
 /** a box in map km: what is on screen now, with some room round it */
@@ -36,16 +36,16 @@ interface Drawn {
  * Marks too small for a sprite become one path of dots. This is the only place that knows how a mark looks;
  * the descriptors come from `describeMarks` (towns.ts).
  */
-function spriteMarks(marks: Mark[], kmPerPx: number): { images: Drawn[]; dots: string } {
+function spriteMarks(marks: Mark[], kmPerPx: number, dotsOnly: boolean): { images: Drawn[]; dots: string } {
   const ratio = dpr();
   const images: Drawn[] = [];
   let dots = '';
-  const r = 1.4 * kmPerPx;
   // painter's order: the ones further down the map stand in front
   const sorted = [...marks].sort((a, b) => a.y - b.y);
   sorted.forEach((m, i) => {
     const px = Math.min(SPRITE_MAX, m.size * SPRITE_SCALE[m.kind]);
-    if (px < SPRITE_MIN_PX) {
+    if (dotsOnly || px < SPRITE_MIN_PX) {
+      const r = (m.kind === 'nationCapital' ? 2.2 : 1.4) * kmPerPx;
       const cx = Math.round(m.x * 10) / 10, cy = Math.round(m.y * 10) / 10;
       dots += `M${cx - r} ${cy}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0`;
       return;
@@ -78,11 +78,14 @@ export const TownLayer = memo(function TownLayer({
   nationCaps,
   bucket,
   cull,
+  touch,
 }: {
   world: World;
   nationCaps: ReadonlySet<number>;
   bucket: number;
   cull: Box | null;
+  /** a phone: far out, even the nation capitals are dots */
+  touch?: boolean;
 }) {
   const kmPerPx = kmPerPxOfBucket(bucket);
   const lod = lodFor(kmPerPx);
@@ -96,7 +99,8 @@ export const TownLayer = memo(function TownLayer({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [world, nationCaps, coastal, bucket, cull, lod.towns],
   );
-  const drawn = useMemo(() => spriteMarks(marks, kmPerPx), [marks]); // eslint-disable-line react-hooks/exhaustive-deps
+  const dotsOnly = capitalsAsDots(kmPerPx, !!touch);
+  const drawn = useMemo(() => spriteMarks(marks, kmPerPx, dotsOnly), [marks, dotsOnly]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const names = useMemo<NameDraw[]>(() => {
     if (!capitalNamesShown(kmPerPx)) return [];

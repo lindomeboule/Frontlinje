@@ -1,8 +1,9 @@
 import { select } from 'd3-selection';
 import 'd3-transition';
 import { zoom, zoomIdentity, zoomTransform, type ZoomBehavior, type ZoomTransform } from 'd3-zoom';
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import type { World } from '../world/world';
+import type { Terrain } from '../sim/types';
 import { TapTracker } from './mobile/rules';
 import { insideShapes, interiorPoints, labelAxis, outlineOf, svgPath, visibleLabels, type ArmyMarker } from './mapModel';
 import { MAP_LABEL, TRACK_TITLE, ZOOM_IN, ZOOM_OUT, ZOOM_RESET } from './screenText';
@@ -12,11 +13,12 @@ import { ArmyPieces } from './map/ArmyPieces';
 import { ProvinceMarks } from './map/ProvinceMarks';
 import type { ProvinceMark } from './map/marks';
 import { RelationLayer } from './map/RelationLayer';
-import { MAP_MODE_LABEL, MAP_MODES, nationFillOpacity, provinceFills, type MapMode, type Side } from './map/relations';
-import { RoadLayer } from './map/RoadLayer';
+import { MAP_MODE_LABEL, MAP_MODES, type MapMode, type Side } from './map/relations';
 import { TownLayer, type Box } from './map/TownLayer';
 import { nationCapitals as worldCapitals } from './map/towns';
 import { kmPerPxOfBucket, zoomBucket } from './map/lod';
+import { StaticCanvas, type StaticCanvasHandle } from './map/StaticCanvas';
+import { roadLayerSpec, SEA_COLOR, staticLayerSpec } from './map/staticLayer';
 
 export type { ArmyMarker };
 
@@ -55,6 +57,8 @@ export interface WorldMapProps {
   onTapEmpty?(): void;
   /** provinces hidden from the player: drawn under a veil of fog */
   fogged?: ReadonlySet<number>;
+  /** terrain of every province in this match (it picks the forest, mountain and hill decoration); without it there is none */
+  terrain?: Terrain[];
   /** the capital province of each nation (defaults to the start capitals) */
   nationCapitals?: number[];
   /** desktop: a click on a track line leaving the selected army's province, with the province it leads to */
@@ -66,6 +70,7 @@ const MAX_ZOOM_DESKTOP = 20;
 const MAX_ZOOM_TOUCH = 36;
 const MARGIN = 600; // km of sea around the land
 const MIN_LABEL_PX = 10;
+const NO_PATHS: string[] = [];
 
 interface Label {
   nation: number;
@@ -79,12 +84,51 @@ interface Label {
   span: number;
 }
 
-/** Provinces as one memoised layer: a hover never re-renders 500 paths. */
-const ProvinceLayer = memo(function ProvinceLayer({ paths, fills, opacity }: { paths: string[]; fills: string[]; opacity: number }) {
+/** The provinces as one memoised layer of invisible shapes that take the pointer: the land itself is painted on the canvas under the svg. */
+const ProvinceLayer = memo(function ProvinceLayer({ paths }: { paths: string[] }) {
   return (
     <g className="provinces">
       {paths.map((d, id) => (
-        <path key={id} data-p={id} d={d} fill={fills[id]} fillOpacity={opacity} stroke="#2a1d12" strokeOpacity={0.28} strokeWidth={0.5} vectorEffect="non-scaling-stroke" />
+        <path key={id} data-p={id} d={d} fill="transparent" />
+      ))}
+    </g>
+  );
+});
+
+/** The nation names along gentle arcs: memoised, so a zoom step does not rebuild its hundreds of elements. */
+const NationLabels = memo(function NationLabels({ labels, names, gref }: { labels: Label[]; names: string[]; gref: RefObject<SVGGElement> }) {
+  return (
+    <g ref={gref} pointerEvents="none" className="font-display" textAnchor="middle" dominantBaseline="middle">
+      <defs>
+        {labels.map((l) => {
+          const h = l.span / 2, bend = l.span * 0.07;
+          return (
+            <path
+              key={l.nation}
+              id={`label-arc-${l.nation}`}
+              transform={`translate(${l.x} ${l.y}) rotate(${l.angle})`}
+              d={`M ${-h} ${bend * 0.5} Q 0 ${-bend * 1.5} ${h} ${bend * 0.5}`}
+            />
+          );
+        })}
+      </defs>
+      {labels.map((l) => (
+        <text
+          key={l.nation}
+          data-size={l.size}
+          fontSize={l.size}
+          letterSpacing={l.size * 0.12}
+          fill="#1c1209"
+          stroke="#ffffff"
+          strokeOpacity={0.55}
+          strokeWidth={l.size * 0.08}
+          paintOrder="stroke"
+          style={{ transition: 'opacity 200ms' }}
+        >
+          <textPath href={`#label-arc-${l.nation}`} startOffset="50%">
+            {names[l.nation].toUpperCase()}
+          </textPath>
+        </text>
       ))}
     </g>
   );
@@ -92,7 +136,10 @@ const ProvinceLayer = memo(function ProvinceLayer({ paths, fills, opacity }: { p
 
 export function WorldMap(props: WorldMapProps) {
   const { world, owners, colors, player, selectedNation, selectedProvince, onSelect } = props;
-  const names = props.nationNames ?? world.nations.map((n) => n.name);
+  // the names as one stable array: the label layer is memoised on it
+  const nameList = props.nationNames ?? world.nations.map((n) => n.name);
+  const nameKey = nameList.join('|');
+  const names = useMemo(() => nameList, [nameKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const MAX_ZOOM = props.touch ? MAX_ZOOM_TOUCH : MAX_ZOOM_DESKTOP;
   const svgRef = useRef<SVGSVGElement>(null);
   const groupRef = useRef<SVGGElement>(null);
@@ -100,8 +147,15 @@ export function WorldMap(props: WorldMapProps) {
   const zoomRef = useRef<ZoomBehavior<SVGSVGElement, unknown> | null>(null);
   const scaleRef = useRef(1);
   const [hover, setHover] = useState<{ province: number; x: number; y: number } | null>(null);
-  const [zoomK, setZoomK] = useState(1);
-  const zoomFrame = useRef(0);
+  // the zoom in quarter-octave steps: the only part of the zoom that re-renders React (a frame moves the map's group and the canvas directly)
+  const [bucket, setBucket] = useState(() => zoomBucket(40));
+  const lastK = useRef(1);
+  const textBack = useRef(0);
+  const lastCatchUp = useRef(0);
+  const canvasRef = useRef<StaticCanvasHandle>(null);
+  const roadCanvasRef = useRef<StaticCanvasHandle>(null);
+  // the svg's size, read when it changes only: a layout read on every zoom frame forces a style and layout pass over thousands of nodes
+  const sizeRef = useRef({ w: 0, h: 0 });
   // what is on screen, in map km with room round it: the towns draw only inside it
   const [cull, setCull] = useState<Box | null>(null);
   const cullRef = useRef<Box | null>(null);
@@ -112,7 +166,7 @@ export function WorldMap(props: WorldMapProps) {
   const tracker = useRef<TapTracker | null>(null);
   const taps = () => (tracker.current ??= new TapTracker());
   // the svg's size: a resize re-renders, so the army pills get the right screen scale
-  const [, setBox] = useState('');
+  const [box, setBox] = useState('');
 
   const viewBox = [-MARGIN, -MARGIN, world.width + 2 * MARGIN, world.height + 2 * MARGIN];
   const provincePaths = useMemo(() => world.provinces.map((p) => svgPath(p.shape)), [world]);
@@ -210,20 +264,26 @@ export function WorldMap(props: WorldMapProps) {
   const kmPerPx = () => {
     const svg = svgRef.current;
     if (!svg) return 1;
-    const r = svg.getBoundingClientRect();
-    return Math.max(viewBox[2] / Math.max(1, r.width), viewBox[3] / Math.max(1, r.height));
+    if (sizeRef.current.w === 0) {
+      const r = svg.getBoundingClientRect();
+      sizeRef.current = { w: r.width, h: r.height };
+    }
+    return Math.max(viewBox[2] / Math.max(1, sizeRef.current.w), viewBox[3] / Math.max(1, sizeRef.current.h));
   };
 
-  // screen pixels per km at zoom 1, read once per render (the svg keeps its size while playing)
-  const kmPerPxNow = () => 1 / kmPerPx();
+  /** the pieces' size on screen: km under one pixel, as a CSS variable on their group (a frame of zoom re-renders nothing) */
+  const sizeArmies = () => {
+    const g = svgRef.current?.querySelector<SVGGElement>('g.armies');
+    if (g) g.style.setProperty('--army-px', String(kmPerPx() / scaleRef.current));
+  };
+  const syncBucket = () => setBucket(zoomBucket(kmPerPx() / scaleRef.current));
 
   /** keep `cull` round what is on screen: it changes only when the view leaves it or has come much closer, so a pan does not redraw the towns every frame */
   const updateCull = (t: ZoomTransform) => {
     const svg = svgRef.current;
     if (!svg) return;
-    const r = svg.getBoundingClientRect();
     const u = kmPerPx();
-    const hw = ((r.width / 2) * u) / t.k, hh = ((r.height / 2) * u) / t.k;
+    const hw = ((sizeRef.current.w / 2) * u) / t.k, hh = ((sizeRef.current.h / 2) * u) / t.k;
     const mx = (viewBox[0] + viewBox[2] / 2 - t.x) / t.k, my = (viewBox[1] + viewBox[3] / 2 - t.y) / t.k;
     const box = { x0: mx - hw, x1: mx + hw, y0: my - hh, y1: my + hh };
     const c = cullRef.current;
@@ -263,32 +323,53 @@ export function WorldMap(props: WorldMapProps) {
       .on('zoom', (e) => {
         groupRef.current?.setAttribute('transform', e.transform.toString());
         scaleRef.current = e.transform.k;
-        updateLabels();
-        // the army pills keep their screen size: re-render them once per frame at most
-        cancelAnimationFrame(zoomFrame.current);
-        zoomFrame.current = requestAnimationFrame(() => {
-          setZoomK(e.transform.k);
-          updateCull(e.transform);
-        });
+        canvasRef.current?.follow(e.transform);
+        roadCanvasRef.current?.follow(e.transform);
+        sizeArmies();
+        // a frame of a gesture moves what is drawn and nothing else. Svg text is laid out again whenever the scale changes, so the names
+        // wait while it does (a pan keeps them); the towns, symbols and names follow the zoom once the gesture has settled, and every
+        // half second of a long one
+        const now = performance.now();
+        if (e.transform.k !== lastK.current) {
+          lastK.current = e.transform.k;
+          svg.classList.add('zooming');
+        }
+        window.clearTimeout(textBack.current);
+        textBack.current = window.setTimeout(() => catchUp(true), 150);
+        if (now - lastCatchUp.current > 500) catchUp(false);
       });
+    const catchUp = (settled: boolean) => {
+      lastCatchUp.current = performance.now();
+      const t = zoomTransform(svg);
+      if (settled) {
+        svg.classList.remove('zooming');
+        updateLabels();
+      }
+      syncBucket();
+      updateCull(t);
+    };
     zoomRef.current = z;
     select(svg).call(z).on('dblclick.zoom', null);
     updateLabels();
     const measure = () => {
       const r = svg.getBoundingClientRect();
+      sizeRef.current = { w: r.width, h: r.height };
       setBox(Math.round(r.width) + 'x' + Math.round(r.height));
+      syncBucket();
+      sizeArmies();
     };
     measure(); // the first render had no svg to measure yet
     updateCull(zoomTransform(svg));
     const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => {
-      updateLabels();
       measure();
+      updateLabels();
       updateCull(zoomTransform(svg));
     });
     ro?.observe(svg);
     window.addEventListener('resize', measure); // also covers browsers without ResizeObserver
     return () => {
       ro?.disconnect();
+      window.clearTimeout(textBack.current);
       window.removeEventListener('resize', measure);
       select(svg).on('.zoom', null);
     };
@@ -296,6 +377,8 @@ export function WorldMap(props: WorldMapProps) {
   }, [world]);
 
   useEffect(updateLabels, [labels]);
+  // a freshly drawn group of armies gets its size at once, before the first paint
+  useLayoutEffect(sizeArmies, [!!props.armies, bucket]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // fly to the player's land
   useEffect(() => {
@@ -349,8 +432,7 @@ export function WorldMap(props: WorldMapProps) {
   };
 
   // how close the view is: km on the map under one screen pixel
-  const kmNow = kmPerPx() / zoomK;
-  const bucket = zoomBucket(kmNow);
+  const kmNow = kmPerPxOfBucket(bucket);
   const sides = props.sides;
   // pieces standing on a province share a row there; its marks make room
   const armyCounts = useMemo(() => {
@@ -358,7 +440,15 @@ export function WorldMap(props: WorldMapProps) {
     for (const a of props.armies ?? []) if (a.anchor !== undefined) m.set(a.anchor, (m.get(a.anchor) ?? 0) + 1);
     return m;
   }, [props.armies]);
-  const fills = useMemo(() => provinceFills(mode, owners, colors, sides ?? []), [mode, ownerKey, colors, sides]); // eslint-disable-line react-hooks/exhaustive-deps
+  // what the canvas under the map shows: it follows owners, colours, the mode and the terrain, and nothing of the view
+  const roadSpec = useMemo(() => roadLayerSpec(lines), [lines]);
+  const colorKey = colors.join(',');
+  const sideKey = mode === 'relations' ? (sides ?? []).join(',') : '';
+  const spec = useMemo(
+    () => staticLayerSpec(world, owners, colors, { terrain: props.terrain, mode, sides: mode === 'relations' ? sides : undefined }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [world, ownerKey, colorKey, mode, sideKey, props.terrain],
+  );
   const orderFrom = props.armies?.find((m) => m.id === props.selectedArmy)?.orderFrom;
   const trackTargets = useMemo(() => (orderFrom === undefined ? [] : trackNeighbours(world, orderFrom)), [world, orderFrom]);
 
@@ -366,10 +456,12 @@ export function WorldMap(props: WorldMapProps) {
   const description = hover && props.describe ? props.describe(hover.province) : undefined;
 
   return (
-    <div className="relative h-full w-full overflow-hidden bg-sea-deep select-none">
+    <div className="relative h-full w-full overflow-hidden select-none" style={{ background: SEA_COLOR }}>
+      <StaticCanvas ref={canvasRef} world={world} spec={spec} provincePaths={provincePaths} nationPaths={nationShapes} landPath={landPath} viewBox={viewBox} svg={svgRef.current} size={sizeRef} sizeKey={box} background={SEA_COLOR} />
+      <StaticCanvas ref={roadCanvasRef} world={world} spec={roadSpec} provincePaths={NO_PATHS} nationPaths={NO_PATHS} landPath="" viewBox={viewBox} svg={svgRef.current} size={sizeRef} sizeKey={box} />
       <svg
         ref={svgRef}
-        className="block h-full w-full cursor-grab active:cursor-grabbing"
+        className="relative block h-full w-full cursor-grab active:cursor-grabbing"
         viewBox={viewBox.join(' ')}
         preserveAspectRatio="xMidYMid meet"
         role="img"
@@ -401,35 +493,9 @@ export function WorldMap(props: WorldMapProps) {
         onPointerLeave={props.touch ? () => taps().cancel() : () => setHover(null)}
         onClick={props.touch ? undefined : (e) => onSelect(provinceAt(e.target))}
       >
-        <defs>
-          <radialGradient id="sea" cx="50%" cy="45%" r="70%">
-            <stop offset="0%" stopColor="#2c4252" />
-            <stop offset="65%" stopColor="#1d3040" />
-            <stop offset="100%" stopColor="#101c26" />
-          </radialGradient>
-          {/* painted relief: lit noise, laid over the nation colours as a multiply layer */}
-          <filter id="relief" filterUnits="userSpaceOnUse" x={viewBox[0]} y={viewBox[1]} width={viewBox[2]} height={viewBox[3]} colorInterpolationFilters="sRGB">
-            <feTurbulence type="fractalNoise" baseFrequency="0.0022" numOctaves={5} seed={7} result="noise" />
-            <feDiffuseLighting in="noise" surfaceScale={9} diffuseConstant={1.05} lightingColor="#fff4dc" result="lit">
-              <feDistantLight azimuth={225} elevation={42} />
-            </feDiffuseLighting>
-            <feComposite in="lit" in2="SourceGraphic" operator="in" />
-          </filter>
-        </defs>
-        <rect x={viewBox[0] - viewBox[2]} y={viewBox[1] - viewBox[3]} width={viewBox[2] * 3} height={viewBox[3] * 3} fill="url(#sea)" />
         <g ref={groupRef}>
-          {/* a pale halo along the coasts, then a dark ink coastline */}
-          <path d={landPath} fill="none" stroke="#e9d6a6" strokeOpacity={0.16} strokeWidth={70} strokeLinejoin="round" />
-          <path d={landPath} fill="none" stroke="#e9d6a6" strokeOpacity={0.14} strokeWidth={28} strokeLinejoin="round" />
-          {mode === 'goods' && <path d={landPath} fill="#d8d3c3" pointerEvents="none" />}
-          <ProvinceLayer paths={provincePaths} fills={fills} opacity={nationFillOpacity(mode)} />
-          <path d={landPath} fill="#fff" filter="url(#relief)" opacity={0.55} style={{ mixBlendMode: 'multiply' }} pointerEvents="none" />
-          {sides && <RelationLayer shapes={nationShapes} sides={sides} mode={mode} kmPerPx={kmPerPxOfBucket(bucket)} />}
-          <g pointerEvents="none" fill="none" stroke="#21160d" strokeOpacity={0.85} strokeWidth={1.1} vectorEffect="non-scaling-stroke">
-            {nationShapes.map((d, n) => d && <path key={n} d={d} vectorEffect="non-scaling-stroke" />)}
-          </g>
-          <path d={landPath} fill="none" stroke="#1a1209" strokeWidth={1.3} vectorEffect="non-scaling-stroke" pointerEvents="none" />
-          <RoadLayer lines={lines} world={kmNow >= 14} />
+          <ProvinceLayer paths={provincePaths} />
+          {sides && <RelationLayer shapes={nationShapes} sides={sides} mode={mode} />}
           {hoverNation !== null && nationShapes[hoverNation] && (
             <path d={nationShapes[hoverNation]} fill="#e2b04f" fillOpacity={0.4} stroke="#f6d27a" strokeWidth={1.6} vectorEffect="non-scaling-stroke" pointerEvents="none" />
           )}
@@ -437,47 +503,15 @@ export function WorldMap(props: WorldMapProps) {
             <path d={nationShapes[selectedNation]} fill="#f1d58a" fillOpacity={0.16} stroke="#f6d27a" strokeWidth={2.6} vectorEffect="non-scaling-stroke" pointerEvents="none" />
           )}
           {props.fogged && props.fogged.size > 0 && (
-            <g pointerEvents="none" fill="#0d0905" fillOpacity={0.28}>
+            <g pointerEvents="none" fill="#4a5963" fillOpacity={0.22}>
               {[...props.fogged].map((p) => <path key={p} d={provincePaths[p]} />)}
             </g>
           )}
           {selectedProvince !== null && (
-            <path d={provincePaths[selectedProvince]} fill="none" stroke="#fff3cf" strokeWidth={1.6} strokeDasharray="3 2" vectorEffect="non-scaling-stroke" pointerEvents="none" />
+            <path d={provincePaths[selectedProvince]} fill="none" stroke="#3a2f22" strokeWidth={1.8} strokeDasharray="3 2" vectorEffect="non-scaling-stroke" pointerEvents="none" />
           )}
-          <g ref={labelsRef} pointerEvents="none" className="font-display" textAnchor="middle" dominantBaseline="middle">
-            <defs>
-              {labels.map((l) => {
-                const h = l.span / 2, bend = l.span * 0.07;
-                return (
-                  <path
-                    key={l.nation}
-                    id={`label-arc-${l.nation}`}
-                    transform={`translate(${l.x} ${l.y}) rotate(${l.angle})`}
-                    d={`M ${-h} ${bend * 0.5} Q 0 ${-bend * 1.5} ${h} ${bend * 0.5}`}
-                  />
-                );
-              })}
-            </defs>
-            {labels.map((l) => (
-              <text
-                key={l.nation}
-                data-size={l.size}
-                fontSize={l.size}
-                letterSpacing={l.size * 0.12}
-                fill="#1c1209"
-                stroke="#efe0b8"
-                strokeOpacity={0.45}
-                strokeWidth={l.size * 0.08}
-                paintOrder="stroke"
-                style={{ transition: 'opacity 200ms' }}
-              >
-                <textPath href={`#label-arc-${l.nation}`} startOffset="50%">
-                  {names[l.nation].toUpperCase()}
-                </textPath>
-              </text>
-            ))}
-          </g>
-          <TownLayer world={world} nationCaps={nationCaps} bucket={bucket} cull={cull} />
+          <NationLabels labels={labels} names={names} gref={labelsRef} />
+          <TownLayer world={world} nationCaps={nationCaps} bucket={bucket} cull={cull} touch={props.touch} />
           {trackTargets.length > 0 && !props.touch && (
             // the tracks that leave the selected army: hover a neighbour or a line and both ways light up; a click on the track line is the order
             <g>
@@ -517,13 +551,9 @@ export function WorldMap(props: WorldMapProps) {
             </g>
           )}
           {props.marks && <ProvinceMarks marks={props.marks} bucket={bucket} cull={cull} mode={mode} armyCounts={armyCounts} />}
-          {props.armies && <ArmyPieces armies={props.armies} k={zoomK * kmPerPxNow()} selected={props.selectedArmy ?? null} onClick={props.onArmyClick} touch={props.touch} />}
+          {props.armies && <ArmyPieces armies={props.armies} bucket={bucket} selected={props.selectedArmy ?? null} onClick={props.onArmyClick} touch={props.touch} />}
         </g>
       </svg>
-
-      {/* vignette and paper grain: static, above the map, never in the zoomed group */}
-      <div className="pointer-events-none absolute inset-0" style={{ background: 'radial-gradient(ellipse at center, transparent 55%, rgba(8,5,2,0.55) 100%)' }} />
-      <div className="paper-grain pointer-events-none absolute inset-0 opacity-[0.13]" />
 
       {hover && (
         <div
