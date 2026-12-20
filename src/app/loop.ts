@@ -45,7 +45,8 @@ export class GameLoop {
     }
     if (!Number.isFinite(realMs) || realMs <= 0) return 0;
     this.owed += (realMs * this.speed) / REAL_MS_PER_STEP_AT_1X;
-    let steps = Math.floor(this.owed);
+    // a hair of tolerance, so that rounding in the sum never costs a whole step
+    let steps = Math.floor(this.owed + 1e-9);
     if (steps > MAX_STEPS_PER_ADVANCE) {
       steps = MAX_STEPS_PER_ADVANCE;
       this.owed = 0;
