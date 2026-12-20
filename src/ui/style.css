@@ -76,7 +76,7 @@ svg.map.dragging { cursor: grabbing; }
 }
 .province-label { font-size: 7px; stroke-width: 2px; }
 .province-label.capital { font-weight: 700; font-size: 8px; }
-.nation-label { font-size: 22px; font-weight: 700; stroke-width: 5px; letter-spacing: 0.03em; display: none; }
+.nation-label { font-size: 22px; font-weight: 700; stroke-width: 3px; letter-spacing: 0.03em; display: none; }
 .nation-label.mine { fill: #6b4a00; }
 svg.zoom-far .province-label { display: none; }
 svg.zoom-far .nation-label { display: block; }

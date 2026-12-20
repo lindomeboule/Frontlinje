@@ -84,12 +84,13 @@ export function createMapView(svg: SVGSVGElement, on: MapCallbacks): MapView {
   }
 
   function clampBox(): void {
-    const maxW = mapW * 1.3, minW = Math.min(mapW, 150);
+    const maxW = Math.max(mapW, (mapH * box.w) / box.h) * 1.08, minW = Math.min(mapW, 150);
     const aspect = box.h / box.w;
     box.w = Math.max(minW, Math.min(maxW, box.w));
     box.h = box.w * aspect;
-    box.x = Math.max(-box.w * 0.5, Math.min(mapW - box.w * 0.5, box.x));
-    box.y = Math.max(-box.h * 0.5, Math.min(mapH - box.h * 0.5, box.y));
+    // wider than the map: keep it centred; otherwise allow at most a quarter screen of sea
+    box.x = box.w >= mapW ? (mapW - box.w) / 2 : Math.max(-box.w * 0.25, Math.min(mapW - box.w * 0.75, box.x));
+    box.y = box.h >= mapH ? (mapH - box.h) / 2 : Math.max(-box.h * 0.25, Math.min(mapH - box.h * 0.75, box.y));
   }
 
   function fit(): void {
@@ -259,6 +260,9 @@ export function createMapView(svg: SVGSVGElement, on: MapCallbacks): MapView {
       if (!count) continue;
       const text = el('text', { x: sx / count, y: sy / count, class: nation.id === view.me ? 'nation-label mine' : 'nation-label' });
       text.textContent = nation.id === view.me ? `${nation.name} (du)` : nation.name;
+      // sized to fit inside the nation's land
+      const fit = (Math.sqrt(count) * 55) / (text.textContent.length * 0.58);
+      text.style.fontSize = Math.max(9, Math.min(22, fit)).toFixed(1) + 'px';
       layers.nationLabels.appendChild(text);
     }
   }
