@@ -4,6 +4,7 @@ import { UNIT_TYPES, unitsAtLeast, type ArmyView, type NationView } from '../../
 import { hoursLeft } from '../text';
 import { theNation } from '../../sim/names';
 import { sizeText, UNKNOWN_NATION } from '../screenText';
+import { Sprite, unitSprite } from '../art/sprites';
 import { unitNamed, unitsText } from '../words';
 
 const YOUR_ARMY = 'Your army';
@@ -66,10 +67,22 @@ export function ArmyCardBody({ view, army, onHalt, onSplit, onMerge, onChooseTar
         {trailing}
       </header>
       {army.units === undefined && <p className="copy mb-2 text-[14px] text-amber-50/85">{sizeText(army.size ?? 'small')}</p>}
-      {composition && (
-        <p className="copy mb-2 text-[14px] text-amber-50/85">
-          {UNIT_TYPES.filter((t) => composition[t] > 0).map((t) => unitNamed(t, composition[t])).join(', ')}
-        </p>
+      {composition ? (
+        <ul className="mb-2 flex flex-wrap gap-2" aria-label={UNIT_TYPES.filter((t) => composition[t] > 0).map((t) => unitNamed(t, composition[t])).join(', ')}>
+          {UNIT_TYPES.filter((t) => composition[t] > 0).map((t) => (
+            <li key={t} className="flex items-end rounded-sm bg-black/25 px-1.5 pt-0.5" title={unitNamed(t, composition[t])}>
+              <Sprite name={unitSprite(t)} size={40} />
+              <span className="mb-1 ml-0.5 font-display text-[15px] font-semibold text-amber-200">×{composition[t]}</span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        // far or foreign armies: the unknown figure and a size band only, never a split
+        <div className="mb-2 flex">
+          <span className="rounded-sm bg-black/25 px-1.5 pt-0.5" title={sizeText(army.size ?? 'small')}>
+            <Sprite name={unitSprite('unknown')} size={40} />
+          </span>
+        </div>
       )}
       {mine && (
         <>

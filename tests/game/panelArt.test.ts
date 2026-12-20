@@ -1,0 +1,72 @@
+import { createElement as h } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { missingFor, missingText, unlockText } from '../../src/game/costText';
+import { countryInfo } from '../../src/game/countryInfo';
+import { CountryPanelBody } from '../../src/game/ui/CountryPanel';
+import { ArmyCardBody } from '../../src/game/ui/ArmyCard';
+import { SCORE_RULES } from '../../src/sim/balance';
+import { viewFor } from '../../src/sim/view';
+import { createWorldGame } from '../../src/sim/worldSetup';
+import { WORLD } from '../../src/world/world';
+import type { Stock } from '../../src/sim/types';
+
+const stock = (s: Partial<Stock>): Stock => ({ food: 0, wood: 0, iron: 0, coal: 0, oil: 0, money: 0, ...s });
+const noop = () => undefined;
+
+test('missingForListsShortfalls', () => {
+  expect(missingFor({ iron: 30, money: 60 }, stock({ iron: 10, money: 100 }))).toEqual([{ good: 'iron', amount: 20 }]);
+  expect(missingFor({ wood: 40, money: 60 }, stock({ wood: 0, money: 10 }))).toEqual([
+    { good: 'wood', amount: 40 },
+    { good: 'money', amount: 50 },
+  ]);
+  expect(missingFor({ wood: 40 }, stock({ wood: 40 }))).toEqual([]);
+});
+
+test('missingTextFormat', () => {
+  expect(missingText([{ good: 'iron', amount: 20 }])).toBe('needs 20 more iron');
+  expect(missingText([{ good: 'wood', amount: 5 }])).toBe('needs 5 more timber');
+  expect(missingText([{ good: 'iron', amount: 20 }, { good: 'money', amount: 5 }])).toBe('needs 20 more iron and more');
+  expect(missingText([])).toBe('');
+});
+
+test('unlockTextByUnit', () => {
+  expect(unlockText('infantry')).toBe('Build barracks');
+  expect(unlockText('cavalry')).toBe('Build barracks');
+  expect(unlockText('artillery')).toBe('Build a factory');
+  expect(unlockText('armored')).toBe('Build a factory');
+});
+
+function overview() {
+  const g = createWorldGame(WORLD, { seed: 1, human: 0, rules: SCORE_RULES });
+  const view = viewFor(g, 0);
+  const p = view.provinces.find((q) => q.owner === 0 && !q.buildings.length)!;
+  const info = countryInfo(view, p.id, true, noop)!;
+  return renderToStaticMarkup(h(CountryPanelBody, { info, onPolicy: noop, onReform: noop, onDiplomacy: noop }));
+}
+
+const sprites = (markup: string) => [...markup.matchAll(/<img[^>]*src="([^"]*\/art\/[^"]*)"/g)].map((m) => m[1]);
+
+test('overviewMarkupHasPictures', () => {
+  const urls = sprites(overview());
+  const has = (n: string) => urls.some((u) => u.endsWith(`/${n}.png`));
+  expect(has('capital')).toBe(true);
+  for (const b of ['barracks', 'factory', 'fortress', 'railway']) expect(has(b), b).toBe(true);
+  for (const u of ['soldier', 'cavalry', 'cannon', 'armored']) expect(has(u), u).toBe(true);
+  expect(overview()).not.toContain('<svg viewBox'); // no code-drawn kit
+});
+
+test('armyCardShowsFiguresWithCounts, far armies only the unknown figure', () => {
+  const g = createWorldGame(WORLD, { seed: 1, human: 0, rules: SCORE_RULES });
+  const view = viewFor(g, 0);
+  const mine = view.armies.find((a) => a.owner === 0)!;
+  const body = (army: typeof mine) => renderToStaticMarkup(h(ArmyCardBody, { view, army, onHalt: noop, onSplit: noop, onMerge: noop }));
+  const own = sprites(body({ ...mine, composition: { infantry: 3, cavalry: 2, artillery: 0, armored: 0 } }));
+  expect(own.some((u) => u.endsWith('/soldier.png'))).toBe(true);
+  expect(own.some((u) => u.endsWith('/cavalry.png'))).toBe(true);
+  expect(own.some((u) => u.endsWith('/cannon.png'))).toBe(false);
+  const far = body({ ...mine, owner: 1, units: undefined, composition: undefined, size: 'medium' });
+  const farUrls = sprites(far);
+  expect(farUrls.length).toBe(1);
+  expect(farUrls[0].endsWith('/unknown.png')).toBe(true);
+  expect(far).toContain('A medium army');
+});

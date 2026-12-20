@@ -1,4 +1,4 @@
-import { Coins, Crown, Handshake, Landmark, MapPin, ScrollText, Shield, Swords, Users, X } from 'lucide-react';
+import { Coins, Handshake, MapPin, Shield, Swords, Users, X } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import {
   BUDGET_AREAS, GOVERNMENTS, REFORM_INFLUENCE, REFORM_STABILITY_COST, SPENDING_MAX, SPENDING_MIN, STOCK_KEYS, TAX_MAX,
@@ -7,8 +7,13 @@ import {
 } from '../../sim';
 import { attitude, type ActionChoice, type DiplomacyAction } from '../diplomacy';
 import { theNation } from '../../sim/names';
-import { RELATION_NAME, STOCK_ICON, STOCK_NAME, unitsText } from '../words';
+import { Sprite, type SpriteName } from '../art/sprites';
+import { RELATION_NAME, STOCK_NAME, unitsText } from '../words';
+import { TAB_SPRITE } from './panelArt';
 import { Delta, Meter, Section, Slider, Stat } from './parts';
+
+/** a nation colour as a soft translucent band; anything but #rrggbb is used as it is */
+const bandColour = (c: string): string => (/^#[0-9a-f]{6}$/i.test(c) ? `${c}3d` : c);
 
 export type Relation = 'war' | 'peace' | 'passage' | 'alliance';
 
@@ -74,11 +79,11 @@ export interface CountryPanelProps {
 }
 
 export type Tab = 'overview' | 'economy' | 'politics' | 'diplomacy';
-const TABS: { id: Tab; label: string; icon: ReactNode }[] = [
-  { id: 'overview', label: 'Overview', icon: <ScrollText className="h-4 w-4" aria-hidden /> },
-  { id: 'economy', label: 'Economy', icon: <Coins className="h-4 w-4" aria-hidden /> },
-  { id: 'politics', label: 'Politics', icon: <Landmark className="h-4 w-4" aria-hidden /> },
-  { id: 'diplomacy', label: 'Diplomacy', icon: <Handshake className="h-4 w-4" aria-hidden /> },
+const TABS: { id: Tab; label: string; sprite: SpriteName }[] = [
+  { id: 'overview', label: 'Overview', sprite: TAB_SPRITE.overview },
+  { id: 'economy', label: 'Economy', sprite: TAB_SPRITE.economy },
+  { id: 'politics', label: 'Politics', sprite: TAB_SPRITE.politics },
+  { id: 'diplomacy', label: 'Diplomacy', sprite: TAB_SPRITE.diplomacy },
 ];
 
 const TAB_LABEL = 'Tabs';
@@ -133,7 +138,8 @@ export function CountryPanelBody({ info, onPolicy, onReform, onDiplomacy, tab: c
   if (!info) return null;
   return (
     <>
-      <nav className="flex border-b border-ink/25 px-2" role="tablist" aria-label={TAB_LABEL}>
+      {/* the nation's colour is a soft band behind the little pictures */}
+      <nav className="flex border-b border-ink/25 px-2" role="tablist" aria-label={TAB_LABEL} style={{ background: `linear-gradient(${bandColour(info.color)}, transparent)` }}>
         {TABS.map((t) => (
           <button
             key={t.id}
@@ -141,10 +147,11 @@ export function CountryPanelBody({ info, onPolicy, onReform, onDiplomacy, tab: c
             role="tab"
             aria-selected={tab === t.id}
             onClick={() => setTab(t.id)}
-            className={`-mb-px flex h-11 min-w-0 flex-1 items-center justify-center gap-1 border-b-2 font-display text-[13px] font-semibold transition-colors ${tab === t.id ? 'border-[#7a231d] text-ink' : 'border-transparent text-ink/55 hover:text-ink'}`}
+            className={`-mb-px flex min-h-11 min-w-0 flex-1 flex-col items-center justify-end gap-0 border-b-2 pt-0.5 font-display text-[13px] font-semibold transition-colors ${tab === t.id ? 'border-[#7a231d] text-ink' : 'border-transparent text-ink/55 hover:text-ink'}`}
           >
-            {/* icons only from sm up: a 375 px phone needs the room for the labels */}
-            <span className="hidden sm:inline-flex">{t.icon}</span>
+            <span className={tab === t.id ? '' : 'opacity-70'}>
+              <Sprite name={t.sprite} size={26} />
+            </span>
             {t.label}
           </button>
         ))}
@@ -214,8 +221,8 @@ function Overview({ info }: { info: CountryInfo }) {
     <>
       {info.province}
       <div className="grid grid-cols-2 gap-2">
-        <Stat icon={<Crown className="h-5 w-5" />} label={PROVINCES}>{info.provinces}</Stat>
-        <Stat icon={<Shield className="h-5 w-5" />} label={info.isPlayer ? 'Armies' : 'Visible armies'}>
+        <Stat icon={<Sprite name="town" size={28} />} label={PROVINCES}>{info.provinces}</Stat>
+        <Stat icon={<Sprite name={info.units === null ? 'unknown' : 'soldier'} size={28} />} label={info.isPlayer ? 'Armies' : 'Visible armies'}>
           {info.units === null ? `${info.armies} (sizes: ${info.sizes})` : `${info.armies} (${unitsText(info.units)})`}
         </Stat>
         {info.own && p && (
@@ -259,7 +266,9 @@ function Economy({ info, onPolicy }: { info: CountryInfo; onPolicy(p: Policy): v
           {STOCK_KEYS.filter((k) => k !== 'money').map((k) => (
             <li key={k} className="flex items-baseline justify-between gap-2">
               <span>
-                <span aria-hidden>{STOCK_ICON[k]}</span> {STOCK_NAME[k]}
+                <span className="inline-flex items-center gap-1">
+                  <Sprite name={k} size={20} /> {STOCK_NAME[k]}
+                </span>
               </span>
               <span>
                 <span className="font-semibold">{stock[k]}</span>{' '}
