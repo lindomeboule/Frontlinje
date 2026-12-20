@@ -1,0 +1,46 @@
+// Level of detail: what the map draws at a given zoom. `kmPerPx` is how many map km one screen pixel covers now.
+// At 1280 px the whole world is about 26 km/px; a phone shows it at about 90. The closest zoom is about 1.5 km/px
+// on a desktop and 5 km/px on a phone, so the closest levels sit between those.
+
+export interface Lod {
+  /** small towns with their names: only very close */
+  towns: boolean;
+  /** the capital symbol of every province: always */
+  capitals: boolean;
+  /** ink symbols for mountains and forest */
+  symbols: boolean;
+  /** goods icons by the capitals */
+  goods: boolean;
+  /** units per type under an army piece */
+  split: boolean;
+}
+
+export function lodFor(kmPerPx: number): Lod {
+  return {
+    towns: kmPerPx <= 3.2,
+    capitals: true,
+    symbols: kmPerPx <= 12,
+    goods: kmPerPx <= 12,
+    split: kmPerPx <= 8,
+  };
+}
+
+/** capital names show from middle zoom */
+export function capitalNamesShown(kmPerPx: number): boolean {
+  return kmPerPx <= 10;
+}
+
+/** size on screen of a capital symbol, in pixels: small with the world in view, clearer close up; a nation's capital is larger */
+export function markPx(kmPerPx: number, nation: boolean): number {
+  const base = kmPerPx >= 40 ? 3.5 : kmPerPx >= 20 ? 5 : kmPerPx >= 10 ? 7 : kmPerPx >= 4 ? 10 : 14;
+  return nation ? Math.round(base * 1.8 * 10) / 10 : base;
+}
+
+/** zoom steps for redrawing: a quarter of an octave, so symbols stay close to their screen size without a redraw every frame */
+export function zoomBucket(kmPerPx: number): number {
+  return Math.round(Math.log2(Math.max(0.05, kmPerPx)) * 4);
+}
+
+export function kmPerPxOfBucket(bucket: number): number {
+  return Math.pow(2, bucket / 4);
+}

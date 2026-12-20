@@ -16,6 +16,7 @@ import { MobileShell } from './mobile/MobileShell';
 import { useIsPhone } from './mobile/useIsPhone';
 import { StartScreen } from './StartScreen';
 import { armyPoint, calendarDate, stateContext, TERRAIN_NAME } from './text';
+import { routeLegs } from './map/roads';
 import {
   armyTitle, CLICK_TO_MARCH, END_LABEL, endBody, endTitle, GAME_BROKE, HINT_DESKTOP, HINT_PHONE, LOOK_AT_MAP, MENU, NEW_GAME, PAUSED, provinceHint, provincesToChoose, relationText, YOU_LEAD,
 } from './screenText';
@@ -189,7 +190,8 @@ export function App({ onPlayWithFriends }: { onPlayWithFriends?(): void } = {}) 
     return view.armies.map((a) => {
       const [x, y] = armyPoint(view, a);
       const owner = view.nations[a.owner];
-      const route = a.id === selection.army && a.owner === view.me && a.path.length ? [[x, y] as [number, number], ...a.path.map((p) => view.provinces[p].center)] : undefined;
+      const mine = a.id === selection.army && a.owner === view.me;
+      const route = mine && a.path.length ? [[x, y] as [number, number], ...a.path.map((p) => view.provinces[p].center)] : undefined;
       return {
         id: a.id,
         x,
@@ -200,10 +202,13 @@ export function App({ onPlayWithFriends }: { onPlayWithFriends?(): void } = {}) 
         stance: armyStance(view, a.owner),
         inBattle: a.inBattle,
         route,
+        legs: route ? routeLegs(view, a) : undefined,
+        // the next new step starts where the step under way ends (a step being walked cannot change its way)
+        orderFrom: mine && canOrder && !a.inBattle ? (a.path.length ? a.path[0] : a.at) : undefined,
         title: armyTitle(a.owner === view.me, owner?.name, a.units, a.size),
       };
     });
-  }, [view, selection.army]);
+  }, [view, selection.army, canOrder]);
 
   const onProvince = (p: number | null) => {
     if (!view) return;
@@ -213,6 +218,17 @@ export function App({ onPlayWithFriends }: { onPlayWithFriends?(): void } = {}) 
       return;
     }
     setSelection(p === null ? NONE : { army: null, province: p });
+  };
+
+  /** a click on a track line: march to the province at its far end, the first new step by the track */
+  const onTrack = (to: number) => {
+    if (!view || !selectedArmy || selectedArmy.owner !== view.me || !canOrder || selectedArmy.inBattle) return;
+    const army = selectedArmy.id;
+    // the step already being walked keeps its way; the new march starts after it
+    const step = selectedArmy.path.length ? 1 : 0;
+    if (!order({ type: 'move', nation: view.me, army, to })) return;
+    order({ type: 'route', nation: view.me, army, step, route: 'track' });
+    setSelection(NONE);
   };
 
   const onArmy = (id: number) => {
@@ -324,6 +340,8 @@ export function App({ onPlayWithFriends }: { onPlayWithFriends?(): void } = {}) 
     armies: markers,
     selectedArmy: selection.army,
     onArmyClick: onArmy,
+    nationCapitals: view.nations.map((n) => n.capital),
+    onTrackClick: onTrack,
   };
   const ribbon = gear === 0 && !over && (
     <div className="pointer-events-none absolute left-1/2 top-3 z-20 -translate-x-1/2" role="status">

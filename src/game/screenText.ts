@@ -13,6 +13,8 @@ export const SOMETHING_WRONG_SHORT = 'Something went wrong.';
 export const GAME_BROKE = 'The game ran into an error and could not go on. Start a new one.';
 export const TO_START = 'To the start screen';
 export const CLICK_TO_MARCH = 'Click to march here.';
+/** hover text on a track line leaving the selected army (desktop) */
+export const TRACK_TITLE = 'Click to march by the track.';
 
 /** "A small army" — how a distant army is described when its exact size is not known */
 export const sizeText = (size: ArmySize): string => `A ${size} army`;

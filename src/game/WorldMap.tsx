@@ -1,12 +1,17 @@
 import { select } from 'd3-selection';
 import 'd3-transition';
-import { zoom, zoomIdentity, zoomTransform, type ZoomBehavior } from 'd3-zoom';
+import { zoom, zoomIdentity, zoomTransform, type ZoomBehavior, type ZoomTransform } from 'd3-zoom';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import type { World } from '../world/world';
 import { TapTracker } from './mobile/rules';
 import { insideShapes, interiorPoints, labelAxis, outlineOf, svgPath, visibleLabels } from './mapModel';
 import type { ArmySize } from '../sim';
-import { MAP_LABEL, pillLabel, ZOOM_IN, ZOOM_OUT, ZOOM_RESET } from './screenText';
+import { MAP_LABEL, pillLabel, TRACK_TITLE, ZOOM_IN, ZOOM_OUT, ZOOM_RESET } from './screenText';
+import { buildLines, legPath, roadCurve, trackCurve, trackNeighbours, type Leg } from './map/roads';
+import { RoadLayer } from './map/RoadLayer';
+import { TownLayer, type Box } from './map/TownLayer';
+import { nationCapitals as worldCapitals } from './map/towns';
+import { zoomBucket } from './map/lod';
 
 export interface WorldMapProps {
   world: World;
@@ -38,6 +43,10 @@ export interface WorldMapProps {
   onTapEmpty?(): void;
   /** provinces hidden from the player: drawn under a veil of fog */
   fogged?: ReadonlySet<number>;
+  /** the capital province of each nation (defaults to the start capitals) */
+  nationCapitals?: number[];
+  /** desktop: a click on a track line leaving the selected army's province, with the province it leads to */
+  onTrackClick?(to: number): void;
 }
 
 export interface ArmyMarker {
@@ -52,6 +61,10 @@ export interface ArmyMarker {
   inBattle: boolean;
   /** for the selected army: the road ahead, from where it is now */
   route?: [number, number][];
+  /** the same road ahead step by step, so track steps can be drawn dashed (own and allied armies only) */
+  legs?: Leg[];
+  /** the province its next new step starts from: set only when the army can be given a march order now */
+  orderFrom?: number;
   title: string;
 }
 
@@ -66,8 +79,23 @@ const ArmyLayer = memo(function ArmyLayer({ armies, k, selected, onClick, touch 
       {armies.map((a) =>
         a.route && a.route.length > 1 ? (
           <g key={'r' + a.id} pointerEvents="none">
-            <polyline points={a.route.map((p) => p.join(',')).join(' ')} fill="none" stroke="#1a1209" strokeOpacity={0.7} strokeWidth={4.5} strokeLinecap="round" vectorEffect="non-scaling-stroke" />
-            <polyline points={a.route.map((p) => p.join(',')).join(' ')} fill="none" stroke="#f6d27a" strokeWidth={2.4} strokeDasharray="7 5" vectorEffect="non-scaling-stroke" />
+            {a.legs && a.legs.length ? (
+              // the road ahead along the drawn roads: a main road lit solid, a track step dashed
+              a.legs.map((l, i) => {
+                const d = legPath(l.a, l.b, l.track ? 'track' : 'road', l.from, i === 0 && l.from > 0 ? [a.x, a.y] : undefined);
+                return (
+                  <g key={i}>
+                    <path d={d} fill="none" stroke="#1a1209" strokeOpacity={0.7} strokeWidth={4.5} strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+                    <path d={d} fill="none" stroke="#f6d27a" strokeWidth={2.4} strokeLinecap="round" strokeDasharray={l.track ? '6 4' : undefined} vectorEffect="non-scaling-stroke" />
+                  </g>
+                );
+              })
+            ) : (
+              <>
+                <polyline points={a.route.map((p) => p.join(',')).join(' ')} fill="none" stroke="#1a1209" strokeOpacity={0.7} strokeWidth={4.5} strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+                <polyline points={a.route.map((p) => p.join(',')).join(' ')} fill="none" stroke="#f6d27a" strokeWidth={2.4} strokeDasharray="7 5" vectorEffect="non-scaling-stroke" />
+              </>
+            )}
             {/* the goal: a ring of the same screen size at any zoom */}
             <circle cx={a.route[a.route.length - 1][0]} cy={a.route[a.route.length - 1][1]} r={7 * px} fill="none" stroke="#f6d27a" strokeWidth={2.4} vectorEffect="non-scaling-stroke" />
           </g>
@@ -112,7 +140,9 @@ const ArmyLayer = memo(function ArmyLayer({ armies, k, selected, onClick, touch 
   );
 });
 
-const MAX_ZOOM = 16;
+// 1400 provinces: a province is about 140 km across, so a phone needs to come much closer than the old map did
+const MAX_ZOOM_DESKTOP = 20;
+const MAX_ZOOM_TOUCH = 36;
 const MARGIN = 600; // km of sea around the land
 const MIN_LABEL_PX = 10;
 
@@ -142,6 +172,7 @@ const ProvinceLayer = memo(function ProvinceLayer({ paths, owners, colors }: { p
 export function WorldMap(props: WorldMapProps) {
   const { world, owners, colors, player, enemies, selectedNation, selectedProvince, onSelect } = props;
   const names = props.nationNames ?? world.nations.map((n) => n.name);
+  const MAX_ZOOM = props.touch ? MAX_ZOOM_TOUCH : MAX_ZOOM_DESKTOP;
   const svgRef = useRef<SVGSVGElement>(null);
   const groupRef = useRef<SVGGElement>(null);
   const labelsRef = useRef<SVGGElement>(null);
@@ -150,6 +181,10 @@ export function WorldMap(props: WorldMapProps) {
   const [hover, setHover] = useState<{ province: number; x: number; y: number } | null>(null);
   const [zoomK, setZoomK] = useState(1);
   const zoomFrame = useRef(0);
+  // what is on screen, in map km with room round it: the towns draw only inside it
+  const [cull, setCull] = useState<Box | null>(null);
+  const cullRef = useRef<Box | null>(null);
+  const [trackHover, setTrackHover] = useState<number | null>(null);
   const tracker = useRef<TapTracker | null>(null);
   const taps = () => (tracker.current ??= new TapTracker());
   // the svg's size: a resize re-renders, so the army pills get the right screen scale
@@ -158,6 +193,10 @@ export function WorldMap(props: WorldMapProps) {
   const viewBox = [-MARGIN, -MARGIN, world.width + 2 * MARGIN, world.height + 2 * MARGIN];
   const provincePaths = useMemo(() => world.provinces.map((p) => svgPath(p.shape)), [world]);
   const landPath = useMemo(() => svgPath(world.land), [world]);
+  // roads, tracks and sea lines: three paths, redrawn only when the fog changes
+  const lines = useMemo(() => buildLines(world, props.fogged), [world, props.fogged]);
+  const capKey = props.nationCapitals?.join(',');
+  const nationCaps = useMemo(() => new Set(props.nationCapitals ?? worldCapitals(world)), [world, capKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // nation borders follow ownership; a nation that still holds exactly its start provinces uses the stored outline
   const ownerKey = owners.join(',');
@@ -254,6 +293,24 @@ export function WorldMap(props: WorldMapProps) {
   // screen pixels per km at zoom 1, read once per render (the svg keeps its size while playing)
   const kmPerPxNow = () => 1 / kmPerPx();
 
+  /** keep `cull` round what is on screen: it changes only when the view leaves it or has come much closer, so a pan does not redraw the towns every frame */
+  const updateCull = (t: ZoomTransform) => {
+    const svg = svgRef.current;
+    if (!svg) return;
+    const r = svg.getBoundingClientRect();
+    const u = kmPerPx();
+    const hw = ((r.width / 2) * u) / t.k, hh = ((r.height / 2) * u) / t.k;
+    const mx = (viewBox[0] + viewBox[2] / 2 - t.x) / t.k, my = (viewBox[1] + viewBox[3] / 2 - t.y) / t.k;
+    const box = { x0: mx - hw, x1: mx + hw, y0: my - hh, y1: my + hh };
+    const c = cullRef.current;
+    const outside = !c || box.x0 < c.x0 || box.x1 > c.x1 || box.y0 < c.y0 || box.y1 > c.y1;
+    const tooBig = !!c && (c.x1 - c.x0) > 4.5 * (box.x1 - box.x0);
+    if (!outside && !tooBig) return;
+    const next = { x0: box.x0 - hw * 0.4, x1: box.x1 + hw * 0.4, y0: box.y0 - hh * 0.4, y1: box.y1 + hh * 0.4 };
+    cullRef.current = next;
+    setCull(next);
+  };
+
   // the zoom handler is bound once, so it reads the latest labels through this ref
   const labelData = useRef({ labels, names });
   labelData.current = { labels, names };
@@ -285,7 +342,10 @@ export function WorldMap(props: WorldMapProps) {
         updateLabels();
         // the army pills keep their screen size: re-render them once per frame at most
         cancelAnimationFrame(zoomFrame.current);
-        zoomFrame.current = requestAnimationFrame(() => setZoomK(e.transform.k));
+        zoomFrame.current = requestAnimationFrame(() => {
+          setZoomK(e.transform.k);
+          updateCull(e.transform);
+        });
       });
     zoomRef.current = z;
     select(svg).call(z).on('dblclick.zoom', null);
@@ -295,9 +355,11 @@ export function WorldMap(props: WorldMapProps) {
       setBox(Math.round(r.width) + 'x' + Math.round(r.height));
     };
     measure(); // the first render had no svg to measure yet
+    updateCull(zoomTransform(svg));
     const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => {
       updateLabels();
       measure();
+      updateCull(zoomTransform(svg));
     });
     ro?.observe(svg);
     window.addEventListener('resize', measure); // also covers browsers without ResizeObserver
@@ -361,6 +423,12 @@ export function WorldMap(props: WorldMapProps) {
     const id = g?.getAttribute('data-army');
     return id === null || id === undefined ? null : Number(id);
   };
+
+  // how close the view is: km on the map under one screen pixel
+  const kmNow = kmPerPx() / zoomK;
+  const bucket = zoomBucket(kmNow);
+  const orderFrom = props.armies?.find((m) => m.id === props.selectedArmy)?.orderFrom;
+  const trackTargets = useMemo(() => (orderFrom === undefined ? [] : trackNeighbours(world, orderFrom)), [world, orderFrom]);
 
   const hoverNation = hover ? owners[hover.province] : null;
   const description = hover && props.describe ? props.describe(hover.province) : undefined;
@@ -436,6 +504,7 @@ export function WorldMap(props: WorldMapProps) {
             {nationShapes.map((d, n) => d && <path key={n} d={d} vectorEffect="non-scaling-stroke" />)}
           </g>
           <path d={landPath} fill="none" stroke="#1a1209" strokeWidth={1.3} vectorEffect="non-scaling-stroke" pointerEvents="none" />
+          <RoadLayer lines={lines} world={kmNow >= 14} />
           {player !== null && nationShapes[player] && (
             <path d={nationShapes[player]} fill="none" stroke="#f0c75e" strokeOpacity={0.85} strokeWidth={2} strokeDasharray="5 3" vectorEffect="non-scaling-stroke" pointerEvents="none" />
           )}
@@ -486,6 +555,45 @@ export function WorldMap(props: WorldMapProps) {
               </text>
             ))}
           </g>
+          <TownLayer world={world} nationCaps={nationCaps} bucket={bucket} cull={cull} />
+          {trackTargets.length > 0 && !props.touch && (
+            // the tracks that leave the selected army: hover a neighbour or a line and both ways light up; a click on the track line is the order
+            <g>
+              {trackTargets.map((to) => {
+                const a = world.provinces[orderFrom!].center, b = world.provinces[to].center;
+                const lit = trackHover === to || hover?.province === to;
+                return (
+                  <g key={to}>
+                    {lit && (
+                      <g pointerEvents="none" fill="none" strokeLinecap="round" vectorEffect="non-scaling-stroke">
+                        <path d={roadCurve(a, b)} stroke="#f6d27a" strokeWidth={3} strokeOpacity={0.95} vectorEffect="non-scaling-stroke" />
+                        <path d={trackCurve(a, b)} stroke="#f6d27a" strokeWidth={3} strokeOpacity={0.95} strokeDasharray="6 4" vectorEffect="non-scaling-stroke" />
+                      </g>
+                    )}
+                    <path
+                      d={trackCurve(a, b)}
+                      data-track={to}
+                      fill="none"
+                      stroke="transparent"
+                      strokeWidth={12}
+                      vectorEffect="non-scaling-stroke"
+                      pointerEvents="stroke"
+                      className="cursor-pointer"
+                      onPointerEnter={() => setTrackHover(to)}
+                      onPointerLeave={() => setTrackHover((h) => (h === to ? null : h))}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setTrackHover(null);
+                        props.onTrackClick?.(to);
+                      }}
+                    >
+                      <title>{TRACK_TITLE}</title>
+                    </path>
+                  </g>
+                );
+              })}
+            </g>
+          )}
           {props.armies && <ArmyLayer armies={props.armies} k={zoomK * kmPerPxNow()} selected={props.selectedArmy ?? null} onClick={props.onArmyClick} touch={props.touch} />}
         </g>
       </svg>

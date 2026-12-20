@@ -17,6 +17,7 @@ import { eliminatedText, rejoinChoices } from './rejoin';
 import { MobileShell } from './mobile/MobileShell';
 import { useIsPhone } from './mobile/useIsPhone';
 import { armyPoint, calendarDate, stateContext, TERRAIN_NAME } from './text';
+import { routeLegs } from './map/roads';
 import { AwaySummary as AwayDialog, AwaySummaryBody } from './ui/AwaySummary';
 import { ArmyCard } from './ui/ArmyCard';
 import { CountryPanel, type CountryInfo } from './ui/CountryPanel';
@@ -242,7 +243,8 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
     return view.armies.map((a) => {
       const [x, y] = armyPoint(view, a);
       const owner = view.nations[a.owner];
-      const route = a.id === selection.army && a.owner === view.me && a.path.length ? [[x, y] as [number, number], ...a.path.map((p) => view.provinces[p].center)] : undefined;
+      const mine = a.id === selection.army && a.owner === view.me;
+      const route = mine && a.path.length ? [[x, y] as [number, number], ...a.path.map((p) => view.provinces[p].center)] : undefined;
       return {
         id: a.id,
         x,
@@ -253,10 +255,13 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
         stance: armyStance(view, a.owner),
         inBattle: a.inBattle,
         route,
+        legs: route ? routeLegs(view, a) : undefined,
+        // the next new step starts where the step under way ends (a step being walked cannot change its way)
+        orderFrom: mine && canOrder && !a.inBattle ? (a.path.length ? a.path[0] : a.at) : undefined,
         title: armyTitle(a.owner === view.me, owner?.name, a.units, a.size),
       };
     });
-  }, [view, selection.army]);
+  }, [view, selection.army, canOrder]);
 
   const onProvince = (p: number | null) => {
     if (!view) return;
@@ -267,6 +272,19 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
     }
     setSelection(p === null ? NONE : { army: null, province: p });
     if (p !== null) setScoreOpen(false);
+  };
+
+  /** a click on a track line: march to the province at its far end, the first new step by the track */
+  const onTrack = (to: number) => {
+    if (!view || !selectedArmy || selectedArmy.owner !== view.me || !canOrder || selectedArmy.inBattle) return;
+    const army = selectedArmy.id;
+    // the step already being walked keeps its way; the new march starts after it
+    const step = selectedArmy.path.length ? 1 : 0;
+    void order({ type: 'move', nation: view.me, army, to }).then(async (ok) => {
+      if (!ok) return;
+      await order({ type: 'route', nation: view.me, army, step, route: 'track' });
+      setSelection((s) => (s.army === army ? NONE : s));
+    });
   };
 
   const onArmy = (id: number) => {
@@ -386,6 +404,8 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
       armies: markers,
       selectedArmy: selection.army,
       onArmyClick: onArmy,
+      nationCapitals: view.nations.map((n) => n.capital),
+      onTrackClick: onTrack,
     };
     const onFocusHome = () => {
       setFocus((f) => f + 1);
@@ -562,6 +582,8 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
           armies={markers}
           selectedArmy={selection.army}
           onArmyClick={onArmy}
+          nationCapitals={view?.nations.map((n) => n.capital)}
+          onTrackClick={onTrack}
         />
         {view && <Inbox view={view} onRespond={(proposal, accept) => void order({ type: 'respond', nation: view.me, proposal, accept })} />}
         <CountryPanel
