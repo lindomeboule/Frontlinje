@@ -1,8 +1,8 @@
 import { applyOrder, createGame, step, viewFor } from '../../src/sim';
-import { DAYS_PROPOSAL_LASTS, STEPS_PER_DAY, VICTORY_OWN_PERCENT } from '../../src/sim/balance';
+import { CONQUEST_RULES, DAYS_PROPOSAL_LASTS, SCORE_RULES, STEPS_PER_DAY, VICTORY_OWN_PERCENT } from '../../src/sim/balance';
 import { areAtWar, relationOf, setRelation } from '../../src/sim/relations';
 import type { GameState, Order, Relation } from '../../src/sim/types';
-import { place, tiny } from './helpers';
+import { allAtWar, place, tiny } from './helpers';
 
 /** tiny() with the two nations at the given relation (tiny starts at war). */
 function at(relation: Relation): GameState {
@@ -432,4 +432,40 @@ test('an army stopped at a closed border while itself standing in closed land go
   const army = g.armies.find((a) => a.owner === 0)!;
   expect(army.at).toBe(g.nations[0].capital);
   expect(army.path).toEqual([]);
+});
+
+describe('the ally cap', () => {
+  /** Five nations at peace; nation 0 is allied with the first `allies` of 1, 2, 3. */
+  function five(rules: GameState['rules'], allies: number): GameState {
+    const g = tiny();
+    for (const id of [2, 3, 4]) g.nations.push({ ...g.nations[1], id, name: `N${id}`, stock: { ...g.nations[1].stock } });
+    allAtWar(g);
+    for (let a = 0; a < 5; a++) for (let b = a + 1; b < 5; b++) setRelation(g, a, b, 'peace');
+    for (let i = 1; i <= allies; i++) setRelation(g, 0, i, 'alliance');
+    g.rules = rules;
+    return g;
+  }
+
+  test('a nation with three allies cannot propose a fourth', () => {
+    const g = five(SCORE_RULES, 3);
+    snap(g);
+    expect(propose(g, 0, 4, 'alliance')).toEqual({ ok: false, reason: 'Ni kan ha högst 3 allierade.' });
+    expect(JSON.stringify(g)).toBe(before);
+  });
+
+  test('accepting a fourth alliance is refused', () => {
+    const g = five(SCORE_RULES, 2);
+    expect(propose(g, 4, 0, 'alliance').ok).toBe(true); // 4 has room, 0 has two allies
+    setRelation(g, 0, 3, 'alliance'); // 0 now has three
+    snap(g);
+    expect(respond(g, 0, g.proposals[0].id, true)).toEqual({ ok: false, reason: 'Någon av er har redan 3 allierade.' });
+    expect(JSON.stringify(g)).toBe(before);
+  });
+
+  test('no cap in conquest games', () => {
+    const g = five(CONQUEST_RULES, 3);
+    expect(propose(g, 0, 4, 'alliance').ok).toBe(true);
+    expect(respond(g, 4, g.proposals[0].id, true).ok).toBe(true);
+    expect(relationOf(g, 0, 4)).toBe('alliance');
+  });
 });

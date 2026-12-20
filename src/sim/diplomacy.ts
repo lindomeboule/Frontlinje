@@ -3,7 +3,7 @@ import {
   OPINION_WAR_DECLARED, STEPS_PER_DAY, TRADE_MAX,
 } from './balance';
 import { pushEvent } from './movement';
-import { pairIndex, relationOf, remember, sendHome, setRelation } from './relations';
+import { alliesOf, pairIndex, relationOf, remember, sendHome, setRelation } from './relations';
 import { PROPOSAL_KINDS, STOCK_KEYS, type GameState, type Nation, type Order, type OrderResult, type ProposalKind, type Relation, type Trade } from './types';
 
 const OK: OrderResult = { ok: true };
@@ -77,6 +77,8 @@ export function applyDiplomacy(state: GameState, nation: Nation, order: Diplomac
   const kind = order.kind;
   if (!PROPOSAL_KINDS.includes(kind)) return no('Okänt förslag.');
   if (!ALLOWED_FROM[kind].includes(relation)) return no(NOT_NOW[kind]);
+  if (kind === 'alliance' && isFull(state, nation.id))
+    return no(`Ni kan ha högst ${state.rules.maxAllies} allierade.`);
   let trade: Trade | null = null;
   if (kind === 'trade') {
     if (!validTrade(order.trade)) return no('Ogiltiga villkor för handeln.');
@@ -99,6 +101,10 @@ export function applyDiplomacy(state: GameState, nation: Nation, order: Diplomac
   return OK;
 }
 
+/** True when the match caps allies and this nation has reached the cap. */
+const isFull = (state: GameState, id: number): boolean =>
+  state.rules.maxAllies !== null && alliesOf(state, id).length >= state.rules.maxAllies;
+
 const between = (p: { from: number; to: number }, a: number, b: number) =>
   (p.from === a && p.to === b) || (p.from === b && p.to === a);
 
@@ -119,6 +125,8 @@ function respond(state: GameState, nation: Nation, order: Extract<Order, { type:
   }
   const relation = relationOf(state, p.from, p.to)!;
   if (!ALLOWED_FROM[p.kind].includes(relation)) return no('Förslaget passar inte längre.');
+  if (p.kind === 'alliance' && (isFull(state, p.from) || isFull(state, p.to)))
+    return no(`Någon av er har redan ${state.rules.maxAllies} allierade.`);
   if (p.kind === 'trade') {
     const t = p.trade!;
     if (from.stock[t.give] < t.giveAmount || nation.stock[t.get] < t.getAmount) return no('Någon av er har inte råd längre.');
