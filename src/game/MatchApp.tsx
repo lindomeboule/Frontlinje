@@ -29,6 +29,7 @@ import { ScoreBody, ScorePanel } from './ui/ScorePanel';
 import { TopBar } from './ui/TopBar';
 import { WorldMap, type ArmyMarker, type WorldMapProps } from './WorldMap';
 import { armyMarker, provinceMarks, provinceMarksKey } from './map/marks';
+import { gameMapProps } from './map/mapProps';
 import { nationSides } from './map/relations';
 import { STOCK_NAME } from './words';
 import {
@@ -374,26 +375,10 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
   }
 
   if (phone && view) {
-    const mapProps: WorldMapProps = {
-      world: WORLD,
-      owners,
-      colors,
-      player: view.me,
-      sides,
-    marks: provMarks,
-      fogged,
-      selectedNation: selection.province === null ? null : owners[selection.province],
-      selectedProvince: selection.province,
-      onSelect: onProvince,
-      focusPlayer: focus,
-      describe,
-      nationNames: view.nations.map((n) => n.name),
-      armies: markers,
-      selectedArmy: selection.army,
-      onArmyClick: onArmy,
-      nationCapitals: view.nations.map((n) => n.capital),
-      onTrackClick: onTrack,
-    };
+    const mapProps: WorldMapProps = gameMapProps(view, {
+      world: WORLD, owners, colors, sides, marks: provMarks, terrain, fogged, selection, focus, markers, describe,
+      onSelect: onProvince, onArmyClick: onArmy, onTrackClick: onTrack,
+    });
     const onFocusHome = () => {
       setFocus((f) => f + 1);
       setScoreOpen(false);
@@ -554,24 +539,10 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
       />
       <main className="relative min-h-0 flex-1 overflow-hidden">
         <WorldMap
-          world={WORLD}
-          owners={owners}
-          colors={colors}
-          player={view?.me ?? null}
-          sides={sides}
-          marks={provMarks}
-          fogged={fogged}
-          selectedNation={selection.province === null ? null : owners[selection.province]}
-          selectedProvince={selection.province}
-          onSelect={onProvince}
-          focusPlayer={focus}
-          describe={describe}
-          nationNames={view?.nations.map((n) => n.name)}
-          armies={markers}
-          selectedArmy={selection.army}
-          onArmyClick={onArmy}
-          nationCapitals={view?.nations.map((n) => n.capital)}
-          onTrackClick={onTrack}
+          {...gameMapProps(view, {
+            world: WORLD, owners, colors, sides, marks: provMarks, terrain, fogged, selection, focus, markers, describe,
+            onSelect: onProvince, onArmyClick: onArmy, onTrackClick: onTrack,
+          })}
         />
         {view && <Inbox view={view} onRespond={(proposal, accept) => void order({ type: 'respond', nation: view.me, proposal, accept })} />}
         <CountryPanel

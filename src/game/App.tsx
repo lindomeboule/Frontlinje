@@ -28,6 +28,7 @@ import { Inbox } from './ui/Inbox';
 import { TopBar, type GameSpeed } from './ui/TopBar';
 import { WorldMap, type ArmyMarker, type WorldMapProps } from './WorldMap';
 import { armyMarker, provinceMarks, provinceMarksKey } from './map/marks';
+import { gameMapProps } from './map/mapProps';
 import { nationSides } from './map/relations';
 import { STOCK_NAME } from './words';
 
@@ -318,27 +319,10 @@ export function App({ onPlayWithFriends }: { onPlayWithFriends?(): void } = {}) 
   };
   const onPolicy = (p: Policy) => order({ type: 'setPolicy', nation: view.me, ...p });
   const onReform = (government: Government) => order({ type: 'reform', nation: view.me, government });
-  const mapProps: WorldMapProps = {
-    world: WORLD,
-    owners,
-    colors,
-    player: view.me,
-    sides,
-    marks: provMarks,
-    terrain,
-    fogged,
-    selectedNation: selection.province === null ? null : owners[selection.province],
-    selectedProvince: selection.province,
-    onSelect: onProvince,
-    focusPlayer: focus,
-    describe,
-    nationNames: view.nations.map((n) => n.name),
-    armies: markers,
-    selectedArmy: selection.army,
-    onArmyClick: onArmy,
-    nationCapitals: view.nations.map((n) => n.capital),
-    onTrackClick: onTrack,
-  };
+  const mapProps: WorldMapProps = gameMapProps(view, {
+    world: WORLD, owners, colors, sides, marks: provMarks, terrain, fogged, selection, focus, markers, describe,
+    onSelect: onProvince, onArmyClick: onArmy, onTrackClick: onTrack,
+  });
   const ribbon = gear === 0 && !over && (
     <div className="pointer-events-none absolute left-1/2 top-3 z-20 -translate-x-1/2" role="status">
       <div className="pause-ribbon px-10 py-1 font-display text-[17px] font-semibold tracking-[0.2em] text-amber-50">{PAUSED}</div>
