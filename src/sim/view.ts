@@ -1,7 +1,8 @@
 import { UNIT_HP } from './balance';
 import { dailyYield } from './economy';
 import { armySpeed } from './movement';
-import { noUnits, STOCK_KEYS, UNIT_TYPES, unitCount, type Stock, type UnitType, type ArmyId, type GameEvent, type GameState, type NationId, type Province, type ProvinceId } from './types';
+import { relationOf } from './relations';
+import { noUnits, STOCK_KEYS, UNIT_TYPES, unitCount, type Stock, type UnitType, type ArmyId, type GameEvent, type GameState, type NationId, type Proposal, type Province, type ProvinceId, type Relation } from './types';
 
 export interface ProvinceView extends Omit<Province, 'morale'> {
   /** null when the province is out of sight */
@@ -31,6 +32,15 @@ export interface NationSummary {
   alive: boolean;
   isHuman: boolean;
   provinces: number;
+  /** how this nation stands to the viewer; null for the viewer itself */
+  relation: Relation | null;
+  /** what this nation thinks of the viewer, -100..100 (0 for the viewer itself) */
+  opinionOfMe: number;
+  /** what the viewer thinks of this nation, -100..100 (the viewer's own memory) */
+  myOpinion: number;
+  /** public knowledge: whom it is at war with and allied to */
+  atWarWith: NationId[];
+  alliedWith: NationId[];
 }
 
 function zeroStock(): Stock {
@@ -53,6 +63,8 @@ export interface NationView {
   provinces: ProvinceView[];
   armies: ArmyView[];
   events: GameEvent[];
+  /** proposals made to or by the viewer */
+  proposals: Proposal[];
 }
 
 /**
@@ -60,23 +72,41 @@ export interface NationView {
  * full state; on a server this is what gets sent to that player.
  */
 export function viewFor(state: GameState, nation: NationId): NationView {
+  // a nation sees its own land, the land next to it and where its armies are; allies share what they see
+  const seers = new Array<boolean>(state.nations.length).fill(false);
+  if (state.nations[nation]) {
+    seers[nation] = true;
+    for (const n of state.nations) if (n.alive && relationOf(state, nation, n.id) === 'alliance') seers[n.id] = true;
+  }
   const visible = new Array<boolean>(state.provinces.length).fill(false);
   for (const p of state.provinces)
-    if (p.owner === nation) {
+    if (seers[p.owner]) {
       visible[p.id] = true;
       for (const e of p.neighbors) visible[e.to] = true;
     }
   for (const a of state.armies)
-    if (a.owner === nation) {
+    if (seers[a.owner]) {
       visible[a.at] = true;
       if (a.path.length) visible[a.path[0]] = true;
+    }
+  const count = state.nations.length;
+  const atWarWith: NationId[][] = state.nations.map(() => []);
+  const alliedWith: NationId[][] = state.nations.map(() => []);
+  for (let a = 0; a < count; a++)
+    for (let b = a + 1; b < count; b++) {
+      if (!state.nations[a].alive || !state.nations[b].alive) continue;
+      const r = relationOf(state, a, b);
+      if (r === 'war') atWarWith[a].push(b), atWarWith[b].push(a);
+      else if (r === 'alliance') alliedWith[a].push(b), alliedWith[b].push(a);
     }
 
   const owned = new Array<number>(state.nations.length).fill(0);
   for (const p of state.provinces) if (owned[p.owner] !== undefined) owned[p.owner]++;
 
   const sees = (e: GameEvent): boolean => {
-    if (e.type === 'eliminated' || e.type === 'victory') return true;
+    if (e.type === 'eliminated' || e.type === 'victory' || e.type === 'warDeclared' || e.type === 'treatyBroken') return true;
+    if (e.type === 'treaty') return e.kind !== 'trade' || e.nation === nation || e.target === nation;
+    if (e.type === 'proposed' || e.type === 'rejected') return e.nation === nation || e.target === nation;
     if (e.type === 'battle') return e.nations.includes(nation) || visible[e.province];
     if (e.type === 'starving') return e.nation === nation;
     if (e.type === 'built' || e.type === 'recruited') return e.nation === nation;
@@ -119,6 +149,11 @@ export function viewFor(state: GameState, nation: NationId): NationView {
       alive: n.alive,
       isHuman: n.isHuman,
       provinces: owned[n.id],
+      relation: relationOf(state, nation, n.id),
+      opinionOfMe: n.id === nation ? 0 : (state.opinion[n.id]?.[nation] ?? 0),
+      myOpinion: n.id === nation ? 0 : (state.opinion[nation]?.[n.id] ?? 0),
+      atWarWith: atWarWith[n.id],
+      alliedWith: alliedWith[n.id],
     })),
     provinces: state.provinces.map((p) => ({
       ...p,
@@ -144,6 +179,12 @@ export function viewFor(state: GameState, nation: NationId): NationView {
         progressM: a.progressM,
         inBattle: a.inBattle,
       })),
-    events: state.events.filter(sees).map((e) => (e.type === 'battle' ? { ...e, nations: [...e.nations] } : { ...e })),
+    events: state.events
+      .filter(sees)
+      .map((e) => (e.type === 'battle' ? { ...e, nations: [...e.nations] } : e.type === 'victory' ? { ...e, allies: [...e.allies] } : { ...e })),
+    proposals: state.proposals
+      .filter((p) => p.from === nation || p.to === nation)
+      .filter((p) => !p.rejected || p.from === nation)
+      .map((p) => ({ ...p, trade: p.trade ? { ...p.trade } : null })),
   };
 }

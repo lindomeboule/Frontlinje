@@ -1,4 +1,4 @@
-import { BUILDING_HELP, BUILDING_ICON, BUILDING_NAME, STOCK_ICON, STOCK_NAME, UNIT_NAME } from './words';
+import { BUILDING_HELP, BUILDING_ICON, BUILDING_NAME, STOCK_ICON, STOCK_NAME, TREATY_NAME, UNIT_NAME } from './words';
 import { SPEEDS, type Speed } from '../app/loop';
 import {
   BUILDING_COST, BUILDINGS, canAfford, dailyYield, STEPS_PER_DAY, STEPS_PER_HOUR, STOCK_KEYS, UNIT_COST, UNIT_NEEDS, UNIT_TYPES,
@@ -91,8 +91,23 @@ export function describeEvent(view: NationView, e: GameEvent): string | null {
         : `Uppror i ${province(e.province)}.`;
     case 'eliminated':
       return e.nation === view.me ? 'Du är utslagen.' : `${cap(nation(e.nation))} är utslaget.`;
-    case 'victory':
-      return e.nation === view.me ? 'Du har vunnit!' : `${cap(nation(e.nation))} har vunnit.`;
+    case 'victory': {
+      const together = e.allies.length ? ` tillsammans med ${e.allies.map(nation).join(' och ')}` : '';
+      if (e.nation === view.me) return `Du har vunnit${together}!`;
+      if (e.allies.includes(view.me)) return `Du har vunnit tillsammans med ${nation(e.nation)}!`;
+      return `${cap(nation(e.nation))} har vunnit${together}.`;
+    }
+    case 'warDeclared':
+      return `${cap(nation(e.nation))} förklarade krig mot ${e.target === view.me ? 'dig' : nation(e.target)}.`;
+    case 'treatyBroken':
+      return `${cap(nation(e.nation))} sade upp ${TREATY_NAME[e.kind]} med ${e.target === view.me ? 'dig' : nation(e.target)}.`;
+    case 'proposed':
+      return e.target === view.me ? `${cap(nation(e.nation))} föreslår ${TREATY_NAME[e.kind]}.` : null;
+    case 'rejected':
+      return e.target === view.me ? `${cap(nation(e.nation))} avböjde ditt förslag om ${TREATY_NAME[e.kind]}.` : null;
+    case 'treaty':
+      if (e.kind === 'trade') return e.target === view.me ? `${cap(nation(e.nation))} tackade ja till din handel.` : 'Handeln är klar.';
+      return `${cap(nation(e.nation))} och ${nation(e.target)} har slutit ${TREATY_NAME[e.kind]}.`;
   }
 }
 

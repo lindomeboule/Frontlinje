@@ -1,6 +1,8 @@
 import { BUILDING_COST, BUILDING_STEPS, UNIT_COST, UNIT_HP, UNIT_NEEDS, UNIT_STEPS } from './balance';
+import { applyDiplomacy } from './diplomacy';
 import { canAfford, pay } from './economy';
 import { findPath } from './path';
+import { canEnter } from './relations';
 import { BUILDINGS, noUnits, UNIT_TYPES, unitCount, type Army, type GameState, type Order, type OrderResult } from './types';
 
 const OK: OrderResult = { ok: true };
@@ -18,6 +20,8 @@ export function applyOrder(state: GameState, order: Order): OrderResult {
   const nation = state.nations[order.nation];
   if (!nation) return no('Okänd nation.');
   if (!nation.alive) return no('Nationen är utslagen.');
+  if (order.type === 'declareWar' || order.type === 'propose' || order.type === 'respond' || order.type === 'cancelTreaty')
+    return applyDiplomacy(state, nation, order);
   if (order.type === 'build' || order.type === 'recruit') {
     if (!isId(order.province)) return no('Ogiltig order.');
     const province = state.provinces[order.province];
@@ -49,8 +53,12 @@ export function applyOrder(state: GameState, order: Order): OrderResult {
     case 'move': {
       if (!isId(order.to) || !state.provinces[order.to]) return no('Okänd provins.');
       const start = army.path.length ? army.path[0] : army.at;
-      const route = findPath(state.provinces, start, order.to);
-      if (route === null) return no('Det finns ingen väg dit.');
+      const open = (p: number) => canEnter(state, nation.id, p);
+      const route = findPath(state.provinces, start, order.to, open);
+      if (route === null)
+        return findPath(state.provinces, start, order.to) === null
+          ? no('Det finns ingen väg dit.')
+          : no('Du har inte tillträde till deras land. Förklara krig eller be om genomfartsrätt.');
       if (army.path.length) {
         army.path = [start, ...route];
         return OK;

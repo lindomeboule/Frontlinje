@@ -1,4 +1,5 @@
 import { START_STOCK, START_UNITS, UNIT_HP } from './balance';
+import { pairCount } from './relations';
 import { generateMap } from './mapgen';
 import { noUnits, type GameState, type Nation, type NationId, type Province, type ProvinceId } from './types';
 
@@ -187,7 +188,7 @@ export function createGame(opts: NewGameOptions): GameState {
   for (const capital of capitals) map.provinces[capital].buildings = ['barracks'];
 
   return {
-    version: 2,
+    version: 3,
     seed,
     rng: rngState.rng,
     tick: 0,
@@ -207,5 +208,9 @@ export function createGame(opts: NewGameOptions): GameState {
     nextArmyId: count,
     events: [],
     winner: null,
+    relations: new Array(pairCount(count)).fill('peace'),
+    proposals: [],
+    nextProposalId: 0,
+    opinion: nations.map(() => new Array<number>(count).fill(0)),
   };
 }

@@ -11,3 +11,17 @@ export const BUILDING_HELP: Record<Building, string> = {
 };
 export const STOCK_NAME: Record<Resource | 'money', string> = { food: 'mat', wood: 'virke', iron: 'järn', coal: 'kol', oil: 'olja', money: 'pengar' };
 export const STOCK_ICON: Record<Resource | 'money', string> = { food: '🌾', wood: '🪵', iron: '⛏', coal: '⚫', oil: '🛢', money: '💰' };
+
+/** the words used for each kind of proposal or treaty in a sentence */
+export const TREATY_NAME: Record<'peace' | 'passage' | 'alliance' | 'trade', string> = {
+  peace: 'fred',
+  passage: 'genomfartsrätt',
+  alliance: 'allians',
+  trade: 'handel',
+};
+export const RELATION_NAME: Record<'war' | 'peace' | 'passage' | 'alliance', string> = {
+  war: 'Krig',
+  peace: 'Fred',
+  passage: 'Genomfartsrätt',
+  alliance: 'Allians',
+};

@@ -1,6 +1,6 @@
 import { applyOrder } from '../../src/sim/orders';
 import { step } from '../../src/sim/step';
-import { place, tiny } from './helpers';
+import { place, tiny, allAtWar } from './helpers';
 
 test('equal armies on neutral ground both take damage each hour and one side eventually dies', () => {
   const g = tiny();
@@ -91,6 +91,7 @@ test('three nations in one province: nobody crashes, damage is shared', () => {
   g.nations.push({ ...g.nations[1], id: 2, name: 'Tredje' });
   g.armies.push({ id: 2, owner: 2, hp: { infantry: 50, cavalry: 0, artillery: 0, armored: 0 }, at: 1, path: [], progressM: 0, inBattle: false });
   g.nextArmyId = 3;
+  allAtWar(g);
   place(g, 0, 1);
   place(g, 1, 1);
   for (let i = 0; i < 7; i++) step(g);
@@ -106,6 +107,7 @@ test('five nations of one unit each do not stall forever', () => {
     if (n > 1) g.nations.push({ ...g.nations[1], id: n, name: `N${n}` });
     g.armies.push({ id: n, owner: n, hp: { infantry: 10, cavalry: 0, artillery: 0, armored: 0 }, at: 1, path: [], progressM: 0, inBattle: false });
   }
+  allAtWar(g);
   for (let i = 0; i < 6 * 40; i++) step(g);
   expect(g.armies.filter((a) => a.at === 1).length).toBeLessThanOrEqual(1);
 });
