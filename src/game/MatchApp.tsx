@@ -51,13 +51,12 @@ function MatchClock({ clock }: { clock: Clock }) {
 }
 
 /** Runs `onShow` when the phone's Tidning tab opens and `onHide` when it closes; the callbacks are read fresh. */
-function PaperTab({ onShow, onHide, children }: { onShow(): void; onHide(): void; children: ReactNode }) {
+function PaperTab({ day, onShow, onHide, children }: { day: number | null; onShow(): void; onHide(): void; children: ReactNode }) {
   const calls = useRef({ onShow, onHide });
   calls.current = { onShow, onHide };
-  useEffect(() => {
-    calls.current.onShow();
-    return () => calls.current.onHide();
-  }, []);
+  // also when the first paper (or a newer one) arrives while the tab is open
+  useEffect(() => calls.current.onShow(), [day]);
+  useEffect(() => () => calls.current.onHide(), []);
   return <>{children}</>;
 }
 
@@ -171,7 +170,7 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
     [flash],
   );
 
-  /** the shell's synchronous view of order(): the server's answer comes back through flash() */
+  /** the shell wants a sync boolean; always true because a server refusal reaches the player as a toast through flash() */
   const shellOrder = useCallback(
     (o: Order): boolean => {
       void order(o);
@@ -304,7 +303,7 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
   const out = outOfGame && view ? eliminatedText(match?.status === 'over' ? 'over' : 'running', view.tick) : null;
   const winnerNames = view && winner !== null ? namesText([winner, ...(over?.allies ?? [])].map((id) => view.nations[id]?.name ?? 'Okänt land')) : null;
 
-  const stoppedDialog = stopped && (
+  const stoppedDialog = stopped ? (
     <div className="pointer-events-auto absolute inset-0 z-40 flex items-center justify-center bg-black/45 p-4">
       <section role="dialog" aria-label="Frånkopplad" className="wood-frame w-[min(92vw,420px)] rounded-sm border border-amber-500/50 p-1.5 shadow-2xl">
         <div className="parchment rounded-[2px] p-5 text-center text-ink">
@@ -314,19 +313,19 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
             <button
               type="button"
               onClick={() => setAttempt((a) => a + 1)}
-              className="mt-4 h-11 w-full rounded-sm bg-[#7a231d] font-display text-[14px] font-semibold text-amber-50 hover:bg-[#8e2a22]"
+              className="mt-4 h-11 w-full rounded-sm bg-[#7a231d] font-display text-[15px] font-semibold text-amber-50 hover:bg-[#8e2a22]"
             >
               Spela här i stället
             </button>
           ) : (
-            <a href="/" className="mt-4 flex h-11 w-full items-center justify-center rounded-sm bg-[#7a231d] font-display text-[14px] font-semibold text-amber-50 hover:bg-[#8e2a22]">
+            <a href="/" className="mt-4 flex h-11 w-full items-center justify-center rounded-sm bg-[#7a231d] font-display text-[15px] font-semibold text-amber-50 hover:bg-[#8e2a22]">
               Till startsidan
             </a>
           )}
         </div>
       </section>
     </div>
-  );
+  ) : null;
   const connectionNotice = (
     <div role="status" className="flex items-center gap-2 rounded-sm border border-amber-500/50 bg-wood/95 px-4 py-2 font-body text-[15px] text-amber-50 shadow-lg">
       <WifiOff className="h-4 w-4 shrink-0" aria-hidden />
@@ -369,6 +368,7 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
     const shownOrLatest = shownPaper ?? latestPaper;
     const paperTab = (
       <PaperTab
+        day={latestPaper?.day ?? null}
         onShow={() => {
           if (!latestPaper) return;
           if ((readLastPaper(code) ?? -1) < latestPaper.day) storeLastPaper(code, latestPaper.day);
@@ -592,35 +592,8 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
           />
         )}
         {view && away && <AwayDialog view={view} away={away} onClose={() => setAway(null)} />}
-        {stopped ? (
-          <div className="absolute inset-0 z-40 flex items-center justify-center bg-black/45 p-4">
-            <section role="dialog" aria-label="Frånkopplad" className="wood-frame w-[min(92vw,420px)] rounded-sm border border-amber-500/50 p-1.5 shadow-2xl">
-              <div className="parchment rounded-[2px] p-5 text-center text-ink">
-                <h2 className="font-display text-[24px] font-bold">Frånkopplad</h2>
-                <p className="mt-2 font-body text-[16px]">{stopped.message}</p>
-                {stopped.code === CLOSE_REPLACED ? (
-                  <button
-                    type="button"
-                    onClick={() => setAttempt((a) => a + 1)}
-                    className="mt-4 h-11 w-full rounded-sm bg-[#7a231d] font-display text-[14px] font-semibold text-amber-50 hover:bg-[#8e2a22]"
-                  >
-                    Spela här i stället
-                  </button>
-                ) : (
-                  <a href="/" className="mt-4 flex h-11 w-full items-center justify-center rounded-sm bg-[#7a231d] font-display text-[14px] font-semibold text-amber-50 hover:bg-[#8e2a22]">
-                    Till startsidan
-                  </a>
-                )}
-              </div>
-            </section>
-          </div>
-        ) : (
-          status !== 'open' && (
-            <div role="status" className="absolute left-1/2 top-14 z-30 flex -translate-x-1/2 items-center gap-2 rounded-sm border border-amber-500/50 bg-wood/95 px-4 py-2 font-body text-[15px] text-amber-50 shadow-lg">
-              <WifiOff className="h-4 w-4" aria-hidden />
-              {view ? 'Kontakten med servern bröts – försöker igen…' : 'Ansluter till matchen…'}
-            </div>
-          )
+        {stoppedDialog ?? (
+          status !== 'open' && <div className="absolute left-1/2 top-14 z-30 -translate-x-1/2">{connectionNotice}</div>
         )}
         {note && (
           <div role="status" className="absolute bottom-6 left-1/2 z-30 -translate-x-1/2 rounded-sm border border-amber-500/50 bg-wood/95 px-4 py-2 font-body text-[15px] text-amber-50 shadow-lg">
