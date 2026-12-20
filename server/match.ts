@@ -9,10 +9,11 @@ import type { GameEvent, GameState, NationId, Order, OrderResult, ScoreCard } fr
 import { eventFilterFor, viewFor } from '../src/sim/view';
 import { createWorldGame } from '../src/sim/worldSetup';
 import { WORLD } from '../src/world/world';
+import { JOIN_LAST_DAY, joinOpen } from '../src/match/joinWindow';
 import { newCode } from './keys';
 
-/** the last game day a player may join (day 20 yes, day 21 no) */
-export const JOIN_LAST_DAY = 20;
+/** the last displayed game day a player may join (day 20 yes, day 21 no) */
+export { JOIN_LAST_DAY };
 export const MAX_PLAYERS = 100;
 /** a player unseen this long is played by the computer */
 export const AWAY_MS = 24 * 3600 * 1000;
@@ -193,7 +194,7 @@ export class Match {
   }
 
   private closed(): boolean {
-    return this.status === 'over' || this.day > JOIN_LAST_DAY;
+    return !joinOpen(this.status, this.state.tick);
   }
 
   private cleanName(name: string): string | null {

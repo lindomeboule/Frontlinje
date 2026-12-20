@@ -1,7 +1,9 @@
 // The invite page: a friend picks a name and a free country and joins the match.
 import { LogIn, Play } from 'lucide-react';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { joinOpen } from '../../match/joinWindow';
 import { ApiError, getMatch, joinMatch, type LobbyInfo } from '../../net/api';
+import { STEPS_PER_DAY } from '../../sim/balance';
 import { loadKey, personalLink, storeKey } from '../../net/routes';
 import { ErrorText, Field, firstFree, inputClass, LobbyMap, LobbyPanel, NationPicker, nationName, primaryButton, secondaryButton } from './LobbyParts';
 
@@ -28,7 +30,7 @@ export function JoinMatch({ code }: { code: string }) {
 
   const taken = useMemo(() => new Set(info?.taken ?? []), [info]);
   const choice = nation !== null && !taken.has(nation) ? nation : firstFree(taken);
-  const closed = !!info && (info.status === 'over' || info.day > info.joinUntilDay);
+  const closed = !!info && !joinOpen(info.status, info.day * STEPS_PER_DAY);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();

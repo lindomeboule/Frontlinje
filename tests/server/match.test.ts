@@ -74,12 +74,13 @@ describe('join', () => {
     expect(m.join(' ' + 'x'.repeat(NAME_MAX) + ' ', 1, T0).ok).toBe(true);
   });
 
-  test('takes players on day 20 but not on day 21', () => {
+  test('takes players on displayed day 20 but not on displayed day 21', () => {
     const m = running(0);
-    m.state.tick = JOIN_LAST_DAY * STEPS_PER_DAY + STEPS_PER_DAY - 1;
+    // the 0-based day 19 is shown as "Dag 20"
+    m.state.tick = (JOIN_LAST_DAY - 1) * STEPS_PER_DAY + STEPS_PER_DAY - 1;
     const r = m.join('Bo', 1, T0);
     expect(r.ok).toBe(true);
-    m.state.tick = (JOIN_LAST_DAY + 1) * STEPS_PER_DAY;
+    m.state.tick = JOIN_LAST_DAY * STEPS_PER_DAY;
     expect(m.join('Cy', 2, T0)).toEqual({ ok: false, reason: 'Matchen tar inte emot fler spelare.' });
   });
 
@@ -112,7 +113,7 @@ describe('join', () => {
 });
 
 describe('rejoin', () => {
-  test('only for a player whose nation is eliminated, before day 21', () => {
+  test('only for a player whose nation is eliminated, before displayed day 21', () => {
     const m = running(0);
     const p = m.players[0];
     expect(m.rejoin(p.id, 5, T0)).toEqual({ ok: false, reason: 'Du har redan ett land.' });
@@ -134,8 +135,11 @@ describe('rejoin', () => {
     m.state.nations[2].alive = false;
     expect(m.rejoin(m.players[0].id, 2, T0)).toEqual({ ok: false, reason: 'Landet är utslaget.' });
     expect(m.rejoin(12345, 3, T0)).toEqual({ ok: false, reason: 'Okänd spelare.' });
-    m.state.tick = (JOIN_LAST_DAY + 1) * STEPS_PER_DAY;
-    expect(m.rejoin(m.players[0].id, 3, T0)).toEqual({ ok: false, reason: 'Matchen tar inte emot fler spelare.' });
+    m.state.tick = (JOIN_LAST_DAY - 1) * STEPS_PER_DAY + STEPS_PER_DAY - 1;
+    expect(m.rejoin(m.players[0].id, 3, T0).ok).toBe(true);
+    m.state.nations[3].alive = false;
+    m.state.tick = JOIN_LAST_DAY * STEPS_PER_DAY;
+    expect(m.rejoin(m.players[0].id, 4, T0)).toEqual({ ok: false, reason: 'Matchen tar inte emot fler spelare.' });
   });
 });
 
