@@ -27,13 +27,19 @@ export function makeNames(s: RngState, count: number): string[] {
   return all.slice(0, count);
 }
 
+/** world names that read with "the" (from the English worldData nation names) */
+const TAKES_THE = new Set([
+  'United Kingdom', 'USA', 'United Arab Emirates', 'Netherlands', 'Bahamas', 'Philippines', 'Gambia',
+  'Central African Republic', 'Dominican Republic', 'Solomon Islands', 'Falkland Islands', 'Ivory Coast',
+  'Congo', 'DR Congo',
+]);
+
 /**
  * A nation's name inside a sentence. Titled names ("Kingdom of Westwick") take "the" ("the Kingdom of
  * Westwick"); plain ones ("Poland") stand as they are. `capital` is for the start of a sentence.
  */
 export function theNation(name: string, capital = false): string {
-  const titled = /^[A-Z][a-z]+ of /.test(name);
-  if (!titled) return name;
+  if (!/^(?:[A-Z][a-z]+ )+of /.test(name) && !TAKES_THE.has(name)) return name;
   return (capital ? 'The ' : 'the ') + name;
 }
 

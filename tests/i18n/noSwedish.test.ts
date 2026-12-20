@@ -31,9 +31,12 @@ describe('findSwedish', () => {
     expect(findSwedish("'Fred'")).toEqual([])
     expect(findSwedish("'Your army'")).toEqual([])
   })
-  it('lets a line marked swedish-ok through', () => {
-    expect(findSwedish("const a = 'spela' // swedish-ok: old link")).toEqual([])
-    expect(findSwedish("const a = 'spela'")).toHaveLength(1)
+  it('the allowlist exempts only its file and text', () => {
+    const line = "m = new RegExp(`^/m/${CODE}/(?:play|spela)$`)"
+    expect(findSwedish(line, 'src/net/routes.ts')).toEqual([])
+    expect(findSwedish(line, 'src/other.ts')).toHaveLength(1)
+    expect(findSwedish(line)).toHaveLength(1)
+    expect(findSwedish(line + "\nconst a = 'spela'", 'src/net/routes.ts')).toHaveLength(1)
   })
   it('matches whole words only', () => {
     expect(findSwedish('"Cancel"')).toEqual([])

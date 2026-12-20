@@ -30,6 +30,10 @@ describe('theNation and joinNames', () => {
   test('titled names take "the", plain ones do not', () => {
     expect(theNation('Kingdom of North Sweden')).toBe('the Kingdom of North Sweden')
     expect(theNation('Republic of East USA', true)).toBe('The Republic of East USA')
+    expect(theNation('Grand Duchy of Westwick')).toBe('the Grand Duchy of Westwick')
+    expect(theNation('United Kingdom')).toBe('the United Kingdom')
+    expect(theNation('Netherlands', true)).toBe('The Netherlands')
+    expect(theNation('Sweden')).toBe('Sweden')
     expect(theNation('Poland')).toBe('Poland')
     expect(theNation('Poland', true)).toBe('Poland')
   })

@@ -112,8 +112,7 @@ export function noticesFor(state: GameState, events: GameEvent[], nation: Nation
 
   const out: Notice[] = [];
   if (warBy.length === 1) out.push({ kind: 'war', text: `War! ${Name(warBy[0])} declares war on you` });
-  else if (warBy.length === 2) out.push({ kind: 'war', text: `${Name(warBy[0])} and ${name(warBy[1])} have declared war on you` });
-  else if (warBy.length > 2) out.push({ kind: 'war', text: `${warBy.length} countries have declared war on you` });
+  else if (warBy.length > 1) out.push({ kind: 'war', text: `${warBy.length} countries have declared war on you` });
 
   if (attacked.size === 1) {
     const [[prov, by]] = [...attacked];
@@ -142,7 +141,7 @@ export function noticesFor(state: GameState, events: GameEvent[], nation: Nation
     if (g.share < NEAR_WIN_SHARE || alreadyNear.has(nearWinKey(g.members))) continue;
     texts.push(g.members.includes(nation) ? 'You are close to victory!' : `${names(state, g.members, true)} ${g.members.length > 1 ? 'are' : 'is'} close to victory`);
   }
-  if (texts.length > 0) out.push({ kind: 'nearWin', text: texts.length === 1 ? texts[0] : texts.join(' ') });
+  if (texts.length > 0) out.push({ kind: 'nearWin', text: texts.reduce((acc, t) => acc + (/[.!]$/.test(acc) ? ' ' : '. ') + t) });
 
   if (over) out.push(over);
   return out.sort((a, b) => KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind));

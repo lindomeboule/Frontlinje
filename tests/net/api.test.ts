@@ -17,7 +17,7 @@ test('an ok answer that is not JSON is a failure, not null', async () => {
   answer(200, '<html>proxy page</html>');
   const r = getMatch('K7Q2ZP', null);
   await expect(r).rejects.toBeInstanceOf(ApiError);
-  await expect(r).rejects.toMatchObject({ status: 200, message: 'No contact with the server. Try again.' });
+  await expect(r).rejects.toMatchObject({ status: 200, message: "Can't reach the server. Try again." });
 });
 
 test('a refusal carries the server text and status', async () => {

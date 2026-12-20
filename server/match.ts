@@ -128,7 +128,7 @@ export class Match {
     const p = this.player(playerId);
     if (!p) return refuse('Unknown player.');
     this.touch(playerId, now);
-    if (this.status === 'over') return refuse('The game is over.');
+    if (this.status === 'over') return refuse('The match is over.');
     if (this.status === 'waiting') return refuse('The match has not started yet.');
     if (typeof order !== 'object' || order === null || Array.isArray(order)) return refuse('Invalid order.');
     // a fresh object: the caller's order is not changed, and an own "__proto__" key stays a plain property

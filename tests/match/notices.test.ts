@@ -97,7 +97,7 @@ describe('noticesFor', () => {
     expect(noticesFor(g, [battle(0, [0, 2]), battle(1, [0, 2]), battle(0, [0, 3])], 0)).toEqual([{ kind: 'attacked', text: '2 provinces under attack' }]);
     expect(noticesFor(g, [conquered(2, 0, 0), conquered(2, 0, 1)], 0)).toEqual([{ kind: 'lost', text: '2 provinces lost' }]);
     expect(noticesFor(g, [proposed(1, 0), proposed(2, 0), proposed(3, 0)], 0)).toEqual([{ kind: 'proposal', text: '3 new proposals' }]);
-    expect(noticesFor(g, [war(1, 0), war(2, 0)], 0)).toEqual([{ kind: 'war', text: 'The Republic of East Norway and the Duchy of West Germany have declared war on you' }]);
+    expect(noticesFor(g, [war(1, 0), war(2, 0)], 0)).toEqual([{ kind: 'war', text: '2 countries have declared war on you' }]);
     expect(noticesFor(g, [war(1, 0), war(2, 0), war(3, 0)], 0)).toEqual([{ kind: 'war', text: '3 countries have declared war on you' }]);
   });
 
@@ -137,7 +137,7 @@ describe('noticesFor', () => {
 
   test('near win: two groups in one batch join with a space, alreadyNear skips one', () => {
     const g = game([750, 750, 100, 100]);
-    expect(noticesFor(g, [], 2)).toEqual([{ kind: 'nearWin', text: 'The Kingdom of North Sweden is close to victory The Republic of East Norway is close to victory' }]);
+    expect(noticesFor(g, [], 2)).toEqual([{ kind: 'nearWin', text: 'The Kingdom of North Sweden is close to victory. The Republic of East Norway is close to victory' }]);
     expect(noticesFor(g, [], 0)).toEqual([{ kind: 'nearWin', text: 'You are close to victory! The Republic of East Norway is close to victory' }]);
     expect(noticesFor(g, [], 2, new Set(['0']))).toEqual([{ kind: 'nearWin', text: 'The Republic of East Norway is close to victory' }]);
   });

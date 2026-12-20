@@ -10,7 +10,7 @@ export interface LobbyInfo extends MatchInfo {
   day: number;
 }
 
-const NO_SERVER = 'No contact with the server. Try again.';
+const NO_SERVER = "Can't reach the server. Try again.";
 
 /** a refusal or failure, with the server's text */
 export class ApiError extends Error {

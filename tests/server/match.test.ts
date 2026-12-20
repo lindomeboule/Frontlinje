@@ -193,7 +193,7 @@ describe('submit', () => {
     m.state.tick = 80 * STEPS_PER_DAY - 1;
     m.runStep(T0);
     expect(m.status).toBe('over');
-    expect(m.submit(m.players[0].id, { type: 'halt', nation: 0, army: 0 }, T0)).toEqual({ ok: false, reason: 'The game is over.' });
+    expect(m.submit(m.players[0].id, { type: 'halt', nation: 0, army: 0 }, T0)).toEqual({ ok: false, reason: 'The match is over.' });
   });
 });
 

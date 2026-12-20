@@ -55,7 +55,12 @@ const SWEDISH_WORDS = [
 // Whole-word match that also works next to non-ASCII letters.
 const WORD_RE = new RegExp(`(?<![\\p{L}\\p{N}_])(?:${SWEDISH_WORDS.join('|')})(?![\\p{L}\\p{N}_])`, 'iu')
 const LETTER_RE = /[åäöÅÄÖ]/
-const ALLOW_MARK = 'swedish-ok'
+
+/** Swedish kept on purpose: the line of `file` containing `contains` is not a hit. */
+export const ALLOWED: { file: string; contains: string }[] = [
+  // the old name of the play link; links handed out before must keep working
+  { file: 'src/net/routes.ts', contains: '(?:play|spela)' },
+]
 
 /**
  * Blanks out `//` and block/JSDoc comments, keeping every newline so line
@@ -108,20 +113,20 @@ export interface SwedishHit {
   text: string
 }
 
-export function scanText(text: string): SwedishHit[] {
+export function scanText(text: string, file?: string): SwedishHit[] {
   const hits: SwedishHit[] = []
   const raw = text.split(/\r?\n/)
+  const allowed = ALLOWED.filter(a => a.file === file)
   stripComments(text).split(/\r?\n/).forEach((line, idx) => {
-    // a line marked `swedish-ok` in a comment is kept on purpose (an old link that must keep working)
-    if (raw[idx]?.includes(ALLOW_MARK)) return
+    if (allowed.some(a => raw[idx]?.includes(a.contains))) return
     if (LETTER_RE.test(line) || WORD_RE.test(line)) hits.push({ line: idx + 1, text: line.trim() })
   })
   return hits
 }
 
 /** Offending lines (comment text removed) of a source text. */
-export function findSwedish(text: string): string[] {
-  return scanText(text).map(h => h.text)
+export function findSwedish(text: string, file?: string): string[] {
+  return scanText(text, file).map(h => h.text)
 }
 
 const ROOT = join(__dirname, '..', '..')
@@ -166,7 +171,7 @@ export function scanRepo(): { hits: Map<string, SwedishHit[]>; scanned: string[]
   for (const abs of files) {
     scanned.push(rel(abs))
     const path = rel(abs)
-    const hits = scanText(readFileSync(abs, 'utf8'))
+    const hits = scanText(readFileSync(abs, 'utf8'), path)
     if (hits.length) result.set(path, hits)
   }
   const worldPath = 'src/world/worldData.json'
