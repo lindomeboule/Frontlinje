@@ -1,5 +1,5 @@
 import {
-  BUILDING_COST, canAfford, LAND_UNIT_TYPES, pay, SHIP_CAPACITY, UNIT_COST, UNIT_NEEDS, UNITS_PER_ENGINEER,
+  buildCost, canAfford, levelOf, LAND_UNIT_TYPES, pay, SHIP_CAPACITY, UNIT_COST, UNIT_NEEDS, UNITS_PER_ENGINEER,
   unitsAtLeast, type ArmyView, type Building, type NationView, type Order, type ProvinceId, type ProvinceView, type Stock, type UnitType,
 } from '../sim';
 import { diplomacyOrders } from './diplomacyAi';
@@ -16,6 +16,10 @@ export const AI_ODDS_PERCENT = 150;
 export const AI_FOOD_RESERVE_DAYS = 3;
 /** Money left untouched by building, so recruiting can go on. */
 export const AI_BUILD_MONEY_FLOOR = 40;
+/** another building is put up only when the timber in store keeps those there are for this many days */
+export const AI_BUILD_WOOD_DAYS = 20;
+/** what a computer nation puts its spare money in, and to what level */
+const AI_GROWTH: [Building, number][] = [['works', 1], ['trade', 1], ['works', 2], ['trade', 2], ['hospital', 1]];
 const AI_UNIT_PREFERENCE: UnitType[] = ['armored', 'artillery', 'cavalry', 'infantry'];
 /** A nation with this many mountain or forest provinces recruits mountain troops before cavalry and infantry. */
 export const AI_MOUNTAIN_PROVINCES = 3;
@@ -96,12 +100,13 @@ function economyOrders(view: NationView, budget: Stock): Order[] {
     }
   }
 
-  const wants = (province: typeof capital, building: Building, moneyFactor = 1): boolean => {
-    const cost = BUILDING_COST[building];
+  const wants = (province: typeof capital, building: Building, moneyFactor = 1, top = 1): boolean => {
+    const level = levelOf(province, building) + 1;
+    if (level > top) return false;
+    const cost = buildCost(building, level);
     return (
       province.owner === me &&
       !province.construction &&
-      !province.buildings.includes(building) &&
       canAfford(budget, cost) &&
       budget.money >= (cost.money ?? 0) * moneyFactor + AI_BUILD_MONEY_FLOOR
     );
@@ -119,6 +124,11 @@ function economyOrders(view: NationView, budget: Stock): Order[] {
       orders.push({ type: 'build', nation: me, province: capital.id, building: 'harbour' });
     else if (wants(capital, 'fortress', 2))
       orders.push({ type: 'build', nation: me, province: capital.id, building: 'fortress' });
+    else if (view.income.wood > view.needs.wood || view.stock.wood > view.needs.wood * AI_BUILD_WOOD_DAYS) {
+      // with money to spare: more goods and money from the land, a level at a time, the capital first
+      const next = AI_GROWTH.flatMap(([building, top]) => [capital, ...mine].map((p) => ({ p, building, top }))).find(({ p, building, top }) => wants(p, building, 3, top));
+      if (next) orders.push({ type: 'build', nation: me, province: next.p.id, building: next.building });
+    }
   }
   return orders;
 }

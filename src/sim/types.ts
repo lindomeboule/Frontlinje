@@ -8,7 +8,7 @@ export type ArmyId = number;
 export type Terrain = 'plain' | 'forest' | 'mountain' | 'coast';
 export type UnitType = 'infantry' | 'cavalry' | 'artillery' | 'armored' | 'engineer' | 'mountain' | 'ship';
 export type Resource = 'food' | 'wood' | 'iron' | 'coal' | 'oil';
-export type Building = 'barracks' | 'factory' | 'fortress' | 'railway' | 'harbour';
+export type Building = 'barracks' | 'factory' | 'fortress' | 'railway' | 'harbour' | 'works' | 'trade' | 'hospital';
 /** what a nation keeps in store: the five resources and money */
 export type Stock = Record<Resource | 'money', number>;
 
@@ -42,7 +42,7 @@ export const UNIT_TYPES: UnitType[] = ['infantry', 'cavalry', 'artillery', 'armo
 /** every unit type that can march: ships only sail */
 export const LAND_UNIT_TYPES: UnitType[] = UNIT_TYPES.filter((t) => t !== 'ship');
 export const RESOURCES: Resource[] = ['food', 'wood', 'iron', 'coal', 'oil'];
-export const BUILDINGS: Building[] = ['barracks', 'factory', 'fortress', 'railway', 'harbour'];
+export const BUILDINGS: Building[] = ['barracks', 'factory', 'fortress', 'railway', 'harbour', 'works', 'trade', 'hospital'];
 export const STOCK_KEYS: (Resource | 'money')[] = [...RESOURCES, 'money'];
 
 export function noUnits(): Record<UnitType, number> {
@@ -75,6 +75,8 @@ export interface Province {
   resource: Resource;
   /** finished buildings, in the order of BUILDINGS */
   buildings: Building[];
+  /** the level (2–4) of each building that has been upgraded; one that is not listed is at level 1 (see buildings.ts) */
+  levels?: Partial<Record<Building, number>>;
   /** the building under construction and the tick it is finished */
   construction: { building: Building; done: number } | null;
   /** the unit being recruited and the tick it is ready */
@@ -135,7 +137,7 @@ export type GameEvent =
   | { tick: number; type: 'battle'; nations: NationId[]; province: ProvinceId }
   | { tick: number; type: 'armyDestroyed'; nation: NationId; province: ProvinceId }
   | { tick: number; type: 'conquered'; nation: NationId; from: NationId; province: ProvinceId }
-  | { tick: number; type: 'built'; nation: NationId; province: ProvinceId; building: Building }
+  | { tick: number; type: 'built'; nation: NationId; province: ProvinceId; building: Building; level?: number }
   | { tick: number; type: 'recruited'; nation: NationId; province: ProvinceId; unit: UnitType }
   | { tick: number; type: 'starving'; nation: NationId; deserted: number }
   /** goods other than food that did not last the day: morale falls */

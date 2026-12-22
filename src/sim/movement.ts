@@ -1,4 +1,5 @@
-import { EVENTS_PER_NATION, MAX_EVENTS, RAILWAY_SPEED, RIVER_ROUNDS, RIVER_STEP_PERCENT, SPEED_M_PER_STEP } from './balance';
+import { railPercent } from './buildings';
+import { EVENTS_PER_NATION, MAX_EVENTS, RIVER_ROUNDS, RIVER_STEP_PERCENT, SPEED_M_PER_STEP } from './balance';
 import { areAtWar, canEnter } from './relations';
 import { bridged, crossesRiver } from './rivers';
 import { sailKm } from './sea';
@@ -59,8 +60,8 @@ export function stepSpeed(state: GameState, army: Army, route: Route): number {
   // a return goes at the pace of its road, whatever railway lies behind it
   if (army.returning) return armySpeed(army);
   const from = state.provinces[army.at];
-  const rail = from.owner === army.owner && from.buildings.includes('railway') ? RAILWAY_SPEED : 1;
-  return armySpeed(army) * rail;
+  const rail = from.owner === army.owner && railPercent(from);
+  return rail ? Math.floor((armySpeed(army) * rail) / 100) : armySpeed(army);
 }
 
 export function moveArmies(state: GameState): void {

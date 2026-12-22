@@ -110,7 +110,7 @@ test('recruits the strongest unit a factory allows, and does not queue twice in 
   expect(econ(g).filter((o) => o.type === 'recruit')).toEqual([]);
 });
 
-test('builds a factory in the capital first, then a barracks at the border, then a fortress at home', () => {
+test('builds a factory in the capital first, then a barracks at the border, then a fortress at home, then makes more of its land', () => {
   const g = tiny();
   g.provinces[0].buildings = ['barracks'];
   expect(econ(g).filter((o) => o.type === 'build')).toEqual([{ type: 'build', nation: 0, province: 0, building: 'factory' }]);
@@ -119,6 +119,9 @@ test('builds a factory in the capital first, then a barracks at the border, then
   g.provinces[1].buildings = ['barracks'];
   expect(econ(g).filter((o) => o.type === 'build')).toEqual([{ type: 'build', nation: 0, province: 0, building: 'fortress' }]);
   g.provinces[0].buildings = ['barracks', 'factory', 'fortress'];
+  g.nations[0].stock = { ...g.nations[0].stock, wood: 500, money: 2000 };
+  expect(econ(g).filter((o) => o.type === 'build')).toEqual([{ type: 'build', nation: 0, province: 0, building: 'works' }]);
+  g.nations[0].stock.money = 100;
   expect(econ(g).filter((o) => o.type === 'build')).toEqual([]);
 });
 

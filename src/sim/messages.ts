@@ -39,7 +39,7 @@ export const MSG = {
   unknownProvince: 'No such province.',
   notYourProvince: 'That province is not yours.',
   unknownBuilding: 'No such building.',
-  alreadyBuilt: 'Already built there.',
+  fullyBuilt: 'It is already at its highest level.',
   alreadyBuilding: 'That province is already building.',
   cantAfford: "You can't afford that.",
   unknownUnit: 'No such unit type.',

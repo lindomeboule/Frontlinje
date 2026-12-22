@@ -1,15 +1,25 @@
-import type { Building, Resource, UnitType } from '../sim';
+import { FACTORY_PERCENT, FORTRESS_PERCENT, HOSPITAL_MORALE, RAILWAY_PERCENT, RECRUIT_PERCENT, TRADE_PERCENT, WORKS_PERCENT, type Building, type Resource, type UnitType } from '../sim';
 
 export const UNIT_NAME: Record<UnitType, string> = { infantry: 'infantry', cavalry: 'cavalry', artillery: 'artillery', armored: 'armoured car', engineer: 'engineer', mountain: 'mountain trooper', ship: 'transport ship' };
-export const BUILDING_NAME: Record<Building, string> = { barracks: 'barracks', factory: 'factory', fortress: 'fortress', railway: 'railway', harbour: 'harbour' };
-export const BUILDING_ICON: Record<Building, string> = { barracks: '⚑', factory: '⚙', fortress: '♜', railway: '≡', harbour: '⚓' };
-export const BUILDING_HELP: Record<Building, string> = {
-  barracks: 'Lets you recruit infantry, cavalry, engineers and mountain troops here.',
-  factory: "Lets you recruit artillery and armoured cars here and gives 50% more of the province's resource.",
-  fortress: 'Your armies here take 40% less damage.',
-  railway: 'Your armies leave the province twice as fast.',
-  harbour: 'Lets you build transport ships here. Coastal provinces only.',
-};
+export const BUILDING_NAME: Record<Building, string> = { barracks: 'barracks', factory: 'factory', fortress: 'fortress', railway: 'railway', harbour: 'harbour', works: 'farm or mine', trade: 'trading house', hospital: 'hospital' };
+const WORKS_NAME: Record<Resource, string> = { food: 'farm', wood: 'sawmill', iron: 'iron mine', coal: 'coal mine', oil: 'oil well' };
+/** what a building is called where it stands: a farm on farmland, a mine where there is ore */
+export const buildingName = (b: Building, land: Resource): string => (b === 'works' ? WORKS_NAME[land] : BUILDING_NAME[b]);
+export const BUILDING_ICON: Record<Building, string> = { barracks: '⚑', factory: '⚙', fortress: '♜', railway: '≡', harbour: '⚓', works: '⚒', trade: '⚖', hospital: '✚' };
+/** what a building gives at a level (1–4) */
+export function buildingHelp(b: Building, level: number): string {
+  const i = level - 1, faster = level > 1 ? `${100 - RECRUIT_PERCENT[i]}% faster` : '';
+  switch (b) {
+    case 'barracks': return faster ? `Infantry, cavalry, engineers and mountain troops are recruited ${faster}.` : 'Lets you recruit infantry, cavalry, engineers and mountain troops here.';
+    case 'factory': return `${FACTORY_PERCENT[i]}% more goods${faster ? `; artillery and armoured cars ${faster}` : ', and lets you recruit artillery and armoured cars here'}.`;
+    case 'fortress': return `Your armies here take ${FORTRESS_PERCENT[i]}% less damage.`;
+    case 'railway': return `Your armies leave the province ${RAILWAY_PERCENT[i] / 100} times as fast.`;
+    case 'harbour': return faster ? `Transport ships are built ${faster}.` : 'Lets you build transport ships here.';
+    case 'works': return `${WORKS_PERCENT[i]}% more goods from the land.`;
+    case 'trade': return `${TRADE_PERCENT[i]}% more money from the province.`;
+    case 'hospital': return `Morale here can rise to ${HOSPITAL_MORALE[i]}%, and wounded units that rest here are healed.`;
+  }
+}
 /** what each unit is for, in a few words */
 export const UNIT_HELP: Record<UnitType, string> = {
   infantry: 'Cheap and steady. Good at holding land.',

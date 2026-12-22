@@ -1,7 +1,8 @@
 // The sea: how far a fleet is from another, where an army at sea is, who fights whom there. Pure and integer.
 // An army is "at sea" while it marches a `'sail'` step, or a link marked `sea`; a fleet in port is an ordinary standing army.
+import { buildSteps, levelOf, setLevel, workSteps } from './buildings';
 import {
-  ATTACK_PER_UNIT, BOMBARD_BUILDING_CHANCE, BOMBARD_KM, BOMBARD_MORALE, BUILDING_STEPS, DAMAGE_ROLL_MAX, DAMAGE_ROLL_MIN, SEA_FIGHT_KM,
+  ATTACK_PER_UNIT, BOMBARD_BUILDING_CHANCE, BOMBARD_KM, BOMBARD_MORALE, DAMAGE_ROLL_MAX, DAMAGE_ROLL_MIN, SEA_FIGHT_KM,
   SHIP_CAPACITY, STEPS_PER_HOUR,
 } from './balance';
 import { MSG } from './messages';
@@ -135,10 +136,14 @@ export function resolveBombard(state: GameState): void {
     // a hit sets the work back, but never past the time it takes to build it new
     if (province.construction) {
       const c = province.construction;
-      c.done = Math.min(c.done + Math.floor(BUILDING_STEPS[c.building] / 2), state.tick + BUILDING_STEPS[c.building]);
+      const steps = workSteps(province, c.building);
+      c.done = Math.min(c.done + Math.floor(steps / 2), state.tick + steps);
     } else if (province.buildings.length > 0) {
-      const [building] = province.buildings.splice(randInt(state, 0, province.buildings.length - 1), 1);
-      province.construction = { building, done: state.tick + Math.floor(BUILDING_STEPS[building] / 2) };
+      // an upgraded building loses its last level, any other is lost; the same work brings it back
+      const building = province.buildings[randInt(state, 0, province.buildings.length - 1)], level = levelOf(province, building);
+      if (level > 1) setLevel(province, building, level - 1);
+      else province.buildings = province.buildings.filter((b) => b !== building);
+      province.construction = { building, done: state.tick + Math.floor(buildSteps(building, level) / 2) };
     }
   }
 }

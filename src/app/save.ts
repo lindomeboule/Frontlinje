@@ -17,7 +17,7 @@ const RELATIONS = ['war', 'peace', 'passage', 'alliance'];
 const KINDS = ['peace', 'passage', 'alliance', 'trade'];
 const RESOURCES = ['food', 'wood', 'iron', 'coal', 'oil'];
 const STOCK = [...RESOURCES, 'money'];
-const BUILDINGS = ['barracks', 'factory', 'fortress', 'railway', 'harbour'];
+const BUILDINGS = ['barracks', 'factory', 'fortress', 'railway', 'harbour', 'works', 'trade', 'hospital'];
 const SCORE_PARTS = ['land', 'building', 'army', 'morale', 'rule', 'economy'] as const;
 const UNITS = ['infantry', 'cavalry', 'artillery', 'armored', 'engineer', 'mountain', 'ship'];
 /** unit types added after the first saves: an army without them has none */
@@ -97,6 +97,7 @@ function read(json: string, versions: number[]): GameState {
     check(TERRAINS.includes(p.terrain) && isNation(p.owner) && isInt(p.morale) && p.morale >= 0 && p.morale <= 100, 'province state');
     check(RESOURCES.includes(p.resource) && Array.isArray(p.buildings), 'province economy');
     check(p.buildings.every((b: unknown) => BUILDINGS.includes(b as string)) && new Set(p.buildings).size === p.buildings.length, 'buildings');
+    check(p.levels === undefined || (isObj(p.levels) && Object.entries(p.levels).every(([b, l]) => (p.buildings as string[]).includes(b) && isNat(l) && l >= 2 && l <= 4)), 'building levels');
     check(p.construction === null || (isObj(p.construction) && BUILDINGS.includes(p.construction.building) && isNat(p.construction.done)), 'construction');
     check(p.recruiting === null || (isObj(p.recruiting) && UNITS.includes(p.recruiting.unit) && isNat(p.recruiting.done)), 'recruiting');
   });

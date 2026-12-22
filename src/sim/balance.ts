@@ -33,8 +33,6 @@ export const START_STOCK: Stock = { food: 60, wood: 60, iron: 40, coal: 30, oil:
 /** per province and day at 100 % morale */
 export const RESOURCE_PER_DAY = 10;
 export const MONEY_PER_DAY = 10;
-/** percent more of the province's resource with a factory */
-export const FACTORY_BONUS = 50;
 /** morale lost per day in every province of a nation, for each good that did not last the day (see upkeep.ts) */
 export const SHORTAGE_MORALE_LOSS = 5;
 /** shortages alone never push morale below this */
@@ -43,14 +41,18 @@ export const SHORTAGE_MORALE_FLOOR = 40;
 export const DESERTING_PERCENT = 50;
 export const UPRISING_BELOW_MORALE = 20;
 export const UPRISING_CHANCE = 25;
+/** price and time of the first level; the higher ones follow in buildings.ts */
 export const BUILDING_COST: Record<Building, Cost> = {
   barracks: { wood: 40, money: 60 },
   factory: { wood: 40, iron: 50, coal: 30, money: 150 },
   fortress: { wood: 60, iron: 40, money: 120 },
   railway: { wood: 30, iron: 60, coal: 40, money: 150 },
   harbour: { wood: 50, iron: 20, money: 100 },
+  works: { wood: 30, money: 80 },
+  trade: { wood: 40, money: 120 },
+  hospital: { wood: 40, iron: 10, money: 100 },
 };
-export const BUILDING_STEPS: Record<Building, number> = { barracks: 144, factory: 288, fortress: 288, railway: 288, harbour: 288 };
+export const BUILDING_STEPS: Record<Building, number> = { barracks: 144, factory: 288, fortress: 288, railway: 288, harbour: 288, works: 144, trade: 216, hospital: 216 };
 export const UNIT_COST: Record<UnitType, Cost> = {
   infantry: { food: 10, money: 20 },
   cavalry: { food: 20, money: 40 },
@@ -62,10 +64,6 @@ export const UNIT_COST: Record<UnitType, Cost> = {
 };
 export const UNIT_STEPS: Record<UnitType, number> = { infantry: 144, cavalry: 216, artillery: 288, armored: 432, engineer: 216, mountain: 216, ship: 288 };
 export const UNIT_NEEDS: Record<UnitType, Building> = { infantry: 'barracks', cavalry: 'barracks', artillery: 'factory', armored: 'factory', engineer: 'barracks', mountain: 'barracks', ship: 'harbour' };
-/** percent less damage taken by the owner of a province with a fortress */
-export const FORTRESS_DEFENSE = 40;
-/** armies leaving one of their own provinces with a railway move this many times faster */
-export const RAILWAY_SPEED = 2;
 
 // ---- special troops, rivers and the sea ----
 /** percent more of the same: mountain troops fight at this strength anywhere */
@@ -80,7 +78,7 @@ export const RIVER_ATTACK_PERCENT = 75;
 export const RIVER_ROUNDS = 3;
 /** one engineer unit bridges a river for this many units of the army */
 export const UNITS_PER_ENGINEER = 10;
-/** percent less damage taken by the owner of a province with field works (the larger of this and FORTRESS_DEFENSE applies) */
+/** percent less damage taken by the owner of a province with field works (the larger of this and the fortress's cut applies) */
 export const FIELDWORKS_DEFENSE = 25;
 /** steps of work for engineers to dig in, and to pave a track into a road */
 export const DIG_STEPS = 144;

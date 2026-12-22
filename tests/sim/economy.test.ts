@@ -128,7 +128,7 @@ const refusals: [string, Prep, (g: GameState) => { ok: boolean }][] = [
   ['an unknown building', none, (g) => build(g, 1, 'castle')],
   ['a building called __proto__', none, (g) => build(g, 1, '__proto__')],
   ['a building called constructor', none, (g) => build(g, 1, 'constructor')],
-  ['a building it already has', (g) => (g.provinces[1].buildings = ['barracks']), (g) => build(g, 1, 'barracks')],
+  ['a building at its highest level', (g) => ((g.provinces[1].buildings = ['barracks']), (g.provinces[1].levels = { barracks: 4 })), (g) => build(g, 1, 'barracks')],
   ['a province already building', (g) => build(g, 1, 'barracks'), (g) => build(g, 1, 'factory')],
   ['a nation that cannot pay', (g) => (g.nations[0].stock.wood = 39), (g) => build(g, 1, 'barracks')],
   ['a missing province field', none, (g) => applyOrder(g, { type: 'build', nation: 0, building: 'barracks' } as unknown as Order)],

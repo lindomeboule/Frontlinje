@@ -317,8 +317,11 @@ export function viewFor(state: GameState, nation: NationId): NationView {
         recruiting: p.owner === nation && p.recruiting ? { ...p.recruiting } : null,
         visible: visible[p.id],
       };
-      // field works are seen only where the viewer sees (the spread above copies whatever the province carries)
-      if (!visible[p.id]) delete view.fieldworks;
+      // field works and a building's level are seen only where the viewer sees (the spread above copies whatever the province carries)
+      if (!visible[p.id]) {
+        delete view.fieldworks;
+        delete view.levels;
+      } else if (p.levels) view.levels = { ...p.levels };
       return view;
     }),
     armies: state.armies.filter((a) => armySeen(state, a, seers, visible)).map((a) => {

@@ -1,12 +1,12 @@
 import { useState, type ReactNode } from 'react';
 import {
-  BUILDING_COST, BUILDING_STEPS, BUILDINGS, STEPS_PER_HOUR, UNIT_COST, UNIT_NEEDS, UNIT_STEPS, UNIT_TYPES, dailyYield,
+  BUILDINGS, buildCost, buildSteps, levelOf, MAX_LEVEL, recruitSteps, STEPS_PER_HOUR, UNIT_COST, UNIT_NEEDS, UNIT_TYPES, dailyYield, workSteps,
   normalPrices, purchasesFor, type Building, type Prices, type ProvinceView, type Purchase, type Stock, type UnitType,
 } from '../../sim';
 import { buildingSprite, goodsSprite, Sprite, unitSprite, type SpriteName } from '../art/sprites';
 import { missingFor, missingText, unlockText } from '../costText';
 import { TERRAIN_NAME } from '../text';
-import { BUILDING_HELP, BUILDING_NAME, STOCK_NAME, UNIT_HELP, UNIT_NAME } from '../words';
+import { buildingHelp, buildingName, STOCK_NAME, UNIT_HELP, UNIT_NAME } from '../words';
 import { Section } from './parts';
 import { Bar, GoodsCost } from './panelArt';
 import { RegionRow, type RegionProgress } from './Regions';
@@ -28,10 +28,12 @@ export interface ProvinceSectionProps {
 }
 
 const BUILD = 'Build';
+const UPGRADE = 'Upgrade';
 const RECRUIT = 'Recruit';
 const ALREADY_BUILDING = 'The province is already building. Wait until it is done.';
 const ALREADY_RECRUITING = 'The province is already recruiting. Wait until it is done.';
-const ALL_BUILT = 'Everything is built here.';
+const ALL_BUILT = 'Everything is built here. Upgrade what stands here instead.';
+const NO_UPGRADES = 'Nothing to upgrade here. A finished building can be raised to level 4.';
 const NOTHING_YET = 'Nothing you can order right now.';
 const notYet = (n: number): string => `Not yet (${n})`;
 const doneIn = (hours: number): string => `done in ${hours} h`;
@@ -46,6 +48,8 @@ interface Choice {
   key: string;
   sprite: SpriteName;
   name: string;
+  /** the level an upgrade leads to */
+  level?: number;
   help: string;
   cost: Partial<Stock>;
   hours: number;
@@ -67,6 +71,15 @@ function Fact({ picture, value, label }: { picture: ReactNode; value: ReactNode;
         <div className="truncate text-[13px] text-ink/65">{label}</div>
       </div>
     </div>
+  );
+}
+
+/** four pips, one filled for each level */
+function Level({ level }: { level: number }) {
+  return (
+    <span role="img" aria-label={`level ${level} of ${MAX_LEVEL}`} className="inline-flex shrink-0 gap-[3px]">
+      {Array.from({ length: MAX_LEVEL }, (_, i) => <span key={i} className={`h-2 w-2 rounded-full border border-[#7a5a1d] ${i < level ? 'bg-amber-500' : ''}`} />)}
+    </span>
   );
 }
 
@@ -101,7 +114,7 @@ function Choices({ list, verb, busy, done }: { list: Choice[]; verb: string; bus
             <li key={c.key} className="flex items-center gap-2.5 px-2 py-2">
               <Sprite name={c.sprite} size={44} />
               <div className="min-w-0 flex-1 space-y-0.5">
-                <div className="text-[16px] font-semibold leading-tight">{c.name}</div>
+                <div className="flex items-center gap-2 text-[16px] font-semibold leading-tight">{c.name}{c.level && <Level level={c.level} />}</div>
                 <div className="copy text-[13px] leading-snug text-ink/70">{c.help}</div>
                 <div className="flex flex-wrap items-center gap-x-3 text-[14px]">
                   <GoodsCost cost={c.cost} lacking={c.lack.map((m) => m.good)} size={18} />
@@ -142,20 +155,25 @@ function Choices({ list, verb, busy, done }: { list: Choice[]; verb: string; bus
 /** A province: what it gives and has, what is under way, and for the player's own one list at a time of what it can build or recruit. */
 export function ProvinceSection({ province: p, ownerName, isCapital, stock, tick, region, prices = normalPrices(), marketStep = 5, onBuild, onRecruit }: ProvinceSectionProps) {
   const buyFor = (cost: Partial<Stock>) => (stock ? purchasesFor(cost, stock, prices, marketStep) : null);
-  const [shown, setShown] = useState<'build' | 'recruit'>('build');
+  const [shown, setShown] = useState<'build' | 'upgrade' | 'recruit'>('build');
   const mine = stock !== null;
   const hours = (done: number) => Math.max(1, Math.ceil((done - tick) / STEPS_PER_HOUR));
   // a harbour is for the coast, and ships (like the harbour) only where a fleet has water to sail: not inland, not on a closed coast
   const sails = p.terrain === 'coast' && (p.sails?.length ?? 0) > 0;
-  const yieldNow = p.morale === null ? null : dailyYield({ morale: p.morale, buildings: p.buildings }, region && region.owned === region.size ? region.percent : 0);
+  const yieldNow = p.morale === null ? null : dailyYield({ morale: p.morale, buildings: p.buildings, levels: p.levels }, region && region.owned === region.size ? region.percent : 0);
   const good = cap(STOCK_NAME[p.resource]);
 
-  const buildings = !mine ? [] : BUILDINGS.filter((b) => (b !== 'harbour' || sails) && !p.buildings.includes(b)).map((b): Choice => ({
-    key: b, sprite: buildingSprite(b, false), name: cap(BUILDING_NAME[b]), help: BUILDING_HELP[b], cost: BUILDING_COST[b], hours: hoursFor(BUILDING_STEPS[b]),
-    lack: missingFor(BUILDING_COST[b], stock), buy: buyFor(BUILDING_COST[b]), order: () => onBuild(b, missingFor(BUILDING_COST[b], stock).length > 0),
-  }));
+  const work = (b: Building): Choice => {
+    const level = levelOf(p, b) + 1, cost = buildCost(b, level), lack = missingFor(cost, stock!);
+    return {
+      key: b, sprite: buildingSprite(b, false), name: cap(buildingName(b, p.resource)), level: level > 1 ? level : undefined, help: buildingHelp(b, level), cost, hours: hoursFor(buildSteps(b, level)),
+      lack, buy: buyFor(cost), order: () => onBuild(b, lack.length > 0),
+    };
+  };
+  const buildings = !mine ? [] : BUILDINGS.filter((b) => (b !== 'harbour' || sails) && !p.buildings.includes(b)).map(work);
+  const upgrades = !mine ? [] : p.buildings.filter((b) => levelOf(p, b) < MAX_LEVEL).map(work);
   const units = !mine ? [] : UNIT_TYPES.filter((u) => u !== 'ship' || sails).map((u): Choice => ({
-    key: u, sprite: unitSprite(u), name: cap(UNIT_NAME[u]), help: UNIT_HELP[u], cost: UNIT_COST[u], hours: hoursFor(UNIT_STEPS[u]),
+    key: u, sprite: unitSprite(u), name: cap(UNIT_NAME[u]), help: UNIT_HELP[u], cost: UNIT_COST[u], hours: hoursFor(recruitSteps(p, u)),
     first: p.buildings.includes(UNIT_NEEDS[u]) ? undefined : unlockText(u), lack: missingFor(UNIT_COST[u], stock), buy: buyFor(UNIT_COST[u]), order: () => onRecruit(u, missingFor(UNIT_COST[u], stock).length > 0),
   }));
 
@@ -177,24 +195,24 @@ export function ProvinceSection({ province: p, ownerName, isCapital, stock, tick
       {p.visible && p.buildings.length > 0 && (
         <ul className="flex flex-wrap gap-x-3 gap-y-1 font-body text-[14px]">
           {p.buildings.map((b) => (
-            <li key={b} title={BUILDING_HELP[b]} className="flex items-center gap-1">
-              <Sprite name={buildingSprite(b, false)} size={30} /> {cap(BUILDING_NAME[b])}
+            <li key={b} title={buildingHelp(b, levelOf(p, b))} className="flex items-center gap-1.5">
+              <Sprite name={buildingSprite(b, false)} size={30} /> {cap(buildingName(b, p.resource))} <Level level={levelOf(p, b)} />
             </li>
           ))}
         </ul>
       )}
 
       {mine && p.construction && (
-        <UnderWay sprite={buildingSprite(p.construction.building, true)} name={BUILDING_NAME[p.construction.building]} hours={hours(p.construction.done)} share={1 - (p.construction.done - tick) / BUILDING_STEPS[p.construction.building]} />
+        <UnderWay sprite={buildingSprite(p.construction.building, true)} name={`${buildingName(p.construction.building, p.resource)}${levelOf(p, p.construction.building) ? `, level ${levelOf(p, p.construction.building) + 1}` : ''}`} hours={hours(p.construction.done)} share={1 - (p.construction.done - tick) / workSteps(p, p.construction.building)} />
       )}
       {mine && p.recruiting && (
-        <UnderWay sprite={unitSprite(p.recruiting.unit)} name={UNIT_NAME[p.recruiting.unit]} hours={hours(p.recruiting.done)} share={1 - (p.recruiting.done - tick) / UNIT_STEPS[p.recruiting.unit]} />
+        <UnderWay sprite={unitSprite(p.recruiting.unit)} name={UNIT_NAME[p.recruiting.unit]} hours={hours(p.recruiting.done)} share={1 - (p.recruiting.done - tick) / recruitSteps(p, p.recruiting.unit)} />
       )}
 
       {mine && (
         <div className="space-y-2">
           <div role="tablist" aria-label="Orders" className="flex overflow-hidden rounded-sm border border-ink/35 font-display text-[15px] font-semibold">
-            {([['build', BUILD, 'barracks'], ['recruit', RECRUIT, 'soldier']] as const).map(([id, label, sprite]) => (
+            {([['build', BUILD, 'barracks'], ['upgrade', UPGRADE, 'factory'], ['recruit', RECRUIT, 'soldier']] as const).map(([id, label, sprite]) => (
               <button key={id} type="button" role="tab" aria-selected={shown === id} onClick={() => setShown(id)} className={`flex h-11 flex-1 items-center justify-center gap-2 ${shown === id ? 'bg-wood text-amber-50' : 'hover:bg-ink/10'}`}>
                 <Sprite name={sprite} size={26} /> {label}
               </button>
@@ -202,6 +220,9 @@ export function ProvinceSection({ province: p, ownerName, isCapital, stock, tick
           </div>
           <div role="tabpanel" hidden={shown !== 'build'}>
             <Choices list={buildings} verb={BUILD} busy={p.construction ? ALREADY_BUILDING : undefined} done={ALL_BUILT} />
+          </div>
+          <div role="tabpanel" hidden={shown !== 'upgrade'}>
+            <Choices list={upgrades} verb={UPGRADE} busy={p.construction ? ALREADY_BUILDING : undefined} done={NO_UPGRADES} />
           </div>
           <div role="tabpanel" hidden={shown !== 'recruit'}>
             <Choices list={units} verb={RECRUIT} busy={p.recruiting ? ALREADY_RECRUITING : undefined} done={NOTHING_YET} />

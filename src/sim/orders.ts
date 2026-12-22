@@ -1,4 +1,5 @@
-import { BUILDING_COST, BUILDING_STEPS, DIG_STEPS, PAVE_STEPS, STEPS_PER_DAY, UNIT_COST, UNIT_HP, UNIT_NEEDS, UNIT_STEPS } from './balance';
+import { buildCost, buildSteps, levelOf, MAX_LEVEL, recruitSteps } from './buildings';
+import { DIG_STEPS, PAVE_STEPS, STEPS_PER_DAY, UNIT_COST, UNIT_HP, UNIT_NEEDS } from './balance';
 import { applyDiplomacy } from './diplomacy';
 import { canAfford, pay } from './economy';
 import { carryOut, MARKET_LOT, MARKET_MAX, marketStep, nationsTrading, pricesOf, purchasesFor, quote } from './market';
@@ -78,17 +79,18 @@ export function applyOrder(state: GameState, order: Order): OrderResult {
     if (order.type === 'build') {
       if (!BUILDINGS.includes(order.building)) return no(MSG.unknownBuilding);
       if (order.building === 'harbour' && province.terrain !== 'coast') return no(MSG.notCoastal);
-      if (province.buildings.includes(order.building)) return no(MSG.alreadyBuilt);
+      const level = levelOf(province, order.building) + 1;
+      if (level > MAX_LEVEL) return no(MSG.fullyBuilt);
       if (province.construction) return no(MSG.alreadyBuilding);
-      if (!settle(state, nation, BUILDING_COST[order.building], order.buyMissing)) return no(MSG.cantAfford);
-      province.construction = { building: order.building, done: state.tick + BUILDING_STEPS[order.building] };
+      if (!settle(state, nation, buildCost(order.building, level), order.buyMissing)) return no(MSG.cantAfford);
+      province.construction = { building: order.building, done: state.tick + buildSteps(order.building, level) };
       return OK;
     }
     if (!UNIT_TYPES.includes(order.unit)) return no(MSG.unknownUnit);
     if (!province.buildings.includes(UNIT_NEEDS[order.unit])) return no(MSG.buildingMissing);
     if (province.recruiting) return no(MSG.alreadyRecruiting);
     if (!settle(state, nation, UNIT_COST[order.unit], order.buyMissing)) return no(MSG.cantAfford);
-    province.recruiting = { unit: order.unit, done: state.tick + UNIT_STEPS[order.unit] };
+    province.recruiting = { unit: order.unit, done: state.tick + recruitSteps(province, order.unit) };
     return OK;
   }
   if (!isId(order.army)) return no(MSG.invalidOrder);

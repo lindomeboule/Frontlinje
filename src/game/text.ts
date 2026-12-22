@@ -2,7 +2,7 @@
 import { regionName } from '../world/regions';
 import { dailyYield, regionBonuses, STEPS_PER_DAY, STOCK_KEYS, type ArmyView, type GameEvent, type NationView, type StateContext, type Stock, type Terrain } from '../sim';
 import { joinNames, theNation } from '../sim/names';
-import { BUILDING_NAME, STOCK_NAME, TREATY_NAME, UNIT_NAME, unitsText } from './words';
+import { buildingName, STOCK_NAME, TREATY_NAME, UNIT_NAME, unitsText } from './words';
 
 export const TERRAIN_NAME: Record<Terrain, string> = { plain: 'Plain', forest: 'Forest', mountain: 'Mountain', coast: 'Coast' };
 
@@ -31,7 +31,7 @@ export function costText(cost: Partial<Stock>): string {
 export function stateContext(view: NationView): StateContext {
   let baseMoney = 0;
   const regions = regionBonuses(view.provinces);
-  for (const p of view.provinces) if (p.owner === view.me && p.morale !== null) baseMoney += dailyYield({ morale: p.morale, buildings: p.buildings }, regions[p.id])[1];
+  for (const p of view.provinces) if (p.owner === view.me && p.morale !== null) baseMoney += dailyYield({ morale: p.morale, buildings: p.buildings, levels: p.levels }, regions[p.id])[1];
   const wars = view.nations.filter((n) => n.alive && n.relation === 'war').length;
   return { baseMoney, wars, starving: false };
 }
@@ -67,7 +67,7 @@ export function describeEvent(view: NationView, e: GameEvent): string | null {
     case 'conquered':
       return `${nation(e.nation, true)} conquered ${province(e.province)} from ${nation(e.from)}.`;
     case 'built':
-      return `${cap(BUILDING_NAME[e.building])} finished in ${province(e.province)}.`;
+      return `${cap(buildingName(e.building, view.provinces[e.province].resource))} ${e.level ? `raised to level ${e.level}` : 'finished'} in ${province(e.province)}.`;
     case 'recruited':
       return `New unit (${UNIT_NAME[e.unit]}) in ${province(e.province)}.`;
     case 'starving':

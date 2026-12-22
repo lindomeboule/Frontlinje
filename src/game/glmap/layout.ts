@@ -1,6 +1,5 @@
 // What stands where on the GPU map: towns, names, goods, buildings and armies as a flat list of pictures at a map point, moved by screen px.
 // Pure: the same rules as the SVG layers (lod.ts, marks.ts, towns.ts); the atlas knows what a picture looks like.
-import { FACTORY_BONUS } from '../../sim/balance';
 import { UNIT_TYPES } from '../../sim/types';
 import type { World } from '../../world/world';
 import { buildingSprite, goodsSprite, unitSprite, type SpriteName } from '../art/sprites';
@@ -131,12 +130,12 @@ export function layoutMarks(marks: readonly ProvinceMark[], bucket: number, view
   const bpx = BUILDING_PX * close;
   for (const m of seen) {
     if (!vis.buildings && mode !== 'regions' && kmPerPx <= RINGS_FROM_KM_PER_PX && m.buildings.includes('fortress')) out.push(item(m.x, m.y, { kind: 'fortRing' }, 0, 0));
-    if (goods === 'dot') out.push(item(m.x, m.y, { kind: 'dot', color: GOODS_DOT[m.resource] }, 5, -5));
+    if (goods === 'dot') out.push(item(m.x, m.y, { kind: 'dot', color: GOODS_DOT[m.resource] }, 0, 0, kmPerPx <= DOTS_FROM ? 1.9 : 1.3)); // in the middle of the province's marker
     const n = armies.get(m.id) ?? 1;
     if (goods === 'sprite') {
       const g = goodsPlacement(n, goodsPx(mode), shrink, close);
       out.push(item(m.x, m.y, { kind: 'sprite', name: goodsSprite(m.resource) }, g.x, g.y, g.px, 0.5, 1));
-      if (m.factory) out.push(item(m.x, m.y, { kind: 'text', text: `+${FACTORY_BONUS}%`, px: 10, bold: true }, g.x, g.y - g.px - 5));
+      if (m.bonus) out.push(item(m.x, m.y, { kind: 'text', text: `+${m.bonus}%`, px: 10, bold: true }, g.x, g.y - g.px - 5));
     }
     if (!vis.buildings) continue;
     const s = markSlots([0, 0], m.buildings, !!m.construction, n, m.fieldworks);

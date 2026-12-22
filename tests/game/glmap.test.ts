@@ -231,7 +231,7 @@ describe('what stands on the map', () => {
   });
 
   test('buildingsShowCloseUpAndAFortressIsARingBefore', () => {
-    const mark: ProvinceMark = { id: 1, x: 0, y: 0, resource: 'iron', buildings: ['fortress'], construction: { building: 'barracks', progress: 0.5 }, factory: false, fieldworks: true };
+    const mark: ProvinceMark = { id: 1, x: 0, y: 0, resource: 'iron', buildings: ['fortress'], construction: { building: 'barracks', progress: 0.5 }, bonus: 0, fieldworks: true };
     const at = (kmPerPx: number, mode: 'nations' | 'goods' = 'nations') => layoutMarks([mark], zoomBucket(kmPerPx), null, mode, new Map());
     expect(sprites(at(2))).toEqual(['iron', 'fortress', 'fieldworks', 'barracks_build']);
     expect(kinds(at(2), 'bar').length).toBe(1);

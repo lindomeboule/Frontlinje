@@ -9,6 +9,7 @@ export const SPRITE_NAMES = [
   'food', 'wood', 'iron', 'coal', 'oil', 'money',
   'forest', 'mountains', 'hills', 'battle', 'ship',
   'engineer', 'mountain', 'harbour', 'harbour_build', 'fieldworks', 'pontoon',
+  'works', 'trade', 'hospital', 'works_build', 'trade_build', 'hospital_build',
 ] as const;
 
 export type SpriteName = (typeof SPRITE_NAMES)[number];

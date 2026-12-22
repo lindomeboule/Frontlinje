@@ -1,6 +1,7 @@
 // What the map draws on and around a province, as pure data: the army pieces, and where buildings and goods stand.
 // Sizes and offsets are in screen pixels (the layers keep them fixed at any zoom); only `armyMarker` and `provinceMarks` read a view.
-import { BUILDING_STEPS, DIG_STEPS, RAILWAY_SPEED, RIVER_STEP_PERCENT, SPEED_M_PER_STEP, STEPS_PER_HOUR } from '../../sim/balance';
+import { goodsPercent, railPercent, workSteps } from '../../sim/buildings';
+import { DIG_STEPS, RIVER_STEP_PERCENT, SPEED_M_PER_STEP, STEPS_PER_HOUR } from '../../sim/balance';
 import { sailKm } from '../../sim/sea';
 import { isPaved } from '../../sim/tracks';
 import { UNIT_TYPES, type Building, type Resource, type UnitType } from '../../sim/types';
@@ -63,8 +64,8 @@ export function hoursLeft(
     const track = army.routes?.[i] === 'track' && !isPaved(view.paved, from, to);
     const onTrack = army.routes?.[i] === 'track';
     const here = view.provinces[from];
-    const rail = !onTrack && here.owner === army.owner && here.buildings.includes('railway') ? RAILWAY_SPEED : 1;
-    const pace = track ? (army.trackSpeedM ?? Math.floor(speed / 2)) : speed * rail;
+    const rail = !onTrack && here.owner === army.owner ? railPercent(here) : 100;
+    const pace = track ? (army.trackSpeedM ?? Math.floor(speed / 2)) : Math.floor((speed * rail) / 100);
     const left = length - (i === 0 ? army.progressM : 0);
     if (left > 0 && pace > 0) steps += Math.ceil(left / pace);
     from = to;
@@ -179,8 +180,8 @@ export interface Slots {
   fieldworks?: [number, number];
 }
 
-/** the buildings that stand in the row: the harbour stands at the quay by the capital instead */
-export const rowBuildings = (buildings: readonly Building[]): Building[] => buildings.filter((b) => b !== 'harbour');
+/** the buildings that stand in the row: the harbour stands at the quay by the capital instead, and a farm or mine is told by the goods beside it */
+export const rowBuildings = (buildings: readonly Building[]): Building[] => buildings.filter((b) => b !== 'harbour' && b !== 'works');
 
 /**
  * Where the goods icon, the finished buildings and a building under construction stand round an anchor, as feet positions,
@@ -239,8 +240,8 @@ export interface ProvinceMark {
   buildings: Building[];
   /** the building under way (the owner sees it) and how far it has come, 0..1 */
   construction?: { building: Building; progress: number };
-  /** an owned province with a factory: its goods are worth more */
-  factory: boolean;
+  /** percent more goods an owned province makes with its buildings */
+  bonus: number;
   /** the province is dug in (the viewer sees it only where it sees the province) */
   fieldworks: boolean;
 }
@@ -255,8 +256,8 @@ export function provinceMarks(view: NationView): ProvinceMark[] {
       y: p.center[1],
       resource: p.resource,
       buildings: p.buildings,
-      construction: c ? { building: c.building, progress: Math.max(0, Math.min(1, 1 - (c.done - view.tick) / BUILDING_STEPS[c.building])) } : undefined,
-      factory: p.owner === view.me && p.buildings.includes('factory'),
+      construction: c ? { building: c.building, progress: Math.max(0, Math.min(1, 1 - (c.done - view.tick) / workSteps(p, c.building))) } : undefined,
+      bonus: p.owner === view.me ? goodsPercent(p) : 0,
       fieldworks: p.fieldworks === true,
     };
   });
@@ -267,7 +268,7 @@ export function provinceMarksKey(view: NationView): string {
   let k = '';
   for (const p of view.provinces) {
     const c = p.construction;
-    k += `${p.owner === view.me ? 1 : 0}${p.fieldworks ? 'w' : ''}${p.buildings.join(',')}${c ? `+${c.building}${Math.floor((1 - (c.done - view.tick) / BUILDING_STEPS[c.building]) * 8)}` : ''}|`;
+    k += `${p.owner === view.me ? 1 : 0}${p.fieldworks ? 'w' : ''}${p.buildings.join(',')}${p.owner === view.me ? goodsPercent(p) : ''}${c ? `+${c.building}${Math.floor((1 - (c.done - view.tick) / workSteps(p, c.building)) * 8)}` : ''}|`;
   }
   return k;
 }

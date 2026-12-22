@@ -1,3 +1,4 @@
+import { levelOf } from './buildings';
 import { ALLIANCE_WIN, FULL_LAND_PERCENT, SCORE_ARMY_UNITS, SCORE_BUILDINGS_PER_PROVINCE, SCORE_INCOME, SCORE_PART_MAX, SOLO_WIN, STEPS_PER_DAY } from './balance';
 import { dailyYield } from './economy';
 import { pushEvent } from './movement';
@@ -40,7 +41,7 @@ export function scoreNation(state: GameState, nation: NationId): ScoreCard {
   for (const p of state.provinces)
     if (p.owner === nation) {
       owned++;
-      buildings += p.buildings.length;
+      for (const b of p.buildings) buildings += levelOf(p, b);
       morale += p.morale;
     }
   let units = 0;

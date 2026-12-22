@@ -1,5 +1,5 @@
 import {
-  FACTORY_BONUS, MONEY_PER_DAY, MORALE_CAP, MORALE_PER_DAY, RESOURCE_PER_DAY,
+  MONEY_PER_DAY, MORALE_PER_DAY, RESOURCE_PER_DAY,
   DESERTING_PERCENT, SHORTAGE_MORALE_FLOOR, SHORTAGE_MORALE_LOSS, UNIT_HP, UPRISING_BELOW_MORALE, UPRISING_CHANCE,
 } from './balance';
 import { feedFromMarket } from './market';
@@ -9,6 +9,7 @@ import { randInt } from './rng';
 import { areAtWar } from './relations';
 import { dailyStatecraft, UPRISING_DISCONTENT } from './statecraft';
 import { dailyNeeds } from './upkeep';
+import { goodsPercent, levelOf, MAX_LEVEL, moneyPercent, moraleCap, setLevel, type Built } from './buildings';
 import { BUILDINGS, noUnits, RESOURCES, STOCK_KEYS, UNIT_TYPES, type GameState, type NationId, type Resource, type Stock } from './types';
 
 export function canAfford(stock: Stock, cost: Partial<Stock>): boolean {
@@ -25,9 +26,11 @@ export function finishWork(state: GameState): void {
   for (const p of state.provinces) {
     if (p.construction && p.construction.done <= state.tick) {
       const { building } = p.construction;
+      const level = Math.min(MAX_LEVEL, levelOf(p, building) + 1);
       p.construction = null;
       p.buildings = BUILDINGS.filter((b) => b === building || p.buildings.includes(b));
-      pushEvent(state, { tick: state.tick, type: 'built', nation: p.owner, province: p.id, building });
+      setLevel(p, building, level);
+      pushEvent(state, { tick: state.tick, type: 'built', nation: p.owner, province: p.id, building, ...(level > 1 ? { level } : {}) });
     }
     if (p.recruiting && p.recruiting.done <= state.tick) {
       const { unit } = p.recruiting;
@@ -49,10 +52,9 @@ export function finishWork(state: GameState): void {
   }
 }
 
-/** What a province yields in a day at its present morale: [of its resource, money]. `region`: percent more for a region held whole (see regions.ts). */
-export function dailyYield(p: { morale: number; buildings: string[] }, region = 0): [number, number] {
-  const bonus = p.buildings.includes('factory') ? 100 + FACTORY_BONUS : 100;
-  return [Math.floor((RESOURCE_PER_DAY * p.morale * bonus * (100 + region)) / 1000000), Math.floor((MONEY_PER_DAY * p.morale * (100 + region)) / 10000)];
+/** What a province yields in a day at its present morale: [of its resource, money]. `region`: percent more for a region held whole (see regions.ts); it is added to what the buildings give. */
+export function dailyYield(p: Built & { morale: number }, region = 0): [number, number] {
+  return [Math.floor((RESOURCE_PER_DAY * p.morale * (100 + goodsPercent(p) + region)) / 10000), Math.floor((MONEY_PER_DAY * p.morale * (100 + moneyPercent(p) + region)) / 10000)];
 }
 
 /** Units leave a nation that cannot feed them: the cheapest kinds first, oldest armies first. */
@@ -130,6 +132,13 @@ export function dailyUpdate(state: GameState): void {
     if (lost) {
       if (p.morale > SHORTAGE_MORALE_FLOOR) p.morale = Math.max(SHORTAGE_MORALE_FLOOR, p.morale - lost);
     }
-    else if (p.morale < MORALE_CAP) p.morale = Math.min(MORALE_CAP, p.morale + MORALE_PER_DAY);
+    else if (p.morale < moraleCap(p)) p.morale = Math.min(moraleCap(p), p.morale + MORALE_PER_DAY);
+  }
+
+  // a hospital nurses the wounded of its owner's armies that rest there: every unit is whole again
+  for (const a of state.armies) {
+    const p = state.provinces[a.at];
+    if (a.inBattle || a.path.length || p.owner !== a.owner || !p.buildings.includes('hospital')) continue;
+    for (const t of UNIT_TYPES) a.hp[t] = Math.ceil(a.hp[t] / UNIT_HP) * UNIT_HP;
   }
 }
