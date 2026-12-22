@@ -6,7 +6,7 @@ import type { World } from '../../world/world';
 import { buildingSprite, goodsSprite, unitSprite, type SpriteName } from '../art/sprites';
 import type { ArmyMarker } from '../mapModel';
 import { pillLabel } from '../screenText';
-import { kmPerPxOfBucket, lodFor, NAMES_FROM_KM_PER_PX } from '../map/lod';
+import { kmPerPxOfBucket, lodFor } from '../map/lod';
 import {
   badgeWidth, BADGE_H, BADGE_TOP_GAP, BUILDING_PX, closeBoost, ETA_H, goodsDrawKind, goodsPlacement, markSlots, marksVisible, pieceX, PIECE_PX, rowBuildings, type ProvinceMark,
 } from '../map/marks';
@@ -59,8 +59,11 @@ export const TOWNS_FROM_KM_PER_PX = 16;
 const SMALL_TOWNS_FROM_KM_PER_PX = 1.7;
 const TOWN_MIN_PX = 9;
 /** names come in after the towns: a nation's capital first, the others when the nations' names have begun to fade */
-const CAPITAL_NAMES_FROM_KM_PER_PX = 7.5;
-const NAMES_FROM = 4.6;
+const CAPITAL_NAMES_FROM_KM_PER_PX = 3.2;
+const NAMES_FROM = 2.4;
+/** from afar a capital is a small dot, and an ordinary town is nothing at all: the map shows countries and armies, the rest comes closer in */
+const CAPITAL_PICTURE_FROM = 5.2;
+const TOWN_PICTURE_FROM = 2.9;
 const NAMES_MAX = 220;
 
 export interface TownInput {
@@ -88,7 +91,9 @@ export function layoutTowns(t: TownInput, bucket: number, view: Box | null): Ite
     const [x, y] = p.center;
     if (!inBox(view, x, y)) continue;
     const nation = t.capitals.has(p.id), across = Math.sqrt(p.areaKm2);
-    const px = t.quiet && kmPerPx > NAMES_FROM ? 0 : townPx(across, nation, kmPerPx);
+    const far = kmPerPx > (nation ? CAPITAL_PICTURE_FROM : TOWN_PICTURE_FROM);
+    const px = far ? 0 : townPx(across, nation, kmPerPx);
+    if (far && nation && !t.quiet && kmPerPx <= TOWNS_FROM_KM_PER_PX) out.push(item(x, y, { kind: 'dot', color: '#3a2f22' }, 0, 0));
     if (px) {
       const harbour = t.harbours?.has(p.id) === true;
       if (harbour ? px >= 14 : t.coastal.has(p.id) && px > 24) {
@@ -116,7 +121,7 @@ export function layoutTowns(t: TownInput, bucket: number, view: Box | null): Ite
 const PROVINCE_KM = 140;
 const GOODS_DOT = { food: '#d9b648', wood: '#8a5a2b', iron: '#7d8a96', coal: '#2f2c2a', oil: '#1f3d4a' } as const;
 /** a fortress is a ring until its picture shows; with half the world in view the rings would only be in the way */
-const RINGS_FROM_KM_PER_PX = 10;
+const RINGS_FROM_KM_PER_PX = 3.6;
 /** a bar is drawn in steps, so a growing one does not fill the atlas */
 const BAR_STEPS = 16;
 export const barShare = (share: number): number => Math.max(1, Math.round(Math.max(0, Math.min(1, share)) * BAR_STEPS)) / BAR_STEPS;
@@ -127,7 +132,9 @@ export function layoutMarks(marks: readonly ProvinceMark[], bucket: number, view
   const shrink = Math.max(0.4, Math.min(1, PROVINCE_KM / kmPerPx / 60));
   const out: Item[] = [];
   const seen = marks.filter((m) => inBox(view, m.x, m.y));
-  const goods = goodsDrawKind(vis.goods, seen.length);
+  const kind = goodsDrawKind(vis.goods, seen.length);
+  // dots for the goods belong to the goods map; elsewhere they are pictures close up, or nothing
+  const goods = mode === 'goods' || (kind === 'sprite' && kmPerPx <= 2.4) ? kind : null;
   const bpx = BUILDING_PX * close;
   for (const m of seen) {
     if (!vis.buildings && mode !== 'regions' && kmPerPx <= RINGS_FROM_KM_PER_PX && m.buildings.includes('fortress')) out.push(item(m.x, m.y, { kind: 'fortRing' }, 0, 0));
@@ -155,11 +162,16 @@ export function layoutMarks(marks: readonly ProvinceMark[], bucket: number, view
 
 /** further out than this an army that is neither friend nor foe is left out: it is not what the player is looking for */
 export const NEUTRAL_FROM_KM_PER_PX = 10;
+/** and it has a figure from here */
+const STRANGER_FIGURE_FROM = 3;
 
 /** a piece's size against its size close by: it shrinks a little toward the view of the whole world */
 export function pieceScale(kmPerPx: number): number {
   return kmPerPx <= 4 ? closeBoost(kmPerPx) : Math.max(0.55, 1 - (kmPerPx - 4) * 0.045);
 }
+
+/** time left and goal of every march, the selected one's always */
+const TAGS_FROM = 4.2;
 
 export interface Piece {
   army: ArmyMarker;
@@ -187,9 +199,18 @@ export function layoutArmies(armies: readonly ArmyMarker[], bucket: number, sele
   const fixed: Item[] = [];
   const pieces = shown.map((a): Piece => {
     if (a.pontoon) fixed.push(item(a.pontoon[0], a.pontoon[1], { kind: 'pontoon' }, 0, 0));
-    if (a.goal && kmPerPx <= NAMES_FROM_KM_PER_PX) fixed.push(item(a.goal[0], a.goal[1], { kind: 'goal', text: a.eta ? `Goal · ${a.eta}` : 'Goal', color: a.color }, 0, 0, 1, 0, 1));
+    if (a.goal && (kmPerPx <= TAGS_FROM || a.id === selected)) fixed.push(item(a.goal[0], a.goal[1], { kind: 'goal', text: a.eta ? `Goal · ${a.eta}` : 'Goal', color: a.color }, 0, 0, 1, 0, 1));
     const spot = spotOf(a), n = seen.get(spot) ?? 0, of = spots.get(spot)!;
     seen.set(spot, n + 1);
+    // a stranger from afar is its badge alone: it is there, and it is not in the way
+    const slight = a.side === 'neutral' && !a.inBattle && a.id !== selected && kmPerPx > STRANGER_FIGURE_FROM;
+    if (slight) {
+      const label = pillLabel(a.units, a.size), size = k * 0.8, w = (badgeWidth(label.length) / 2) * size, at = pieceX(n, of) * k * 0.5;
+      return {
+        army: a, dx: at, hit: { x0: at - Math.max(w, touch ? 20 : 0), x1: at + Math.max(w, touch ? 20 : 0), y0: -BADGE_H * size, y1: 4 },
+        items: [{ ...item(0, 0, { kind: 'badge', label, side: a.side, color: a.color }, at, 0, size, 0.5, 1) }],
+      };
+    }
     const S = PIECE_PX * k, x = pieceX(n, of) * k, top = -(PIECE_PX + BADGE_TOP_GAP) * k;
     const items: Item[] = [];
     const add = (pic: Pic, dx: number, dy: number, scale: number, ax = 0.5, ay = 0.5, more: Partial<Item> = {}) => items.push({ ...item(0, 0, pic, dx, dy, scale, ax, ay), ...more });
@@ -202,10 +223,10 @@ export function layoutArmies(armies: readonly ArmyMarker[], bucket: number, sele
     if (a.inBattle) add({ kind: 'sprite', name: 'battle' }, x, S * 0.05, S * 1.2, 0.5, 1);
     const label = pillLabel(a.units, a.size);
     add({ kind: 'badge', label, side: a.side, color: a.color }, x, top, k, 0.5, 0);
-    const eta = a.eta !== undefined && kmPerPx <= NAMES_FROM_KM_PER_PX;
+    const eta = a.eta !== undefined && (kmPerPx <= TAGS_FROM || a.id === selected);
     if (eta) add({ kind: 'eta', text: a.eta! }, x, top - 3 * k, k, 0.5, 1);
     // the row of units per type is wide: it shows for the selected army, or when nothing else stands on the spot
-    if (lod.split && a.split && (a.id === selected || (of === 1 && kmPerPx <= 3)))
+    if (lod.split && a.split && (a.id === selected || (of === 1 && kmPerPx <= 1.6)))
       add({ kind: 'text', text: UNIT_TYPES.map((t) => a.split![t]).join(' · '), px: 10.5, bold: true }, x, top - (eta ? ETA_H + 11 : 8) * k, k);
     const half = Math.max(touch ? 24 : 0, (PIECE_PX / 2) * k, (badgeWidth(label.length) / 2) * k);
     return { army: a, items, dx: x, hit: { x0: x - half, x1: x + half, y0: top - (touch ? 8 : 2), y1: touch ? 14 : 4 } };

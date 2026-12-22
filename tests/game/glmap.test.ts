@@ -225,7 +225,7 @@ describe('what stands on the map', () => {
     const at = (kmPerPx: number, mode: 'nations' | 'goods' = 'nations') => layoutMarks([mark], zoomBucket(kmPerPx), null, mode, new Map());
     expect(sprites(at(2))).toEqual(['iron', 'fortress', 'fieldworks', 'barracks_build']);
     expect(kinds(at(2), 'bar').length).toBe(1);
-    expect(at(6).map((i) => i.pic.kind)).toEqual(['fortRing']);
+    expect(at(3.2).map((i) => i.pic.kind)).toEqual(['fortRing']);
     expect(at(20)).toEqual([]);
     expect(sprites(at(8, 'goods'))).toEqual(['iron']);
   });

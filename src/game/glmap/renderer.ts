@@ -579,7 +579,7 @@ export class MapRenderer {
     const shadow = this.atlas.place({ kind: 'shadow' });
     for (const op of staticLayerSpec(this.world, s.owners, s.colors, { terrain: s.terrain }).drawOps) {
       if (op.kind !== 'sprite') continue;
-      const from = ((op.x * 7 + op.y * 13) >> 2) & 1 ? 0.08 : 0.2, pic = this.atlas.place({ kind: 'sprite', name: op.sprite });
+      const from = ((op.x * 7 + op.y * 13) >> 2) & 1 ? 0.24 : 0.36, pic = this.atlas.place({ kind: 'sprite', name: op.sprite });
       if (shadow) out.push(op.x, op.y, 0, 0, -op.w * 0.95, -op.w * 0.3, shadow.u0, shadow.v0, shadow.u1, shadow.v1, 0, from, 0);
       if (pic) out.push(op.x, op.y, 0, -op.w / 2, -op.w, -op.w, pic.u0, pic.v0, pic.u1, pic.v1, 0, from, 0);
     }
@@ -754,7 +754,7 @@ export class MapRenderer {
     };
     const thick = 0.7 + 0.9 * smooth(0.03, 0.4, z);
     beginLines();
-    line(m.sea, '#3f6c80', 0.55 * smooth(0.035, 0.09, z), 1.2, { dash: [7, 6, 0], only: 3 });
+    line(m.sea, '#3f6c80', 0.5 * smooth(0.12, 0.3, z), 1.2, { dash: [7, 6, 0], only: 3 });
     // the land's shadow on the water lifts it off the sea
     line(m.coast, '#24424f', 0.35, 3 + 5 * smooth(0.05, 0.5, z), { shift: [1.5 * thick, 2.2 * thick] });
 
@@ -773,11 +773,12 @@ export class MapRenderer {
 
     beginLines();
     line(m.river, '#4f86a6', 0.9 * smooth(0.02, 0.07, z), 0.8 + 2.4 * smooth(0.05, 0.7, z));
-    line(m.province, '#fff8e4', 0.32 + 0.3 * smooth(0.06, 0.3, z), 0.6 + 0.5 * smooth(0.05, 0.3, z));
-    const road = smooth(0.05, 0.12, z);
+    line(m.province, '#fff8e4', 0.14 + 0.46 * smooth(0.12, 0.42, z), 0.6 + 0.5 * smooth(0.05, 0.3, z));
+    // roads are for giving orders: they come in close up, or when an army is selected
+    const road = Math.max(smooth(0.27, 0.42, z), s.tracks ? smooth(0.05, 0.12, z) : 0);
     line(m.road, '#5f5446', 0.75 * road, 1.2 + 3 * smooth(0.12, 0.8, z), { only: 3 });
     line(m.road, '#eadfc4', road * smooth(0.14, 0.24, z), 0.4 + 2.2 * smooth(0.14, 0.8, z), { only: 3 });
-    line(m.track, '#6b5a43', 0.8 * smooth(0.12, 0.2, z), 1.1 + 0.6 * smooth(0.2, 0.8, z), { dash: [4, 4, 0], only: 3 });
+    line(m.track, '#6b5a43', 0.8 * Math.min(road, smooth(0.12, 0.2, z)), 1.1 + 0.6 * smooth(0.2, 0.8, z), { dash: [4, 4, 0], only: 3 });
     line(m.border, '#4a3f33', 1, thick * 1.35, { cap: true, only: 1 });
     line(m.coast, '#3f5a66', 1, thick, { cap: true });
     if (s.player !== null && s.sides) line(m.border, SIDE_COLOR.self, 1, thick * 1.2, { cap: true, only: 2, nation: s.player });
@@ -813,7 +814,7 @@ export class MapRenderer {
       gl.uniform1f(programs.quad.u('dpr'), this.dpr);
       for (const mesh of meshes) if (mesh.count) this.instances(mesh);
     };
-    pictures(...(z > 0.08 ? [m.decor] : []), m.towns);
+    pictures(...(z > 0.24 ? [m.decor] : []), m.towns);
     begin(programs.name);
     gl.uniform1i(programs.name.u('atlas'), 5);
     this.triangles(m.names);

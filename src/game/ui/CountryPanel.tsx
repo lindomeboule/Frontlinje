@@ -107,7 +107,7 @@ const TABS: { id: Tab; label: string; sprite: SpriteName }[] = [
 ];
 
 /** the nearest to whole are what the player can do something about */
-const REGIONS_SHOWN = 4;
+const REGIONS_SHOWN = 3;
 const TAB_LABEL = 'Tabs';
 const PROVINCES = 'Provinces';
 const SPENDING_HELP = 'How much of the tax the state spends on the budget items below. A higher level gives stronger effects but less for the treasury.';
@@ -180,7 +180,7 @@ export function CountryPanelBody({ info, onPolicy, onReform, onDiplomacy, onMark
       </nav>
 
       <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 py-4">
-        {tab === 'overview' && <Overview info={info} onMarket={onMarket} />}
+        {tab === 'overview' && <Overview info={info} />}
         {tab === 'economy' && <Economy info={info} onPolicy={onPolicy} onMarket={onMarket} onAutoFood={onAutoFood} />}
         {tab === 'politics' && <Politics info={info} onReform={onReform} />}
         {tab === 'diplomacy' && <Diplomacy info={info} onDiplomacy={onDiplomacy} />}
@@ -240,7 +240,7 @@ export function CountryPanel({ info, onClose, onPolicy, onReform, onDiplomacy, o
   );
 }
 
-function Overview({ info, onMarket }: { info: CountryInfo; onMarket?: OnMarket }) {
+function Overview({ info }: { info: CountryInfo }) {
   const p = info.own ? project(info.own.statecraft, info.own.context) : null;
   return (
     <>
@@ -250,12 +250,7 @@ function Overview({ info, onMarket }: { info: CountryInfo; onMarket?: OnMarket }
         </Section>
       )}
       {info.province}
-      {info.own && (
-        <Section title="Your stores">
-          <StoresTable goods={info.own.stores} extra={(g) => <Rescue good={g} own={info.own!} onMarket={onMarket} />} />
-        </Section>
-      )}
-      {info.regions.length > (info.own ? 0 : 1) && (
+      {info.regions.length > 1 && (
         <Section title="Regions">
           <div className="space-y-1.5">
             {info.regions.slice(0, REGIONS_SHOWN).map((r) => <RegionRow key={r.region} r={r} mine={info.own !== null} />)}
@@ -267,12 +262,6 @@ function Overview({ info, onMarket }: { info: CountryInfo; onMarket?: OnMarket }
         <Stat icon={<Sprite name={info.units === null ? 'unknown' : 'soldier'} size={28} />} label={info.isPlayer ? 'Armies' : 'Visible armies'}>
           {info.units === null ? `${info.armies} (sizes: ${info.sizes})` : `${info.armies} (${unitsText(info.units)})`}
         </Stat>
-        {info.own && p && (
-          <>
-            <Stat icon={<Coins className="h-5 w-5" />} label="Treasury">{info.own.stock.money.toLocaleString('en-GB')}</Stat>
-            <Stat icon={<Coins className="h-5 w-5" />} label="Net per day"><Delta value={p.net} /></Stat>
-          </>
-        )}
       </div>
       <Section title="State of the realm">
         <Meter label="Stability" value={info.stability} target={p?.stabilityTarget} tone="good" />
@@ -317,7 +306,7 @@ function Economy({ info, onPolicy, onMarket, onAutoFood }: { info: CountryInfo; 
       <p className="copy font-body text-[13px] italic text-ink/70">{baseNote(context.baseMoney, now.efficiency)}</p>
 
       <Section title="Stores">
-        <StoresTable goods={info.own.stores} />
+        <StoresTable goods={info.own.stores} extra={(g) => <Rescue good={g} own={info.own!} onMarket={onMarket} />} />
         <p className="copy font-body text-[13px] italic text-ink/70">{upkeepNote(upkeep)}</p>
       </Section>
 

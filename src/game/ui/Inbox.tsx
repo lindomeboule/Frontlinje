@@ -39,7 +39,7 @@ export function InboxList({ view, onRespond }: { view: NationView; onRespond(pro
         </section>
       ))}
       {lines.length > 0 && (
-        <section className="pointer-events-auto rounded-sm border border-amber-500/40 bg-[#15100b]/85 font-body text-amber-50 shadow-lg">
+        <section className="pointer-events-auto rounded-sm border border-amber-500/40 bg-wood-dark/85 font-body text-amber-50 shadow-lg">
           <button type="button" onClick={() => setChronicle((c) => !c)} aria-expanded={chronicle} className="flex h-10 w-full items-center gap-2 px-3 font-display text-[13px] font-semibold tracking-wider text-amber-200">
             <ScrollText className="h-4 w-4" aria-hidden /> {CHRONICLE}
             <span className="ml-auto text-amber-50/60">{chronicle ? '−' : '+'}</span>
