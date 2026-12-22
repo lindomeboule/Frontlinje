@@ -176,6 +176,8 @@ export function WorldMap(props: WorldMapProps) {
 
   const viewBox = [-MARGIN, -MARGIN, world.width + 2 * MARGIN, world.height + 2 * MARGIN];
   const provincePaths = useMemo(() => world.provinces.map((p) => svgPath(p.shape)), [world]);
+  // the provinces an order can end on, as one path built once per set: a long sailing list is one element to repaint, not seventy
+  const candidatePath = useMemo(() => (props.candidates ? [...props.candidates].map((p) => provincePaths[p] ?? '').join('') : ''), [props.candidates, provincePaths]);
   const landPath = useMemo(() => svgPath(world.land), [world]);
   // roads, tracks and sea lines: three paths, redrawn only when the fog changes
   const pavedKey = props.paved?.map((p) => p.join('-')).join(',') ?? '';
@@ -514,10 +516,8 @@ export function WorldMap(props: WorldMapProps) {
               {[...props.fogged].map((p) => <path key={p} d={provincePaths[p]} />)}
             </g>
           )}
-          {props.candidates && props.candidates.size > 0 && (
-            <g pointerEvents="none" fill="#f6d27a" fillOpacity={0.4} stroke="#b8860b" strokeWidth={2} vectorEffect="non-scaling-stroke" data-candidates="">
-              {[...props.candidates].map((p) => provincePaths[p] && <path key={p} d={provincePaths[p]} vectorEffect="non-scaling-stroke" />)}
-            </g>
+          {candidatePath !== '' && (
+            <path d={candidatePath} pointerEvents="none" fill="#f6d27a" fillOpacity={0.4} stroke="#b8860b" strokeWidth={2} vectorEffect="non-scaling-stroke" data-candidates="" />
           )}
           {selectedProvince !== null && (
             <path d={provincePaths[selectedProvince]} fill="none" stroke="#3a2f22" strokeWidth={1.8} strokeDasharray="3 2" vectorEffect="non-scaling-stroke" pointerEvents="none" />

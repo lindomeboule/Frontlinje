@@ -161,6 +161,14 @@ export function MobileShell(p: MobileShellProps) {
     if (r.mode.kind !== 'off') setStop('peek');
   };
 
+  // the provinces the order being aimed can end on; one Set per view and aim, so the map is not handed a new one every render
+  const aimArmy = target.kind !== 'off' ? target.army : null;
+  const aimAction = target.kind !== 'off' ? target.action : undefined;
+  const candidates = useMemo(() => {
+    const a = aimAction && aimArmy !== null ? view.armies.find((x) => x.id === aimArmy) : undefined;
+    return a && aimAction ? new Set(targetsOf(view, a, aimAction)) : undefined;
+  }, [view, aimArmy, aimAction]);
+
   const selectedArmy = selection.army !== null ? (view.armies.find((a) => a.id === selection.army) ?? null) : null;
   const provinceInfo = useMemo(
     () => (selection.province !== null ? p.countryInfo(view, selection.province, canOrder, order) : null),
@@ -338,8 +346,6 @@ export function MobileShell(p: MobileShellProps) {
 
   // the target being confirmed is drawn as the selected province
   const mapSel = target.kind === 'confirm' ? target.to : p.mapProps.selectedProvince;
-  const aimed = target.kind !== 'off' && target.action ? view.armies.find((a) => a.id === target.army) : undefined;
-  const candidates = aimed && target.kind !== 'off' && target.action ? new Set(targetsOf(view, aimed, target.action)) : undefined;
   const minPeek = target.kind !== 'off' ? TARGET_PEEK_H : armyNeed;
   const peekH = peekFor(sheetHeights(viewportH, TOP_BAR_H, tabH), minPeek);
 

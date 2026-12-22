@@ -1,6 +1,6 @@
 import { noUnits, viewFor, applyOrder, step, type GameState, type Province } from '../../src/sim';
 import { STEPS_PER_HOUR } from '../../src/sim/balance';
-import { ACTION_LABEL, armyActions, bombardTargets, paveTargets, pickOrder, sailTargets, type PickAction } from '../../src/game/map/armyActions';
+import { ACTION_LABEL, armyActions, armyClickOrder, bombardTargets, livePick, paveTargets, pickOrder, sailTargets, type PickAction } from '../../src/game/map/armyActions';
 import { tiny } from '../sim/helpers';
 
 // sea map as in tests/sim/bombard.test.ts: 0 own coast (the fleet), 1 enemy coast 250 km away (A), 2 enemy coast 400 km away (B),
@@ -179,4 +179,36 @@ test('every pick mirrors the sim, on land and at sea', () => {
   for (let i = 0; i < STEPS_PER_HOUR * 6; i++) step(s);
   expect(s.armies.find((a) => a.id === 0)!.path.length).toBe(1);
   expect(mirror(s, ['bombard'])).toBeGreaterThan(0);
+});
+
+test('no dig or road is offered while the same work is under way', () => {
+  const g = tiny();
+  g.armies.pop();
+  g.armies[0].hp = { ...noUnits(), infantry: 50, engineer: 10 };
+  for (const [x, y] of [[0, 1], [1, 0]]) g.provinces[x].neighbors.find((e) => e.to === y)!.track = true;
+  expect(actions(g)).toEqual(['dig', 'pave']);
+  g.armies[0].work = { kind: 'dig', done: 99 };
+  expect(actions(g)).toEqual(['pave']);
+  g.armies[0].work = { kind: 'pave', to: 1, done: 99 };
+  expect(actions(g)).toEqual(['dig']);
+});
+
+test('a click on an army during a pick is a click on its province, and never a march', () => {
+  const g = seaMap();
+  const { v, a } = army0(g);
+  const enemy = { ...v.armies[0], id: 1, owner: 1, at: A };
+  expect(armyClickOrder(v, a, 'bombard', enemy)).toEqual({ type: 'bombard', nation: 0, army: 0, target: A });
+  // an army on a province that is no target: no order at all
+  expect(armyClickOrder(v, a, 'bombard', { ...enemy, at: B })).toBeNull();
+  expect(armyClickOrder(v, a, 'sail', { ...enemy, at: INLAND })).toBeNull();
+});
+
+test('a pick lives only while its army is the selected one', () => {
+  const g = seaMap();
+  const { a } = army0(g);
+  const pick = { army: 0, action: 'sail' as const };
+  expect(livePick(pick, a)).toBe(pick);
+  expect(livePick(pick, null)).toBeNull();
+  expect(livePick(pick, { ...a, id: 5 })).toBeNull();
+  expect(livePick(null, a)).toBeNull();
 });

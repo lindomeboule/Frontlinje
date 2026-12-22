@@ -109,8 +109,9 @@ export function armyActions(view: NationView, army: ArmyView): ArmyAction[] {
   if (bombardTargets(view, army).length) out.push('bombard');
   const here = view.provinces[army.at];
   const friendly = here.owner === view.me || view.nations[here.owner]?.relation === 'alliance';
-  if (!army.path.length && count(army, 'engineer') > 0 && friendly && !here.fieldworks) out.push('dig');
-  if (paveTargets(view, army).length) out.push('pave');
+  // the work under way is not offered again: a second order would restart its clock
+  if (!army.path.length && count(army, 'engineer') > 0 && friendly && !here.fieldworks && army.work?.kind !== 'dig') out.push('dig');
+  if (paveTargets(view, army).length && army.work?.kind !== 'pave') out.push('pave');
   return out;
 }
 
@@ -130,4 +131,20 @@ export function pickOrder(view: NationView, army: ArmyView, action: PickAction, 
 export function plainOrder(view: NationView, army: ArmyView, action: 'dig' | 'stopBombard'): Order {
   const base = { nation: view.me, army: army.id };
   return action === 'dig' ? { type: 'dig', ...base } : { type: 'bombard', ...base, target: null };
+}
+
+/** an aim in progress: the order and the army it was started for */
+export interface PickState {
+  army: number;
+  action: PickAction;
+}
+
+/** the pick, if its army is still the selected one; a pick never outlives a deselection or another selection */
+export function livePick(pick: PickState | null, army: Pick<ArmyView, 'id'> | null): PickState | null {
+  return pick && army && pick.army === army.id ? pick : null;
+}
+
+/** a click on an army while aiming counts as a click on the province it stands in: the order if that is a target, else none (never a march) */
+export function armyClickOrder(view: NationView, army: ArmyView, action: PickAction, clicked: Pick<ArmyView, 'at'>): Order | null {
+  return pickOrder(view, army, action, clicked.at);
 }

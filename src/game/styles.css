@@ -55,3 +55,8 @@ body { background: #0f1c26; color: #2a1d12; overflow: hidden; font-variant-numer
 svg.zooming .map-names text {
   display: none;
 }
+
+/* the lit targets of an order being aimed are not repainted while the map is pinched or panned (phone): they come back when it settles */
+svg.zooming [data-candidates] {
+  visibility: hidden;
+}

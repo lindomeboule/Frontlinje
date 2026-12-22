@@ -245,6 +245,18 @@ export function App({ onPlayWithFriends }: { onPlayWithFriends?(): void } = {}) 
 
   const onArmy = (id: number) => {
     if (!view) return;
+    // aiming: an enemy army is a click on its coast, never a march; an own army only ends the aim and is selected
+    const clicked = view.armies.find((a) => a.id === id);
+    if (pick.picking && clicked && clicked.owner !== view.me) {
+      const r = pick.clickArmy(clicked);
+      if (r?.order) {
+        const o = r.order;
+        const sail = o.type === 'sail';
+        const sent = order(o);
+        if (sail) Promise.resolve(sent).then((ok) => ok && setSelection(NONE));
+      }
+      return;
+    }
     pick.end();
     const r = armyClicked(view, selection, id, canOrder);
     if (r.order) {
