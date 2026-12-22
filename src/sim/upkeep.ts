@@ -1,0 +1,46 @@
+// What a nation uses up every day, good by good: its armies eat, its buildings are kept up, its guns, factories and engines are fed.
+import { UNIT_HP } from './balance';
+import { RESOURCES, UNIT_TYPES, type Army, type Building, type NationId, type Province, type Resource, type UnitType } from './types';
+
+export type Needs = Record<Resource, number>;
+
+/** a day's use of each unit, besides one food */
+export const UNIT_USE: Partial<Record<UnitType, Partial<Needs>>> = { artillery: { iron: 1 }, armored: { iron: 1, oil: 1 }, ship: { oil: 1 } };
+/** a day's use of each building, besides one timber */
+export const BUILDING_USE: Partial<Record<Building, Partial<Needs>>> = { factory: { coal: 2 }, railway: { coal: 2 } };
+
+/** what each good is used for, for the player */
+export const USED_BY: Record<Resource, string> = {
+  food: 'every unit eats 1 a day',
+  wood: 'every building needs 1 a day',
+  iron: 'artillery and armoured cars need 1 a day each',
+  coal: 'factories and railways need 2 a day each',
+  oil: 'armoured cars and ships need 1 a day each',
+};
+
+const none = (): Needs => ({ food: 0, wood: 0, iron: 0, coal: 0, oil: 0 });
+const add = (to: Needs, use: Partial<Needs> | undefined, times: number): void => {
+  if (use) for (const g of RESOURCES) to[g] += (use[g] ?? 0) * times;
+};
+
+/** every nation's use a day; with `only`, just that nation's (the others' are left at nothing) */
+export function dailyNeeds(state: { nations: readonly unknown[]; provinces: readonly Pick<Province, 'owner' | 'buildings'>[]; armies: readonly Pick<Army, 'owner' | 'hp'>[] }, only?: NationId): Needs[] {
+  const out = state.nations.map(none);
+  const of = (nation: NationId): Needs | undefined => (only === undefined || nation === only ? out[nation] : undefined);
+  for (const p of state.provinces) {
+    const n = of(p.owner);
+    if (!n) continue;
+    n.wood += p.buildings.length;
+    for (const b of p.buildings) add(n, BUILDING_USE[b], 1);
+  }
+  for (const a of state.armies) {
+    const n = of(a.owner);
+    if (!n) continue;
+    for (const t of UNIT_TYPES) {
+      const count = Math.ceil(a.hp[t] / UNIT_HP);
+      n.food += count;
+      add(n, UNIT_USE[t], count);
+    }
+  }
+  return out;
+}

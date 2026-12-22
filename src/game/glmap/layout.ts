@@ -22,7 +22,7 @@ export type Pic =
   | { kind: 'goal'; text: string; color: string }
   | { kind: 'bar'; width: number; share: number }
   | { kind: 'dot'; color: string }
-  | { kind: 'arrow' | 'pontoon' | 'shadow' | 'ring' | 'fortRing' };
+  | { kind: 'place' | 'arrow' | 'pontoon' | 'shadow' | 'ring' | 'fortRing' };
 
 export interface Item {
   /** map km */
@@ -74,7 +74,10 @@ export interface TownInput {
 /** size on screen of a capital's city, or 0 while it is only a dot */
 export const capitalPx = (kmPerPx: number): number => (kmPerPx > CAPITAL_PICTURE_FROM ? 0 : Math.min(50, 14 + 110 / kmPerPx));
 
-/** One city a country, its capital, drawn as a city with a star by its name; every other province has a dot and its name. */
+/** size on screen of a province's marker: it grows as the view comes closer, and stays small in a small province */
+const placePx = (kmPerPx: number, across: number): number => Math.max(8, Math.min(24, 12 + (DOTS_FROM - kmPerPx) * 4.5, (across / kmPerPx) * 0.3));
+
+/** One city a country, its capital, drawn as a city with a star by its name; every other province has a round marker and its name. */
 export function layoutTowns(t: TownInput, bucket: number, view: Box | null): Item[] {
   const kmPerPx = kmPerPxOfBucket(bucket);
   const out: Item[] = [], names: (NameItem & { px: number; bold: boolean })[] = [];
@@ -85,13 +88,14 @@ export function layoutTowns(t: TownInput, bucket: number, view: Box | null): Ite
     const nation = t.capitals.has(p.id), across = Math.sqrt(p.areaKm2);
     const px = nation && !t.quiet ? capitalPx(kmPerPx) : 0;
     if (px) standing(out, x, y, 'capital', 0, 3, px);
-    else if (nation ? !t.quiet && kmPerPx <= TOWNS_FROM_KM_PER_PX : kmPerPx <= DOTS_FROM) out.push(item(x, y, { kind: 'dot', color: '#3a2f22' }, 0, 0, nation ? 1.2 : 1));
+    else if (nation && !t.quiet && kmPerPx <= TOWNS_FROM_KM_PER_PX) out.push(item(x, y, { kind: 'dot', color: '#3a2f22' }, 0, 0, 1.2));
+    else if (!nation && kmPerPx <= DOTS_FROM) out.push(item(x, y, { kind: 'place' }, 0, 0, placePx(kmPerPx, across)));
     // a harbour is a building the player has paid for: it shows beside whatever stands there
     if (t.harbours?.has(p.id) && kmPerPx <= DOTS_FROM) out.push(item(x, y, { kind: 'sprite', name: 'harbour' }, -(px / 2 + 13), 4, 24, 0.5, 1));
     if (t.quiet && kmPerPx > NAMES_FROM / 2) continue;
     if (kmPerPx > (nation ? CAPITAL_NAMES_FROM_KM_PER_PX : NAMES_FROM)) continue;
     const text = nation ? `★ ${cityOf(t.world, p.id) ?? p.name}` : capitalName(p.name, false, across / kmPerPx, kmPerPx);
-    if (text) names.push({ id: p.id, text, x, y: y + (px ? 13 : 11) * kmPerPx, rank: nation ? 0 : 1 + 1e5 / p.areaKm2, px: nation ? fontPx + 1 : fontPx, bold: nation });
+    if (text) names.push({ id: p.id, text, x, y: y + (px ? 13 : 9 + placePx(kmPerPx, across) / 2) * kmPerPx, rank: nation ? 0 : 1 + 1e5 / p.areaKm2, px: nation ? fontPx + 1 : fontPx, bold: nation });
   }
   for (const n of layoutNames(names, kmPerPx, fontPx).slice(0, NAMES_MAX)) out.push(item(n.x, n.y, { kind: 'text', text: n.text, px: n.px, bold: n.bold }, 0, 0));
   return out;

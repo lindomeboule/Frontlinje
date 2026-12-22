@@ -72,6 +72,8 @@ export function describeEvent(view: NationView, e: GameEvent): string | null {
       return `New unit (${UNIT_NAME[e.unit]}) in ${province(e.province)}.`;
     case 'starving':
       return e.nation === view.me ? `Food has run out! ${unitsText(e.deserted)} deserted, and morale is falling across the country.` : null;
+    case 'shortage':
+      return e.nation === view.me ? `Out of ${joinNames(e.goods.map((g) => STOCK_NAME[g]))}: morale is falling across the country.` : null;
     case 'uprising':
       return e.nation === view.me
         ? `Uprising in ${province(e.province)}: no output today, and building and recruiting were stopped.`

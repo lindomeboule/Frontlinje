@@ -296,7 +296,7 @@ test('a player only ever receives their own stock', async () => {
   const { base, db, server } = await serve({ stepMs: 1 });
   const { anna } = await twoPlayers(base);
   const a = await hello(base, anna);
-  a.send({ t: 'order', id: 1, order: { type: 'setPolicy', nation: 5, tax: 30, spending: 50, budget: { military: 40, administration: 20, infrastructure: 20, welfare: 20 } } });
+  a.send({ t: 'order', id: 1, order: { type: 'setPolicy', nation: 5, tax: 30 } });
   await a.next('result', (m) => m.id === 1);
   // a whole day, with its newspaper
   const paper = await a.next('paper', () => true, 30000);
@@ -550,8 +550,7 @@ test('views after orders are coalesced: at most one per 250 ms, with the latest 
   await a.next('view');
   await new Promise((r) => setTimeout(r, 300));
   const before = a.all.length;
-  const budget = { military: 40, administration: 20, infrastructure: 20, welfare: 20 };
-  for (let i = 1; i <= 10; i++) a.send({ t: 'order', id: i, order: { type: 'setPolicy', nation: 0, tax: 10 + i, spending: 100, budget } });
+  for (let i = 1; i <= 10; i++) a.send({ t: 'order', id: i, order: { type: 'setPolicy', nation: 0, tax: 10 + i } });
   await a.next('result', (m) => m.id === 10);
   await new Promise((r) => setTimeout(r, 700));
   const views = a.all.slice(before).filter((m): m is Extract<Msg, { t: 'view' }> => m.t === 'view');

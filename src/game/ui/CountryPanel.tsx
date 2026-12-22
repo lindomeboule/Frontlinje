@@ -1,9 +1,9 @@
 import { Coins, Handshake, MapPin, Shield, Swords, Users, X } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import {
-  BUDGET_AREAS, GOVERNMENTS, REFORM_INFLUENCE, REFORM_STABILITY_COST, SPENDING_MAX, SPENDING_MIN, STOCK_KEYS, TAX_MAX,
-  checkReform, project, setBudgetShare,
-  type BudgetArea, type Government, type Policy, type Prices, type Resource, type StateContext, type Statecraft, type Stock, type Trade,
+  GOVERNMENTS, REFORM_INFLUENCE, REFORM_STABILITY_COST, SHORTAGE_MORALE_LOSS, STOCK_KEYS, TAX_MAX, USED_BY, RESOURCES,
+  checkReform, project,
+  type Government, type Policy, type Prices, type Resource, type StateContext, type Statecraft, type Stock, type Trade,
 } from '../../sim';
 import { attitude, type ActionChoice, type DiplomacyAction } from '../diplomacy';
 import { theNation } from '../../sim/names';
@@ -110,29 +110,15 @@ const TABS: { id: Tab; label: string; sprite: SpriteName }[] = [
 const REGIONS_SHOWN = 3;
 const TAB_LABEL = 'Tabs';
 const PROVINCES = 'Provinces';
-const SPENDING_HELP = 'How much of the tax the state spends on the budget items below. A higher level gives stronger effects but less for the treasury.';
 const REFORM_WARNING = `A reform shakes the realm: stability drops by ${REFORM_STABILITY_COST}.`;
 const secretBooks = (name: string): string => `The accounts of ${theNation(name)} are secret. You can only see the economy of your own nation.`;
 const baseNote = (base: number, efficiency: number): string => `Per day. The provinces bring in ${base} money as a base; tax efficiency ${efficiency}%.`;
-const upkeepNote = (food: number): string => `Per day. The armies eat ${food} food a day.`;
 const CLOSE = 'Close';
 const ELIMINATED = 'Eliminated';
 const YOUR_NATION = ' · your nation';
 const countryFile = (name: string): string => `Country file: ${name}`;
 const withYou = (relation: string): string => ` · ${relation.toLowerCase()} with you`;
 
-const AREA_NAME: Record<BudgetArea, string> = {
-  military: 'Military',
-  administration: 'Administration',
-  infrastructure: 'Infrastructure',
-  welfare: 'Welfare',
-};
-const AREA_HELP: Record<BudgetArea, string> = {
-  military: 'Stronger armies in battle.',
-  administration: 'Better tax collection and higher stability.',
-  infrastructure: 'The provinces produce more.',
-  welfare: 'Less discontent.',
-};
 const RELATION_STYLE: Record<Relation, string> = {
   war: 'bg-[#7a231d] text-amber-50',
   peace: 'bg-ink/10 text-ink',
@@ -286,28 +272,24 @@ function Rescue({ good, own, onMarket }: { good: GoodStatus; own: OwnBooks; onMa
 
 function Economy({ info, onPolicy, onMarket, onAutoFood }: { info: CountryInfo; onPolicy(p: Policy): void; onMarket?: OnMarket; onAutoFood?(on: boolean): void }) {
   if (!info.own) return <p className="rounded-sm bg-ink/10 px-3 py-2 font-body text-[15px]">{secretBooks(info.name)}</p>;
-  const { statecraft: sc, context, stock, income, upkeep } = info.own;
+  const { statecraft: sc, context, stock } = info.own;
   const now = project(sc, context);
-  const send = (change: Partial<Policy>) => onPolicy({ tax: sc.tax, spending: sc.spending, budget: sc.budget, ...change });
   return (
     <>
-      <div className="grid grid-cols-3 gap-2 text-center font-body">
-        {[
-          ['Tax income', now.income],
-          ['State spending', -now.expenses],
-          ['To the treasury', now.net],
-        ].map(([label, v]) => (
-          <div key={label as string} className="rounded-sm border border-ink/15 bg-parchment-light/60 px-2 py-2">
-            <div className="text-[13px] text-ink/65">{label}</div>
-            <div className="text-[18px]"><Delta value={v as number} /></div>
-          </div>
-        ))}
-      </div>
-      <p className="copy font-body text-[13px] italic text-ink/70">{baseNote(context.baseMoney, now.efficiency)}</p>
+      <Section title="Taxes">
+        <Slider id="tax" label="Tax rate" value={sc.tax} min={0} max={TAX_MAX} onChange={(tax) => onPolicy({ tax })} effect={<Effect now={now} />} />
+        <p className="copy font-body text-[13px] italic text-ink/70">{baseNote(context.baseMoney, now.efficiency)}</p>
+      </Section>
 
       <Section title="Stores">
         <StoresTable goods={info.own.stores} extra={(g) => <Rescue good={g} own={info.own!} onMarket={onMarket} />} />
-        <p className="copy font-body text-[13px] italic text-ink/70">{upkeepNote(upkeep)}</p>
+        <details className="copy font-body text-[13px] text-ink/75">
+          <summary className="cursor-pointer font-semibold">What the goods are used for</summary>
+          <ul className="list-disc space-y-0.5 pl-5 pt-1">
+            {RESOURCES.map((g) => <li key={g}><span className="font-semibold">{STOCK_NAME[g][0].toUpperCase() + STOCK_NAME[g].slice(1)}</span>: {USED_BY[g]}</li>)}
+          </ul>
+          <p className="pt-1">For every good that runs out, morale falls by {SHORTAGE_MORALE_LOSS} a day in the whole country. Without food, units desert too.</p>
+        </details>
       </Section>
 
       {onMarket && (
@@ -316,39 +298,6 @@ function Economy({ info, onPolicy, onMarket, onAutoFood }: { info: CountryInfo; 
         </Section>
       )}
 
-      <Section title="Taxes">
-        <Slider id="tax" label="Tax rate" value={sc.tax} min={0} max={TAX_MAX} onChange={(tax) => send({ tax })} effect={<Effect now={now} />} />
-        <Slider
-          id="spending"
-          label="Spending level"
-          value={sc.spending}
-          min={SPENDING_MIN}
-          max={SPENDING_MAX}
-          onChange={(spending) => send({ spending })}
-          effect={SPENDING_HELP}
-        />
-      </Section>
-
-      <Section title="Budget">
-        {BUDGET_AREAS.map((a) => (
-          <Slider
-            key={a}
-            id={`budget-${a}`}
-            label={AREA_NAME[a]}
-            value={sc.budget[a]}
-            min={0}
-            max={100}
-            onChange={(v) => send({ budget: setBudgetShare(sc.budget, a, v) })}
-            effect={AREA_HELP[a]}
-          />
-        ))}
-        <div className="copy grid grid-cols-2 gap-2 font-body text-[14px]">
-          <div>Production: <span className="font-semibold">{now.production} %</span></div>
-          <div>Fighting strength: <span className="font-semibold">{now.combat} %</span></div>
-          <div>Discontent heading for: <span className="font-semibold">{now.discontentTarget}</span></div>
-          <div>Stability heading for: <span className="font-semibold">{now.stabilityTarget}</span></div>
-        </div>
-      </Section>
     </>
   );
 }
@@ -357,7 +306,7 @@ function Economy({ info, onPolicy, onMarket, onAutoFood }: { info: CountryInfo; 
 function Effect({ now }: { now: ReturnType<typeof project> }) {
   return (
     <span>
-      Brings in <Delta value={now.income} suffix=" money/day" /> in tax · discontent heading for <span className="font-semibold">{now.discontentTarget}</span>
+      Brings in <Delta value={now.net} suffix=" money/day" /> · discontent heading for <span className="font-semibold">{now.discontentTarget}</span>
     </span>
   );
 }
@@ -371,8 +320,8 @@ function Politics({ info, onReform }: { info: CountryInfo; onReform(g: Governmen
   return (
     <>
       <Section title="The people and the state">
-        <Meter label="Stability" value={info.stability} target={p?.stabilityTarget} tone="good" hint="Raised by administration and the right form of government; lowered by discontent, war and famine." />
-        <Meter label="Discontent" value={info.discontent} target={p?.discontentTarget} tone="bad" hint="Raised by high taxes, war and famine; lowered by welfare." />
+        <Meter label="Stability" value={info.stability} target={p?.stabilityTarget} tone="good" hint="Raised by the right form of government; lowered by discontent, war and shortages." />
+        <Meter label="Discontent" value={info.discontent} target={p?.discontentTarget} tone="bad" hint="Raised by high taxes, war and shortages." />
         {sc && p && (
           <div className="flex items-center gap-2 font-body text-[15px]">
             <Users className="h-4 w-4" aria-hidden /> Influence: <span className="font-semibold">{sc.influence}</span> <Delta value={p.influence} suffix="/day" />

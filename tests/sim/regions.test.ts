@@ -71,12 +71,12 @@ describe('holding a region', () => {
     give(g, FINLAND, SWEDEN);
     const v = viewFor(g, SWEDEN);
     expect(v.income.money).toBeGreaterThan(before.income.money * 3);
-    g.nations[SWEDEN].stock = { food: 1000, wood: 0, iron: 0, coal: 0, oil: 0, money: 0 };
+    g.nations[SWEDEN].stock = { food: 1000, wood: 100, iron: 100, coal: 100, oil: 100, money: 0 };
     g.nations[SWEDEN].statecraft.discontent = 0;
     for (const p of g.provinces) p.morale = 80;
-    const promised = viewFor(g, SWEDEN).income;
+    const { income, needs } = viewFor(g, SWEDEN);
     while (g.tick < STEPS_PER_DAY) step(g);
-    for (const good of ['wood', 'iron', 'coal', 'oil'] as const) expect(g.nations[SWEDEN].stock[good]).toBe(promised[good]);
+    for (const good of ['wood', 'iron', 'coal', 'oil'] as const) expect(g.nations[SWEDEN].stock[good]).toBe(100 + income[good] - needs[good]);
   });
 
   test('theLastConquestIsNewsAndSoIsALoss', () => {

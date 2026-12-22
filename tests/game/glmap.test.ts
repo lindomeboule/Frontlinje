@@ -186,7 +186,7 @@ describe('what stands on the map', () => {
     expect(sprites(here)).toEqual(['capital']);
     expect(texts(near)).toContain('★ Stockholm');
     expect(texts(near)).toContain('Gotaland');
-    expect(near.filter((i) => i.pic.kind === 'dot').length).toBeGreaterThan(2);
+    expect(near.filter((i) => i.pic.kind === 'place').length).toBeGreaterThan(2);
   });
 
   test('aGovernmentThatHasMovedSitsInAProvinceWithItsOwnName', () => {

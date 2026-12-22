@@ -1,5 +1,5 @@
 import { refreshFromWorld } from '../sim/worldSetup';
-import { checkPolicy, GOVERNMENTS, INFLUENCE_MAX, MARKET_DAYS, MARKET_HIGHEST, MARKET_LOWEST, SOLO_RULES, STEPS_PER_DAY, type Budget, type GameState } from '../sim';
+import { checkPolicy, GOVERNMENTS, INFLUENCE_MAX, MARKET_DAYS, MARKET_HIGHEST, MARKET_LOWEST, SOLO_RULES, STEPS_PER_DAY, type GameState } from '../sim';
 
 export const SAVE_KEY = 'frontlinje.save.v7';
 /** keys of older versions, removed when a game is saved */
@@ -12,7 +12,7 @@ export function serialize(state: GameState): string {
 }
 
 const TERRAINS = ['plain', 'forest', 'mountain', 'coast'];
-const EVENT_TYPES = ['arrived', 'battle', 'armyDestroyed', 'conquered', 'eliminated', 'region', 'victory', 'built', 'recruited', 'starving', 'uprising', 'warDeclared', 'treatyBroken', 'proposed', 'rejected', 'treaty'];
+const EVENT_TYPES = ['arrived', 'battle', 'armyDestroyed', 'conquered', 'eliminated', 'region', 'victory', 'built', 'recruited', 'starving', 'shortage', 'uprising', 'warDeclared', 'treatyBroken', 'proposed', 'rejected', 'treaty'];
 const RELATIONS = ['war', 'peace', 'passage', 'alliance'];
 const KINDS = ['peace', 'passage', 'alliance', 'trade'];
 const RESOURCES = ['food', 'wood', 'iron', 'coal', 'oil'];
@@ -105,7 +105,10 @@ function read(json: string, versions: number[]): GameState {
     check(isProvince(n.capital) && typeof n.isHuman === 'boolean' && typeof n.alive === 'boolean' && (n.autoFood === undefined || n.autoFood === true), 'nation state');
     check(isObj(n.stock) && STOCK.every((k) => isNat(n.stock[k])), 'stock');
     const sc = n.statecraft;
-    check(isObj(sc) && isObj(sc.budget) && checkPolicy({ tax: sc.tax, spending: sc.spending, budget: sc.budget as Budget }) === null, 'policy');
+    check(isObj(sc) && checkPolicy({ tax: sc.tax as number }) === null, 'policy');
+    // games from before the budget was dropped still carry it
+    delete sc.spending;
+    delete sc.budget;
     check(Object.hasOwn(GOVERNMENTS, sc.government), 'government');
     const pct = (v: unknown) => isNat(v) && v <= 100;
     check(pct(sc.stability) && pct(sc.discontent) && isNat(sc.influence) && sc.influence <= INFLUENCE_MAX, 'mood');
@@ -136,6 +139,7 @@ function read(json: string, versions: number[]): GameState {
     if (e.type === 'region') check(isNation(e.nation) && isNat(e.region) && typeof e.held === 'boolean', 'region event');
     if (e.type === 'built') check(BUILDINGS.includes(e.building), 'built event');
     if (e.type === 'starving') check(isNat(e.deserted), 'starving event');
+    if (e.type === 'shortage') check(isNation(e.nation) && Array.isArray(e.goods) && e.goods.every((g: unknown) => RESOURCES.includes(g as string)), 'shortage event');
     if (e.type === 'recruited') check(UNITS.includes(e.unit), 'recruited event');
     if (e.type === 'victory') check(Array.isArray(e.allies) && e.allies.every(isNation), 'victory event');
     if (['warDeclared', 'treatyBroken', 'proposed', 'rejected', 'treaty'].includes(e.type))

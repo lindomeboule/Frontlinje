@@ -162,6 +162,22 @@ export class Atlas {
             }
           },
         };
+      case 'place':
+        return {
+          w: 64, h: 64, unit: true,
+          paint: (c) => {
+            const disc = (r: number, fill: string) => {
+              c.beginPath();
+              c.arc(32, 32, r, 0, Math.PI * 2);
+              c.fillStyle = fill;
+              c.fill();
+            };
+            disc(31, 'rgba(26,20,12,0.28)');
+            disc(28, '#2a1d12');
+            disc(21, '#fff4d6');
+            disc(9, '#7a231d');
+          },
+        };
       case 'text': {
         const font = `${p.bold ? 700 : 500} ${p.px}px ${BODY}`, w = measure(font, p.text) + 6, h = p.px * 1.5;
         return { w, h, paint: (c) => ((c.font = font), halo(c, p.text, w / 2, h / 2, p.px * 0.26)) };

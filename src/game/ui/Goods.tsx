@@ -2,6 +2,7 @@
 import type { ReactNode } from 'react';
 import { Sprite } from '../art/sprites';
 import type { GoodMade, GoodStatus, Tone } from '../goods';
+import { USED_BY } from '../../sim';
 import { STOCK_NAME } from '../words';
 import { Delta } from './parts';
 
@@ -39,7 +40,7 @@ export function StoresTable({ goods, extra }: { goods: GoodStatus[]; extra?(g: G
   return (
     <ul className="divide-y divide-ink/10 rounded-sm border border-ink/20 bg-parchment-light/60 font-body">
       {goods.map((g) => (
-        <li key={g.good} className="flex items-center gap-2.5 px-2 py-1.5">
+        <li key={g.good} title={`${cap(STOCK_NAME[g.good])}: ${USED_BY[g.good]}`} className="flex items-center gap-2.5 px-2 py-1.5">
           <Sprite name={g.good} size={36} />
           <div className="min-w-0 flex-1">
             <div className="flex items-baseline gap-2 text-[16px] leading-tight">
@@ -49,7 +50,7 @@ export function StoresTable({ goods, extra }: { goods: GoodStatus[]; extra?(g: G
             </div>
             <div className="copy text-[13px] leading-snug text-ink/75">
               {g.note}
-              {g.provinces > 0 && <span className="text-ink/55"> · {provinces(g.provinces)}</span>}
+              <span className="text-ink/55"> · makes {g.perDay}, uses {g.used}</span>
             </div>
           </div>
           <span className={`shrink-0 rounded-full px-2 py-0.5 text-[13px] font-semibold ${TONE_CHIP[g.tone]}`}>{TONE_WORD[g.tone]}</span>

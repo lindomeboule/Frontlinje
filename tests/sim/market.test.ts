@@ -172,7 +172,7 @@ test('theLastDaysPricesAreKept', () => {
 describe('the computer', () => {
   test('buysFoodBeforeItsArmyStarvesAndSellsWhatPilesUp', () => {
     const g = game(), v = viewFor(g, 1);
-    const hungry = { ...v, upkeep: 20, income: { ...v.income, food: 8 }, stock: { ...v.stock, food: 10, wood: 60, coal: 60, oil: 60, iron: 320, money: 400 } };
+    const hungry = { ...v, upkeep: 20, needs: { food: 20, wood: 0, iron: 0, coal: 0, oil: 0 }, income: { ...v.income, food: 8 }, stock: { ...v.stock, food: 10, wood: 60, coal: 60, oil: 60, iron: 320, money: 400 } };
     const orders = marketOrders(hungry, { ...hungry.stock });
     expect(orders).toEqual([
       { type: 'market', nation: 1, good: 'food', amount: 90 },
@@ -185,7 +185,7 @@ describe('the computer', () => {
     expect(marketOrders(cheap, { ...cheap.stock }).map((o) => o.type === 'market' && o.good)).toEqual(['food']);
     const away = { ...hungry, nations: hungry.nations.map((n) => ({ ...n, isHuman: true })) };
     expect(marketOrders(away, { ...away.stock }).map((o) => o.type === 'market' && o.good)).toEqual(['food']);
-    expect(marketOrders({ ...hungry, upkeep: 0, stock: { ...v.stock } }, { ...v.stock })).toEqual([]);
+    expect(marketOrders({ ...hungry, needs: { ...hungry.needs, food: 0 }, upkeep: 0, stock: { ...v.stock } }, { ...v.stock })).toEqual([]);
   });
 });
 
@@ -194,7 +194,7 @@ describe('how the player stands with each good', () => {
   const of = (good: Resource, over: object) => goodsStatus({ ...v, ...over }).find((s) => s.good === good)!;
 
   test('foodIsJudgedByHowLongItLasts', () => {
-    const at = (food: number, income: number, upkeep: number) => of('food', { upkeep, stock: { ...v.stock, food }, income: { ...v.income, food: income } });
+    const at = (food: number, income: number, upkeep: number) => of('food', { needs: { ...v.needs, food: upkeep }, stock: { ...v.stock, food }, income: { ...v.income, food: income } });
     expect(at(100, 20, 10)).toMatchObject({ tone: 'good', net: 10 });
     expect(at(5, 20, 10)).toMatchObject({ tone: 'tight' });
     expect(at(100, 10, 20)).toMatchObject({ tone: 'tight', note: 'Lasts 10 days' });

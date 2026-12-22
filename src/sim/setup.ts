@@ -186,7 +186,7 @@ export function createGame(opts: NewGameOptions): GameState {
     isHuman: id === human,
     alive: true,
     stock: { ...START_STOCK },
-    statecraft: { ...START_STATECRAFT, budget: { ...START_STATECRAFT.budget } },
+    statecraft: { ...START_STATECRAFT },
   }));
   for (const capital of capitals) map.provinces[capital].buildings = ['barracks'];
 

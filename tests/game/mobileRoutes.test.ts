@@ -58,12 +58,13 @@ test('shortAmountFormats', () => {
   expect(shortAmount(-3)).toBe('0');
 });
 
-test('lowGoods: food under one day of upkeep is low, the others only when empty', () => {
+test('lowGoods: a good under one day of use, or run out, is low', () => {
   const v = viewFor(tiny(), 0);
-  expect(lowGoods({ ...v, upkeep: 30, stock: { ...v.stock, food: 29 } }).has('food')).toBe(true);
-  expect(lowGoods({ ...v, upkeep: 30, stock: { ...v.stock, food: 30 } }).has('food')).toBe(false);
+  expect(lowGoods({ ...v, needs: { ...v.needs, food: 30 }, stock: { ...v.stock, food: 29 } }).has('food')).toBe(true);
+  expect(lowGoods({ ...v, needs: { ...v.needs, food: 30 }, stock: { ...v.stock, food: 30 } }).has('food')).toBe(false);
   expect(lowGoods({ ...v, stock: { ...v.stock, oil: 0 } }).has('oil')).toBe(true);
-  expect(lowGoods({ ...v, stock: { ...v.stock, iron: 5 } }).has('iron')).toBe(false);
+  expect(lowGoods({ ...v, needs: { ...v.needs, iron: 0 }, stock: { ...v.stock, iron: 5 } }).has('iron')).toBe(false);
+  expect(lowGoods({ ...v, needs: { ...v.needs, iron: 6 }, stock: { ...v.stock, iron: 5 } }).has('iron')).toBe(true);
 });
 
 test('armyRows gives goal and time left to a marching army, nothing to a standing one', () => {

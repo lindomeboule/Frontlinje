@@ -134,7 +134,7 @@ export function createWorldGame(world: World, opts: WorldGameOptions): GameState
       isHuman: id === opts.human,
       alive: true,
       stock: { ...START_STOCK },
-      statecraft: { ...START_STATECRAFT, budget: { ...START_STATECRAFT.budget } },
+      statecraft: { ...START_STATECRAFT },
     };
   });
   for (const n of nations) {

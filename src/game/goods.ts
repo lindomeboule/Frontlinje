@@ -24,7 +24,9 @@ export type Tone = 'good' | 'tight' | 'short';
 
 export interface GoodStatus extends GoodMade {
   stock: number;
-  /** what is left of a day's yield; for food after the armies have eaten */
+  /** what the nation uses of it a day */
+  used: number;
+  /** what is left of a day's yield after that */
   net: number;
   tone: Tone;
   /** what the tone means, in a few words */
@@ -32,19 +34,15 @@ export interface GoodStatus extends GoodMade {
 }
 
 const priceOf = (good: Resource): number[] => [...Object.values(BUILDING_COST), ...Object.values(UNIT_COST)].flatMap((c) => (c[good] ? [c[good]!] : []));
-/** food that lasts no longer than this is short, days */
+/** a good that lasts no longer than this is short, days */
 const FOOD_SHORT_DAYS = 5;
 
 const days = (n: number): string => (n === 1 ? '1 day' : `${n} days`);
 
-function foodStatus(stock: number, net: number, upkeep: number): { tone: Tone; note: string } {
-  if (net < 0) {
-    const left = Math.floor(stock / -net);
-    if (left < 1) return { tone: 'short', note: 'Runs out within a day' };
-    return { tone: left <= FOOD_SHORT_DAYS ? 'short' : 'tight', note: `Lasts ${days(left)}` };
-  }
-  if (stock < upkeep) return { tone: 'tight', note: 'Enough, but no reserve' };
-  return { tone: 'good', note: 'Enough for the armies' };
+function lasting(stock: number, net: number): { tone: Tone; note: string } {
+  const left = Math.floor(stock / -net);
+  if (left < 1) return { tone: 'short', note: 'Runs out within a day' };
+  return { tone: left <= FOOD_SHORT_DAYS ? 'short' : 'tight', note: `Lasts ${days(left)}` };
 }
 
 function buildStatus(good: Resource, stock: number, perDay: number): { tone: Tone; note: string } {
@@ -55,9 +53,11 @@ function buildStatus(good: Resource, stock: number, perDay: number): { tone: Ton
 }
 
 /** The player's own stores, good by good. */
-export function goodsStatus(view: Pick<NationView, 'provinces' | 'me' | 'income' | 'stock' | 'upkeep'>): GoodStatus[] {
+export function goodsStatus(view: Pick<NationView, 'provinces' | 'me' | 'income' | 'stock' | 'needs'>): GoodStatus[] {
   return goodsMade(view, view.me).map((g) => {
-    const stock = view.stock[g.good], net = g.good === 'food' ? g.perDay - view.upkeep : g.perDay;
-    return { ...g, stock, net, ...(g.good === 'food' ? foodStatus(stock, net, view.upkeep) : buildStatus(g.good, stock, net)) };
+    const stock = view.stock[g.good], used = view.needs[g.good], net = g.perDay - used;
+    // going down: how long it lasts; otherwise what it is enough for
+    const how = net < 0 ? lasting(stock, net) : g.good !== 'food' ? buildStatus(g.good, stock, net) : stock < used ? { tone: 'tight' as const, note: 'Enough, but no reserve' } : { tone: 'good' as const, note: 'Enough for the armies' };
+    return { ...g, stock, used, net, ...how };
   });
 }

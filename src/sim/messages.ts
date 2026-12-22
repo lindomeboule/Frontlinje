@@ -70,8 +70,6 @@ export const MSG = {
 
   // statecraft
   taxRange: (max: number) => `Tax must be a whole number from 0 to ${max}%.`,
-  spendingRange: (min: number, max: number) => `Spending must be a whole number from ${min} to ${max}%.`,
-  budgetSum: 'The budget must have four items adding up to 100%.',
   unknownGovernment: 'Unknown form of government.',
   sameGovernment: 'The country already has that government.',
   reformWait: (n: number) => `The next reform can be made in ${days(n)}.`,

@@ -90,7 +90,7 @@ describe('saves that parse but are damaged inside', () => {
     ['a save from the third version', (s) => (s.version = 3)],
     ['nation without statecraft', (s) => delete s.nations[0].statecraft],
     ['a tax above the highest', (s) => (s.nations[0].statecraft.tax = 61)],
-    ['a budget that is not 100', (s) => (s.nations[0].statecraft.budget.military = 90)],
+    ['a tax over the limit', (s) => (s.nations[0].statecraft.tax = 90)],
     ['an unknown government', (s) => (s.nations[0].statecraft.government = 'anarchy')],
     ['stability above 100', (s) => (s.nations[0].statecraft.stability = 101)],
     ['fractional discontent', (s) => (s.nations[0].statecraft.discontent = 2.5)],

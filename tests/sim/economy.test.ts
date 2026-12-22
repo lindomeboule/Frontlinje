@@ -48,8 +48,9 @@ test('a factory raises the yield of its province by half', () => {
   g.provinces[1].morale = 100;
   g.nations[0].stock.food = 5;
   day(g);
-  expect(g.nations[0].stock.coal).toBe(15);
-  expect(g.nations[0].stock.wood).toBe(10);
+  // the factory burns 2 coal and needs 1 timber
+  expect(g.nations[0].stock.coal).toBe(15 - 2);
+  expect(g.nations[0].stock.wood).toBe(10 - 1);
 });
 
 test('a nation that cannot feed its units starves: food stays at zero and morale falls everywhere', () => {
@@ -59,8 +60,8 @@ test('a nation that cannot feed its units starves: food stays at zero and morale
   g.provinces[1].resource = 'wood';
   day(g);
   expect(g.nations[0].stock.food).toBe(0);
-  expect(g.provinces[0].morale).toBe(70);
-  expect(g.provinces[1].morale).toBe(70);
+  expect(g.provinces[0].morale).toBe(75);
+  expect(g.provinces[1].morale).toBe(75);
   expect(g.provinces[2].morale).toBe(80);
   expect(g.events.some((e) => e.type === 'starving' && e.nation === 0)).toBe(true);
   for (let i = 0; i < 20; i++) day(g);

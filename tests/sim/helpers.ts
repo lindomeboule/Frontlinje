@@ -2,7 +2,7 @@ import { CONQUEST_RULES } from '../../src/sim/balance';
 import { START_STATECRAFT } from '../../src/sim/statecraft';
 import { noUnits, type ArmyId, type GameState, type Province, type ProvinceId } from '../../src/sim/types';
 
-const statecraft = () => ({ ...START_STATECRAFT, budget: { ...START_STATECRAFT.budget } });
+const statecraft = () => ({ ...START_STATECRAFT });
 
 /** Four provinces in a row 0–1–2–3, 30 km apart. Nation 0 owns 0–1, nation 1 owns 2–3, at war. One 5-unit army each. */
 export function tiny(): GameState {

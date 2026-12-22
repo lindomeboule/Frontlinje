@@ -146,10 +146,10 @@ export function shortAmount(n: number): string {
   return `${fmt(v / 1_000_000)}M`;
 }
 
-/** The goods shown red in the top bar: food under one day's upkeep, any other good once it has run out. */
-export function lowGoods(view: Pick<NationView, 'stock' | 'upkeep'>): Set<Resource> {
+/** The goods shown red in the top bar: under a day's use, or run out. */
+export function lowGoods(view: Pick<NationView, 'stock' | 'needs'>): Set<Resource> {
   const low = new Set<Resource>();
-  for (const g of RESOURCES) if (g === 'food' ? view.stock.food < view.upkeep : view.stock[g] <= 0) low.add(g);
+  for (const g of RESOURCES) if (view.stock[g] <= 0 || view.stock[g] < view.needs[g]) low.add(g);
   return low;
 }
 

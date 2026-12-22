@@ -94,8 +94,8 @@ export function Market({ goods, stock, prices, step, days, autoFood, onMarket, o
         <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-sm border border-ink/20 bg-parchment-light/60 px-3 py-2">
           <input type="checkbox" className="h-5 w-5 shrink-0 accent-[#55602f]" checked={autoFood} onChange={(e) => onAutoFood(e.target.checked)} />
           <span className="leading-tight">
-            <span className="block text-[15px] font-semibold">Buy food by itself</span>
-            <span className="copy block text-[13px] text-ink/70">Once a day, when it lasts less than {AUTO_FOOD_BELOW_DAYS} days. Also while you are away.</span>
+            <span className="block text-[15px] font-semibold">Buy what runs low</span>
+            <span className="copy block text-[13px] text-ink/70">Once a day, any good that lasts less than {AUTO_FOOD_BELOW_DAYS} days. Also while you are away.</span>
           </span>
         </label>
       )}

@@ -1,5 +1,5 @@
 import { UNIT_HP } from './balance';
-import type { Budget, Government, Statecraft } from './statecraft';
+import type { Government, Statecraft } from './statecraft';
 import type { Route } from './tracks';
 
 export type NationId = number;
@@ -97,7 +97,7 @@ export interface Nation {
   stock: Stock;
   /** how the nation is run: tax, budget, government, stability, discontent, influence */
   statecraft: Statecraft;
-  /** food is bought on the market when the stores run low (see `feedFromMarket`) */
+  /** what runs low is bought on the market (see `feedFromMarket`) */
   autoFood?: true;
 }
 
@@ -138,6 +138,8 @@ export type GameEvent =
   | { tick: number; type: 'built'; nation: NationId; province: ProvinceId; building: Building }
   | { tick: number; type: 'recruited'; nation: NationId; province: ProvinceId; unit: UnitType }
   | { tick: number; type: 'starving'; nation: NationId; deserted: number }
+  /** goods other than food that did not last the day: morale falls */
+  | { tick: number; type: 'shortage'; nation: NationId; goods: Resource[] }
   | { tick: number; type: 'uprising'; nation: NationId; province: ProvinceId }
   | { tick: number; type: 'eliminated'; nation: NationId }
   /** a nation now holds every province of a region, or no longer does */
@@ -225,7 +227,7 @@ export type Order =
   | { type: 'propose'; nation: NationId; target: NationId; kind: ProposalKind; trade?: Trade }
   | { type: 'respond'; nation: NationId; proposal: number; accept: boolean }
   | { type: 'cancelTreaty'; nation: NationId; target: NationId }
-  | { type: 'setPolicy'; nation: NationId; tax: number; spending: number; budget: Budget }
+  | { type: 'setPolicy'; nation: NationId; tax: number }
   | { type: 'reform'; nation: NationId; government: Government }
   /** trade with the world market: units bought, or sold when below 0, in whole lots */
   | { type: 'market'; nation: NationId; good: Resource; amount: number }

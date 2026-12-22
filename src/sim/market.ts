@@ -79,20 +79,20 @@ export function carryOut(state: GameState, nation: Nation, deals: readonly Purch
   state.market = prices;
 }
 
-/** With `autoFood` on, food is bought when what is left lasts under this many days, and up to the second number. */
+/** With `autoFood` on, a good is bought when what is left lasts under this many days, and up to the second number. */
 export const AUTO_FOOD_BELOW_DAYS = 2;
 export const AUTO_FOOD_TO_DAYS = 3;
 
-/** Before the armies eat: a nation that asked for it buys food, as much as it needs and its money is enough for. `made` is today's own food. */
-export function feedFromMarket(state: GameState, nation: Nation, eaten: number, made: number): void {
+/** Before a day's use: a nation that asked for it buys what runs low, as much as it needs and its money is enough for. `made` is today's own yield. */
+export function feedFromMarket(state: GameState, nation: Nation, good: Resource, used: number, made: number): void {
   const { stock } = nation;
-  if (!nation.autoFood || eaten <= 0 || stock.food >= eaten * AUTO_FOOD_BELOW_DAYS) return;
-  // land that feeds its armies needs no more than what today lacks
-  const upTo = made >= eaten ? eaten : eaten * AUTO_FOOD_TO_DAYS;
-  const level = pricesOf(state).food, step = marketStep(nationsTrading(state));
-  let amount = Math.min(MARKET_MAX, Math.ceil((upTo - stock.food) / MARKET_LOT) * MARKET_LOT);
-  while (amount > 0 && quote('food', amount, level, step).money > stock.money) amount -= MARKET_LOT;
-  if (amount > 0) carryOut(state, nation, [{ good: 'food', amount, ...quote('food', amount, level, step) }]);
+  if (!nation.autoFood || used <= 0 || stock[good] >= used * AUTO_FOOD_BELOW_DAYS) return;
+  // land that makes what is used needs no more than what today lacks
+  const upTo = made >= used ? used : used * AUTO_FOOD_TO_DAYS;
+  const level = pricesOf(state)[good], step = marketStep(nationsTrading(state));
+  let amount = Math.min(MARKET_MAX, Math.ceil((upTo - stock[good]) / MARKET_LOT) * MARKET_LOT);
+  while (amount > 0 && quote(good, amount, level, step).money > stock.money) amount -= MARKET_LOT;
+  if (amount > 0) carryOut(state, nation, [{ good, amount, ...quote(good, amount, level, step) }]);
 }
 
 /** how many days of prices are kept */

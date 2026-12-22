@@ -41,12 +41,9 @@ export function applyOrder(state: GameState, order: Order): OrderResult {
   if (order.type === 'declareWar' || order.type === 'propose' || order.type === 'respond' || order.type === 'cancelTreaty')
     return applyDiplomacy(state, nation, order);
   if (order.type === 'setPolicy') {
-    const policy = { tax: order.tax, spending: order.spending, budget: order.budget };
-    const why = checkPolicy(policy);
+    const why = checkPolicy({ tax: order.tax });
     if (why) return no(why);
-    nation.statecraft.tax = policy.tax;
-    nation.statecraft.spending = policy.spending;
-    nation.statecraft.budget = { ...policy.budget };
+    nation.statecraft.tax = order.tax;
     return OK;
   }
   if (order.type === 'reform') {

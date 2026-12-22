@@ -35,11 +35,10 @@ export const RESOURCE_PER_DAY = 10;
 export const MONEY_PER_DAY = 10;
 /** percent more of the province's resource with a factory */
 export const FACTORY_BONUS = 50;
-export const FOOD_PER_UNIT_PER_DAY = 1;
-/** morale lost per day in every province of a nation that cannot feed its units */
-export const STARVING_MORALE_LOSS = 10;
-/** starvation alone never pushes morale below this */
-export const STARVING_MORALE_FLOOR = 40;
+/** morale lost per day in every province of a nation, for each good that did not last the day (see upkeep.ts) */
+export const SHORTAGE_MORALE_LOSS = 5;
+/** shortages alone never push morale below this */
+export const SHORTAGE_MORALE_FLOOR = 40;
 /** percent of the units a nation cannot feed that desert each day (at least one) */
 export const DESERTING_PERCENT = 50;
 export const UPRISING_BELOW_MORALE = 20;
