@@ -1,6 +1,6 @@
 // What the map draws on and around a province, as pure data: the army pieces, and where buildings and goods stand.
 // Sizes and offsets are in screen pixels (the layers keep them fixed at any zoom); only `armyMarker` and `provinceMarks` read a view.
-import { BUILDING_STEPS, RAILWAY_SPEED, RIVER_STEP_PERCENT, SPEED_M_PER_STEP, STEPS_PER_HOUR } from '../../sim/balance';
+import { BUILDING_STEPS, DIG_STEPS, RAILWAY_SPEED, RIVER_STEP_PERCENT, SPEED_M_PER_STEP, STEPS_PER_HOUR } from '../../sim/balance';
 import { sailKm } from '../../sim/sea';
 import { isPaved } from '../../sim/tracks';
 import { UNIT_TYPES, type Building, type Resource, type UnitType } from '../../sim/types';
@@ -92,10 +92,19 @@ export function armyMarker(view: NationView, a: ArmyView, ctx: { selected: boole
     side,
     inBattle: a.inBattle,
     lead: leadType(a.composition, a.units ?? 0),
+    // an army on the water is drawn as a boat, whoever it is (a distant one too: the figure gives nothing away)
+    boat: a.atSea === true,
     far: a.composition === undefined,
     title: armyTitle(mine, owner?.name, a.units, a.size),
   };
   if (a.composition) m.split = a.composition;
+  if (a.pontoon && !a.atSea && marching) {
+    // engineers cross a river on a pontoon bridge: it lies across the middle of the step
+    const to = view.provinces[a.path[0]].center, from = view.provinces[a.at].center;
+    m.pontoon = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2];
+  }
+  // own field works under way (the view sends `work` only for own and allied armies; an ally's are not drawn)
+  if (mine && a.work?.kind === 'dig') m.digging = Math.max(0, Math.min(1, 1 - (a.work.done - view.tick) / DIG_STEPS));
   if (marching) {
     const next = view.provinces[a.path[0]].center;
     m.marching = [next[0], next[1]];
@@ -166,21 +175,27 @@ export interface Slots {
   goods: [number, number];
   buildings: [number, number][];
   construction?: [number, number];
+  /** the field works, in the next free slot */
+  fieldworks?: [number, number];
 }
+
+/** the buildings that stand in the row: the harbour stands at the quay by the capital instead */
+export const rowBuildings = (buildings: readonly Building[]): Building[] => buildings.filter((b) => b !== 'harbour');
 
 /**
  * Where the goods icon, the finished buildings and a building under construction stand round an anchor, as feet positions,
  * clear of the row of `armies` pieces standing on it and of the name below it. `center` is the anchor in the same unit as
  * the result (the layers pass [0, 0] and scale by the screen size).
  */
-export function markSlots(center: [number, number], buildings: Building[], hasConstruction: boolean, armies = 1): Slots {
+export function markSlots(center: [number, number], buildings: Building[], hasConstruction: boolean, armies = 1, hasFieldworks = false): Slots {
   const half = (Math.max(1, armies) * CELL_W) / 2 + GAP;
   const at = (x: number): [number, number] => [center[0] + x, center[1] + ROW_Y];
   const right = (k: number) => half + BUILDING_PX / 2 + k * (BUILDING_PX + GAP);
   const left = (k: number) => -(half + GOODS_SLOT_PX + GAP + BUILDING_PX / 2 + k * (BUILDING_PX + GAP));
-  const order = [right(0), right(1), left(0), left(1), right(2)];
-  const out: Slots = { goods: at(-(half + GOODS_SLOT_PX / 2)), buildings: buildings.slice(0, 4).map((_, i) => at(order[i])) };
+  const order = [right(0), right(1), left(0), left(1), right(2), left(2)];
+  const out: Slots = { goods: at(-(half + GOODS_SLOT_PX / 2)), buildings: rowBuildings(buildings).slice(0, 4).map((_, i) => at(order[i])) };
   if (hasConstruction) out.construction = at(order[out.buildings.length]);
+  if (hasFieldworks) out.fieldworks = at(order[out.buildings.length + (hasConstruction ? 1 : 0)]);
   return out;
 }
 
@@ -198,7 +213,7 @@ export function goodsPlacement(armies: number, basePx: number, shrink: number, c
 /** the boxes the slots occupy (a sprite stands on its bottom edge), for checking they do not collide */
 export function slotBoxes(s: Slots, goodsPx = GOODS_SLOT_PX): SlotBox[] {
   const box = ([x, y]: [number, number], px: number): SlotBox => ({ x0: x - px / 2, x1: x + px / 2, y0: y - px, y1: y });
-  return [box(s.goods, goodsPx), ...s.buildings.map((b) => box(b, BUILDING_PX)), ...(s.construction ? [box(s.construction, BUILDING_PX)] : [])];
+  return [box(s.goods, goodsPx), ...s.buildings.map((b) => box(b, BUILDING_PX)), ...(s.construction ? [box(s.construction, BUILDING_PX)] : []), ...(s.fieldworks ? [box(s.fieldworks, BUILDING_PX)] : [])];
 }
 
 /** What each zoom level draws by a capital: goods as sprites, as dots far out, or not at all; buildings or not. */
@@ -226,6 +241,8 @@ export interface ProvinceMark {
   construction?: { building: Building; progress: number };
   /** an owned province with a factory: its goods are worth more */
   factory: boolean;
+  /** the province is dug in (the viewer sees it only where it sees the province) */
+  fieldworks: boolean;
 }
 
 /** what every province shows besides its name: its goods, and the buildings the viewer may see */
@@ -240,6 +257,7 @@ export function provinceMarks(view: NationView): ProvinceMark[] {
       buildings: p.buildings,
       construction: c ? { building: c.building, progress: Math.max(0, Math.min(1, 1 - (c.done - view.tick) / BUILDING_STEPS[c.building])) } : undefined,
       factory: p.owner === view.me && p.buildings.includes('factory'),
+      fieldworks: p.fieldworks === true,
     };
   });
 }
@@ -249,7 +267,7 @@ export function provinceMarksKey(view: NationView): string {
   let k = '';
   for (const p of view.provinces) {
     const c = p.construction;
-    k += `${p.owner === view.me ? 1 : 0}${p.buildings.join(',')}${c ? `+${c.building}${Math.floor((1 - (c.done - view.tick) / BUILDING_STEPS[c.building]) * 8)}` : ''}|`;
+    k += `${p.owner === view.me ? 1 : 0}${p.fieldworks ? 'w' : ''}${p.buildings.join(',')}${c ? `+${c.building}${Math.floor((1 - (c.done - view.tick) / BUILDING_STEPS[c.building]) * 8)}` : ''}|`;
   }
   return k;
 }

@@ -63,6 +63,7 @@ describe('army pieces', () => {
     anchor: id,
     lead: 'infantry',
     far: false,
+    boat: false,
     title: 'Army',
     ...over,
   });
@@ -81,5 +82,26 @@ describe('army pieces', () => {
     const nodes = (one.match(/<[a-z]/g) ?? []).length;
     expect(nodes).toBeLessThan(16);
     expect(one).toContain('data-army="1"');
+  });
+});
+
+describe('boats, pontoons and works on the pieces', () => {
+  const m = (over: Partial<ArmyMarker>): ArmyMarker => ({ id: 1, x: 10, y: 5, color: '#336', units: 5, side: 'self', inBattle: false, anchor: 1, lead: 'infantry', far: false, boat: false, title: 'Army', ...over });
+  const render = (a: ArmyMarker) => renderToStaticMarkup(h(ArmyPieces, { armies: [a], bucket: 8, selected: null }));
+  test('aBoatIsTheShipFigureAlsoWhenFar', () => {
+    expect(render(m({ boat: true }))).toContain('/ship.png');
+    expect(render(m({ boat: true, far: true, units: undefined, size: 'medium' }))).toContain('/ship.png');
+    expect(render(m({ far: true, units: undefined, size: 'medium' }))).toContain('/unknown.png');
+    expect(render(m({ lead: 'mountain' }))).toContain('/mountain.png');
+  });
+  test('aPontoonIsThreePlanksAcrossALineAtTheCrossing', () => {
+    const out = render(m({ pontoon: [50, 60] }));
+    expect(out).toContain('translate(50px, 60px)');
+    expect(out).toContain('#6b5a45');
+    expect(render(m({}))).not.toContain('#6b5a45');
+  });
+  test('diggingIsAThinProgressBar', () => {
+    expect(render(m({ digging: 0.5 }))).toContain('rx="1.7" fill="#e2b04f"');
+    expect(render(m({}))).not.toContain('rx="1.7"');
   });
 });

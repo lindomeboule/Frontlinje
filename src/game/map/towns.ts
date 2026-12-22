@@ -150,7 +150,8 @@ export interface Mark {
   x: number;
   y: number;
   kind: MarkKind;
-  quay: boolean;
+  /** what stands at the water's edge by the capital: a quay on a coast, a harbour where one has been built */
+  quay: 'quay' | 'harbour' | null;
   /** screen pixels, whatever the zoom */
   size: number;
 }
@@ -159,8 +160,8 @@ export interface Mark {
 export const TOWN_PX = 5;
 
 /** the descriptor of one town; a town has no quay */
-export function capitalMark(kind: MarkKind, x: number, y: number, coastal: boolean, size: number): Mark {
-  return { x, y, kind, quay: coastal && kind !== 'town', size };
+export function capitalMark(kind: MarkKind, x: number, y: number, coastal: boolean, size: number, harbour = false): Mark {
+  return { x, y, kind, quay: kind === 'town' ? null : harbour ? 'harbour' : coastal ? 'quay' : null, size };
 }
 
 export interface PlacedMark extends Mark {
@@ -170,7 +171,7 @@ export interface PlacedMark extends Mark {
 
 /**
  * Every capital of the world (and, when asked, its two small towns) as descriptors, sized for `kmPerPx`.
- * `only` limits it to provinces in view.
+ * `only` limits it to provinces in view. `harbours` are the provinces with a harbour the viewer can see: it stands in the quay's place.
  */
 export function describeMarks(
   world: World,
@@ -179,12 +180,13 @@ export function describeMarks(
   kmPerPx: number,
   only?: (p: WorldProvince) => boolean,
   withTowns = false,
+  harbours?: ReadonlySet<number>,
 ): PlacedMark[] {
   const out: PlacedMark[] = [];
   for (const p of world.provinces) {
     if (only && !only(p)) continue;
     const nat = nationCaps.has(p.id);
-    out.push({ id: p.id, ...capitalMark(nat ? 'nationCapital' : 'capital', p.center[0], p.center[1], coastal.has(p.id), markPx(kmPerPx, nat)) });
+    out.push({ id: p.id, ...capitalMark(nat ? 'nationCapital' : 'capital', p.center[0], p.center[1], coastal.has(p.id), markPx(kmPerPx, nat), harbours?.has(p.id) === true) });
     if (withTowns) for (const [tx, ty] of townsOf(p)) out.push({ id: p.id, ...capitalMark('town', tx, ty, false, TOWN_PX) });
   }
   return out;

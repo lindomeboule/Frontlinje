@@ -8,7 +8,7 @@ import { grey, mix } from '../art/palette';
 import { insideShapes } from '../mapModel';
 import type { SpriteName } from '../art/sprites';
 import { DECOR_THIN_ABOVE_KM_PER_PX, lodFor } from './lod';
-import type { Lines } from './roads';
+import { riverPath, type Lines } from './roads';
 import { nationFillOpacity, provinceFills, type MapMode, type Side } from './relations';
 
 /** light blue-grey sea */
@@ -19,6 +19,8 @@ export const LAND_BASE = '#e7e4d8';
 export const PROVINCE_LINE = { color: '#ffffff', width: 1, alpha: 0.9 } as const;
 export const NATION_LINE = { color: '#6a665c', width: 1.5 } as const;
 export const COAST_LINE = { color: '#6f8d9a', width: 1.2 } as const;
+/** a major river: a thin blue line, the same width on screen at any zoom, like the coast */
+export const RIVER_STYLE = { color: '#5b8fb0', width: 1.3, alpha: 0.9 } as const;
 
 /** today's nation colour, lightened and desaturated: flat pastel land */
 export function landColor(c: string): string {
@@ -44,6 +46,8 @@ export type DrawOp =
   | { group: 'base'; kind: 'provinceLines'; color: string; width: number; alpha: number }
   | { group: 'base'; kind: 'nationLines'; nations: number[]; color: string; width: number }
   | { group: 'base'; kind: 'coast'; color: string; width: number }
+  /** the major rivers, one svg path (drawn after the fills, under the province lines) */
+  | { group: 'base'; kind: 'river'; path: string }
   /** roads, tracks and sea links (see `roadLayerSpec`): `path` is an svg path of all of them */
   | { group: 'base'; kind: 'road' | 'sea'; path: string }
   | { group: 'roadDetail'; kind: 'ties' | 'track'; path: string }
@@ -138,6 +142,7 @@ export function staticLayerSpec(world: World, owners: readonly number[], colors:
     { group: 'base', kind: 'land', color: LAND_BASE },
   ];
   for (const p of world.provinces) ops.push({ group: 'base', kind: 'fill', province: p.id, color: landColor(fills[p.id]), alpha });
+  if (world.rivers?.length) ops.push({ group: 'base', kind: 'river', path: riverPath(world.rivers) });
   // goods mode fades the land so the icons stand out: no decoration to compete with them
   if (opts.terrain && mode !== 'goods') ops.push(...decoration(world, opts.terrain));
   const held = new Set<number>(owners);
@@ -213,7 +218,7 @@ const pathCache = new Map<string, Path2D>();
 function pathOf(d: string): Path2D {
   let p = pathCache.get(d);
   if (!p) {
-    if (pathCache.size >= 8) pathCache.delete(pathCache.keys().next().value as string);
+    if (pathCache.size >= 10) pathCache.delete(pathCache.keys().next().value as string);
     p = new Path2D(d);
     pathCache.set(d, p);
   }
@@ -267,6 +272,9 @@ export function paintStatic(ctx: CanvasRenderingContext2D, spec: StaticSpec, env
         break;
       case 'track':
         line(op.path, ROAD_STYLE.track.color, ROAD_STYLE.track.width, ROAD_STYLE.track.alpha, ROAD_STYLE.track.dash, 'round');
+        break;
+      case 'river':
+        line(op.path, RIVER_STYLE.color, RIVER_STYLE.width, RIVER_STYLE.alpha, [], 'round');
         break;
       case 'land':
         toMap();

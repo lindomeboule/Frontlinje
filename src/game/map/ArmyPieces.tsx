@@ -72,6 +72,17 @@ const LitRoute = memo(function LitRoute({ a }: { a: ArmyMarker }) {
   );
 });
 
+/** A pontoon bridge over a river: a short line with three plank strokes across it, at the crossing point. Drawn in code, a fixed size on screen. */
+const Pontoon = memo(function Pontoon({ at }: { at: [number, number] }) {
+  return (
+    <g style={{ transform: `translate(${at[0]}px, ${at[1]}px) scale(var(--army-px, 1))` }} pointerEvents="none" fill="none" strokeLinecap="round">
+      <path d="M-5 0H5" stroke="#ffffff" strokeOpacity={0.7} strokeWidth={4.5} />
+      <path d="M-5 0H5" stroke="#6b5a45" strokeWidth={1.6} />
+      <path d="M-3.3 -3.5V3.5M0 -3.5V3.5M3.3 -3.5V3.5" stroke="#6b5a45" strokeWidth={1.7} />
+    </g>
+  );
+});
+
 interface PieceProps {
   a: ArmyMarker;
   /** screen px the piece is shifted sideways, from the others standing on its spot (before the boost) */
@@ -124,7 +135,14 @@ const ArmyPiece = memo(function ArmyPiece({ a, fan, boost, split, sel, touch, ra
         </g>
       )}
       {sel && <ellipse cx={0} cy={-S * 0.45} rx={S * 0.62} ry={S * 0.62} fill="none" stroke="#fff3cf" strokeWidth={2.4} />}
-      <image href={spriteUrl(unitSprite(a.far ? 'unknown' : a.lead), S, ratio)} x={-S / 2} y={-S} width={S} height={S} />
+      {/* a boat at sea whoever it is (a distant army too); otherwise the figure, or the unknown one for a distant army */}
+      <image href={spriteUrl(unitSprite(a.boat ? 'ship' : a.far ? 'unknown' : a.lead), S, ratio)} x={-S / 2} y={-S} width={S} height={S} />
+      {a.digging !== undefined && (
+        <g pointerEvents="none">
+          <rect x={-S * 0.3} y={1.5} width={S * 0.6} height={3.4} rx={1.7} fill="#fff" fillOpacity={0.85} stroke={PENCIL} strokeWidth={0.7} />
+          <rect x={-S * 0.3} y={1.5} width={Math.max(3.4, S * 0.6 * a.digging)} height={3.4} rx={1.7} fill="#e2b04f" />
+        </g>
+      )}
       {a.inBattle && <image href={spriteUrl('battle', S * 1.2, ratio)} x={-S * 0.6} y={-S * 1.15} width={S * 1.2} height={S * 1.2} pointerEvents="none" />}
       {/* the badge: a shield in the side colour with the owner's colour as its thin edge */}
       <path d={shield} fill={SIDE_COLOR[a.side]} stroke={INK} strokeOpacity={0.55} strokeWidth={3.4} strokeLinejoin="round" />
@@ -180,6 +198,7 @@ export const ArmyPieces = memo(function ArmyPieces({
   return (
     <g className="armies">
       {armies.map((a) => (a.route ? <LitRoute key={'r' + a.id} a={a} /> : lines ? <PencilRoute key={'r' + a.id} a={a} /> : null))}
+      {armies.map((a) => (a.pontoon ? <Pontoon key={'p' + a.id} at={a.pontoon} /> : null))}
       {armies.map((a) => (a.goal ? <Goal key={'g' + a.id} a={a} /> : null))}
       {armies.map((a) => {
         const key = spotOf(a);

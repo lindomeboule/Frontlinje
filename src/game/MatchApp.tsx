@@ -29,7 +29,7 @@ import { ScoreBody, ScorePanel } from './ui/ScorePanel';
 import { TopBar } from './ui/TopBar';
 import { WorldMap, type ArmyMarker, type WorldMapProps } from './WorldMap';
 import { armyMarker, provinceMarks, provinceMarksKey } from './map/marks';
-import { gameMapProps } from './map/mapProps';
+import { gameMapProps, harbourProvinces } from './map/mapProps';
 import { nationSides } from './map/relations';
 import { STOCK_NAME } from './words';
 import {
@@ -239,6 +239,8 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
   const terrain = useMemo(() => (view ? view.provinces.map((p) => p.terrain) : undefined), [terrainKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const marksKey = view ? provinceMarksKey(view) : '';
   const provMarks = useMemo(() => (view ? provinceMarks(view) : undefined), [marksKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  // the harbours standing by the capitals follow the buildings, so they change with the marks and not with every step
+  const harbours = useMemo(() => (view ? harbourProvinces(view) : undefined), [marksKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const fogKey = view ? view.provinces.filter((p) => !p.visible).map((p) => p.id).join(',') : '';
   const fogged = useMemo(() => new Set(fogKey ? fogKey.split(',').map(Number) : []), [fogKey]);
   const selectedArmy = view && selection.army !== null ? (view.armies.find((a) => a.id === selection.army) ?? null) : null;
@@ -377,7 +379,7 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
 
   if (phone && view) {
     const mapProps: WorldMapProps = gameMapProps(view, {
-      world: WORLD, owners, colors, sides, marks: provMarks, terrain, fogged, selection, focus, markers, describe,
+      world: WORLD, owners, colors, sides, marks: provMarks, harbours, terrain, fogged, selection, focus, markers, describe,
       onSelect: onProvince, onArmyClick: onArmy, onTrackClick: onTrack,
     });
     const onFocusHome = () => {
@@ -541,7 +543,7 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
       <main className="relative min-h-0 flex-1 overflow-hidden">
         <WorldMap
           {...gameMapProps(view, {
-            world: WORLD, owners, colors, sides, marks: provMarks, terrain, fogged, selection, focus, markers, describe,
+            world: WORLD, owners, colors, sides, marks: provMarks, harbours, terrain, fogged, selection, focus, markers, describe,
             onSelect: onProvince, onArmyClick: onArmy, onTrackClick: onTrack,
           })}
         />

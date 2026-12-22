@@ -1,5 +1,5 @@
 import { insideShapes } from '../../src/game/mapModel';
-import { canvasBudget, canvasCovers, landColor, needsRepaint, opsForZoom, overscan, roadLayerSpec, ROAD_STYLE, SEA_COLOR, staticLayerSpec, type DrawOp } from '../../src/game/map/staticLayer';
+import { canvasBudget, canvasCovers, landColor, needsRepaint, opsForZoom, overscan, roadLayerSpec, RIVER_STYLE, ROAD_STYLE, SEA_COLOR, staticLayerSpec, type DrawOp } from '../../src/game/map/staticLayer';
 import { lodFor, DECOR_THIN_ABOVE_KM_PER_PX } from '../../src/game/map/lod';
 import { WORLD } from '../../src/world/world';
 import type { Terrain } from '../../src/sim/types';
@@ -182,4 +182,20 @@ describe('canvas coverage', () => {
     expect(canvasCovers(drawn, far, W, H)).toBe(true);
     expect(needsRepaint(drawn, far, W, H)).toBe(true);
   });
+});
+
+test('rivers are drawn from world zoom', () => {
+  const spec = staticLayerSpec(WORLD, owners, colors);
+  const rivers = spec.drawOps.filter((o) => o.kind === 'river');
+  expect(rivers).toHaveLength(1);
+  expect((rivers[0] as { path: string }).path.length).toBeGreaterThan(100);
+  const at = (k: string) => spec.drawOps.findIndex((o) => o.kind === k);
+  const lastFill = spec.drawOps.map((o) => o.kind).lastIndexOf('fill');
+  expect(at('river')).toBeGreaterThan(lastFill);
+  expect(at('river')).toBeLessThan(at('provinceLines'));
+  for (const z of [60, 26, 3]) expect(opsForZoom(spec, z).some((o) => o.kind === 'river')).toBe(true);
+  expect(RIVER_STYLE).toEqual({ color: '#5b8fb0', width: 1.3, alpha: 0.9 });
+  // a world without rivers draws none
+  const none = staticLayerSpec({ ...WORLD, rivers: undefined }, owners, colors);
+  expect(none.drawOps.some((o) => o.kind === 'river')).toBe(false);
 });

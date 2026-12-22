@@ -55,8 +55,9 @@ function spriteMarks(marks: PlacedMark[], kmPerPx: number, dotsOnly: boolean, pr
     // the sprite stands on its bottom edge: its feet a little below the mark's point
     const feet = m.y + w * 0.2;
     if (m.quay) {
-      const qw = w * 0.62;
-      images.push({ key: `q${i}`, href: spriteUrl('quay', px * 0.62, ratio), x: m.x - w * 0.5 - qw * 0.55, y: feet - qw * 0.9, w: qw });
+      // the harbour is a bigger work than the quay it stands in place of
+      const qw = w * (m.quay === 'harbour' ? 0.8 : 0.62);
+      images.push({ key: `q${i}`, href: spriteUrl(m.quay, qw / kmPerPx, ratio), x: m.x - w * 0.5 - qw * 0.55, y: feet - qw * 0.9, w: qw });
     }
     images.push({ key: `m${i}`, href: spriteUrl(m.kind === 'town' ? 'town' : 'capital', px, ratio), x: m.x - w / 2, y: feet - w, w });
   });
@@ -80,6 +81,7 @@ export const TownLayer = memo(function TownLayer({
   bucket,
   cull,
   touch,
+  harbours,
 }: {
   world: World;
   nationCaps: ReadonlySet<number>;
@@ -87,6 +89,8 @@ export const TownLayer = memo(function TownLayer({
   cull: Box | null;
   /** a phone: far out, even the nation capitals are dots */
   touch?: boolean;
+  /** provinces with a harbour the viewer can see: it stands at the capital in the quay's place */
+  harbours?: ReadonlySet<number>;
 }) {
   const kmPerPx = kmPerPxOfBucket(bucket);
   const lod = lodFor(kmPerPx);
@@ -96,9 +100,9 @@ export const TownLayer = memo(function TownLayer({
 
   const sizePad = 80 * kmPerPx;
   const marks = useMemo(
-    () => describeMarks(world, nationCaps, coastal, kmPerPx, (p) => inCull(p.center, sizePad), lod.towns),
+    () => describeMarks(world, nationCaps, coastal, kmPerPx, (p) => inCull(p.center, sizePad), lod.towns, harbours),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [world, nationCaps, coastal, bucket, cull, lod.towns],
+    [world, nationCaps, coastal, bucket, cull, lod.towns, harbours],
   );
   const dotsOnly = capitalsAsDots(kmPerPx, !!touch);
   const drawn = useMemo(() => spriteMarks(marks, kmPerPx, dotsOnly, (id) => Math.sqrt(world.provinces[id].areaKm2) / kmPerPx), [marks, dotsOnly, world]); // eslint-disable-line react-hooks/exhaustive-deps

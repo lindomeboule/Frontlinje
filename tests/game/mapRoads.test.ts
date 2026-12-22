@@ -1,5 +1,5 @@
 import { WORLD } from '../../src/world/world';
-import { roadCurve, trackCurve, legPath, legPoint, buildLines } from '../../src/game/map/roads';
+import { roadCurve, trackCurve, legPath, legPoint, buildLines, riverPath } from '../../src/game/map/roads';
 import { routeLegs, trackNeighbours, marchStart, trackMarchOrders } from '../../src/game/map/routeOrders';
 import { createWorldGame } from '../../src/sim/worldSetup';
 import { applyOrder, type Order } from '../../src/sim';
@@ -108,13 +108,13 @@ test('a mark is a descriptor: kind, quay on coastal ones, a nation capital large
   expect(byId.size).toBe(WORLD.provinces.length);
   for (const [id, m] of byId) {
     expect(m.kind).toBe(caps.includes(id) ? 'nationCapital' : 'capital');
-    expect(m.quay).toBe(coast.has(id));
+    expect(m.quay).toBe(coast.has(id) ? 'quay' : null);
     expect(m.x).toBe(WORLD.provinces[id].center[0]);
     expect(m.size).toBe(markPx(26, m.kind === 'nationCapital'));
   }
   expect(markPx(26, true)).toBeGreaterThan(markPx(26, false));
-  expect(capitalMark('town', 1, 2, true, 5).quay).toBe(false);
-  expect(capitalMark('capital', 1, 2, true, 5)).toEqual({ x: 1, y: 2, kind: 'capital', quay: true, size: 5 });
+  expect(capitalMark('town', 1, 2, true, 5).quay).toBeNull();
+  expect(capitalMark('capital', 1, 2, true, 5)).toEqual({ x: 1, y: 2, kind: 'capital', quay: 'quay', size: 5 });
   // small towns only when asked for
   expect(describeMarks(WORLD, new Set(caps), coast, 2, undefined, true).filter((m) => m.kind === 'town')).toHaveLength(WORLD.provinces.length * 2);
 });
@@ -243,4 +243,42 @@ test('track neighbours are the land links with a track', () => {
     for (const to of t) expect(p.links.find((l) => l.to === to)?.sea).toBeUndefined();
     expect(t).toHaveLength(p.links.filter((l) => !l.sea && l.track).length);
   }
+});
+
+test('riverPath draws each river as one polyline', () => {
+  expect(riverPath([[[0, 0], [10, 0], [10, 10]]])).toBe('M0 0L10 0L10 10');
+  expect(riverPath([[[0, 0], [10, 0]], [[5, 5], [6, 6]]])).toBe('M0 0L10 0M5 5L6 6');
+  expect(riverPath([])).toBe('');
+});
+
+test('a paved track is drawn as a road along the track\'s curve', () => {
+  const plain = buildLines(WORLD);
+  // a track link of the world
+  let pair: [number, number] | null = null;
+  for (const p of WORLD.provinces) {
+    const l = p.links.find((m) => m.track && !m.sea);
+    if (l) { pair = [Math.min(p.id, l.to), Math.max(p.id, l.to)]; break; }
+  }
+  expect(pair).not.toBeNull();
+  const curve = trackCurve(WORLD.provinces[pair![0]].center, WORLD.provinces[pair![1]].center);
+  expect(plain.tracks).toContain(curve);
+  expect(plain.roads).not.toContain(curve);
+  const paved = buildLines(WORLD, undefined, [pair!]);
+  expect(paved.roads).toContain(curve);
+  expect(paved.tracks).not.toContain(curve);
+  // out of sight it is not drawn at all
+  const hidden = buildLines(WORLD, new Set([pair![0]]), [pair!]);
+  expect(hidden.roads).not.toContain(curve);
+});
+
+test('a capital with a harbour shows the harbour instead of the quay', () => {
+  const caps = new Set(nationCapitals(WORLD));
+  const coast = coastalProvinces(WORLD);
+  const id = [...coast].find((c) => !caps.has(c))!;
+  const at = (harbours?: ReadonlySet<number>) => describeMarks(WORLD, caps, coast, 26, undefined, false, harbours).find((m) => m.id === id && m.kind !== 'town')!;
+  expect(at().quay).toBe('quay');
+  expect(at(new Set([id])).quay).toBe('harbour');
+  expect(at(new Set([id + 1])).quay).toBe('quay');
+  // a town never has either
+  expect(capitalMark('town', 1, 2, true, 5, true).quay).toBeNull();
 });

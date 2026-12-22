@@ -13,6 +13,8 @@ export interface GameMapParts {
   marks: WorldMapProps['marks'];
   terrain: WorldMapProps['terrain'];
   fogged: ReadonlySet<number>;
+  /** provinces with a harbour the viewer can see (see `harbourProvinces`) */
+  harbours?: ReadonlySet<number>;
   selection: Selection;
   focus: number;
   markers: ArmyMarker[];
@@ -33,6 +35,8 @@ export function gameMapProps(view: NationView | null, p: GameMapParts): WorldMap
     marks: p.marks,
     terrain: p.terrain,
     fogged: p.fogged,
+    paved: view?.paved,
+    harbours: p.harbours,
     selectedNation: p.selection.province === null ? null : p.owners[p.selection.province],
     selectedProvince: p.selection.province,
     onSelect: p.onSelect,
@@ -45,4 +49,11 @@ export function gameMapProps(view: NationView | null, p: GameMapParts): WorldMap
     nationCapitals: view?.nations.map((n) => n.capital),
     onTrackClick: p.onTrackClick,
   };
+}
+
+/** the provinces whose harbour the viewer can see (the view leaves out the buildings of provinces out of sight) */
+export function harbourProvinces(view: NationView): Set<number> {
+  const out = new Set<number>();
+  for (const p of view.provinces) if (p.buildings.includes('harbour')) out.add(p.id);
+  return out;
 }

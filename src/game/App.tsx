@@ -29,7 +29,7 @@ import { ScoreBody, ScorePanel } from './ui/ScorePanel';
 import { TopBar, type GameSpeed } from './ui/TopBar';
 import { WorldMap, type ArmyMarker, type WorldMapProps } from './WorldMap';
 import { armyMarker, provinceMarks, provinceMarksKey } from './map/marks';
-import { gameMapProps } from './map/mapProps';
+import { gameMapProps, harbourProvinces } from './map/mapProps';
 import { nationSides } from './map/relations';
 import { STOCK_NAME } from './words';
 
@@ -198,6 +198,8 @@ export function App({ onPlayWithFriends }: { onPlayWithFriends?(): void } = {}) 
   const terrain = useMemo(() => (view ? view.provinces.map((p) => p.terrain) : undefined), [terrainKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const marksKey = view ? provinceMarksKey(view) : '';
   const provMarks = useMemo(() => (view ? provinceMarks(view) : undefined), [marksKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  // the harbours standing by the capitals follow the buildings, so they change with the marks and not with every step
+  const harbours = useMemo(() => (view ? harbourProvinces(view) : undefined), [marksKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const fogKey = view ? view.provinces.filter((p) => !p.visible).map((p) => p.id).join(',') : '';
   const fogged = useMemo(() => new Set(fogKey ? fogKey.split(',').map(Number) : []), [fogKey]);
   const selectedArmy = view && selection.army !== null ? (view.armies.find((a) => a.id === selection.army) ?? null) : null;
@@ -326,7 +328,7 @@ export function App({ onPlayWithFriends }: { onPlayWithFriends?(): void } = {}) 
   const onPolicy = (p: Policy) => order({ type: 'setPolicy', nation: view.me, ...p });
   const onReform = (government: Government) => order({ type: 'reform', nation: view.me, government });
   const mapProps: WorldMapProps = gameMapProps(view, {
-    world: WORLD, owners, colors, sides, marks: provMarks, terrain, fogged, selection, focus, markers, describe,
+    world: WORLD, owners, colors, sides, marks: provMarks, harbours, terrain, fogged, selection, focus, markers, describe,
     onSelect: onProvince, onArmyClick: onArmy, onTrackClick: onTrack,
   });
   const ribbon = gear === 0 && !over && (

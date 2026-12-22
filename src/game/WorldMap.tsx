@@ -61,6 +61,10 @@ export interface WorldMapProps {
   terrain?: Terrain[];
   /** the capital province of each nation (defaults to the start capitals) */
   nationCapitals?: number[];
+  /** tracks paved into roads (they are drawn as roads), lower id first */
+  paved?: readonly (readonly [number, number])[];
+  /** provinces with a harbour the player can see: it stands by the capital in the quay's place */
+  harbours?: ReadonlySet<number>;
   /** desktop: a click on a track line leaving the selected army's province, with the province it leads to */
   onTrackClick?(to: number): void;
 }
@@ -172,7 +176,8 @@ export function WorldMap(props: WorldMapProps) {
   const provincePaths = useMemo(() => world.provinces.map((p) => svgPath(p.shape)), [world]);
   const landPath = useMemo(() => svgPath(world.land), [world]);
   // roads, tracks and sea lines: three paths, redrawn only when the fog changes
-  const lines = useMemo(() => buildLines(world, props.fogged), [world, props.fogged]);
+  const pavedKey = props.paved?.map((p) => p.join('-')).join(',') ?? '';
+  const lines = useMemo(() => buildLines(world, props.fogged, props.paved), [world, props.fogged, pavedKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const capKey = props.nationCapitals?.join(',');
   const nationCaps = useMemo(() => new Set(props.nationCapitals ?? worldCapitals(world)), [world, capKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -511,7 +516,7 @@ export function WorldMap(props: WorldMapProps) {
             <path d={provincePaths[selectedProvince]} fill="none" stroke="#3a2f22" strokeWidth={1.8} strokeDasharray="3 2" vectorEffect="non-scaling-stroke" pointerEvents="none" />
           )}
           <NationLabels labels={labels} names={names} gref={labelsRef} />
-          <TownLayer world={world} nationCaps={nationCaps} bucket={bucket} cull={cull} touch={props.touch} />
+          <TownLayer world={world} nationCaps={nationCaps} bucket={bucket} cull={cull} touch={props.touch} harbours={props.harbours} />
           {trackTargets.length > 0 && !props.touch && (
             // the tracks that leave the selected army: hover a neighbour or a line and both ways light up; a click on the track line is the order
             <g>

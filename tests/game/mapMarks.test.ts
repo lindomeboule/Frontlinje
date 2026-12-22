@@ -1,4 +1,4 @@
-import { armyMarker, etaLabel, goodsDrawKind, GOODS_SPRITES_MAX, goodsPlacement, hoursLeft, leadType, markSlots, marksVisible, pieceBoxes, slotBoxes, nameBox, type SlotBox } from '../../src/game/map/marks';
+import { provinceMarks, provinceMarksKey, armyMarker, etaLabel, goodsDrawKind, GOODS_SPRITES_MAX, goodsPlacement, hoursLeft, leadType, markSlots, marksVisible, pieceBoxes, slotBoxes, nameBox, type SlotBox } from '../../src/game/map/marks';
 import { goodsPx, nationFillOpacity, nationSides, provinceFills, SIDE_COLOR, sideOf, type Side } from '../../src/game/map/relations';
 import { applyOrder } from '../../src/sim/orders';
 import { viewFor } from '../../src/sim/view';
@@ -199,4 +199,88 @@ test('aCrowdOfGoodsIconsBecomesDots', () => {
   expect(goodsDrawKind('dot', 501)).toBe('dot');
   expect(goodsDrawKind(null, 501)).toBeNull();
   expect(GOODS_SPRITES_MAX).toBeLessThan(200);
+});
+
+// ---- boats, pontoons, field works, harbours ----
+
+test('an army at sea is a boat (also far, also enemy)', () => {
+  const g = tiny();
+  g.armies[1].at = 2;
+  const view = viewFor(g, 0);
+  const sea = (id: number, o: Record<string, unknown>) => ({ ...view.armies.find((x) => x.id === id)!, atSea: true, ...o });
+  const own = armyMarker(view, sea(0, {}), { selected: false, canOrder: false });
+  expect(own.boat).toBe(true);
+  const enemy = armyMarker(view, sea(1, {}), { selected: false, canOrder: false });
+  expect(enemy.side).toBe('enemy');
+  expect(enemy.boat).toBe(true);
+  // a far army at sea: a boat, and its size band only
+  const far = armyMarker(view, sea(1, { composition: undefined, units: undefined, size: 'medium' }), { selected: false, canOrder: false });
+  expect(far.boat).toBe(true);
+  expect(far.far).toBe(true);
+  expect(far.units).toBeUndefined();
+  expect(far.size).toBe('medium');
+  expect(far.split).toBeUndefined();
+  // on land it is not
+  expect(armyMarker(view, view.armies[0], { selected: false, canOrder: false }).boat).toBe(false);
+});
+
+test('a pontoon while engineers cross: the midpoint of the step', () => {
+  const g = tiny();
+  const view = viewFor(g, 0);
+  const a = { ...view.armies.find((x) => x.id === 0)!, path: [1], pontoon: true, stepM: 30000, progressM: 100 };
+  const m = armyMarker(view, a, { selected: false, canOrder: false });
+  const p0 = view.provinces[a.at].center, p1 = view.provinces[1].center;
+  expect(m.pontoon).toEqual([(p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2]);
+  expect(armyMarker(view, { ...a, pontoon: false }, { selected: false, canOrder: false }).pontoon).toBeUndefined();
+  // not while it sails
+  expect(armyMarker(view, { ...a, atSea: true }, { selected: false, canOrder: false }).pontoon).toBeUndefined();
+});
+
+test('digging shows for own works only, as a share of the time', () => {
+  const g = tiny();
+  g.armies[0].hp = { ...noUnits(), infantry: 5, engineer: 5 };
+  g.armies[1].at = 2;
+  applyOrder(g, { type: 'dig', nation: 0, army: 0 });
+  const view = viewFor(g, 0);
+  const m = armyMarker(view, view.armies.find((x) => x.id === 0)!, { selected: false, canOrder: false });
+  expect(m.digging).toBeGreaterThanOrEqual(0);
+  expect(m.digging).toBeLessThanOrEqual(1);
+  // nobody else's view draws it (an enemy does not even receive the order)
+  const theirs = viewFor(g, 1);
+  for (const a of theirs.armies) expect(armyMarker(theirs, a, { selected: false, canOrder: false }).digging).toBeUndefined();
+  expect(view.armies.find((x) => x.id === 0)!.work?.kind).toBe('dig');
+});
+
+test('markSlots: the harbour stands at the quay, field works take the next free slot', () => {
+  const none = markSlots([0, 0], ['barracks'], false);
+  expect(markSlots([0, 0], ['barracks', 'harbour'], false).buildings).toHaveLength(1);
+  expect(markSlots([0, 0], ['barracks', 'harbour'], false).buildings).toEqual(none.buildings);
+  expect(none.fieldworks).toBeUndefined();
+  const s = markSlots([0, 0], ['barracks', 'factory'], true, 1, true);
+  expect(s.fieldworks).toBeDefined();
+  const boxes = slotBoxes(s);
+  const fw = boxes[boxes.length - 1];
+  expect(fw).toBeDefined();
+  // nothing overlaps the field works
+  const [fx0, fx1] = [s.fieldworks![0] - 13, s.fieldworks![0] + 13];
+  for (const b of [...s.buildings, s.construction!, s.goods]) expect(Math.abs(b[0] - s.fieldworks![0])).toBeGreaterThanOrEqual(26 - 0.001);
+  expect(fx1).toBeGreaterThan(fx0);
+  // a full row still finds room
+  expect(markSlots([0, 0], ['barracks', 'factory', 'fortress', 'railway'], true, 1, true).fieldworks).toBeDefined();
+});
+
+test('leadType covers the new types', () => {
+  expect(leadType({ ...noUnits(), infantry: 1, mountain: 5 }, 6)).toBe('mountain');
+  expect(leadType({ ...noUnits(), engineer: 4 }, 4)).toBe('engineer');
+  expect(leadType({ ...noUnits(), ship: 3, infantry: 1 }, 4)).toBe('ship');
+});
+
+test('a province with field works shows them; the key follows them', () => {
+  const g = tiny();
+  const before = viewFor(g, 0);
+  g.provinces[0].fieldworks = true;
+  const view = viewFor(g, 0);
+  expect(provinceMarks(view)[0].fieldworks).toBe(true);
+  expect(provinceMarks(before)[0].fieldworks).toBe(false);
+  expect(provinceMarksKey(view)).not.toBe(provinceMarksKey(before));
 });

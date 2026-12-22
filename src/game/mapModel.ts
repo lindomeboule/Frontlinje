@@ -144,6 +144,12 @@ export interface ArmyMarker {
   lead: UnitType;
   /** a distant army: the grey unknown figure and a size band */
   far: boolean;
+  /** it is on the water: the ship figure, also for a distant army */
+  boat: boolean;
+  /** engineers are bridging a river: the crossing point to draw a pontoon at, map km */
+  pontoon?: [number, number];
+  /** own engineers digging in: how far the work has come, 0–1 */
+  digging?: number;
   /** units of each type, when known (own and allied armies, and those near them) */
   split?: Record<UnitType, number>;
   /** the centre of the next province on its way: the arrow points there (everyone's armies) */

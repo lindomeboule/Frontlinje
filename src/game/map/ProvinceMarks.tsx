@@ -3,7 +3,7 @@ import { FACTORY_BONUS } from '../../sim/balance';
 import { INK, PAPER } from '../art/palette';
 import { buildingSprite, goodsSprite, spriteUrl } from '../art/sprites';
 import { kmPerPxOfBucket } from './lod';
-import { BUILDING_PX, closeBoost, goodsDrawKind, goodsPlacement, markSlots, marksVisible, type ProvinceMark } from './marks';
+import { BUILDING_PX, closeBoost, goodsDrawKind, goodsPlacement, markSlots, marksVisible, rowBuildings, type ProvinceMark } from './marks';
 import { goodsPx, type MapMode } from './relations';
 import type { Box } from './TownLayer';
 
@@ -60,9 +60,9 @@ export const ProvinceMarks = memo(function ProvinceMarks({
         const cx = m.x + 5 * kmPerPx, cy = m.y - 5 * kmPerPx;
         dots[m.resource] = (dots[m.resource] ?? '') + `M${cx - dr} ${cy}a${dr} ${dr} 0 1 0 ${2 * dr} 0a${dr} ${dr} 0 1 0 ${-2 * dr} 0`;
       }
-      const wantsBuildings = showBuildings && (m.buildings.length > 0 || !!m.construction);
+      const wantsBuildings = showBuildings && (rowBuildings(m.buildings).length > 0 || !!m.construction || m.fieldworks);
       if (!sprites && !wantsBuildings) continue;
-      const s = markSlots([0, 0], m.buildings, !!m.construction, armyCounts?.get(m.id) ?? 1);
+      const s = markSlots([0, 0], m.buildings, !!m.construction, armyCounts?.get(m.id) ?? 1, m.fieldworks);
       // a sprite stands on its feet, centred on its slot
       const at = (slot: [number, number], px: number, scale: number) => ({ x: m.x + (slot[0] * scale - px / 2) * kmPerPx, y: m.y + (slot[1] * scale - px) * kmPerPx, w: px * kmPerPx });
       if (sprites) {
@@ -78,10 +78,14 @@ export const ProvinceMarks = memo(function ProvinceMarks({
           );
       }
       if (!wantsBuildings) continue;
-      m.buildings.forEach((b, i) => {
+      rowBuildings(m.buildings).slice(0, 4).forEach((b, i) => {
         const p = at(s.buildings[i], bpx, close);
         items.push(<image key={`b${m.id}${b}`} href={spriteUrl(buildingSprite(b, false), bpx, ratio)} x={p.x} y={p.y} width={p.w} height={p.w} />);
       });
+      if (m.fieldworks && s.fieldworks) {
+        const p = at(s.fieldworks, bpx, close);
+        items.push(<image key={`w${m.id}`} href={spriteUrl('fieldworks', bpx, ratio)} x={p.x} y={p.y} width={p.w} height={p.w} />);
+      }
       if (m.construction && s.construction) {
         const p = at(s.construction, bpx, close);
         const bw = 20 * close * kmPerPx, bh = 3.4 * kmPerPx, bx = p.x + (p.w - bw) / 2, by = p.y + p.w - 7 * close * kmPerPx;

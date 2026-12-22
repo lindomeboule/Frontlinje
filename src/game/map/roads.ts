@@ -54,6 +54,13 @@ export function legPath(a: P, b: P, kind: LegKind, from = 0, at?: P): string {
   return `M${r1(start[0])} ${r1(start[1])}Q${r1(cc[0])} ${r1(cc[1])} ${r1(b[0])} ${r1(b[1])}`;
 }
 
+/** the major rivers as one svg path, one polyline each (the world's own coordinates are whole km) */
+export function riverPath(rivers: readonly (readonly (readonly [number, number])[])[]): string {
+  let d = '';
+  for (const line of rivers) line.forEach((pt, i) => (d += `${i ? 'L' : 'M'}${pt[0]} ${pt[1]}`));
+  return d;
+}
+
 export interface Lines {
   roads: string;
   tracks: string;
@@ -63,8 +70,11 @@ export interface Lines {
 /**
  * Every link of the world once, as three paths (one per kind, so the map needs three nodes).
  * A line is left out when either end is in `hidden` (provinces out of sight).
+ * A paved track (`paved`, lower id first) is a road: it is drawn along the track's own curve, in the road style, and not as a track.
  */
-export function buildLines(world: World, hidden?: ReadonlySet<number>): Lines {
+export function buildLines(world: World, hidden?: ReadonlySet<number>, paved?: readonly (readonly [number, number])[]): Lines {
+  const pavedKeys = new Set<number>();
+  for (const [a, b] of paved ?? []) pavedKeys.add(Math.min(a, b) * world.provinces.length + Math.max(a, b));
   const roads: string[] = [], tracks: string[] = [], sea: string[] = [];
   const seen = new Set<number>();
   const n = world.provinces.length;
@@ -79,7 +89,7 @@ export function buildLines(world: World, hidden?: ReadonlySet<number>): Lines {
       if (l.sea) sea.push(seaCurve(a, b));
       else {
         roads.push(roadCurve(a, b));
-        if (l.track || world.provinces[l.to].links.some((m) => m.to === p.id && m.track)) tracks.push(trackCurve(a, b));
+        if (l.track || world.provinces[l.to].links.some((m) => m.to === p.id && m.track)) (pavedKeys.has(key) ? roads : tracks).push(trackCurve(a, b));
       }
     }
   }
