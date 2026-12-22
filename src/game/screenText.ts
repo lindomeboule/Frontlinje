@@ -105,8 +105,8 @@ export const provincesShort = (n: number): string => `${n} prov.`;
 
 // ---- the first hint ----
 export const YOU_LEAD = 'You lead';
-export const HINT_DESKTOP = 'Click your army, then a province, to march. Click a country to open its file. Start time with ▶ or the space bar.';
-export const HINT_PHONE = 'Tap your army, then Choose target, to march. Tap a country to open its file. Start time with ▶.';
+export const HINT_DESKTOP = 'Drag your army along a road or to a town to march, or click it and then a province. Click a country to open its file. Start time with ▶ or the space bar.';
+export const HINT_PHONE = 'Tap your army, then drag it along a road, or use Choose target. Tap a country to open its file. Start time with ▶.';
 
 // ---- the map ----
 export const MAP_LABEL = 'World map';

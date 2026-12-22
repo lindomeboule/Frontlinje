@@ -164,5 +164,7 @@ export interface ArmyMarker {
   legs?: Leg[];
   /** the province its next new step starts from: set only when the army can be given a march order now */
   orderFrom?: number;
+  /** own, and may be given orders: it can be dragged */
+  movable?: true;
   title: string;
 }

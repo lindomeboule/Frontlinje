@@ -268,6 +268,11 @@ export function App() {
     } else setSelection(r.selection);
   };
 
+  const onArmyDrop = (o: Order) => {
+    pick.end();
+    if (order(o)) setSelection(NONE);
+  };
+
   const describe = (p: number): string | undefined => {
     if (!view) return undefined;
     if (pick.picking) return pick.candidates?.has(p) ? PICK_HERE : undefined;
@@ -359,7 +364,7 @@ export function App() {
   };
   const mapProps: WorldMapProps = gameMapProps(view, {
     world: WORLD, owners, colors, sides, marks: provMarks, harbours, terrain, fogged, selection, focus, markers, describe, candidates: pick.candidates,
-    onSelect: onProvince, onArmyClick: onArmy, onTrackClick: onTrack,
+    onSelect: onProvince, onArmyClick: onArmy, onTrackClick: onTrack, onArmyDrop, preferTracks,
   });
   const ribbon = gear === 0 && !over && (
     <div className="pointer-events-none absolute left-1/2 top-3 z-20 -translate-x-1/2" role="status">

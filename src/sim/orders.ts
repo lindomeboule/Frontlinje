@@ -9,6 +9,7 @@ import { routeAt, stepM } from './movement';
 import { findPath } from './path';
 import { areAtWar, canEnter } from './relations';
 import { bombardReason, canCarry } from './sea';
+import { planMarch } from './march';
 import { checkPolicy } from './statecraft';
 import { hasTrack, isPaved, type Route } from './tracks';
 import { isFriendlyLand } from './works';
@@ -113,33 +114,41 @@ export function applyOrder(state: GameState, order: Order): OrderResult {
     case 'move': {
       if (landUnits(army) === 0) return no(MSG.shipsCannotMarch);
       if (!isId(order.to) || !state.provinces[order.to]) return no(MSG.unknownProvince);
-      const start = army.path.length ? army.path[0] : army.at;
-      const open = (p: number) => canEnter(state, nation.id, p);
-      const route = findPath(state.provinces, start, order.to, open);
-      if (route === null)
-        return findPath(state.provinces, start, order.to) === null
-          ? no(MSG.noRoute)
-          : no(MSG.noAccess);
-      // each step by track where asked and there is one, else by road
-      let prev = start;
-      const fresh: Route[] = route.map((to) => {
-        const r: Route = order.tracks === true && hasTrack(state, prev, to) ? 'track' : 'road';
-        prev = to;
-        return r;
-      });
-      if (army.path.length) {
-        // the step it is on keeps its route
-        army.routes = [routeAt(army, 0), ...fresh];
-        delete army.returning;
-        army.path = [start, ...route];
+      const { stop } = order;
+      if (stop !== undefined && (!stop || !isId(stop.towards) || !state.provinces[stop.towards] || !Number.isInteger(stop.percent) || stop.percent < 1 || stop.percent > 99)) return no(MSG.invalidOrder);
+      const plan = planMarch(
+        {
+          provinces: state.provinces,
+          open: (p) => canEnter(state, nation.id, p),
+          hasTrack: (a, b) => hasTrack(state, a, b),
+          length: (a, b, r) => stepM(state, army, a, b, r),
+        },
+        army,
+        order,
+      );
+      if (plan === 'here') {
+        if (!army.path.length) return no(MSG.alreadyThere);
+        // not yet a step on the way: it simply stays
+        army.path = [];
+        army.routes = [];
+        delete army.stopM;
         return OK;
       }
-      if (route.length === 0) return no(MSG.alreadyThere);
-      delete army.work; // it leaves its work
-      army.path = route;
-      army.routes = fresh;
-      delete army.returning;
-      army.progressM = 0;
+      if (plan === 'closed') return no(findPath(state.provinces, army.path[0] ?? army.at, order.to) === null ? MSG.noRoute : MSG.noAccess);
+      if (plan.at !== army.at) {
+        // it has turned round on the road
+        delete army.surprise;
+        delete army.riverRounds;
+      }
+      if (!army.path.length) delete army.work; // it leaves its work
+      army.at = plan.at;
+      army.path = plan.path;
+      army.routes = plan.routes;
+      army.progressM = plan.progressM;
+      if (plan.stopM === undefined) delete army.stopM;
+      else army.stopM = plan.stopM;
+      if (plan.returning) army.returning = true;
+      else delete army.returning;
       return OK;
     }
     case 'route': {
@@ -159,6 +168,7 @@ export function applyOrder(state: GameState, order: Order): OrderResult {
     case 'turnBack': {
       if (!army.path.length) return no(MSG.notMarching);
       delete army.work;
+      delete army.stopM;
       if (army.progressM <= 0) {
         // not yet a step on the way: simply stay
         army.path = [];
@@ -179,7 +189,10 @@ export function applyOrder(state: GameState, order: Order): OrderResult {
       return OK;
     }
     case 'halt':
-      if (army.path.length) army.path = [army.path[0]];
+      if (army.path.length > 1) {
+        army.path = [army.path[0]];
+        delete army.stopM;
+      }
       if (army.routes) army.routes = army.routes.slice(0, 1);
       return OK;
     case 'merge': {

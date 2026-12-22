@@ -1,6 +1,7 @@
 import { railPercent } from './buildings';
 import { EVENTS_PER_NATION, MAX_EVENTS, RIVER_ROUNDS, RIVER_STEP_PERCENT, SPEED_M_PER_STEP } from './balance';
 import { areAtWar, canEnter } from './relations';
+import { isHolding } from './march';
 import { bridged, crossesRiver } from './rivers';
 import { sailKm } from './sea';
 import { isPaved, type Route } from './tracks';
@@ -66,6 +67,8 @@ export function stepSpeed(state: GameState, army: Army, route: Route): number {
 
 export function moveArmies(state: GameState): void {
   for (const army of state.armies) {
+    // no march left (it was sent home, say): the place it was to stop at is forgotten
+    if (army.path.length === 0) delete army.stopM;
     if (army.inBattle || army.path.length === 0) continue;
     // the land ahead has closed (changed owner or relation) since the march began: stop on this side
     if (!canEnter(state, army.owner, army.path[0])) {
@@ -90,7 +93,13 @@ export function moveArmies(state: GameState): void {
       delete army.returning;
       continue;
     }
+    if (isHolding(army)) continue;
     army.progressM += stepSpeed(state, army, route);
+    // told to stop part of the way: it stands and holds the road
+    if (army.path.length === 1 && army.stopM !== undefined) {
+      army.progressM = Math.min(army.progressM, army.stopM);
+      continue;
+    }
     if (army.progressM < stepM(state, army, army.at, army.path[0], route)) continue;
     // the way back ends with its one step; a later march is an ordinary march
     const wasReturning = army.returning === true;

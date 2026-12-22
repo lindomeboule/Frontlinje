@@ -22,7 +22,7 @@ test('an army standing still is drawn on its province; a marching one part of th
   g.armies[0].path = [1];
   g.armies[0].progressM = 15000; // half of the 30 km road
   const v = viewFor(g, 0);
-  expect(armyPoint(v, v.armies.find((a) => a.id === 0)!)).toEqual([15, 0]);
+  expect(armyPoint(v, v.armies.find((a) => a.id === 0)!)).toEqual([15, 1.5]); // on the gentle bend of the road
 });
 
 test('what the treasury is fed by: the provinces money before tax, and the wars being fought', () => {

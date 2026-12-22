@@ -1,5 +1,5 @@
 // Pure helpers for the phone shell: army list rows, the home province, and where a map tap goes.
-import { unitsAtLeast, type ArmyId, type ArmyView, type NationView, type Order, type ProvinceId } from '../../sim';
+import { isHolding, unitsAtLeast, type ArmyId, type ArmyView, type NationView, type Order, type ProvinceId } from '../../sim';
 import type { Selection } from '../input';
 import type { SheetStop } from './sheet';
 import { etaLabel, hoursLeft } from '../map/marks';
@@ -7,10 +7,10 @@ import type { ArmyAction } from '../map/armyActions';
 import { targetStep, type TargetMode } from './rules';
 
 /** The words for what an army is doing; the army list compares against these, so use the constants. */
-export const ARMY_STATUS = { marching: 'Marching', battle: 'In battle', still: 'Standing still' } as const;
+export const ARMY_STATUS = { marching: 'Marching', battle: 'In battle', holding: 'Holding a road', still: 'Standing still' } as const;
 export type ArmyStatus = (typeof ARMY_STATUS)[keyof typeof ARMY_STATUS];
 
-export const armyStatus = (a: ArmyView): ArmyStatus => (a.inBattle ? ARMY_STATUS.battle : a.path.length ? ARMY_STATUS.marching : ARMY_STATUS.still);
+export const armyStatus = (a: ArmyView): ArmyStatus => (a.inBattle ? ARMY_STATUS.battle : isHolding(a) ? ARMY_STATUS.holding : a.path.length ? ARMY_STATUS.marching : ARMY_STATUS.still);
 
 export interface ArmyRow { id: ArmyId; units: number; color: string; place: string; status: ArmyStatus;
   /** a marching army: the province it is bound for, and the time left ("5 h") */
@@ -30,6 +30,7 @@ export function armyRows(view: NationView): ArmyRow[] {
         status: armyStatus(a),
       };
       if (a.path.length && !a.inBattle) {
+        if (isHolding(a)) return { ...row, status: ARMY_STATUS.holding };
         row.goal = view.provinces[a.path[a.path.length - 1]]?.name;
         const h = hoursLeft(view, a);
         if (h !== null) row.eta = etaLabel(h);

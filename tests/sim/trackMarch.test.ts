@@ -65,6 +65,8 @@ test('preferTracksPicksTrackWhereThereIsOne', () => {
   expect(a.path).toEqual([1, 2, 3]);
   expect(a.routes).toEqual([1, 2, 3].map((to, i) => (hasTrack(g, [0, 1, 2][i], to) ? 'track' : 'road')));
   expect(a.routes).toEqual(['track', 'road', 'track']);
+  // under way it keeps the step it is on; the new ones are planned afresh
+  a.progressM = 1000;
   applyOrder(g, { type: 'move', nation: 0, army: 0, to: 3 });
   expect(a.routes).toEqual(['track', 'road', 'road']);
 });
@@ -240,7 +242,7 @@ test('returningEndsWithTheReturnStep', () => {
   expect(army).toMatchObject({ at: 2, surprise: true });
 });
 
-test('aNewMoveOrderEndsReturning', () => {
+test('aNewMoveOrderEndsReturningUnlessItTurnsAgain', () => {
   const g = lone();
   g.provinces[1].owner = 0;
   g.provinces[2].owner = 0;
@@ -249,6 +251,8 @@ test('aNewMoveOrderEndsReturning', () => {
   g.armies[0].progressM = 12000;
   applyOrder(g, { type: 'turnBack', nation: 0, army: 0 });
   applyOrder(g, { type: 'move', nation: 0, army: 0, to: 2, tracks: true });
+  expect(g.armies[0]).toMatchObject({ at: 0, path: [1, 2], progressM: 12000, returning: true });
+  applyOrder(g, { type: 'move', nation: 0, army: 0, to: 2 });
   expect(g.armies[0].returning).toBeUndefined();
 });
 

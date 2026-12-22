@@ -4,6 +4,7 @@ import { TapTracker } from '../mobile/rules';
 import type { ArmyMarker } from '../mapModel';
 import { MapModes, MapTip, ZoomButtons } from '../map/MapChrome';
 import { nationLabels, regionLabels } from '../map/nationLabels';
+import type { DragPlan } from '../map/dragMarch';
 import type { MapMode } from '../map/relations';
 import { trackNeighbours } from '../map/routeOrders';
 import { SEA_COLOR } from '../map/staticLayer';
@@ -76,6 +77,26 @@ function release(map: MapRenderer): void {
 const calm = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
 const typing = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName));
 
+/** the way an army being dragged would take, over the map */
+function DragLine({ plan, toPx }: { plan: DragPlan; toPx(p: [number, number]): [number, number] }) {
+  const points = plan.line.map((p) => toPx(p).map((v) => v.toFixed(1)).join(',')).join(' '), [x, y] = toPx(plan.end), ok = plan.order !== null;
+  return (
+    <>
+      <svg className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden>
+        <polyline points={points} fill="none" stroke="#2a1d12" strokeWidth={9} strokeLinecap="round" strokeLinejoin="round" />
+        <polyline points={points} fill="none" stroke="#ffd35a" strokeWidth={5} strokeLinecap="round" strokeLinejoin="round" />
+        <circle cx={x} cy={y} r={11} fill={ok ? '#ffd35a' : '#c8402f'} stroke="#2a1d12" strokeWidth={3} />
+        <circle cx={x} cy={y} r={3.5} fill="#2a1d12" />
+      </svg>
+      {plan.label && (
+        <div role="status" className={`pointer-events-none absolute -translate-x-1/2 whitespace-nowrap rounded-sm border border-amber-500/50 px-2.5 py-1 font-body text-[15px] font-semibold text-amber-50 ${ok ? 'bg-[#14232e]' : 'bg-[#7a231d]'}`} style={{ left: x, top: y > 90 ? y - 52 : y + 22 }}>
+          {plan.label}
+        </div>
+      )}
+    </>
+  );
+}
+
 export function GlWorldMap(props: WorldMapProps & { onFail(): void }) {
   const { world, owners, colors, player } = props;
   const touch = props.touch === true;
@@ -86,6 +107,7 @@ export function GlWorldMap(props: WorldMapProps & { onFail(): void }) {
   /** goes up when the graphics were lost: a new renderer is made */
   const [round, setRound] = useState(0);
   const [hover, setHover] = useState<(Hit & { x: number; y: number }) | null>(null);
+  const [drag, setDrag] = useState<DragPlan | null>(null);
   const [ownMode, setOwnMode] = useState<MapMode>('nations');
   const mode = props.mapMode ?? ownMode;
 
@@ -149,6 +171,7 @@ export function GlWorldMap(props: WorldMapProps & { onFail(): void }) {
     owners: heldOwners, colors, player, sides: props.sides, mode, terrain: props.terrain, fogged: props.fogged, candidates: props.candidates, paved: props.paved,
     harbours: props.harbours, capitals, labels, names: regionNames?.names ?? names, marks: props.marks, flights: props.flights, armies: props.armies ?? NO_ARMIES, selectedArmy: props.selectedArmy ?? null,
     selectedNation: props.selectedNation, selectedProvince: props.selectedProvince, tracks, touch,
+    ordering: drag !== null || orderFrom !== undefined,
   };
   // every render: the renderer compares part by part and does only what is needed
   useEffect(() => map?.update(scene));
@@ -189,6 +212,12 @@ export function GlWorldMap(props: WorldMapProps & { onFail(): void }) {
       return [e.clientX - r.left, e.clientY - r.top];
     };
     let moved = 0, when = 0;
+    /** the own army under the pointer when it went down, and what letting go now would do */
+    let grabbed: number | null = null, plan: DragPlan | null = null;
+    const letGo = () => {
+      grabbed = plan = null;
+      setDrag(null);
+    };
     const point = (e: MouseEvent) => {
       const [x, y] = at(e), hit = map.look(x, y);
       map.setHover(hit.province, hit.track);
@@ -212,6 +241,10 @@ export function GlWorldMap(props: WorldMapProps & { onFail(): void }) {
       canvas.setPointerCapture(e.pointerId);
       down.set(e.pointerId, at(e));
       taps.down(e.pointerId, e.clientX, e.clientY);
+      // a finger drags only the army already chosen, so that moving the map never moves an army
+      const p = latest.current, army = down.size === 1 && p.onArmyDrag ? map.look(...at(e)).army : null;
+      letGo();
+      if (army?.movable && (e.pointerType === 'mouse' || army.id === p.selectedArmy)) grabbed = army.id;
       camera.stop();
       moved = 0;
       when = e.timeStamp;
@@ -228,12 +261,23 @@ export function GlWorldMap(props: WorldMapProps & { onFail(): void }) {
       const other = [...down].find(([id]) => id !== e.pointerId)?.[1];
       const dx = now[0] - last[0], dy = now[1] - last[1];
       if (other) {
+        letGo();
         // two fingers: the map follows the point between them, and their distance is the zoom
         camera.dragBy(dx / 2, dy / 2, 1);
         const before = Math.hypot(last[0] - other[0], last[1] - other[1]), after = Math.hypot(now[0] - other[0], now[1] - other[1]);
         if (before > 0 && after > 0) camera.zoomBy(after / before, (now[0] + other[0]) / 2, (now[1] + other[1]) / 2, true);
       } else {
         moved += Math.abs(dx) + Math.abs(dy);
+        if (grabbed !== null) {
+          if (moved > CLICK_SLOP) {
+            plan = latest.current.onArmyDrag?.(grabbed, camera.toKm(...now), 1 / camera.s, map.look(...now).province) ?? null;
+            canvas.style.cursor = plan?.order ? 'grabbing' : 'not-allowed';
+            setDrag(plan);
+            forget();
+          }
+          down.set(e.pointerId, now);
+          return;
+        }
         camera.dragBy(dx, dy, (e.timeStamp - when) / 1000);
         when = e.timeStamp;
         if (moved > CLICK_SLOP && e.pointerType === 'mouse') {
@@ -246,6 +290,9 @@ export function GlWorldMap(props: WorldMapProps & { onFail(): void }) {
     });
     const lift = (e: PointerEvent, cancelled: boolean) => {
       if (!down.delete(e.pointerId)) return;
+      const order = cancelled ? null : plan?.order;
+      letGo();
+      if (order) latest.current.onArmyDrop?.(order);
       map.held = down.size > 0;
       const tapped = taps.up(e.pointerId, e.clientX, e.clientY) && !cancelled;
       if (cancelled) taps.cancel();
@@ -280,6 +327,7 @@ export function GlWorldMap(props: WorldMapProps & { onFail(): void }) {
     };
     on<KeyboardEvent>(window, 'keydown', (e) => {
       if (e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented || typing(e.target)) return;
+      if (e.key === 'Escape' && grabbed !== null) letGo();
       if (/^(Key[WASD]|Arrow(Up|Down|Left|Right))$/.test(e.code)) {
         // the arrows scroll a panel that has the focus; the letters are always the map's
         if (e.code.startsWith('Arrow') && e.target !== document.body && e.target !== canvas) return;
@@ -300,6 +348,7 @@ export function GlWorldMap(props: WorldMapProps & { onFail(): void }) {
       held.clear();
       map.held = false;
       forget();
+      letGo();
     };
   }, [map, touch]);
 
@@ -309,6 +358,7 @@ export function GlWorldMap(props: WorldMapProps & { onFail(): void }) {
   return (
     <div className="relative h-full w-full select-none overflow-hidden" style={{ background: SEA_COLOR }}>
       <div ref={host} className="absolute inset-0" />
+      {drag && camera && <DragLine plan={drag} toPx={(p) => camera.toPx(...p)} />}
       {over && over.army && <MapTip x={over.x} y={over.y} title={over.army.title} />}
       {over && nation !== null && (
         <MapTip x={over.x} y={over.y} title={names[nation]} name={world.provinces[over.province!].name} text={over.track !== null ? TRACK_TITLE : props.describe?.(over.province!)} />

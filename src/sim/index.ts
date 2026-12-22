@@ -15,4 +15,5 @@ export * from './drones';
 export { areAtWar, canEnter, relationOf } from './relations';
 export { createWorldGame, colorNations, NATION_PALETTE, type WorldGameOptions } from './worldSetup';
 export * from './statecraft';
+export * from './march';
 export { fullLand, scoreNation, scoreAll, dailyNet } from './score';

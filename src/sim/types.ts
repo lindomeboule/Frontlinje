@@ -1,4 +1,5 @@
 import { UNIT_HP } from './balance';
+import type { MarchStop } from './march';
 import type { Statecraft } from './statecraft';
 import type { Route } from './tracks';
 
@@ -130,6 +131,8 @@ export interface Army {
   surprise?: true;
   /** crossed a river unbridged and stopped: attack at 75 % for this many battle rounds (1–3); gone when it moves on or finds no battle */
   riverRounds?: number;
+  /** metres of the last step after which it stands and holds the road; missing = it goes all the way */
+  stopM?: number;
   /** turned back on the march: never gets surprise */
   returning?: true;
   /** engineers at work where the army stands; ends when it moves */
@@ -231,7 +234,7 @@ export interface GameState {
 }
 
 export type Order =
-  | { type: 'move'; nation: NationId; army: ArmyId; to: ProvinceId; tracks?: boolean }
+  | { type: 'move'; nation: NationId; army: ArmyId; to: ProvinceId; tracks?: boolean; stop?: MarchStop; ahead?: boolean }
   | { type: 'route'; nation: NationId; army: ArmyId; step: number; route: Route }
   | { type: 'turnBack'; nation: NationId; army: ArmyId }
   | { type: 'halt'; nation: NationId; army: ArmyId }

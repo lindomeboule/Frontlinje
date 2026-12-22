@@ -1,6 +1,6 @@
 import { Anchor, Ban, Bomb, Construction, Crosshair, Merge, Shovel, Split, Square, X, type LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { STEPS_PER_HOUR, UNIT_TYPES, unitsAtLeast, type ArmyView, type NationView } from '../../sim';
+import { isHolding, STEPS_PER_HOUR, UNIT_TYPES, unitsAtLeast, type ArmyView, type NationView } from '../../sim';
 import { ACTION_LABEL, PICK_HINT, type ArmyAction, type PickAction } from '../map/armyActions';
 import { hoursLeft } from '../map/marks';
 import { theNation } from '../../sim/names';
@@ -10,7 +10,7 @@ import { unitNamed, unitsText } from '../words';
 
 const YOUR_ARMY = 'Your army';
 const HINT_BATTLE = "The army can't take orders in the middle of a battle.";
-const HINT_ORDERS = 'Click a province to march there, or an enemy army to attack it.';
+const HINT_ORDERS = 'Drag it along a road or to a town, or click a province to march there.';
 const CHOOSE_TARGET = 'Choose target';
 const HALT = 'Halt at next province';
 const SPLIT = 'Split in half';
@@ -22,6 +22,7 @@ const inBattleAt = (where: string): string => `In battle at ${where}.`;
 const marchingTo = (goal: string, hours: number | null): string => `Marching to ${goal}${hours === null ? '' : `, arriving in ${hours} h`}.`;
 /** the card's time left in whole hours, counting every step by its own way (track, railway) like the map's flag does */
 const wholeHours = (h: number | null): number | null => (h === null ? null : Math.max(1, Math.ceil(h)));
+const holdingRoad = (from: string, to: string): string => `Holding the road between ${from} and ${to}.`;
 const standingIn = (where: string): string => `Standing in ${where}.`;
 const ACTION_ICON: Record<ArmyAction, LucideIcon> = { sail: Anchor, bombard: Bomb, stopBombard: Ban, dig: Shovel, pave: Construction };
 /** whole hours until a work falls due, at least 1 */
@@ -78,7 +79,7 @@ export function ArmyCardBody({ view, army, onHalt, onSplit, onMerge, onChooseTar
             {mine ? YOUR_ARMY : armyOf(owner?.name ?? UNKNOWN_NATION)}{army.units === undefined ? '' : ` · ${unitsText(army.units)}`}
           </h3>
           <p className="copy text-[14px] text-amber-50/80">
-            {army.inBattle ? inBattleAt(where) : goal ? marchingTo(goal, mine ? wholeHours(hoursLeft(view, army)) : null) : standingIn(where)}
+            {army.inBattle ? inBattleAt(where) : isHolding(army) ? holdingRoad(where, goal!) : goal ? marchingTo(goal, mine ? wholeHours(hoursLeft(view, army)) : null) : standingIn(where)}
           </p>
           {army.work && (
             <p className="copy text-[14px] text-amber-50/80">

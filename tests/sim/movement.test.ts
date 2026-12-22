@@ -38,12 +38,12 @@ test('halt on the march stops at the next province', () => {
   expect(g.armies[0].at).toBe(1);
 });
 
-test('redirect on the march finishes the current leg first', () => {
+test('called back on the march it turns round where it is', () => {
   const g = tiny();
   applyOrder(g, { type: 'move', nation: 0, army: 0, to: 1 });
   step(g);
   applyOrder(g, { type: 'move', nation: 0, army: 0, to: 0 });
-  expect(g.armies[0].path).toEqual([1, 0]);
+  expect(g.armies[0]).toMatchObject({ at: 1, path: [0], returning: true });
 });
 
 test('events are capped at MAX_EVENTS', () => {

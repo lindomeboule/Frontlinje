@@ -1,6 +1,7 @@
-import { findPath, RESOURCES, type ArmyId, type ArmyView, type NationView, type Order, type Province, type ProvinceId, type Resource } from '../../sim';
+import { newSteps, RESOURCES, type ArmyId, type ArmyView, type NationView, type Order, type ProvinceId, type Resource } from '../../sim';
 import type { Route } from '../../sim/tracks';
 import type { Selection } from '../input';
+import { marchWorld } from '../map/dragMarch';
 import { hoursLeft } from '../map/marks';
 import { PICK_HINT, PICK_REFUSED, pickOrder, targetsOf, type PickAction } from '../map/armyActions';
 import { marchStart } from '../map/routeOrders';
@@ -85,12 +86,7 @@ export function canEnter(view: NationView, army: ArmyId, to: ProvinceId): boolea
 
 /** the steps a new march to `to` takes, from where the army is heading (see canEnter); null when there is no way */
 function newRoute(view: NationView, a: ArmyView, to: ProvinceId): ProvinceId[] | null {
-  const start = marchStart(a).from;
-  const open = (p: ProvinceId) => {
-    const owner = view.provinces[p].owner;
-    return owner === view.me || view.nations[owner]?.relation !== 'peace';
-  };
-  return findPath(view.provinces as unknown as Province[], start, to, open);
+  return newSteps(marchWorld(view, a), a, to);
 }
 
 export interface RouteChoice { route: Route; label: 'Main road' | 'Track'; hours: number }
@@ -104,20 +100,27 @@ export function routeChoices(view: NationView, army: ArmyView, target: ProvinceI
   if (!canEnter(view, army.id, target)) return [];
   const route = newRoute(view, army, target) ?? [];
   const { from } = marchStart(army);
-  const edge = route.length ? view.provinces[from].neighbors.find((e) => e.to === route[0]) : undefined;
+  const edge = route.length && !turnsRound(army, route) ? view.provinces[from].neighbors.find((e) => e.to === route[0]) : undefined;
   const road: RouteChoice = { route: 'road', label: 'Main road', hours: plannedHours(view, army, route, () => 'road') };
   return edge?.track && route.length
     ? [road, { route: 'track', label: 'Track', hours: plannedHours(view, army, route, (i) => (i === 0 ? 'track' : 'road')) }]
     : [road];
 }
 
+const turnsRound = (army: ArmyView, route: ProvinceId[]): boolean => army.path.length > 0 && army.progressM > 0 && army.routes?.[0] !== 'sail' && route[0] === army.at;
+
 /** the hours a march along `route` (the new steps) takes from now, each new step by the way `wayOf` gives; the step under way stays as it is */
 function plannedHours(view: NationView, army: ArmyView, route: ProvinceId[], wayOf: (newStep: number) => Route): number {
-  const marching = army.path.length > 0;
+  const marching = army.path.length > 0 && (army.progressM > 0 || army.routes?.[0] === 'sail');
+  // the way goes back over the road it is on: it turns round where it is (see planMarch)
+  if (turnsRound(army, route)) {
+    const back = route.slice(1);
+    return hoursLeft(view, { ...army, at: army.path[0], path: [army.at, ...back], routes: [army.routes?.[0] ?? 'road', ...back.map((_, i) => wayOf(i + 1))], progressM: Math.max(0, army.stepM - army.progressM), stopM: undefined }) ?? 0;
+  }
   const path = marching ? [army.path[0], ...route] : route;
   const fresh = route.map((_, i) => wayOf(i));
   const routes: Route[] = marching ? [army.routes?.[0] ?? 'road', ...fresh] : fresh;
-  return hoursLeft(view, { ...army, path, routes: routes.slice(0, path.length), progressM: marching ? army.progressM : 0 }) ?? 0;
+  return hoursLeft(view, { ...army, path, routes: routes.slice(0, path.length), progressM: marching ? army.progressM : 0, stopM: undefined }) ?? 0;
 }
 
 /**

@@ -20,12 +20,14 @@ export interface Leg {
   sail: boolean;
   /** share of the leg already walked (the first leg of a march under way) */
   from: number;
+  /** share of the leg where the march ends, when it stops on the road (the last leg only) */
+  to?: number;
 }
 
 /** The legs of an army's march, from where it is now; steps by track are marked. Missing routes mean road. */
 export function routeLegs(
   view: { provinces: { center: P; neighbors: { to: number; km: number }[] }[] },
-  army: { at: number; path: number[]; routes?: Route[]; progressM: number; stepM?: number },
+  army: { at: number; path: number[]; routes?: Route[]; progressM: number; stepM?: number; stopM?: number },
 ): Leg[] {
   const legs: Leg[] = [];
   let from = army.at;
@@ -37,7 +39,13 @@ export function routeLegs(
       const length = army.stepM && army.stepM > 0 ? army.stepM : voyage > 0 ? voyage : e ? e.km * 1000 : 0;
       share = length > 0 ? Math.min(0.999, Math.max(0, army.progressM / length)) : 0;
     }
-    legs.push({ a: view.provinces[from].center, b: view.provinces[to].center, track: army.routes?.[i] === 'track', sail: army.routes?.[i] === 'sail', from: share });
+    const leg: Leg = { a: view.provinces[from].center, b: view.provinces[to].center, track: army.routes?.[i] === 'track', sail: army.routes?.[i] === 'sail', from: share };
+    if (army.stopM !== undefined && i === army.path.length - 1) {
+      const e = view.provinces[from].neighbors.find((n) => n.to === to);
+      const length = i === 0 && army.stepM ? army.stepM : (e?.km ?? 0) * 1000;
+      if (length > 0) leg.to = Math.max(share, Math.min(1, army.stopM / length));
+    }
+    legs.push(leg);
     from = to;
   });
   return legs;
@@ -47,8 +55,10 @@ export function routeLegs(
  * Where an army's next new step starts, and which step of its path that is. An army already marching keeps the step it is on
  * (the sim refuses to change the way of a step being walked), so the new march starts after it: from path[0], at step 1.
  */
-export function marchStart(army: { at: number; path: number[] }): { from: number; step: number } {
-  return army.path.length ? { from: army.path[0], step: 1 } : { from: army.at, step: 0 };
+export function marchStart(army: { at: number; path: number[]; routes?: Route[]; progressM?: number }): { from: number; step: number } {
+  // told to go but not yet a step on the way: it starts afresh
+  const walking = army.path.length > 0 && (army.progressM !== 0 || army.routes?.[0] === 'sail');
+  return walking ? { from: army.path[0], step: 1 } : { from: army.at, step: 0 };
 }
 
 /** the march order; with `preferTracks` the sim takes the track on every new step that has one (the step under way keeps its way) */
@@ -57,10 +67,11 @@ export function marchOrders(me: number, army: { id: number }, to: number, prefer
 }
 
 /** the orders for "march to `to` by the track on the first new step": a move, then the route of that step */
-export function trackMarchOrders(me: number, army: { id: number; at: number; path: number[] }, to: number, preferTracks = false): Order[] {
+export function trackMarchOrders(me: number, army: { id: number; at: number; path: number[]; routes?: Route[]; progressM?: number }, to: number, preferTracks = false): Order[] {
   const { step } = marchStart(army);
   return [
-    ...marchOrders(me, army, to, preferTracks),
+    // the track leaves the province ahead, so the march goes by way of it
+    ...marchOrders(me, army, to, preferTracks).map((o) => (step === 1 && o.type === 'move' ? { ...o, ahead: true } : o)),
     { type: 'route', nation: me, army: army.id, step, route: 'track' },
   ];
 }

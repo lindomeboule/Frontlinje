@@ -1,6 +1,7 @@
 // Pure helpers for the game screen: dates, words and where things are drawn. No React, no DOM.
 import { regionName } from '../world/regions';
 import { dailyYield, regionBonuses, STEPS_PER_DAY, STOCK_KEYS, type ArmyView, type GameEvent, type NationView, type StateContext, type Stock, type Terrain } from '../sim';
+import { legPoint } from './map/roads';
 import { joinNames, theNation } from '../sim/names';
 import { buildingName, STOCK_NAME, TREATY_NAME, UNIT_NAME, unitsText } from './words';
 
@@ -51,7 +52,8 @@ export function armyPoint(view: NationView, army: ArmyView): [number, number] {
   // the step's own length counts a river; without it (an old view) the road's
   const length = army.stepM > 0 ? army.stepM : road ? road.km * 1000 : 0;
   const t = length > 0 ? Math.min(1, army.progressM / length) : 0;
-  return [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t];
+  // along the drawn line, so an army stands on its road
+  return legPoint(from, to, t, army.onTrack ? 'track' : 'road');
 }
 
 export function describeEvent(view: NationView, e: GameEvent): string | null {

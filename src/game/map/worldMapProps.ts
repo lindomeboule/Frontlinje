@@ -1,6 +1,8 @@
 // What the game tells its map, whichever way the map is drawn.
 import type { Terrain } from '../../sim/types';
 import type { World } from '../../world/world';
+import type { Order } from '../../sim';
+import type { DragPlan } from './dragMarch';
 import type { ArmyMarker } from '../mapModel';
 import type { FlightMark, ProvinceMark } from './marks';
 import type { MapMode, Side } from './relations';
@@ -36,6 +38,9 @@ export interface WorldMapProps {
   armies?: ArmyMarker[];
   selectedArmy?: number | null;
   onArmyClick?(id: number): void;
+  /** an own army is being dragged over this point (map km): what letting go there would do */
+  onArmyDrag?(id: number, at: [number, number], kmPerPx: number, province: number | null): DragPlan | null;
+  onArmyDrop?(order: Order): void;
   /** touch screen: taps go through a TapTracker (pan and pinch stay with d3-zoom), no hover tooltip, no zoom buttons, bigger army hit areas */
   touch?: boolean;
   /** touch only: a tap on sea or outside land */

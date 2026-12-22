@@ -143,8 +143,8 @@ export function pushLine(out: number[], points: readonly (readonly [number, numb
 }
 
 /** points at even shares of a curve, from `from` (0–1) of the way on */
-export function sample(at: (t: number) => P, steps: number, from = 0): P[] {
-  return Array.from({ length: steps + 1 }, (_, i) => at(from + ((1 - from) * i) / steps));
+export function sample(at: (t: number) => P, steps: number, from = 0, to = 1): P[] {
+  return Array.from({ length: steps + 1 }, (_, i) => at(from + ((to - from) * i) / steps));
 }
 
 /** distance from a point to a polyline */

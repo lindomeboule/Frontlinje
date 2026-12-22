@@ -48,6 +48,8 @@ export interface Scene {
   /** the tracks that can be clicked: from a province to each of these */
   tracks: { from: number; to: readonly number[] } | null;
   touch: boolean;
+  /** an army is being dragged, or may be: the roads show */
+  ordering?: boolean;
 }
 
 export interface Hit {
@@ -507,7 +509,7 @@ export class MapRenderer {
     for (const a of s.armies) {
       const legs: readonly Leg[] = a.legs ?? NONE, to = out[a.route ? 'route' : 'pencil'];
       for (const l of legs) {
-        const kind = l.track ? 'track' : 'road', pts = sample((t) => legPoint(l.a, l.b, t, kind), 10, l.from);
+        const kind = l.track ? 'track' : 'road', pts = sample((t) => legPoint(l.a, l.b, t, kind), 10, l.from, l.to);
         if (l === legs[0] && l.from > 0) pts[0] = [a.x, a.y];
         pushLine(to[kind], pts);
       }
@@ -795,8 +797,8 @@ export class MapRenderer {
     beginLines();
     line(m.river, '#4f86a6', 0.9 * smooth(0.02, 0.07, z), 0.8 + 2.4 * smooth(0.05, 0.7, z));
     line(m.province, '#fff8e4', 0.14 + 0.46 * smooth(0.12, 0.42, z), 0.6 + 0.5 * smooth(0.05, 0.3, z));
-    // roads are for giving orders: they come in close up, or when an army is selected
-    const road = Math.max(smooth(0.27, 0.42, z), s.tracks ? smooth(0.05, 0.12, z) : 0);
+    // roads are for giving orders: they come in close up, or when an army is selected or dragged
+    const road = Math.max(smooth(0.27, 0.42, z), s.tracks || s.ordering ? smooth(0.05, 0.12, z) : 0);
     line(m.road, '#5f5446', 0.75 * road, 1.2 + 3 * smooth(0.12, 0.8, z), { only: 3 });
     line(m.road, '#eadfc4', road * smooth(0.14, 0.24, z), 0.4 + 2.2 * smooth(0.14, 0.8, z), { only: 3 });
     line(m.track, '#6b5a43', 0.8 * Math.min(road, smooth(0.12, 0.2, z)), 1.1 + 0.6 * smooth(0.2, 0.8, z), { dash: [4, 4, 0], only: 3 });

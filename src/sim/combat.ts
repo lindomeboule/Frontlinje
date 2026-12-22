@@ -3,7 +3,8 @@ import {
   ATTACK_PER_UNIT, DAMAGE_ROLL_MAX, DAMAGE_ROLL_MIN, DEFENSE_PER_UNIT, MOUNTAIN_STRENGTH_PERCENT,
   MOUNTAIN_TERRAIN_PERCENT, NO_SHIP_SEA_PERCENT, RIVER_ATTACK_PERCENT, SHIP_SEA_PERCENT, STEPS_PER_HOUR, TERRAIN_DEFENSE, UNIT_HP,
 } from './balance';
-import { pushEvent, routeAt, stepM } from './movement';
+import { isHolding } from './march';
+import { pushEvent, routeAt, stepM, stepSpeed } from './movement';
 import { areAtWar } from './relations';
 import { randInt } from './rng';
 import { seaBattles } from './sea';
@@ -57,7 +58,9 @@ function findBattles(state: GameState): Battle[] {
     const len = (x: Army) => stepM(state, x, x.at, x.path[0], routeAt(x, 0));
     const met = road.armies.filter((x) =>
       road.armies.some((y) => {
-        if (y.at === x.at || !areAtWar(state, x.owner, y.owner)) return false;
+        if (!areAtWar(state, x.owner, y.owner)) return false;
+        // going the same way: the one that comes up with an army holding the road has met it
+        if (y.at === x.at) return overtakes(state, x, y) || overtakes(state, y, x);
         const xl = len(x), yl = len(y);
         return x.progressM * yl + y.progressM * xl >= xl * yl;
       }),
@@ -65,6 +68,12 @@ function findBattles(state: GameState): Battle[] {
     if (met.length) battles.push({ province: road.a, inProvince: false, armies: met });
   }
   return battles;
+}
+
+/** `mover` has just come to where `holder` stands on the road, from behind */
+function overtakes(state: GameState, mover: Army, holder: Army): boolean {
+  const ahead = mover.progressM - holder.progressM;
+  return isHolding(holder) && ahead >= 0 && ahead <= stepSpeed(state, mover, routeAt(mover, 0));
 }
 
 /** Hit points of the land units: an army with none left is destroyed on land, ships and all. */

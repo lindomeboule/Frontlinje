@@ -316,6 +316,11 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
     } else setSelection(r.selection);
   };
 
+  const onArmyDrop = (o: Order) => {
+    pick.end();
+    void order(o).then((ok) => ok && setSelection(NONE));
+  };
+
   const describe = (p: number): string | undefined => {
     if (!view) return undefined;
     if (pick.picking) return pick.candidates?.has(p) ? PICK_HERE : undefined;
@@ -409,7 +414,7 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
   if (phone && view) {
     const mapProps: WorldMapProps = gameMapProps(view, {
       world: WORLD, owners, colors, sides, marks: provMarks, harbours, terrain, fogged, selection, focus, markers, describe, candidates: pick.candidates,
-      onSelect: onProvince, onArmyClick: onArmy, onTrackClick: onTrack,
+      onSelect: onProvince, onArmyClick: onArmy, onTrackClick: onTrack, onArmyDrop, preferTracks,
     });
     const onFocusHome = () => {
       setFocus((f) => f + 1);
@@ -574,7 +579,7 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
         <WorldMap
           {...gameMapProps(view, {
             world: WORLD, owners, colors, sides, marks: provMarks, harbours, terrain, fogged, selection, focus, markers, describe, candidates: pick.candidates,
-            onSelect: onProvince, onArmyClick: onArmy, onTrackClick: onTrack,
+            onSelect: onProvince, onArmyClick: onArmy, onTrackClick: onTrack, onArmyDrop, preferTracks,
           })}
         />
         {view && <Inbox view={view} onRespond={(proposal, accept) => void order({ type: 'respond', nation: view.me, proposal, accept })} />}

@@ -1,6 +1,7 @@
 // The map props of a running game, built in one place: the single-player app and the match app both use it,
 // so a prop added for one (terrain decoration, say) cannot be forgotten in the other.
 import type { NationView } from '../../sim';
+import { dragPlan } from './dragMarch';
 import { flightMarks } from './marks';
 import type { World } from '../../world/world';
 import type { Selection } from '../input';
@@ -25,6 +26,8 @@ export interface GameMapParts {
   onSelect: WorldMapProps['onSelect'];
   onArmyClick: NonNullable<WorldMapProps['onArmyClick']>;
   onTrackClick: NonNullable<WorldMapProps['onTrackClick']>;
+  onArmyDrop: NonNullable<WorldMapProps['onArmyDrop']>;
+  preferTracks: boolean;
 }
 
 /** `view` is null before the match has a first view: the map then shows the land alone */
@@ -53,6 +56,11 @@ export function gameMapProps(view: NationView | null, p: GameMapParts): WorldMap
     onArmyClick: p.onArmyClick,
     nationCapitals: view?.nations.map((n) => n.capital),
     onTrackClick: p.onTrackClick,
+    onArmyDrag: (id, at, kmPerPx, province) => {
+      const army = view?.armies.find((a) => a.id === id);
+      return view && army ? dragPlan(view, army, at, kmPerPx, province, p.preferTracks) : null;
+    },
+    onArmyDrop: p.onArmyDrop,
   };
 }
 

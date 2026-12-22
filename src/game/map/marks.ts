@@ -11,6 +11,8 @@ import type { ArmyMarker } from '../mapModel';
 import { armyTitle } from '../screenText';
 import { armyPoint } from '../text';
 import { sideOf, type MapMode } from './relations';
+import { isHolding } from '../../sim/march';
+import { legPoint } from './roads';
 import { marchStart, routeLegs } from './routeOrders';
 
 // ---- pieces ----
@@ -40,7 +42,7 @@ export function etaLabel(hours: number): string {
  */
 export function hoursLeft(
   view: Pick<NationView, 'provinces'> & Partial<Pick<NationView, 'paved'>>,
-  army: Pick<ArmyView, 'owner' | 'at' | 'path' | 'routes' | 'progressM' | 'speedM' | 'trackSpeedM' | 'bridged'>,
+  army: Pick<ArmyView, 'owner' | 'at' | 'path' | 'routes' | 'progressM' | 'speedM' | 'trackSpeedM' | 'bridged' | 'stopM'>,
 ): number | null {
   const speed = army.speedM;
   if (!army.path.length || speed === undefined) return null;
@@ -67,7 +69,8 @@ export function hoursLeft(
     const here = view.provinces[from];
     const rail = !onTrack && here.owner === army.owner ? railPercent(here) : 100;
     const pace = track ? (army.trackSpeedM ?? Math.floor(speed / 2)) : Math.floor((speed * rail) / 100);
-    const left = length - (i === 0 ? army.progressM : 0);
+    const end = army.stopM !== undefined && i === army.path.length - 1 ? army.stopM : length;
+    const left = end - (i === 0 ? army.progressM : 0);
     if (left > 0 && pace > 0) steps += Math.ceil(left / pace);
     from = to;
   });
@@ -81,11 +84,12 @@ export function armyMarker(view: NationView, a: ArmyView, ctx: { selected: boole
   const side = sideOf(view.me, a.owner, owner?.relation ?? null);
   const friendly = side === 'self' || side === 'ally';
   const mine = a.owner === view.me;
-  const marching = a.path.length > 0;
+  // one that stands and holds a road is not on its way anywhere
+  const marching = a.path.length > 0 && !isHolding(a);
   const hours = friendly ? hoursLeft(view, a) : null;
   const m: ArmyMarker = {
     id: a.id,
-    anchor: a.progressM <= 0 || !marching ? a.at : undefined,
+    anchor: a.progressM <= 0 || !a.path.length ? a.at : undefined,
     x,
     y,
     color: owner?.color ?? '#888',
@@ -115,13 +119,15 @@ export function armyMarker(view: NationView, a: ArmyView, ctx: { selected: boole
     m.marching = [next[0], next[1]];
   }
   if (friendly && marching) {
-    const end = view.provinces[a.path[a.path.length - 1]].center;
-    m.goal = [end[0], end[1]];
-    if (hours !== null) m.eta = etaLabel(hours);
     m.legs = routeLegs(view, a);
+    const end = view.provinces[a.path[a.path.length - 1]].center;
+    const stop = m.legs.at(-1);
+    m.goal = stop?.to !== undefined ? legPoint(stop.a, stop.b, stop.to, stop.track ? 'track' : 'road') : [end[0], end[1]];
+    if (hours !== null) m.eta = etaLabel(hours);
   }
   if (mine && ctx.selected && marching) m.route = [[x, y], ...a.path.map((p) => view.provinces[p].center as [number, number])];
   // the next new step starts where the step under way ends (a step being walked cannot change its way)
+  if (mine && ctx.canOrder && !a.inBattle) m.movable = true;
   if (mine && ctx.selected && ctx.canOrder && !a.inBattle) m.orderFrom = marchStart(a).from;
   return m;
 }
