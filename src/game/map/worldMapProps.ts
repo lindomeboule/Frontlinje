@@ -1,0 +1,55 @@
+// What the game tells its map, whichever way the map is drawn.
+import type { Terrain } from '../../sim/types';
+import type { World } from '../../world/world';
+import type { ArmyMarker } from '../mapModel';
+import type { ProvinceMark } from './marks';
+import type { MapMode, Side } from './relations';
+
+export interface WorldMapProps {
+  world: World;
+  /** owner nation of each province */
+  owners: number[];
+  /** colour of each nation */
+  colors: string[];
+  player: number | null;
+  /** how each nation stands to the player (friend or foe): hatching, washes and borders; the map modes need it */
+  sides?: Side[];
+  /** what every province shows by its capital: goods, buildings, construction */
+  marks?: ProvinceMark[];
+  /** the map mode, when the parent keeps it (otherwise the map does) */
+  mapMode?: MapMode;
+  onMapMode?(mode: MapMode): void;
+  selectedNation: number | null;
+  selectedProvince: number | null;
+  /** names to show for each nation (defaults to the world's names) */
+  nationNames?: string[];
+  onSelect(province: number | null): void;
+  /** extra text for the hover tooltip, under the names */
+  describe?(province: number): string | undefined;
+  /** a counter: when it changes the map flies to the player's land */
+  focusPlayer?: number;
+  /** a counter: when it changes the map flies to the selected army */
+  focusArmy?: number;
+  /** armies to draw, in map km */
+  armies?: ArmyMarker[];
+  selectedArmy?: number | null;
+  onArmyClick?(id: number): void;
+  /** touch screen: taps go through a TapTracker (pan and pinch stay with d3-zoom), no hover tooltip, no zoom buttons, bigger army hit areas */
+  touch?: boolean;
+  /** touch only: a tap on sea or outside land */
+  onTapEmpty?(): void;
+  /** provinces hidden from the player: drawn under a veil of fog */
+  fogged?: ReadonlySet<number>;
+  /** terrain of every province in this match (it picks the forest, mountain and hill decoration); without it there is none */
+  terrain?: Terrain[];
+  /** the capital province of each nation (defaults to the start capitals) */
+  nationCapitals?: number[];
+  /** tracks paved into roads (they are drawn as roads), lower id first */
+  paved?: readonly (readonly [number, number])[];
+  /** provinces with a harbour the player can see: it stands by the capital in the quay's place */
+  harbours?: ReadonlySet<number>;
+  /** provinces an order being aimed (sail, bombard, build road) can end on: lit with a gold wash and edge */
+  candidates?: ReadonlySet<number>;
+  /** desktop: a click on a track line leaving the selected army's province, with the province it leads to */
+  onTrackClick?(to: number): void;
+}

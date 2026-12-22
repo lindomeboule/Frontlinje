@@ -1,0 +1,858 @@
+// The world map drawn with WebGL2. The still parts live in GPU buffers, so a frame is a handful of draw calls whatever the zoom; what is so
+// of each province (owner, colour, fog) is a small texture that a conquest rewrites. `update` takes the scene and works out what changed.
+import type { Terrain } from '../../sim/types';
+import type { World } from '../../world/world';
+import { loadSprites, SPRITE_NAMES, type SpriteName } from '../art/sprites';
+import { mix } from '../art/palette';
+import { visibleLabels, type ArmyMarker } from '../mapModel';
+import { legPoint, type LegKind } from '../map/roads';
+import { zoomBucket } from '../map/lod';
+import { LAND_BASE, landColor, SEA_COLOR, staticLayerSpec } from '../map/staticLayer';
+import { nationFillOpacity, provinceFills, SIDE_COLOR, type MapMode, type Side } from '../map/relations';
+import type { NationLabel } from '../map/nationLabels';
+import { coastalProvinces } from '../map/towns';
+import type { ProvinceMark } from '../map/marks';
+import type { Leg } from '../map/routeOrders';
+import type { Box } from '../map/TownLayer';
+import { Atlas } from './atlas';
+import { Camera } from './camera';
+import { BorderField } from './field';
+import { borderEdges, boxesOf, distanceTo, provinceAt, pushLine, sample, shoresOf, triangulate, type P } from './geom';
+import { layoutArmies, layoutMarks, layoutTowns, type ArmyLayout, type Item } from './layout';
+import * as S from './shaders';
+
+export interface Scene {
+  owners: readonly number[];
+  colors: readonly string[];
+  player: number | null;
+  sides?: readonly Side[];
+  mode: MapMode;
+  terrain?: readonly Terrain[];
+  fogged?: ReadonlySet<number>;
+  candidates?: ReadonlySet<number>;
+  /** paved tracks, lower id first */
+  paved?: readonly (readonly [number, number])[];
+  harbours?: ReadonlySet<number>;
+  capitals: ReadonlySet<number>;
+  labels: readonly NationLabel[];
+  names: readonly string[];
+  marks?: readonly ProvinceMark[];
+  armies: readonly ArmyMarker[];
+  selectedArmy: number | null;
+  selectedNation: number | null;
+  selectedProvince: number | null;
+  /** the tracks that can be clicked: from a province to each of these */
+  tracks: { from: number; to: readonly number[] } | null;
+  touch: boolean;
+}
+
+export interface Hit {
+  province: number | null;
+  army: ArmyMarker | null;
+  /** the far end of a track of the selected army */
+  track: number | null;
+}
+
+const MAX_SCALE_DESKTOP = 1.1, MAX_SCALE_TOUCH = 0.62; // px per km
+const ROUGH: Record<Terrain, number> = { mountain: 255, forest: 105, plain: 48, coast: 62 };
+/** a still map redraws its moving sea this often */
+const IDLE_MS = 50;
+/** an army that is further off than this from where it was is put there at once, km */
+const GLIDE_MAX_KM = 500;
+const NONE: readonly never[] = [];
+
+const rgb = (hex: string): [number, number, number] => {
+  const v = parseInt(hex.slice(1), 16);
+  return [(v >> 16) / 255, ((v >> 8) & 255) / 255, (v & 255) / 255];
+};
+const smooth = (a: number, b: number, x: number) => {
+  const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+
+interface Program {
+  p: WebGLProgram;
+  u(name: string): WebGLUniformLocation | null;
+}
+interface Mesh {
+  vao: WebGLVertexArrayObject;
+  buffer: WebGLBuffer;
+  stride: number;
+  count: number;
+}
+
+export class MapRenderer {
+  readonly canvas = document.createElement('canvas');
+  readonly camera: Camera;
+  /** the map is held by a finger or the mouse */
+  held = false;
+  /** the arrow keys, -1 to 1 */
+  keys = { right: 0, down: 0 };
+  onLost: (() => void) | null = null;
+
+  private readonly gl: WebGL2RenderingContext;
+  private readonly atlas: Atlas;
+  private readonly boxes: Float64Array;
+  private readonly coastal: ReadonlySet<number>;
+  private readonly programs;
+  private readonly meshes;
+  private readonly tex;
+  private readonly field: BorderField;
+  private readonly fieldW: number;
+  private readonly fieldH: number;
+  private readonly stateData: Uint8Array;
+  private readonly lively: boolean;
+  private scene: Scene | null = null;
+  private hover = { province: -1, track: -1 };
+  private bucket = NaN;
+  private cull: Box | null = null;
+  private atlasVersion = 0;
+  private dirty = { towns: true, marks: true, armies: true, decor: true, names: true };
+  private army: ArmyLayout = { pieces: [], fixed: [] };
+  /** where each army is drawn this frame, on its way to where it is */
+  private readonly at = new Map<number, P>();
+  private gliding = false;
+  private dpr = 1;
+  private time = 0;
+  private last = 0;
+  private raf = 0;
+  private timer = 0;
+  private running = false;
+
+  /** throws when the browser cannot do it: the caller then shows the SVG map */
+  static async create(world: World, touch: boolean): Promise<MapRenderer> {
+    const fonts = Promise.all(['600 40px Cinzel', '500 13px "EB Garamond"', '700 12px "EB Garamond"'].map((f) => document.fonts.load(f)));
+    const sprites = await loadSprites(SPRITE_NAMES, 128);
+    // a slow or blocked font does not hold up the map: its texts are drawn again when it comes
+    const ready = await Promise.race([fonts.then(() => true, () => true), new Promise<false>((r) => setTimeout(() => r(false), 1500))]);
+    const map = new MapRenderer(world, touch, sprites);
+    if (!ready) void fonts.then(() => map.redrawTexts(), () => undefined);
+    return map;
+  }
+
+  private constructor(readonly world: World, readonly touch: boolean, sprites: ReadonlyMap<SpriteName, ImageBitmap>) {
+    const density = window.devicePixelRatio || 1;
+    const gl = this.canvas.getContext('webgl2', { antialias: density < 2, alpha: false, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: true });
+    if (!gl) throw new Error('no WebGL2');
+    this.gl = gl;
+    this.canvas.addEventListener('webglcontextlost', (e) => {
+      e.preventDefault();
+      this.stop();
+      this.onLost?.();
+    });
+    this.lively = !touch && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    this.camera = new Camera({ width: world.width, height: world.height, maxScale: touch ? MAX_SCALE_TOUCH : MAX_SCALE_DESKTOP, cover: !touch });
+    this.boxes = boxesOf(world);
+    this.coastal = coastalProvinces(world);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    gl.disable(gl.DEPTH_TEST);
+
+    this.programs = {
+      sea: this.program(S.FULLSCREEN_VS, S.SEA_FS), land: this.program(S.LAND_VS, S.LAND_FS), line: this.program(S.LINE_VS, S.LINE_FS),
+      quad: this.program(S.QUAD_VS, S.PICTURE_FS), name: this.program(S.NAME_VS, S.PICTURE_FS),
+      rough: this.program(S.LAND_VS, S.ROUGH_FS), relief: this.program(S.FULLSCREEN_VS, S.RELIEF_FS),
+    };
+    const land: number[] = [], provinceLines: number[] = [], coast: number[] = [], rivers: number[] = [], borders: number[] = [];
+    for (const p of world.provinces)
+      for (const poly of p.shape) {
+        for (const i of triangulate(poly[0])) land.push(poly[0][i][0], poly[0][i][1], p.id);
+        pushLine(provinceLines, poly[0]);
+      }
+    const { shores, slivers } = shoresOf(world), corner = new Map<string, number>();
+    for (const ring of shores) pushLine(coast, ring);
+    // the gaps between countries are land too: they go with a province that has a corner there
+    for (const p of world.provinces) for (const poly of p.shape) for (const v of poly[0]) corner.set(v.join(), p.id);
+    for (const ring of slivers) {
+      const id = ring.map((v) => corner.get(v.join())).find((p) => p !== undefined);
+      if (id !== undefined) for (const i of triangulate(ring)) land.push(ring[i][0], ring[i][1], id);
+    }
+    for (const r of world.rivers ?? []) pushLine(rivers, r);
+    for (const e of borderEdges(world, this.boxes)) pushLine(borders, [e.a, e.b], e.province, e.other);
+    const lines = (data: readonly number[] = NONE) => this.mesh(data, [4, 1, 2], 1);
+    const quads = () => this.mesh(NONE, [2, 4, 4, 3], 1);
+    this.meshes = {
+      land: this.mesh(land, [2, 1], 0), province: lines(provinceLines), coast: lines(coast), river: lines(rivers), border: lines(borders),
+      road: lines(), track: lines(), sea: lines(), chosen: lines(), litRoad: lines(), litTrack: lines(),
+      pencilRoad: lines(), pencilTrack: lines(), routeRoad: lines(), routeTrack: lines(),
+      decor: quads(), towns: quads(), marks: quads(), fixed: quads(), armies: quads(), names: this.mesh(NONE, [2, 2, 1], 0),
+    };
+
+    // the grid of provinces, and from it the distances to borders and coasts
+    this.fieldW = Math.min(touch ? 2048 : 4096, gl.getParameter(gl.MAX_TEXTURE_SIZE) as number);
+    this.fieldH = Math.round((this.fieldW * world.height) / world.width);
+    const { fieldW: w, fieldH: h } = this;
+    const ids = this.provinceGrid(w, h);
+    const owners = world.provinces.map((p) => p.nation);
+    this.field = new BorderField(ids, w, h, world.width / w, owners);
+    this.fieldOwners = owners;
+    this.stateData = new Uint8Array(world.provinces.length * 8);
+    const image = (internal: number, format: number, iw: number, ih: number, data: Uint8Array | null, filter: number) => {
+      const t = this.texture(filter);
+      gl.texImage2D(gl.TEXTURE_2D, 0, internal, iw, ih, 0, format, gl.UNSIGNED_BYTE, data);
+      return t;
+    };
+    this.tex = {
+      field: image(gl.R8, gl.RED, w, h, this.field.data, gl.LINEAR),
+      state: image(gl.RGBA8, gl.RGBA, world.provinces.length, 2, this.stateData, gl.NEAREST),
+      relief: image(gl.R8, gl.RED, w, h, null, gl.LINEAR_MIPMAP_LINEAR),
+      noise: image(gl.R8, gl.RED, 256, 256, tilingNoise(256), gl.LINEAR_MIPMAP_LINEAR),
+      names: this.texture(gl.LINEAR_MIPMAP_LINEAR),
+    };
+    gl.bindTexture(gl.TEXTURE_2D, this.tex.noise);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    this.atlas = new Atlas(gl, sprites);
+    this.atlasVersion = this.atlas.version;
+    const error = gl.getError();
+    if (error) throw new Error(`WebGL error ${error}`);
+  }
+
+  private fieldOwners: readonly number[];
+
+  // ---- the page's side ----
+
+  /** the canvas has a new place or size */
+  resize(width: number, height: number): void {
+    if (width < 1 || height < 1) return;
+    this.dpr = Math.min(2, window.devicePixelRatio || 1);
+    this.canvas.width = Math.round(width * this.dpr);
+    this.canvas.height = Math.round(height * this.dpr);
+    this.camera.resize(width, height);
+    // at once: a resized canvas is empty until it is drawn
+    if (this.running && this.scene) this.draw();
+    this.wake();
+  }
+
+  start(): void {
+    this.running = true;
+    this.last = 0;
+    this.wake();
+  }
+
+  stop(): void {
+    this.running = false;
+    cancelAnimationFrame(this.raf);
+    window.clearTimeout(this.timer);
+    this.raf = this.timer = 0;
+    this.held = false;
+    this.keys = { right: 0, down: 0 };
+  }
+
+  /** free the graphics memory: only for a renderer that is not used again */
+  destroy(): void {
+    this.stop();
+    this.onLost = null;
+    this.gl.getExtension('WEBGL_lose_context')?.loseContext();
+  }
+
+  /** something changed: draw the next frame */
+  wake(): void {
+    if (!this.running || this.raf) return;
+    window.clearTimeout(this.timer);
+    this.timer = 0;
+    this.raf = requestAnimationFrame((now) => this.tick(now));
+  }
+
+  setHover(province: number | null, track: number | null): void {
+    const p = province ?? -1, t = track ?? -1;
+    if (p === this.hover.province && t === this.hover.track) return;
+    const lit = this.litTrack();
+    this.hover = { province: p, track: t };
+    if (lit !== this.litTrack()) this.layLitTrack();
+    this.wake();
+  }
+
+  /** what is under a point of the canvas */
+  look(px: number, py: number): Hit {
+    let army: ArmyMarker | null = null;
+    for (const { army: a, hit } of this.drawOrder()) {
+      const [x, y] = this.camera.toPx(...this.placeOf(a));
+      if (px >= x + hit.x0 && px <= x + hit.x1 && py >= y + hit.y0 && py <= y + hit.y1) army = a; // the last one drawn is in front
+    }
+    const [kx, ky] = this.camera.toKm(px, py);
+    const id = provinceAt(this.world, this.boxes, kx, ky);
+    let track: number | null = null, best = 7 / this.camera.s;
+    const t = this.scene?.tracks;
+    if (t && !army)
+      for (const to of t.to) {
+        const d = distanceTo(this.curve(t.from, to, 'track'), kx, ky);
+        if (d < best) (best = d), (track = to);
+      }
+    return { province: id < 0 ? null : id, army, track };
+  }
+
+  update(next: Scene): void {
+    const old = this.scene;
+    this.scene = next;
+    const changed = (...keys: (keyof Scene)[]) => !old || keys.some((k) => old[k] !== next[k]);
+    if (changed('owners', 'colors', 'sides', 'mode', 'fogged', 'candidates', 'player')) this.writeState(next);
+    if (changed('terrain')) this.shapeLand(next.terrain);
+    if (changed('terrain', 'mode')) this.dirty.decor = true;
+    if (!old || key(old.paved) !== key(next.paved)) this.layRoads(next.paved);
+    if (changed('labels', 'names')) this.dirty.names = true;
+    if (changed('capitals', 'harbours')) this.dirty.towns = true;
+    if (changed('marks', 'mode', 'armies')) this.dirty.marks = true;
+    if (changed('armies', 'selectedArmy', 'touch')) {
+      this.dirty.armies = true;
+      this.layRoutes(next);
+    }
+    if (changed('selectedProvince')) {
+      const line: number[] = [];
+      if (next.selectedProvince !== null) for (const poly of this.world.provinces[next.selectedProvince].shape) pushLine(line, poly[0]);
+      this.fill(this.meshes.chosen, line);
+    }
+    if (changed('tracks')) this.layLitTrack();
+    this.wake();
+  }
+
+  // ---- what the scene looks like ----
+
+  private writeState(s: Scene): void {
+    const d = this.stateData, n = this.world.provinces.length * 4;
+    const fills = provinceFills(s.mode, s.owners as number[], s.colors as string[], (s.sides ?? NONE) as Side[]), strength = nationFillOpacity(s.mode);
+    const cache = new Map<string, [number, number, number]>();
+    const landOf = (color: string, side: Side | undefined): [number, number, number] => {
+      const k = color + (side ?? '');
+      let c = cache.get(k);
+      if (!c) {
+        // a little more of the nation's own colour than flat pastel: the relief needs something to work on
+        let hex = mix(landColor(color), color, 0.28);
+        if (s.mode !== 'relations' && (side === 'enemy' || side === 'ally')) hex = mix(hex, SIDE_COLOR[side], side === 'enemy' ? 0.2 : 0.18);
+        c = rgb(mix(LAND_BASE, hex, strength));
+        cache.set(k, c);
+      }
+      return c;
+    };
+    s.owners.forEach((owner, i) => {
+      const side = s.sides?.[owner], rim = side && side !== 'neutral' ? side : null;
+      landOf(fills[i], side).forEach((v, k) => (d[i * 4 + k] = Math.round(v * 255)));
+      d[i * 4 + 3] = owner;
+      if (rim) rgb(SIDE_COLOR[rim]).forEach((v, k) => (d[n + i * 4 + k] = Math.round(v * 255)));
+      d[n + i * 4 + 3] = (s.fogged?.has(i) ? 1 : 0) | (s.candidates?.has(i) ? 2 : 0) | (rim ? 4 : 0);
+    });
+    const { gl } = this;
+    this.bind(0, this.tex.state);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, this.world.provinces.length, 2, gl.RGBA, gl.UNSIGNED_BYTE, d);
+    // the rims follow the borders: only round the land that changed hands
+    const before = this.fieldOwners;
+    if (before === s.owners) return;
+    this.fieldOwners = s.owners;
+    const moved = s.owners.flatMap((o, i) => (o === before[i] ? [] : [i]));
+    if (!moved.length) return;
+    this.bind(0, this.tex.field);
+    gl.pixelStorei(gl.UNPACK_ROW_LENGTH, this.fieldW);
+    for (const i of moved) {
+      const r = this.field.refresh(this.boxes.subarray(i * 4, i * 4 + 4), s.owners);
+      gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, r.x);
+      gl.pixelStorei(gl.UNPACK_SKIP_ROWS, r.y);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, r.x, r.y, r.w, r.h, gl.RED, gl.UNSIGNED_BYTE, this.field.data);
+    }
+    for (const p of [gl.UNPACK_ROW_LENGTH, gl.UNPACK_SKIP_PIXELS, gl.UNPACK_SKIP_ROWS]) gl.pixelStorei(p, 0);
+  }
+
+  /** the relief of a match's terrain (without one the land is gently uneven) */
+  private shapeLand(terrain: readonly Terrain[] | undefined): void {
+    const { gl } = this, rough = new Uint8Array(this.world.provinces.length * 4);
+    for (let i = 0; i < this.world.provinces.length; i++) rough[i * 4] = ROUGH[terrain?.[i] ?? 'coast'];
+    const list = this.texture(gl.NEAREST);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, this.world.provinces.length, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, rough);
+    const w = 1024, h = Math.round((w * this.world.height) / this.world.width);
+    const map = this.texture(gl.LINEAR_MIPMAP_LINEAR);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, w, h, 0, gl.RED, gl.UNSIGNED_BYTE, null);
+    this.drawInto(map, w, h, () => {
+      this.useBake(this.programs.rough, w, h);
+      this.bind(0, list);
+      gl.uniform1i(this.programs.rough.u('roughTex'), 0);
+      this.triangles(this.meshes.land);
+    });
+    this.bind(0, map);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    this.drawInto(this.tex.relief, this.fieldW, this.fieldH, () => {
+      this.useBake(this.programs.relief, this.fieldW, this.fieldH);
+      this.bind(0, map);
+      gl.uniform1i(this.programs.relief.u('roughMap'), 0);
+      gl.bindVertexArray(this.meshes.land.vao);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    });
+    this.bind(0, this.tex.relief);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.deleteTexture(list);
+    gl.deleteTexture(map);
+  }
+
+  private curve(a: number, b: number, kind: LegKind): P[] {
+    const p = this.world.provinces[a].center, q = this.world.provinces[b].center;
+    return sample((t) => legPoint(p, q, t, kind), 10);
+  }
+
+  /** every link once; the shader leaves out those that end in fog. A paved track is a road along the track's own curve. */
+  private layRoads(paved: Scene['paved']): void {
+    const isPaved = new Set((paved ?? NONE).map(([a, b]) => `${Math.min(a, b)}-${Math.max(a, b)}`));
+    const road: number[] = [], track: number[] = [], sea: number[] = [];
+    for (const p of this.world.provinces)
+      for (const l of p.links) {
+        if (l.to < p.id) continue;
+        pushLine(l.sea ? sea : road, this.curve(p.id, l.to, 'road'), p.id, l.to);
+        if (l.track) pushLine(isPaved.has(`${p.id}-${l.to}`) ? road : track, this.curve(p.id, l.to, 'track'), p.id, l.to);
+      }
+    this.fill(this.meshes.road, road);
+    this.fill(this.meshes.track, track);
+    this.fill(this.meshes.sea, sea);
+  }
+
+  private layRoutes(s: Scene): void {
+    const out = { pencil: { road: [] as number[], track: [] as number[] }, route: { road: [] as number[], track: [] as number[] } };
+    for (const a of s.armies) {
+      const legs: readonly Leg[] = a.legs ?? NONE, to = out[a.route ? 'route' : 'pencil'];
+      for (const l of legs) {
+        const kind = l.track ? 'track' : 'road', pts = sample((t) => legPoint(l.a, l.b, t, kind), 10, l.from);
+        if (l === legs[0] && l.from > 0) pts[0] = [a.x, a.y];
+        pushLine(to[kind], pts);
+      }
+      if (!legs.length && a.route) pushLine(to.track, a.route);
+    }
+    const m = this.meshes;
+    this.fill(m.pencilRoad, out.pencil.road);
+    this.fill(m.pencilTrack, out.pencil.track);
+    this.fill(m.routeRoad, out.route.road);
+    this.fill(m.routeTrack, out.route.track);
+  }
+
+  /** the neighbour whose road and track from the selected army are lit: pointed at itself, or by its track */
+  private litTrack(): number {
+    const t = this.scene?.tracks;
+    if (!t) return -1;
+    return this.hover.track >= 0 ? this.hover.track : t.to.includes(this.hover.province) ? this.hover.province : -1;
+  }
+
+  private layLitTrack(): void {
+    const to = this.litTrack(), from = this.scene?.tracks?.from ?? -1, road: number[] = [], track: number[] = [];
+    if (to >= 0) pushLine(road, this.curve(from, to, 'road')), pushLine(track, this.curve(from, to, 'track'));
+    this.fill(this.meshes.litRoad, road);
+    this.fill(this.meshes.litTrack, track);
+  }
+
+  private redrawTexts(): void {
+    this.atlas.reset();
+    this.dirty.names = true;
+    this.wake();
+  }
+
+  /** the nation names on a texture of their own, and the strips that carry them */
+  private layNames(s: Scene): void {
+    const { gl } = this, size = 2048, sheet = document.createElement('canvas');
+    sheet.width = sheet.height = size;
+    const c = sheet.getContext('2d')!;
+    const all = s.labels.map((l) => ({ ...l, text: s.names[l.nation].toUpperCase() }));
+    const shown = visibleLabels(all, 1, 0), labels = all.filter((_, i) => shown.has(i));
+    let data: number[] = [];
+    for (const px of [44, 38, 32, 26]) {
+      c.clearRect(0, 0, size, size);
+      c.font = `600 ${px}px Cinzel, Georgia, serif`;
+      c.letterSpacing = `${px * 0.12}px`;
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.lineJoin = 'round';
+      data = [];
+      let x = 0, y = 0, fits = true;
+      const h = Math.ceil(px * 1.35);
+      for (const l of labels) {
+        const w = Math.ceil(c.measureText(l.text).width + 14);
+        if (x + w > size) (x = 0), (y += h + 3);
+        if (y + h > size) {
+          fits = false;
+          break;
+        }
+        c.strokeStyle = 'rgba(255,250,235,0.55)';
+        c.lineWidth = px * 0.11;
+        c.strokeText(l.text, x + w / 2, y + h / 2);
+        c.fillStyle = '#23180d';
+        c.fillText(l.text, x + w / 2, y + h / 2);
+        const km = l.size / px, long = w * km, tall = h * km, bend = long * 0.055, a = (l.angle * Math.PI) / 180, cos = Math.cos(a), sin = Math.sin(a);
+        const left = x, top = y;
+        const at = (t: number, side: number) => {
+          const u = (t - 0.5) * long, v = side * tall + bend * ((t - 0.5) ** 2 * 4 - 0.5);
+          return [l.x + u * cos - v * sin, l.y + u * sin + v * cos, (left + w * t) / size, (top + (side < 0 ? 0 : h)) / size, l.size];
+        };
+        for (let i = 0; i < 12; i++) {
+          const [p, q, r, t] = [at(i / 12, -0.5), at((i + 1) / 12, -0.5), at(i / 12, 0.5), at((i + 1) / 12, 0.5)];
+          data.push(...p, ...q, ...r, ...q, ...t, ...r);
+        }
+        x += w + 3;
+      }
+      if (fits) break;
+    }
+    this.bind(0, this.tex.names);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, sheet);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    this.fill(this.meshes.names, data);
+  }
+
+  /** forests, mountains and hills: about half of them wait until the view is close */
+  private layDecor(s: Scene): number[] {
+    const out: number[] = [];
+    if (!s.terrain || s.mode === 'goods') return out;
+    const shadow = this.atlas.place({ kind: 'shadow' });
+    for (const op of staticLayerSpec(this.world, s.owners, s.colors, { terrain: s.terrain }).drawOps) {
+      if (op.kind !== 'sprite') continue;
+      const from = ((op.x * 7 + op.y * 13) >> 2) & 1 ? 0.08 : 0.2, pic = this.atlas.place({ kind: 'sprite', name: op.sprite });
+      if (shadow) out.push(op.x, op.y, 0, 0, -op.w * 0.95, -op.w * 0.3, shadow.u0, shadow.v0, shadow.u1, shadow.v1, 0, from, 0);
+      if (pic) out.push(op.x, op.y, 0, -op.w / 2, -op.w, -op.w, pic.u0, pic.v0, pic.u1, pic.v1, 0, from, 0);
+    }
+    return out;
+  }
+
+  /** pictures to numbers for the shader; `x`, `y` put them all at one place */
+  private pack(out: number[], items: readonly Item[], x?: number, y?: number): void {
+    for (const i of items) {
+      const p = this.atlas.place(i.pic);
+      if (!p) continue;
+      const w = p.w * i.scale, h = p.h * i.scale * (i.squash ?? 1);
+      out.push(x ?? i.x, y ?? i.y, i.dx + (0.5 - i.ax) * w, i.dy + (0.5 - i.ay) * h, w, h, p.u0, p.v0, p.u1, p.v1, i.angle ? (i.angle * Math.PI) / 180 : 0, 0, i.pic.kind === 'text' ? 1 : 0);
+    }
+  }
+
+  private placeOf(a: ArmyMarker): P {
+    return this.at.get(a.id) ?? [a.x, a.y];
+  }
+
+  /** those further down the map stand in front */
+  private drawOrder() {
+    return this.army.pieces.slice().sort((a, b) => this.placeOf(a.army)[1] - this.placeOf(b.army)[1] || a.army.id - b.army.id);
+  }
+
+  private packArmies(): void {
+    const data: number[] = [], b = this.cull;
+    for (const { army, items } of this.drawOrder()) {
+      const [x, y] = this.placeOf(army);
+      if (!b || (x > b.x0 && x < b.x1 && y > b.y0 && y < b.y1)) this.pack(data, items, x, y);
+    }
+    this.fill(this.meshes.armies, data);
+  }
+
+  /** lay out again what the zoom, the view or the scene has changed; twice when the atlas had to start over on the way */
+  private layOut(s: Scene): void {
+    const { camera } = this, bucket = zoomBucket(1 / camera.s), hw = camera.vw / 2 / camera.s, hh = camera.vh / 2 / camera.s;
+    const c = this.cull;
+    const outside = !c || camera.x - hw < c.x0 || camera.x + hw > c.x1 || camera.y - hh < c.y0 || camera.y + hh > c.y1;
+    const zoomed = bucket !== this.bucket;
+    if (outside || zoomed) {
+      // room for what stands just outside with a foot or a name inside
+      const px = 90 / camera.s;
+      this.cull = { x0: camera.x - hw * 1.5 - px, x1: camera.x + hw * 1.5 + px, y0: camera.y - hh * 1.5 - px, y1: camera.y + hh * 1.5 + px };
+      this.bucket = bucket;
+      this.dirty.towns = this.dirty.marks = this.dirty.armies = true;
+    }
+    if (this.dirty.names) this.layNames(s);
+    this.dirty.names = false;
+    const glided = this.glide(s);
+    for (let round = 0; round < 2; round++) {
+      if (this.atlas.version !== this.atlasVersion) {
+        this.atlasVersion = this.atlas.version;
+        this.dirty.decor = this.dirty.towns = this.dirty.marks = this.dirty.armies = true;
+      }
+      const d = this.dirty;
+      if (d.decor) this.fill(this.meshes.decor, this.layDecor(s));
+      if (d.towns) {
+        const data: number[] = [];
+        this.pack(data, layoutTowns({ world: this.world, capitals: s.capitals, coastal: this.coastal, harbours: s.harbours }, bucket, this.cull));
+        this.fill(this.meshes.towns, data);
+      }
+      if (d.marks) {
+        const data: number[] = [], counts = new Map<number, number>();
+        for (const a of s.armies) if (a.anchor !== undefined) counts.set(a.anchor, (counts.get(a.anchor) ?? 0) + 1);
+        if (s.marks) this.pack(data, layoutMarks(s.marks, bucket, this.cull, s.mode, counts));
+        this.fill(this.meshes.marks, data);
+      }
+      if (d.armies) {
+        this.army = layoutArmies(s.armies, bucket, s.selectedArmy, s.touch);
+        const data: number[] = [];
+        this.pack(data, this.army.fixed);
+        this.fill(this.meshes.fixed, data);
+      }
+      if (d.armies || glided) this.packArmies();
+      d.decor = d.towns = d.marks = d.armies = false;
+      if (!this.atlas.full) break;
+      this.atlas.reset();
+    }
+    this.atlas.settle();
+  }
+
+  private frameDt = 0;
+  /** armies slide from where they were drawn to where they are; true when one moved */
+  private glide(s: Scene): boolean {
+    const k = 1 - Math.exp(-this.frameDt * 5), near = 0.3 / this.camera.s;
+    let moved = false;
+    this.gliding = false;
+    const alive = new Set<number>();
+    for (const a of s.armies) {
+      alive.add(a.id);
+      const p = this.at.get(a.id);
+      if (!p) {
+        this.at.set(a.id, [a.x, a.y]);
+        moved = true;
+        continue;
+      }
+      const dx = a.x - p[0], dy = a.y - p[1];
+      if (!dx && !dy) continue;
+      moved = true;
+      const d = Math.hypot(dx, dy);
+      if (d < near || d > GLIDE_MAX_KM || !this.lively) (p[0] = a.x), (p[1] = a.y);
+      else (p[0] += dx * k), (p[1] += dy * k), (this.gliding = true);
+    }
+    for (const id of this.at.keys()) if (!alive.has(id)) this.at.delete(id), (moved = true);
+    return moved;
+  }
+
+  // ---- a frame ----
+
+  private tick(now: number): void {
+    this.raf = 0;
+    if (!this.running) return;
+    const dt = this.last ? Math.min(0.06, (now - this.last) / 1000) : 0.016;
+    this.last = now;
+    this.time += dt;
+    this.frameDt = dt;
+    const moving = this.camera.step(dt, this.held, this.keys.right, this.keys.down);
+    if (this.scene) this.draw();
+    if (moving || this.gliding) this.wake();
+    else if (this.lively) this.timer = window.setTimeout(() => this.wake(), IDLE_MS);
+    else this.last = 0;
+  }
+
+  private draw(): void {
+    const s = this.scene!, { gl, camera, meshes: m, programs, tex } = this, z = camera.s;
+    this.layOut(s);
+    const begin = (pr: Program) => this.use(pr, [camera.x, camera.y, z], [camera.vw, camera.vh]);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, this.canvas.width, this.canvas.height);
+    this.bind(0, tex.field);
+    this.bind(1, tex.relief);
+    this.bind(2, tex.state);
+    this.bind(3, tex.noise);
+    this.bind(4, this.atlas.texture);
+    this.bind(5, tex.names);
+    gl.disable(gl.BLEND);
+    begin(programs.sea);
+    gl.uniform1i(programs.sea.u('fieldTex'), 0);
+    gl.uniform1i(programs.sea.u('noiseTex'), 3);
+    gl.bindVertexArray(m.land.vao);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+
+    const beginLines = () => {
+      begin(programs.line);
+      gl.uniform1i(programs.line.u('stateTex'), 2);
+    };
+    const line = (mesh: Mesh, color: string, alpha: number, width: number, o: { dash?: [number, number, number]; cap?: boolean; shift?: [number, number]; only?: number; nation?: number } = {}) => {
+      if (alpha <= 0.01 || !mesh.count) return;
+      const { u } = programs.line;
+      gl.uniform4f(u('ink'), ...rgb(color), alpha);
+      gl.uniform1f(u('width'), width);
+      gl.uniform1f(u('cap'), o.cap ? 1 : 0);
+      gl.uniform2f(u('shift'), o.shift?.[0] ?? 0, o.shift?.[1] ?? 0);
+      gl.uniform3f(u('dash'), ...(o.dash ?? ([0, 0, 0] as const)));
+      gl.uniform1i(u('only'), o.only ?? 0);
+      gl.uniform1i(u('nation'), o.nation ?? -1);
+      this.instances(mesh);
+    };
+    const thick = 0.7 + 0.9 * smooth(0.03, 0.4, z);
+    beginLines();
+    line(m.sea, '#3f6c80', 0.55 * smooth(0.035, 0.09, z), 1.2, { dash: [7, 6, 0], only: 3 });
+    // the land's shadow on the water lifts it off the sea
+    line(m.coast, '#24424f', 0.35, 3 + 5 * smooth(0.05, 0.5, z), { shift: [1.5 * thick, 2.2 * thick] });
+
+    begin(programs.land);
+    const { u } = programs.land;
+    gl.uniform1i(u('fieldTex'), 0);
+    gl.uniform1i(u('reliefTex'), 1);
+    gl.uniform1i(u('stateTex'), 2);
+    gl.uniform1i(u('noiseTex'), 3);
+    const hovered = this.hover.province;
+    gl.uniform1i(u('hover'), hovered);
+    gl.uniform1i(u('hoverNation'), hovered < 0 ? -1 : s.owners[hovered]);
+    gl.uniform1i(u('selectedNation'), s.selectedNation ?? -1);
+    this.triangles(m.land);
+
+    beginLines();
+    line(m.river, '#4f86a6', 0.9 * smooth(0.02, 0.07, z), 0.8 + 2.4 * smooth(0.05, 0.7, z));
+    line(m.province, '#fff8e4', 0.32 + 0.3 * smooth(0.06, 0.3, z), 0.6 + 0.5 * smooth(0.05, 0.3, z));
+    const road = smooth(0.05, 0.12, z);
+    line(m.road, '#5f5446', 0.75 * road, 1.2 + 3 * smooth(0.12, 0.8, z), { only: 3 });
+    line(m.road, '#eadfc4', road * smooth(0.14, 0.24, z), 0.4 + 2.2 * smooth(0.14, 0.8, z), { only: 3 });
+    line(m.track, '#6b5a43', 0.8 * smooth(0.12, 0.2, z), 1.1 + 0.6 * smooth(0.2, 0.8, z), { dash: [4, 4, 0], only: 3 });
+    line(m.border, '#4a3f33', 1, thick * 1.35, { cap: true, only: 1 });
+    line(m.coast, '#3f5a66', 1, thick, { cap: true });
+    if (s.player !== null && s.sides) line(m.border, SIDE_COLOR.self, 1, thick * 1.2, { cap: true, only: 2, nation: s.player });
+    if (s.selectedNation !== null) line(m.border, '#f6d27a', 1, thick * 1.7, { cap: true, only: 2, nation: s.selectedNation });
+    line(m.chosen, '#7a5410', 1, 4.4, { cap: true });
+    line(m.chosen, '#ffe08a', 1, 2.4, { cap: true });
+    line(m.litRoad, '#f6d27a', 0.95, 3);
+    line(m.litTrack, '#f6d27a', 0.95, 3, { dash: [6, 4, 0] });
+    if (z >= 0.1) {
+      line(m.pencilRoad, '#ffffff', 0.55, 3.8);
+      line(m.pencilTrack, '#ffffff', 0.55, 3.8);
+      line(m.pencilRoad, '#4a4742', 0.9, 1.6);
+      line(m.pencilTrack, '#4a4742', 0.9, 1.6, { dash: [5, 4, 0] });
+    }
+    const flow = this.lively ? (this.time * 14) % 18 : 0;
+    line(m.routeRoad, '#4a3110', 1, 5.6, { cap: true });
+    line(m.routeRoad, '#ffd766', 1, 3, { dash: [13, 5, flow] });
+    line(m.routeTrack, '#4a3110', 1, 5.6, { cap: true });
+    line(m.routeTrack, '#ffd766', 1, 3, { dash: [5, 4, flow % 9] });
+
+    const pictures = (...meshes: Mesh[]) => {
+      begin(programs.quad);
+      gl.uniform1i(programs.quad.u('atlas'), 4);
+      gl.uniform1f(programs.quad.u('dpr'), this.dpr);
+      for (const mesh of meshes) if (mesh.count) this.instances(mesh);
+    };
+    pictures(...(z > 0.08 ? [m.decor] : []), m.towns);
+    begin(programs.name);
+    gl.uniform1i(programs.name.u('atlas'), 5);
+    this.triangles(m.names);
+    pictures(m.marks, m.fixed, m.armies);
+    gl.bindVertexArray(null);
+  }
+
+  // ---- WebGL, in small pieces ----
+
+  private program(vs: string, fs: string): Program {
+    const { gl } = this, p = gl.createProgram()!;
+    for (const [type, source] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]] as const) {
+      const s = gl.createShader(type)!;
+      gl.shaderSource(s, source);
+      gl.compileShader(s);
+      gl.attachShader(p, s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s) ?? 'shader');
+    }
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p) ?? 'link');
+    const known = new Map<string, WebGLUniformLocation | null>();
+    return {
+      p,
+      u(name) {
+        if (!known.has(name)) known.set(name, gl.getUniformLocation(p, name));
+        return known.get(name)!;
+      },
+    };
+  }
+
+  private use(pr: Program, cam: number[], view: number[]): void {
+    const { gl } = this;
+    gl.useProgram(pr.p);
+    gl.uniform3f(pr.u('cam'), cam[0], cam[1], cam[2]);
+    gl.uniform2f(pr.u('view'), view[0], view[1]);
+    gl.uniform2f(pr.u('worldSize'), this.world.width, this.world.height);
+    // kept small: a phone's shader loses the fractions of a large number
+    gl.uniform1f(pr.u('time'), this.time % 3600);
+  }
+
+  /** the whole world onto a texture; the negative height turns it over, so the north edge lands on row 0 */
+  private useBake(pr: Program, w: number, h: number): void {
+    this.use(pr, [this.world.width / 2, this.world.height / 2, w / this.world.width], [w, -h]);
+  }
+
+  private bind(unit: number, t: WebGLTexture | null): void {
+    this.gl.activeTexture(this.gl.TEXTURE0 + unit);
+    this.gl.bindTexture(this.gl.TEXTURE_2D, t);
+  }
+
+  private texture(filter: number): WebGLTexture {
+    const { gl } = this, t = gl.createTexture()!;
+    this.bind(0, t);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter === gl.NEAREST ? gl.NEAREST : gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    return t;
+  }
+
+  private drawInto(t: WebGLTexture, w: number, h: number, paint: () => void): void {
+    const { gl } = this, fb = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+    gl.viewport(0, 0, w, h);
+    gl.disable(gl.BLEND);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    paint();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.deleteFramebuffer(fb);
+  }
+
+  private provinceGrid(w: number, h: number): Int16Array {
+    const { gl } = this, t = this.texture(gl.NEAREST), px = new Uint8Array(w * h * 4);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    const pr = this.program(S.LAND_VS, S.ID_FS);
+    this.drawInto(t, w, h, () => {
+      this.useBake(pr, w, h);
+      this.triangles(this.meshes.land);
+      gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    });
+    gl.deleteTexture(t);
+    gl.deleteProgram(pr.p);
+    const ids = new Int16Array(w * h);
+    for (let i = 0; i < ids.length; i++) ids[i] = px[i * 4] + px[i * 4 + 1] * 256 - 1;
+    return ids;
+  }
+
+  /** a vertex array over one buffer; `parts` are the attribute sizes in order; divisor 1 for instances */
+  private mesh(data: readonly number[], parts: number[], divisor: 0 | 1): Mesh {
+    const { gl } = this, vao = gl.createVertexArray()!, buffer = gl.createBuffer()!, stride = parts.reduce((a, b) => a + b, 0);
+    gl.bindVertexArray(vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+    let offset = 0;
+    parts.forEach((n, i) => {
+      gl.enableVertexAttribArray(i);
+      gl.vertexAttribPointer(i, n, gl.FLOAT, false, stride * 4, offset * 4);
+      gl.vertexAttribDivisor(i, divisor);
+      offset += n;
+    });
+    const m: Mesh = { vao, buffer, stride, count: 0 };
+    this.fill(m, data);
+    return m;
+  }
+
+  private fill(m: Mesh, data: readonly number[]): void {
+    m.count = data.length / m.stride;
+    if (!m.count) return;
+    this.gl.bindBuffer(this.gl.ARRAY_BUFFER, m.buffer);
+    this.gl.bufferData(this.gl.ARRAY_BUFFER, new Float32Array(data), this.gl.DYNAMIC_DRAW);
+  }
+
+  private triangles(m: Mesh): void {
+    this.gl.bindVertexArray(m.vao);
+    this.gl.drawArrays(this.gl.TRIANGLES, 0, m.count);
+  }
+
+  private instances(m: Mesh): void {
+    this.gl.bindVertexArray(m.vao);
+    this.gl.drawArraysInstanced(this.gl.TRIANGLE_STRIP, 0, 4, m.count);
+  }
+}
+
+export { SEA_COLOR };
+const key = (paved: Scene['paved']): string => paved?.map((p) => p.join('-')).join(',') ?? '';
+
+/** soft noise that repeats without a seam */
+function tilingNoise(size: number): Uint8Array {
+  let seed = 7;
+  const next = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
+  const sum = new Float32Array(size * size);
+  for (let cells = 8, weight = 0.5; cells <= 64; cells *= 2, weight /= 2) {
+    const grid = Float32Array.from({ length: cells * cells }, next), step = cells / size;
+    for (let y = 0; y < size; y++)
+      for (let x = 0; x < size; x++) {
+        const gx = x * step, gy = y * step, x0 = Math.floor(gx), y0 = Math.floor(gy);
+        const fx = smooth(0, 1, gx - x0), fy = smooth(0, 1, gy - y0), x1 = (x0 + 1) % cells, y1 = (y0 + 1) % cells;
+        const top = grid[y0 * cells + x0] * (1 - fx) + grid[y0 * cells + x1] * fx, low = grid[y1 * cells + x0] * (1 - fx) + grid[y1 * cells + x1] * fx;
+        sum[y * size + x] += (top * (1 - fy) + low * fy) * weight;
+      }
+  }
+  return Uint8Array.from(sum, (v) => Math.round((v / 0.9375) * 255));
+}

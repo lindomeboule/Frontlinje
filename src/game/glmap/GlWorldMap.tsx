@@ -1,0 +1,283 @@
+// The world map drawn by the GPU: hands the scene to the renderer and turns mouse, keys and fingers into camera moves and clicks.
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { TapTracker } from '../mobile/rules';
+import type { ArmyMarker } from '../mapModel';
+import { MapModes, MapTip, ZoomButtons } from '../map/MapChrome';
+import { nationLabels } from '../map/nationLabels';
+import type { MapMode } from '../map/relations';
+import { trackNeighbours } from '../map/routeOrders';
+import { SEA_COLOR } from '../map/staticLayer';
+import { nationCapitals as worldCapitals } from '../map/towns';
+import type { WorldMapProps } from '../map/worldMapProps';
+import { MAP_LABEL, TRACK_TITLE } from '../screenText';
+import type { World } from '../../world/world';
+import { MapRenderer, type Hit, type Scene } from './renderer';
+
+const NO_ARMIES: ArmyMarker[] = [];
+/** a mouse that moves less than this between press and release has clicked */
+const CLICK_SLOP = 5;
+
+// One renderer is kept and handed from screen to screen: building it takes about a second, showing it again nothing.
+let spare: { map: MapRenderer; world: World; touch: boolean } | null = null;
+
+async function acquire(world: World, touch: boolean): Promise<MapRenderer> {
+  if (spare && spare.world === world && spare.touch === touch) {
+    const { map } = spare;
+    spare = null;
+    return map;
+  }
+  return MapRenderer.create(world, touch);
+}
+
+function release(map: MapRenderer): void {
+  map.stop();
+  map.canvas.remove();
+  spare?.map.destroy();
+  spare = { map, world: map.world, touch: map.touch };
+}
+
+const calm = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
+const typing = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName));
+
+export function GlWorldMap(props: WorldMapProps & { onFail(): void }) {
+  const { world, owners, colors, player } = props;
+  const touch = props.touch === true;
+  const host = useRef<HTMLDivElement>(null);
+  const latest = useRef(props);
+  latest.current = props;
+  const [map, setMap] = useState<MapRenderer | null>(null);
+  /** goes up when the graphics were lost: a new renderer is made */
+  const [round, setRound] = useState(0);
+  const [hover, setHover] = useState<(Hit & { x: number; y: number }) | null>(null);
+  const [ownMode, setOwnMode] = useState<MapMode>('nations');
+  const mode = props.mapMode ?? ownMode;
+
+  useEffect(() => {
+    let gone = false, mine: MapRenderer | null = null, observer: ResizeObserver | null = null;
+    acquire(world, touch).then(
+      (m) => {
+        if (gone) return release(m);
+        mine = m;
+        m.onLost = () => {
+          mine = null;
+          setMap(null);
+          m.canvas.remove();
+          setRound((r) => r + 1);
+        };
+        const box = host.current!, { canvas } = m;
+        canvas.className = 'absolute inset-0 block h-full w-full cursor-grab';
+        canvas.setAttribute('role', 'img');
+        canvas.setAttribute('aria-label', MAP_LABEL);
+        canvas.style.touchAction = 'none';
+        box.append(canvas);
+        const fit = () => {
+          const r = box.getBoundingClientRect();
+          m.resize(r.width, r.height);
+        };
+        observer = new ResizeObserver(fit);
+        observer.observe(box);
+        fit();
+        m.start();
+        setMap(m);
+      },
+      (e: unknown) => {
+        console.warn('The map falls back to SVG:', e);
+        if (!gone) latest.current.onFail();
+      },
+    );
+    return () => {
+      gone = true;
+      observer?.disconnect();
+      if (mine) release(mine);
+      setMap(null);
+    };
+  }, [world, touch, round]);
+
+  // ---- the scene ----
+  const nameKey = (props.nationNames ?? world.nations.map((n) => n.name)).join('|');
+  const names = useMemo(() => nameKey.split('|'), [nameKey]);
+  const ownerKey = owners.join(',');
+  const heldOwners = useMemo(() => owners, [ownerKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const labels = useMemo(() => nationLabels(world, heldOwners, names), [world, heldOwners, names]);
+  const capKey = props.nationCapitals?.join(',');
+  const capitals = useMemo(() => new Set(props.nationCapitals ?? worldCapitals(world)), [world, capKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const orderFrom = props.armies?.find((a) => a.id === props.selectedArmy)?.orderFrom;
+  const tracks = useMemo(() => (orderFrom === undefined || touch ? null : { from: orderFrom, to: trackNeighbours(world, orderFrom) }), [world, orderFrom, touch]);
+  const scene: Scene = {
+    owners: heldOwners, colors, player, sides: props.sides, mode, terrain: props.terrain, fogged: props.fogged, candidates: props.candidates, paved: props.paved,
+    harbours: props.harbours, capitals, labels, names, marks: props.marks, armies: props.armies ?? NO_ARMIES, selectedArmy: props.selectedArmy ?? null,
+    selectedNation: props.selectedNation, selectedProvince: props.selectedProvince, tracks, touch,
+  };
+  // every render: the renderer compares part by part and does only what is needed
+  useEffect(() => map?.update(scene));
+
+  // ---- flights ----
+  useEffect(() => {
+    if (!map || props.focusPlayer === undefined || player === null) return;
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (const p of world.provinces)
+      if (owners[p.id] === player)
+        for (const poly of p.shape) for (const [x, y] of poly[0]) (x0 = Math.min(x0, x)), (x1 = Math.max(x1, x)), (y0 = Math.min(y0, y)), (y1 = Math.max(y1, y));
+    if (x1 < x0) return;
+    const { camera } = map;
+    map.camera.flyTo((x0 + x1) / 2, (y0 + y1) / 2, Math.min(0.6, 0.45 * Math.min(camera.vw / (x1 - x0 + 1), camera.vh / (y1 - y0 + 1))), calm() ? 0 : 0.9);
+    map.wake();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [map, props.focusPlayer]);
+
+  useEffect(() => {
+    const a = props.armies?.find((m) => m.id === props.selectedArmy);
+    if (!map || props.focusArmy === undefined || !a) return;
+    map.camera.flyTo(a.x, a.y, Math.max(map.camera.s, touch ? 0.2 : 0.3), calm() ? 0 : 0.7);
+    map.wake();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [map, props.focusArmy]);
+
+  // ---- mouse, fingers, keys ----
+  useEffect(() => {
+    if (!map) return;
+    const { canvas, camera } = map, taps = new TapTracker(), down = new Map<number, [number, number]>();
+    const off: (() => void)[] = [];
+    const on = <E extends Event>(el: EventTarget, type: string, fn: (e: E) => void, options?: AddEventListenerOptions) => {
+      el.addEventListener(type, fn as EventListener, options);
+      off.push(() => el.removeEventListener(type, fn as EventListener, options));
+    };
+    const at = (e: MouseEvent): [number, number] => {
+      const r = canvas.getBoundingClientRect();
+      return [e.clientX - r.left, e.clientY - r.top];
+    };
+    let moved = 0, when = 0;
+    const point = (e: MouseEvent) => {
+      const [x, y] = at(e), hit = map.look(x, y);
+      map.setHover(hit.province, hit.track);
+      canvas.style.cursor = hit.army || hit.track !== null ? 'pointer' : 'grab';
+      setHover(hit.army || hit.province !== null ? { ...hit, x: e.clientX, y: e.clientY } : null);
+    };
+    const forget = () => {
+      map.setHover(null, null);
+      setHover(null);
+    };
+    const click = (x: number, y: number) => {
+      const p = latest.current, hit = map.look(x, y);
+      if (hit.army) return p.onArmyClick?.(hit.army.id);
+      if (hit.track !== null) return p.onTrackClick?.(hit.track);
+      if (hit.province === null && touch && p.onTapEmpty) return p.onTapEmpty();
+      p.onSelect(hit.province);
+    };
+
+    on<PointerEvent>(canvas, 'pointerdown', (e) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      canvas.setPointerCapture(e.pointerId);
+      down.set(e.pointerId, at(e));
+      taps.down(e.pointerId, e.clientX, e.clientY);
+      camera.stop();
+      moved = 0;
+      when = e.timeStamp;
+      map.held = true;
+      map.wake();
+    });
+    on<PointerEvent>(canvas, 'pointermove', (e) => {
+      const last = down.get(e.pointerId), now = at(e);
+      if (!last) {
+        if (e.pointerType !== 'touch') point(e);
+        return;
+      }
+      taps.move(e.pointerId, e.clientX, e.clientY);
+      const other = [...down].find(([id]) => id !== e.pointerId)?.[1];
+      const dx = now[0] - last[0], dy = now[1] - last[1];
+      if (other) {
+        // two fingers: the map follows the point between them, and their distance is the zoom
+        camera.dragBy(dx / 2, dy / 2, 1);
+        const before = Math.hypot(last[0] - other[0], last[1] - other[1]), after = Math.hypot(now[0] - other[0], now[1] - other[1]);
+        if (before > 0 && after > 0) camera.zoomBy(after / before, (now[0] + other[0]) / 2, (now[1] + other[1]) / 2, true);
+      } else {
+        moved += Math.abs(dx) + Math.abs(dy);
+        camera.dragBy(dx, dy, (e.timeStamp - when) / 1000);
+        when = e.timeStamp;
+        if (moved > CLICK_SLOP && e.pointerType === 'mouse') {
+          canvas.style.cursor = 'grabbing';
+          forget();
+        }
+      }
+      down.set(e.pointerId, now);
+      map.wake();
+    });
+    const lift = (e: PointerEvent, cancelled: boolean) => {
+      if (!down.delete(e.pointerId)) return;
+      map.held = down.size > 0;
+      const tapped = taps.up(e.pointerId, e.clientX, e.clientY) && !cancelled;
+      if (cancelled) taps.cancel();
+      // held still before it was let go, or the last finger of a pinch: the map stays where it is
+      if (e.timeStamp - when > 60 || down.size || tapped) camera.stop();
+      if (e.pointerType === 'mouse') canvas.style.cursor = 'grab';
+      if (tapped && (e.pointerType !== 'mouse' || moved <= CLICK_SLOP)) click(...at(e));
+      map.wake();
+    };
+    on<PointerEvent>(canvas, 'pointerup', (e) => lift(e, false));
+    on<PointerEvent>(canvas, 'pointercancel', (e) => lift(e, true));
+    on<PointerEvent>(canvas, 'lostpointercapture', (e) => lift(e, true));
+    on(canvas, 'pointerleave', () => down.size || forget());
+    on<WheelEvent>(
+      canvas,
+      'wheel',
+      (e) => {
+        e.preventDefault();
+        const px = e.deltaY * (e.deltaMode === 1 ? 20 : e.deltaMode ? 400 : 1);
+        // a trackpad pinch arrives as small wheel steps with ctrl
+        camera.zoomBy(Math.exp(-px * 0.0019 * (e.ctrlKey ? 5 : 1)), ...at(e));
+        map.wake();
+      },
+      { passive: false },
+    );
+
+    const held = new Set<string>();
+    const steer = () => {
+      const is = (...codes: string[]) => Number(codes.some((c) => held.has(c)));
+      map.keys = { right: is('KeyD', 'ArrowRight') - is('KeyA', 'ArrowLeft'), down: is('KeyS', 'ArrowDown') - is('KeyW', 'ArrowUp') };
+      map.wake();
+    };
+    on<KeyboardEvent>(window, 'keydown', (e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented || typing(e.target)) return;
+      if (/^(Key[WASD]|Arrow(Up|Down|Left|Right))$/.test(e.code)) {
+        // the arrows scroll a panel that has the focus; the letters are always the map's
+        if (e.code.startsWith('Arrow') && e.target !== document.body && e.target !== canvas) return;
+        held.add(e.code);
+        steer();
+      } else if (e.key === '+' || e.key === '-') {
+        camera.zoomBy(e.key === '+' ? 1.6 : 1 / 1.6, camera.vw / 2, camera.vh / 2);
+        map.wake();
+      }
+    });
+    on<KeyboardEvent>(window, 'keyup', (e) => held.delete(e.code) && steer());
+    on(window, 'blur', () => {
+      held.clear();
+      steer();
+    });
+    return () => {
+      off.forEach((f) => f());
+      held.clear();
+      map.held = false;
+      forget();
+    };
+  }, [map, touch]);
+
+  const { camera } = map ?? {};
+  const over = !touch && hover && map ? hover : null;
+  const nation = over ? (over.army ? null : owners[over.province!]) : null;
+  return (
+    <div className="relative h-full w-full select-none overflow-hidden" style={{ background: SEA_COLOR }}>
+      <div ref={host} className="absolute inset-0" />
+      {over && over.army && <MapTip x={over.x} y={over.y} title={over.army.title} />}
+      {over && nation !== null && (
+        <MapTip x={over.x} y={over.y} title={names[nation]} name={world.provinces[over.province!].name} text={over.track !== null ? TRACK_TITLE : props.describe?.(over.province!)} />
+      )}
+      {props.sides && !touch && <MapModes mode={mode} onMode={props.onMapMode ?? setOwnMode} />}
+      {!touch && (
+        <ZoomButtons
+          onZoom={(f) => (camera?.zoomBy(f, camera.vw / 2, camera.vh / 2), map?.wake())}
+          onReset={() => (camera?.showAll(calm() ? 0 : 0.6), map?.wake())}
+        />
+      )}
+    </div>
+  );
+}
