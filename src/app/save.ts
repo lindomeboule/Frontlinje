@@ -111,6 +111,7 @@ function read(json: string, versions: number[]): GameState {
     check(a.routes === undefined || (Array.isArray(a.routes) && a.routes.length === a.path.length && a.routes.every((r: unknown) => r === 'road' || r === 'track' || r === 'sail')), 'army routes');
     check(a.surprise === undefined || a.surprise === true, 'army surprise');
     check(a.riverRounds === undefined || (Number.isInteger(a.riverRounds) && a.riverRounds >= 1 && a.riverRounds <= 3), 'army river rounds');
+    check(a.bombard === undefined || isProvince(a.bombard), 'army bombard');
     check(a.returning === undefined || a.returning === true, 'army turning back');
     check(
       a.work === undefined ||

@@ -56,6 +56,8 @@ export interface ArmyView {
   routes?: Route[];
   /** engineers at work where the army stands; own and allied armies only */
   work?: ArmyWork;
+  /** the coast the fleet is shelling; own and allied armies only */
+  bombard?: ProvinceId;
   /** the step it is on goes by a track */
   onTrack: boolean;
   progressM: number;
@@ -332,6 +334,7 @@ export function viewFor(state: GameState, nation: NationId): NationView {
       // an enemy or neutral army never shows where it means to go
       if (friend && a.routes) army.routes = [...a.routes];
       if (friend && a.work) army.work = { ...a.work };
+      if (friend && a.bombard !== undefined) army.bombard = a.bombard;
       return army;
     }),
     paved: (state.paved ?? []).map(([a, b]) => [a, b] as [ProvinceId, ProvinceId]),

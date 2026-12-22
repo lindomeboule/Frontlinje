@@ -5,7 +5,7 @@ import { MSG } from './messages';
 import { routeAt, stepM } from './movement';
 import { findPath } from './path';
 import { canEnter } from './relations';
-import { canCarry } from './sea';
+import { bombardReason, canCarry } from './sea';
 import { checkPolicy, checkReform, reform } from './statecraft';
 import { hasTrack, isPaved, type Route } from './tracks';
 import { isFriendlyLand } from './works';
@@ -196,6 +196,17 @@ export function applyOrder(state: GameState, order: Order): OrderResult {
       army.path = [order.to];
       army.routes = ['sail'];
       army.progressM = 0;
+      return OK;
+    }
+    case 'bombard': {
+      if (order.target === null) {
+        delete army.bombard;
+        return OK;
+      }
+      if (!isId(order.target) || !state.provinces[order.target]) return no(MSG.unknownProvince);
+      const why = bombardReason(state, army, order.target);
+      if (why) return no(why);
+      army.bombard = order.target;
       return OK;
     }
     case 'dig': {

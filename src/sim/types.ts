@@ -122,6 +122,8 @@ export interface Army {
   returning?: true;
   /** engineers at work where the army stands; ends when it moves */
   work?: ArmyWork;
+  /** a coast this fleet shells once per game hour while the order holds */
+  bombard?: ProvinceId;
 }
 
 export type GameEvent =
@@ -203,6 +205,7 @@ export type Order =
   | { type: 'merge'; nation: NationId; army: ArmyId; into: ArmyId }
   | { type: 'split'; nation: NationId; army: ArmyId; units: number }
   | { type: 'sail'; nation: NationId; army: ArmyId; to: ProvinceId }
+  | { type: 'bombard'; nation: NationId; army: ArmyId; target: ProvinceId | null }
   | { type: 'dig'; nation: NationId; army: ArmyId }
   | { type: 'pave'; nation: NationId; army: ArmyId; to: ProvinceId }
   | { type: 'build'; nation: NationId; province: ProvinceId; building: Building }

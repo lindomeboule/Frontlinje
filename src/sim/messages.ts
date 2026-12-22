@@ -58,6 +58,7 @@ export const MSG = {
   notEnoughShips: 'Not enough ships: one ship carries 10 units.',
   notInPort: 'The army must stand in a coastal province.',
   cantSailThere: "The ships can't sail there.",
+  cantBombard: 'Pick an enemy coast on the same sea within 300 km.',
   noEngineers: 'The army has no engineers.',
   cantDigHere: "Field works can only be dug in your own or an ally's province.",
   alreadyDugIn: 'The province already has field works.',

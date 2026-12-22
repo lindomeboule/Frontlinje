@@ -4,6 +4,7 @@ import { resolveConquest } from './conquest';
 import { cleanProposals, dailyDiplomacy } from './diplomacy';
 import { dailyUpdate, finishWork } from './economy';
 import { moveArmies } from './movement';
+import { resolveBombard } from './sea';
 import { scoreDay } from './score';
 import { finishArmyWork } from './works';
 import type { GameState } from './types';
@@ -13,6 +14,7 @@ export function step(state: GameState): void {
   if (state.winner !== null) return;
   moveArmies(state);
   resolveCombat(state);
+  resolveBombard(state);
   resolveConquest(state);
   state.tick += 1;
   if (state.winner === null) {

@@ -1,9 +1,14 @@
 // The sea: how far a fleet is from another, where an army at sea is, who fights whom there. Pure and integer.
 // An army is "at sea" while it marches a `'sail'` step, or a link marked `sea`; a fleet in port is an ordinary standing army.
-import { SEA_FIGHT_KM, SHIP_CAPACITY } from './balance';
-import { routeAt, stepM } from './movement';
+import {
+  ATTACK_PER_UNIT, BOMBARD_BUILDING_CHANCE, BOMBARD_KM, BOMBARD_MORALE, BUILDING_STEPS, DAMAGE_ROLL_MAX, DAMAGE_ROLL_MIN, SEA_FIGHT_KM,
+  SHIP_CAPACITY, STEPS_PER_HOUR,
+} from './balance';
+import { MSG } from './messages';
+import { pushEvent, routeAt, stepM } from './movement';
 import { areAtWar } from './relations';
-import { landUnits, shipCount, type Army, type GameState } from './types';
+import { randInt } from './rng';
+import { landUnits, shipCount, UNIT_TYPES, type Army, type GameState, type ProvinceId } from './types';
 
 type Pt = [number, number];
 
@@ -71,4 +76,65 @@ export function seaBattles(state: GameState, taken: Set<Army>): { province: numb
     else groups.set(r, [fleet[i]]);
   }
   return [...groups.keys()].sort((x, y) => x - y).map((r) => ({ province: groups.get(r)![0].at, armies: groups.get(r)! }));
+}
+
+/** The coasts a fleet can shell or reach from where it is: its port and that port's `sails`; at sea, those of both ends of the step; else none. */
+export function seaReach(state: GameState, army: Army): Set<ProvinceId> {
+  const reach = new Set<ProvinceId>();
+  const add = (id: ProvinceId) => {
+    const p = state.provinces[id];
+    if (p?.terrain !== 'coast') return;
+    reach.add(id);
+    for (const s of p.sails ?? []) reach.add(s);
+  };
+  if (army.path.length === 0) add(army.at);
+  else if (atSea(state, army)) {
+    add(army.at);
+    add(army.path[0]);
+  }
+  return reach;
+}
+
+/** Why the army cannot shell `target`, or null when it can. */
+export function bombardReason(state: GameState, army: Army, target: ProvinceId): string | null {
+  if (shipCount(army) === 0) return MSG.noShips;
+  const province = state.provinces[target];
+  if (!province || province.terrain !== 'coast' || !areAtWar(state, army.owner, province.owner)) return MSG.cantBombard;
+  if (!seaReach(state, army).has(target) || !within(province.center, armyPosition(state, army), BOMBARD_KM)) return MSG.cantBombard;
+  return null;
+}
+
+/** Once per game hour every fleet with a bombard order shells its coast: the armies standing there, the province's morale, perhaps a building. Never changes the owner. */
+export function resolveBombard(state: GameState): void {
+  if (state.tick % STEPS_PER_HOUR !== 0) return;
+  for (const army of [...state.armies].sort((x, y) => x.id - y.id)) {
+    if (army.bombard === undefined) continue;
+    if (bombardReason(state, army, army.bombard) !== null) {
+      delete army.bombard;
+      continue;
+    }
+    const province = state.provinces[army.bombard];
+    let damage = Math.floor((shipCount(army) * ATTACK_PER_UNIT.artillery * randInt(state, DAMAGE_ROLL_MIN, DAMAGE_ROLL_MAX)) / 100);
+    if (province.buildings.includes('fortress')) damage = Math.floor(damage / 2);
+    const targets = state.armies
+      .filter((a) => a.path.length === 0 && a.at === province.id && areAtWar(state, army.owner, a.owner))
+      .sort((x, y) => x.id - y.id);
+    for (const t of targets) {
+      for (const u of UNIT_TYPES) {
+        const hit = Math.min(damage, t.hp[u]);
+        t.hp[u] -= hit;
+        damage -= hit;
+      }
+      if (UNIT_TYPES.some((u) => t.hp[u] > 0)) continue;
+      state.armies.splice(state.armies.indexOf(t), 1);
+      pushEvent(state, { tick: state.tick, type: 'armyDestroyed', nation: t.owner, province: t.at });
+    }
+    province.morale = Math.max(0, province.morale - BOMBARD_MORALE);
+    if (randInt(state, 1, 100) > BOMBARD_BUILDING_CHANCE) continue;
+    if (province.construction) province.construction.done += Math.floor(BUILDING_STEPS[province.construction.building] / 2);
+    else if (province.buildings.length > 0) {
+      const [building] = province.buildings.splice(randInt(state, 0, province.buildings.length - 1), 1);
+      province.construction = { building, done: state.tick + Math.floor(BUILDING_STEPS[building] / 2) };
+    }
+  }
 }
