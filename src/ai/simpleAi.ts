@@ -1,6 +1,6 @@
 import {
-  BUILDING_COST, canAfford, pay, UNIT_COST, UNIT_NEEDS,
-  unitsAtLeast, type ArmyView, type Building, type NationView, type Order, type ProvinceId, type Stock, type UnitType,
+  BUILDING_COST, canAfford, LAND_UNIT_TYPES, pay, SHIP_CAPACITY, UNIT_COST, UNIT_NEEDS, UNITS_PER_ENGINEER,
+  unitsAtLeast, type ArmyView, type Building, type NationView, type Order, type ProvinceId, type ProvinceView, type Stock, type UnitType,
 } from '../sim';
 import { diplomacyOrders } from './diplomacyAi';
 
@@ -16,6 +16,46 @@ export const AI_FOOD_RESERVE_DAYS = 3;
 /** Money left untouched by building, so recruiting can go on. */
 export const AI_BUILD_MONEY_FLOOR = 40;
 const AI_UNIT_PREFERENCE: UnitType[] = ['armored', 'artillery', 'cavalry', 'infantry'];
+/** A nation with this many mountain or forest provinces recruits mountain troops before cavalry and infantry. */
+export const AI_MOUNTAIN_PROVINCES = 3;
+/** Most ships the AI keeps at its capital. */
+export const AI_MAX_SHIPS = 3;
+
+const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
+/** Own armies show their exact make-up; the land units of one (ships fight no land battle). */
+const landOf = (a: ArmyView): number => (a.composition ? sum(LAND_UNIT_TYPES.map((t) => a.composition![t])) : unitsAtLeast(a));
+const shipsOf = (a: ArmyView): number => a.composition?.ship ?? 0;
+/** An army that can sail all its land units. */
+const carries = (a: ArmyView): boolean => shipsOf(a) >= 1 && shipsOf(a) * SHIP_CAPACITY >= landOf(a);
+
+/** True when some own province has a river edge to a province of a nation at war, and the engineers are too few. */
+function wantsEngineer(view: NationView, mine: ProvinceView[]): boolean {
+  const atWar = (n: number) => n !== view.me && view.nations[n]?.relation === 'war';
+  if (!mine.some((p) => p.neighbors.some((e) => e.river && atWar(view.provinces[e.to].owner)))) return false;
+  const own = view.armies.filter((a) => a.owner === view.me);
+  const engineers = sum(own.map((a) => a.composition?.engineer ?? 0)) + mine.filter((p) => p.recruiting?.unit === 'engineer').length;
+  return engineers < Math.ceil(sum(own.map(unitsAtLeast)) / UNITS_PER_ENGINEER);
+}
+
+/** Overseas war: the capital is coastal, an enemy coast is within its sails, and no enemy province can be marched to. */
+function overseasWar(view: NationView): boolean {
+  const capital = view.provinces[view.nations[view.me].capital];
+  if (capital.terrain !== 'coast' || !capital.sails?.length) return false;
+  const atWar = (n: number) => n !== view.me && view.nations[n]?.relation === 'war';
+  if (!capital.sails.some((id) => atWar(view.provinces[id].owner))) return false;
+  const dist = hops(view, capital.id, new Set());
+  return !view.provinces.some((p) => atWar(p.owner) && dist[p.id] >= 0);
+}
+
+/** Ships the capital should still get: enough to carry the biggest field army there, at most AI_MAX_SHIPS. */
+function shipsWanted(view: NationView, capital: ProvinceView): number {
+  const here = view.armies.filter((a) => a.owner === view.me && a.at === capital.id);
+  const have = sum(here.map(shipsOf)) + (capital.recruiting?.unit === 'ship' ? 1 : 0);
+  // the biggest field army: a fleet's land units, or what the oldest army could send out above the garrison
+  const garrison = here.find((a) => shipsOf(a) === 0);
+  const field = Math.max(AI_FIELD_ARMY_MIN, garrison ? landOf(garrison) - AI_GARRISON : 0, ...here.filter((a) => shipsOf(a) > 0).map(landOf));
+  return Math.max(0, Math.min(AI_MAX_SHIPS, Math.ceil(field / SHIP_CAPACITY)) - have);
+}
 
 /** What to recruit and build: spend on the strongest units it can feed, then on one building. */
 function economyOrders(view: NationView, budget: Stock): Order[] {
@@ -23,10 +63,24 @@ function economyOrders(view: NationView, budget: Stock): Order[] {
   const orders: Order[] = [];
   const mine = view.provinces.filter((p) => p.owner === me);
   let mouths = view.upkeep + mine.filter((p) => p.recruiting).length;
+  const capital = view.provinces[view.nations[me].capital];
+  const overseas = overseasWar(view);
+  const ships = overseas ? shipsWanted(view, capital) : 0;
+  let engineer = wantsEngineer(view, mine);
+  const mountainous = mine.filter((p) => p.terrain === 'mountain' || p.terrain === 'forest').length >= AI_MOUNTAIN_PROVINCES;
+  const base: UnitType[] = mountainous
+    ? ['armored', 'artillery', 'mountain', 'cavalry', 'infantry']
+    : AI_UNIT_PREFERENCE;
 
   for (const p of mine) {
     if (p.recruiting) continue;
-    for (const unit of AI_UNIT_PREFERENCE) {
+    let preference = base;
+    if (p === capital && ships > 0 && p.buildings.includes('harbour')) preference = ['ship', ...base];
+    else if (engineer && p.buildings.includes('barracks')) {
+      preference = ['engineer', ...base];
+      engineer = false;
+    }
+    for (const unit of preference) {
       const cost = UNIT_COST[unit];
       if (!p.buildings.includes(UNIT_NEEDS[unit]) || !canAfford(budget, cost)) continue;
       const left = budget.food - (cost.food ?? 0);
@@ -41,7 +95,6 @@ function economyOrders(view: NationView, budget: Stock): Order[] {
     }
   }
 
-  const capital = view.provinces[view.nations[me].capital];
   const wants = (province: typeof capital, building: Building, moneyFactor = 1): boolean => {
     const cost = BUILDING_COST[building];
     return (
@@ -61,6 +114,8 @@ function economyOrders(view: NationView, budget: Stock): Order[] {
 
     if (border && barracks < 1 + Math.ceil(mine.length / 6))
       orders.push({ type: 'build', nation: me, province: border.id, building: 'barracks' });
+    else if (overseas && wants(capital, 'harbour'))
+      orders.push({ type: 'build', nation: me, province: capital.id, building: 'harbour' });
     else if (wants(capital, 'fortress', 2))
       orders.push({ type: 'build', nation: me, province: capital.id, building: 'fortress' });
   }
@@ -83,6 +138,17 @@ function hops(view: NationView, from: ProvinceId, closed: Set<number>): number[]
         queue.push(e.to);
       }
   return dist;
+}
+
+/** The enemy coast in the army's sailing reach with the fewest visible defenders (ties: lowest id), if the odds are good; else -1. */
+function sailTarget(view: NationView, army: ArmyView, enemyUnits: number[], atWar: (n: number) => boolean): ProvinceId {
+  const port = view.provinces[army.at];
+  if (port.terrain !== 'coast') return -1;
+  let target = -1;
+  for (const id of port.sails ?? [])
+    if (atWar(view.provinces[id].owner) && (target === -1 || enemyUnits[id] < enemyUnits[target] || (enemyUnits[id] === enemyUnits[target] && id < target)))
+      target = id;
+  return target !== -1 && landOf(army) * 100 >= enemyUnits[target] * AI_ODDS_PERCENT ? target : -1;
 }
 
 /**
@@ -118,12 +184,13 @@ export function decideOrders(view: NationView): Order[] {
   const used = new Set<number>();
 
   // the garrison is the oldest army standing in the capital
-  const garrison = ready.find((a) => a.at === capital);
+  // a fleet (any army with ships) is never the garrison: splitting it would leave the ships behind
+  const garrison = ready.find((a) => a.at === capital && shipsOf(a) === 0);
   let garrisonUnits = garrison ? unitsAtLeast(garrison) : 0;
   if (garrison) {
     used.add(garrison.id);
     for (const other of ready) {
-      if (other === garrison || other.at !== capital || garrisonUnits >= AI_GARRISON) continue;
+      if (other === garrison || other.at !== capital || garrisonUnits >= AI_GARRISON || shipsOf(other) > 0) continue;
       orders.push({ type: 'merge', nation: me, army: other.id, into: garrison.id });
       garrisonUnits += unitsAtLeast(other);
       used.add(other.id);
@@ -153,7 +220,7 @@ export function decideOrders(view: NationView): Order[] {
     const fromCapital = hops(view, capital, madePeace);
     let nearest: ArmyView | null = null;
     for (const army of ready) {
-      if (used.has(army.id) || army.at === capital || fromCapital[army.at] < 0) continue;
+      if (used.has(army.id) || army.at === capital || fromCapital[army.at] < 0 || landOf(army) === 0) continue;
       if (!nearest || fromCapital[army.at] < fromCapital[nearest.at]) nearest = army;
     }
     if (nearest) {
@@ -163,7 +230,7 @@ export function decideOrders(view: NationView): Order[] {
   }
 
   for (const army of ready) {
-    if (used.has(army.id)) continue;
+    if (used.has(army.id) || landOf(army) === 0) continue; // ships alone cannot march
     // weakest enemy province next door
     let target = -1;
     for (const e of view.provinces[army.at].neighbors) {
@@ -171,7 +238,7 @@ export function decideOrders(view: NationView): Order[] {
       if (target === -1 || enemyUnits[e.to] < enemyUnits[target]) target = e.to;
     }
     if (target !== -1) {
-      if (unitsAtLeast(army) * 100 >= enemyUnits[target] * AI_ODDS_PERCENT)
+      if (landOf(army) * 100 >= enemyUnits[target] * AI_ODDS_PERCENT)
         orders.push({ type: 'move', nation: me, army: army.id, to: target });
       continue;
     }
@@ -181,6 +248,10 @@ export function decideOrders(view: NationView): Order[] {
     for (const p of view.provinces)
       if (atWar(p.owner) && dist[p.id] > 0 && (goal === -1 || dist[p.id] < dist[goal])) goal = p.id;
     if (goal !== -1) orders.push({ type: 'move', nation: me, army: army.id, to: goal });
+    else if (carries(army)) {
+      const to = sailTarget(view, army, enemyUnits, atWar);
+      if (to !== -1) orders.push({ type: 'sail', nation: me, army: army.id, to });
+    }
   }
 
   return orders;
