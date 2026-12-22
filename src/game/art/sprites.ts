@@ -8,6 +8,7 @@ export const SPRITE_NAMES = [
   'capital', 'town', 'quay',
   'food', 'wood', 'iron', 'coal', 'oil', 'money',
   'forest', 'mountains', 'hills', 'battle', 'ship',
+  'engineer', 'mountain', 'harbour', 'harbour_build', 'fieldworks', 'pontoon',
 ] as const;
 
 export type SpriteName = (typeof SPRITE_NAMES)[number];

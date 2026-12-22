@@ -10,9 +10,13 @@ const ROOT = join(__dirname, '..', '..', 'public', 'art');
 const names = new Set<string>(SPRITE_NAMES);
 
 describe('sprites', () => {
-  it('has 27 unique names', () => {
-    expect(SPRITE_NAMES.length).toBe(27);
-    expect(names.size).toBe(27);
+  it('has 33 unique names', () => {
+    expect(SPRITE_NAMES.length).toBe(33);
+    expect(names.size).toBe(33);
+  });
+
+  it('sprite set 2 is listed', () => {
+    for (const n of ['engineer', 'mountain', 'harbour', 'harbour_build', 'fieldworks', 'pontoon']) expect(names.has(n)).toBe(true);
   });
 
   it('every sprite exists at both sizes', () => {

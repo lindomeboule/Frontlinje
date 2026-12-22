@@ -31,7 +31,7 @@ The user wants battles to depend on more than numbers: terrain, roads, rivers an
 
 - `src/sim` stays pure and deterministic; old saves and running matches load (new unit types start at 0; new link flags come from the world data on load, as tracks do via `refreshFromWorld`).
 - Same scoring, upkeep and food rules as other units unless stated.
-- Player text English, British spelling; art made in code in the war-table style.
+- Player text English, British spelling; art as in the map-table spec's revised art direction (rendered 3D sprites).
 - Rivers come from Natural Earth's public-domain rivers and lake centrelines at **1:50 million** scale (the 1:110 million set is too sparse to matter for ~60 km provinces); lake centrelines are ignored. Downloading it needs the user's yes (filename, source, size) before planning starts.
 
 ## Approaches considered
@@ -91,3 +91,7 @@ The user wants battles to depend on more than numbers: terrain, roads, rivers an
 - Data format for rivers in `worldData.json`, river simplification level, how generated maps draw rivers.
 - AI heuristics beyond the minimum above.
 - Exact drawings.
+
+## Revision note (2026-12-22)
+
+- Art direction changed after this spec was approved: figures, buildings and field works are rendered 3D sprites (see the map-table spec, "Art direction (revised after style samples)"). New sprites: engineer, mountain, harbour, harbour_build, fieldworks, pontoon; the transport ship and boats at sea use the existing ship sprite. River lines, the pontoon bridge and the paved road stay drawn in code as lines.
