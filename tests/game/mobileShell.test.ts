@@ -1,6 +1,6 @@
 import { noUnits } from '../../src/sim';
 import { viewFor } from '../../src/sim';
-import { armyRows, armyStatus, homeProvince, mayChooseTarget, routeTap } from '../../src/game/mobile/shell';
+import { armyButtonCount, armyPeekNeed, armyRows, armyStatus, homeProvince, mayChooseTarget, routeTap } from '../../src/game/mobile/shell';
 import type { TargetMode } from '../../src/game/mobile/rules';
 import { tiny } from '../sim/helpers';
 
@@ -81,4 +81,18 @@ test('the army list highlights a battle by the shared status constant and counts
   const src = (await import('node:fs')).readFileSync('src/game/mobile/ArmyList.tsx', 'utf8');
   expect(src).toContain('ARMY_STATUS.battle');
   expect(src).toContain('unitsText(r.units)');
+});
+
+test('the army card peek grows with its rows of buttons, so no order hides behind a scroll', () => {
+  const v = mine();
+  const a = v.armies.find((x) => x.id === 0)!;
+  expect(armyButtonCount(v, a, [])).toBe(1); // split
+  expect(armyButtonCount(v, a, ['sail', 'dig', 'pave'])).toBe(4);
+  expect(armyButtonCount(v, { ...a, owner: 1 }, ['sail'])).toBe(0);
+  const one = armyPeekNeed(v, a, []);
+  const two = armyPeekNeed(v, a, ['sail']);
+  const three = armyPeekNeed(v, a, ['sail', 'dig']);
+  expect(two).toBe(one); // two buttons share a row
+  expect(three).toBe(one + 52);
+  expect(armyPeekNeed(v, { ...a, work: { kind: 'dig', done: 99 } }, [])).toBe(one + 20);
 });

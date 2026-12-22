@@ -1,0 +1,133 @@
+// Which special orders an army can be given, and the provinces they can be aimed at. Pure, and shared by the desktop card
+// and the phone sheet. It mirrors the sim's checks (orders.ts, sea.ts, works.ts) on what a view shows, like mobile/rules.ts `canEnter`.
+import { BOMBARD_KM, SHIP_CAPACITY } from '../../sim/balance';
+import { isPaved } from '../../sim/tracks';
+import { UNIT_TYPES, type ArmyView, type NationView, type Order, type ProvinceId } from '../../sim';
+
+export type ArmyAction = 'sail' | 'bombard' | 'stopBombard' | 'dig' | 'pave';
+
+/** the orders that need a province picked on the map */
+export type PickAction = 'sail' | 'bombard' | 'pave';
+
+export const ACTION_LABEL: Record<ArmyAction, string> = {
+  sail: 'Sail to…',
+  bombard: 'Bombard',
+  stopBombard: 'Stop bombarding',
+  dig: 'Dig in',
+  pave: 'Build road',
+};
+
+/** what the card says while a province is being picked: desktop clicks, the phone taps */
+export const PICK_HINT: Record<PickAction, { click: string; tap: string }> = {
+  sail: { click: 'Click the coast to sail to.', tap: 'Tap the coast to sail to' },
+  bombard: { click: 'Click the enemy coast to bombard.', tap: 'Tap the enemy coast to bombard' },
+  pave: { click: 'Click the other end of the track.', tap: 'Tap the other end of the track' },
+};
+
+/** what a tap on a province that is no target says (the phone's target sheet) */
+export const PICK_REFUSED: Record<PickAction, string> = {
+  sail: "The ships can't sail there.",
+  bombard: "The ships can't shell that coast.",
+  pave: "There's no track to build a road on there.",
+};
+
+type Pt = [number, number];
+
+const owns = (view: NationView, army: ArmyView): boolean => army.owner === view.me;
+const count = (army: ArmyView, type: (typeof UNIT_TYPES)[number]): number => army.composition?.[type] ?? 0;
+const landUnits = (army: ArmyView): number => UNIT_TYPES.filter((t) => t !== 'ship').reduce((n, t) => n + count(army, t), 0);
+
+/** the sim's `canEnter`: own land, or the land of a nation that is not at peace with us */
+function mayEnter(view: NationView, to: ProvinceId): boolean {
+  const owner = view.provinces[to].owner;
+  return owner === view.me || view.nations[owner]?.relation !== 'peace';
+}
+
+const near = (a: Pt, b: Pt, km: number): boolean => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 <= km * km;
+
+/** where the fleet is, in whole km (the sim's `armyPosition`): its province, or along the straight line to the next step */
+function position(view: NationView, army: ArmyView): Pt {
+  const from = view.provinces[army.at].center;
+  if (!army.path.length || army.stepM <= 0) return [from[0], from[1]];
+  const to = view.provinces[army.path[0]].center;
+  const done = Math.min(army.stepM, Math.max(0, army.progressM));
+  return [from[0] + Math.round(((to[0] - from[0]) * done) / army.stepM), from[1] + Math.round(((to[1] - from[1]) * done) / army.stepM)];
+}
+
+/** the coasts the fleet can reach or shell (the sim's `seaReach`) */
+function reach(view: NationView, army: ArmyView): Set<ProvinceId> {
+  const out = new Set<ProvinceId>();
+  const add = (id: ProvinceId) => {
+    const p = view.provinces[id];
+    if (p?.terrain !== 'coast') return;
+    out.add(id);
+    for (const s of p.sails ?? []) out.add(s);
+  };
+  if (!army.path.length) add(army.at);
+  else if (army.atSea) {
+    add(army.at);
+    add(army.path[0]);
+  }
+  return out;
+}
+
+/** the coasts a fleet standing in port can sail to: the port's `sails`, where the ships can carry every land unit and the land may be entered */
+export function sailTargets(view: NationView, army: ArmyView): ProvinceId[] {
+  if (!owns(view, army) || army.inBattle || army.path.length) return [];
+  const ships = count(army, 'ship');
+  if (ships < 1 || ships * SHIP_CAPACITY < landUnits(army)) return [];
+  const port = view.provinces[army.at];
+  if (port.terrain !== 'coast') return [];
+  return (port.sails ?? []).filter((to) => view.provinces[to] && mayEnter(view, to));
+}
+
+/** the enemy coasts the fleet can shell from where it is: on its sea, within BOMBARD_KM */
+export function bombardTargets(view: NationView, army: ArmyView): ProvinceId[] {
+  if (!owns(view, army) || army.inBattle || count(army, 'ship') < 1) return [];
+  const at = position(view, army);
+  return [...reach(view, army)]
+    .filter((id) => {
+      const p = view.provinces[id];
+      return p.terrain === 'coast' && view.nations[p.owner]?.relation === 'war' && near(p.center, at, BOMBARD_KM);
+    })
+    .sort((a, b) => a - b);
+}
+
+/** the neighbours reached by a track from where the army stands that is not yet a road */
+export function paveTargets(view: NationView, army: ArmyView): ProvinceId[] {
+  if (!owns(view, army) || army.inBattle || army.path.length || count(army, 'engineer') < 1) return [];
+  return view.provinces[army.at].neighbors.filter((e) => e.track && !e.sea && !isPaved(view.paved, army.at, e.to)).map((e) => e.to);
+}
+
+/** the special orders the army can be given now; only for an own army (a bombardment can be stopped in battle too) */
+export function armyActions(view: NationView, army: ArmyView): ArmyAction[] {
+  if (!owns(view, army)) return [];
+  const out: ArmyAction[] = [];
+  if (army.bombard !== undefined) out.push('stopBombard');
+  if (army.inBattle) return out;
+  if (sailTargets(view, army).length) out.push('sail');
+  if (bombardTargets(view, army).length) out.push('bombard');
+  const here = view.provinces[army.at];
+  const friendly = here.owner === view.me || view.nations[here.owner]?.relation === 'alliance';
+  if (!army.path.length && count(army, 'engineer') > 0 && friendly && !here.fieldworks) out.push('dig');
+  if (paveTargets(view, army).length) out.push('pave');
+  return out;
+}
+
+/** the provinces a pick can end on */
+export function targetsOf(view: NationView, army: ArmyView, action: PickAction): ProvinceId[] {
+  return action === 'sail' ? sailTargets(view, army) : action === 'bombard' ? bombardTargets(view, army) : paveTargets(view, army);
+}
+
+/** the order for picking `province` with `action`, or null when it is not a valid target */
+export function pickOrder(view: NationView, army: ArmyView, action: PickAction, province: ProvinceId): Order | null {
+  if (!targetsOf(view, army, action).includes(province)) return null;
+  const base = { nation: view.me, army: army.id };
+  return action === 'sail' ? { type: 'sail', ...base, to: province } : action === 'bombard' ? { type: 'bombard', ...base, target: province } : { type: 'pave', ...base, to: province };
+}
+
+/** the order for an action that needs no pick (`dig`, `stopBombard`) */
+export function plainOrder(view: NationView, army: ArmyView, action: 'dig' | 'stopBombard'): Order {
+  const base = { nation: view.me, army: army.id };
+  return action === 'dig' ? { type: 'dig', ...base } : { type: 'bombard', ...base, target: null };
+}

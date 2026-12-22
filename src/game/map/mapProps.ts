@@ -15,6 +15,8 @@ export interface GameMapParts {
   fogged: ReadonlySet<number>;
   /** provinces with a harbour the viewer can see (see `harbourProvinces`) */
   harbours?: ReadonlySet<number>;
+  /** provinces the order being aimed can end on */
+  candidates?: ReadonlySet<number>;
   selection: Selection;
   focus: number;
   markers: ArmyMarker[];
@@ -37,6 +39,7 @@ export function gameMapProps(view: NationView | null, p: GameMapParts): WorldMap
     fogged: p.fogged,
     paved: view?.paved,
     harbours: p.harbours,
+    candidates: p.candidates,
     selectedNation: p.selection.province === null ? null : p.owners[p.selection.province],
     selectedProvince: p.selection.province,
     onSelect: p.onSelect,

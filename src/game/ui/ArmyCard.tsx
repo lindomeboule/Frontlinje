@@ -1,6 +1,7 @@
-import { Crosshair, Merge, Split, Square, X } from 'lucide-react';
+import { Anchor, Ban, Bomb, Construction, Crosshair, Merge, Shovel, Split, Square, X, type LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { UNIT_TYPES, unitsAtLeast, type ArmyView, type NationView } from '../../sim';
+import { STEPS_PER_HOUR, UNIT_TYPES, unitsAtLeast, type ArmyView, type NationView } from '../../sim';
+import { ACTION_LABEL, PICK_HINT, type ArmyAction, type PickAction } from '../map/armyActions';
 import { hoursLeft } from '../map/marks';
 import { theNation } from '../../sim/names';
 import { PREFER_TRACKS, sizeText, UNKNOWN_NATION } from '../screenText';
@@ -22,6 +23,12 @@ const marchingTo = (goal: string, hours: number | null): string => `Marching to 
 /** the card's time left in whole hours, counting every step by its own way (track, railway) like the map's flag does */
 const wholeHours = (h: number | null): number | null => (h === null ? null : Math.max(1, Math.ceil(h)));
 const standingIn = (where: string): string => `Standing in ${where}.`;
+const ACTION_ICON: Record<ArmyAction, LucideIcon> = { sail: Anchor, bombard: Bomb, stopBombard: Ban, dig: Shovel, pave: Construction };
+/** whole hours until a work falls due, at least 1 */
+const hoursTo = (view: Pick<NationView, 'tick'>, done: number): number => Math.max(1, Math.ceil((done - view.tick) / STEPS_PER_HOUR));
+const digging = (hours: number): string => `Digging in, done in ${hours} h.`;
+const paving = (to: string, hours: number): string => `Building a road to ${to}, done in ${hours} h.`;
+const bombarding = (target: string): string => `Bombarding ${target}.`;
 const mergeWith = (units: number): string => `Merge with the army of ${unitsText(units)} here`;
 
 export interface ArmyCardProps {
@@ -31,6 +38,11 @@ export interface ArmyCardProps {
   onSplit(units: number): void;
   onMerge(into: number): void;
   onClose(): void;
+  /** the special orders this army can be given now (see armyActions); each is a button */
+  actions?: ArmyAction[];
+  onAction?(action: ArmyAction): void;
+  /** the order whose target is being picked on the map: its button shows pressed and the card says what to click */
+  picking?: PickAction | null;
   /** The "Prefer tracks" toggle for the next march; shown only when `onPreferTracks` is given (the phone keeps it in its target sheet). */
   preferTracks?: boolean;
   onPreferTracks?(on: boolean): void;
@@ -46,7 +58,7 @@ export interface ArmyCardBodyProps extends Omit<ArmyCardProps, 'onClose'> {
 }
 
 /** The army's content without a frame or close button: owner, status, composition and orders. */
-export function ArmyCardBody({ view, army, onHalt, onSplit, onMerge, onChooseTarget, preferTracks, onPreferTracks, trailing, hint }: ArmyCardBodyProps) {
+export function ArmyCardBody({ view, army, onHalt, onSplit, onMerge, onChooseTarget, preferTracks, onPreferTracks, trailing, hint, actions, onAction, picking }: ArmyCardBodyProps) {
   const mine = army.owner === view.me;
   // enemies and neutrals show only the total, in the header
   const composition = army.composition;
@@ -68,6 +80,12 @@ export function ArmyCardBody({ view, army, onHalt, onSplit, onMerge, onChooseTar
           <p className="copy text-[14px] text-amber-50/80">
             {army.inBattle ? inBattleAt(where) : goal ? marchingTo(goal, mine ? wholeHours(hoursLeft(view, army)) : null) : standingIn(where)}
           </p>
+          {army.work && (
+            <p className="copy text-[14px] text-amber-50/80">
+              {army.work.kind === 'dig' ? digging(hoursTo(view, army.work.done)) : paving(view.provinces[army.work.to]?.name ?? '', hoursTo(view, army.work.done))}
+            </p>
+          )}
+          {army.bombard !== undefined && <p className="copy text-[14px] text-amber-50/80">{bombarding(view.provinces[army.bombard]?.name ?? '')}</p>}
         </div>
         {trailing}
       </header>
@@ -93,7 +111,7 @@ export function ArmyCardBody({ view, army, onHalt, onSplit, onMerge, onChooseTar
         <>
           {hint !== null && (
             <p className="copy mb-2 text-[13px] italic text-amber-50/65">
-              {hint ?? (army.inBattle ? HINT_BATTLE : HINT_ORDERS)}
+              {hint ?? (picking ? PICK_HINT[picking].click : army.inBattle ? HINT_BATTLE : HINT_ORDERS)}
             </p>
           )}
           {onPreferTracks && !army.inBattle && (
@@ -108,6 +126,14 @@ export function ArmyCardBody({ view, army, onHalt, onSplit, onMerge, onChooseTar
                 <Crosshair className="h-4 w-4" aria-hidden /> {CHOOSE_TARGET}
               </button>
             )}
+            {actions?.map((a) => {
+              const Icon = ACTION_ICON[a];
+              return (
+                <button key={a} type="button" className={`${btn} ${picking === a ? 'bg-amber-500/25' : ''}`} aria-pressed={picking === undefined ? undefined : picking === a} onClick={() => onAction?.(a)}>
+                  <Icon className="h-4 w-4" aria-hidden /> {ACTION_LABEL[a]}
+                </button>
+              );
+            })}
             {army.path.length > 1 && (
               <button type="button" className={btn} onClick={onHalt} disabled={army.inBattle}>
                 <Square className="h-4 w-4" aria-hidden /> {HALT}

@@ -1,8 +1,9 @@
 // Pure helpers for the phone shell: army list rows, the home province, and where a map tap goes.
-import type { ArmyId, ArmyView, NationView, Order, ProvinceId } from '../../sim';
+import { unitsAtLeast, type ArmyId, type ArmyView, type NationView, type Order, type ProvinceId } from '../../sim';
 import type { Selection } from '../input';
 import type { SheetStop } from './sheet';
 import { etaLabel, hoursLeft } from '../map/marks';
+import type { ArmyAction } from '../map/armyActions';
 import { targetStep, type TargetMode } from './rules';
 
 /** The words for what an army is doing; the army list compares against these, so use the constants. */
@@ -69,4 +70,23 @@ export function routeTap(
     view,
   );
   return r.select ? { ...r, sheet: 'peek' } : r;
+}
+
+/** the buttons the army card lays out in rows of two on a 375 px phone: its special orders, halt, split and each merge */
+export function armyButtonCount(view: NationView, army: ArmyView, actions: ArmyAction[]): number {
+  if (army.owner !== view.me) return 0;
+  const partners = !army.path.length && !army.inBattle
+    ? view.armies.filter((a) => a.owner === view.me && a.id !== army.id && a.at === army.at && !a.path.length && !a.inBattle).length
+    : 0;
+  return actions.length + (army.path.length > 1 ? 1 : 0) + (unitsAtLeast(army) >= 2 && !army.path.length ? 1 : 0) + partners;
+}
+
+/**
+ * The sheet height in px that shows the whole army card at peek, its buttons too, so no order sits behind a scroll:
+ * handle row, header (a line more for work or a bombardment under way), the figures, and 52 px a row of buttons.
+ */
+export function armyPeekNeed(view: NationView, army: ArmyView, actions: ArmyAction[]): number {
+  const rows = Math.ceil(armyButtonCount(view, army, actions) / 2);
+  const lines = (army.work ? 1 : 0) + (army.bombard !== undefined ? 1 : 0);
+  return 44 + 6 + 12 + 24 + 48 + lines * 20 + 60 + rows * 52 + 12;
 }

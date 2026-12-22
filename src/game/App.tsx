@@ -18,11 +18,12 @@ import { StartScreen } from './StartScreen';
 import { calendarDate, stateContext, TERRAIN_NAME } from './text';
 import { marchOrders, trackMarchOrders } from './map/routeOrders';
 import {
-  CLICK_TO_MARCH, END_LABEL, endBody, endTitle, GAME_BROKE, HINT_DESKTOP, HINT_PHONE, LOOK_AT_MAP, MENU, NEW_GAME, PAUSED, provinceHint, provincesToChoose, relationText, SCOREBOARD, YOU_LEAD,
+  CLICK_TO_MARCH, PICK_HERE, END_LABEL, endBody, endTitle, GAME_BROKE, HINT_DESKTOP, HINT_PHONE, LOOK_AT_MAP, MENU, NEW_GAME, PAUSED, provinceHint, provincesToChoose, relationText, SCOREBOARD, YOU_LEAD,
 } from './screenText';
 import { theNation } from '../sim/names';
 import { ViewThrottle } from './refresh';
 import { ArmyCard } from './ui/ArmyCard';
+import { usePick } from './map/usePick';
 import { CountryPanel, type CountryInfo } from './ui/CountryPanel';
 import { Inbox } from './ui/Inbox';
 import { ScoreBody, ScorePanel } from './ui/ScorePanel';
@@ -213,8 +214,16 @@ export function App({ onPlayWithFriends }: { onPlayWithFriends?(): void } = {}) 
     return view.armies.map((a) => armyMarker(view, a, { selected: a.id === selection.army, canOrder }));
   }, [view, selection.army, canOrder]);
 
+  const pick = usePick(view, selectedArmy, canOrder, order);
+
   const onProvince = (p: number | null) => {
     if (!view) return;
+    // aiming a special order: this click is its target (or ends the aim); nothing else happens
+    if (pick.picking) {
+      const r = p === null ? (pick.end(), null) : pick.click(p);
+      if (r?.order && order(r.order) && r.order.type === 'sail') setSelection(NONE);
+      return;
+    }
     if (p !== null && selectedArmy && selectedArmy.owner === view.me && canOrder) {
       // a march order given is done with: let go of the army, so the next click opens a country again
       if (order(marchOrders(view.me, selectedArmy, p, preferTracks)[0])) setSelection(NONE);
@@ -226,6 +235,7 @@ export function App({ onPlayWithFriends }: { onPlayWithFriends?(): void } = {}) 
 
   /** a click on a track line: march to the province at its far end, the first new step by the track */
   const onTrack = (to: number) => {
+    if (pick.picking) return pick.end();
     if (!view || !selectedArmy || selectedArmy.owner !== view.me || !canOrder || selectedArmy.inBattle) return;
     const [move, route] = trackMarchOrders(view.me, selectedArmy, to, preferTracks);
     if (!order(move)) return;
@@ -235,6 +245,7 @@ export function App({ onPlayWithFriends }: { onPlayWithFriends?(): void } = {}) 
 
   const onArmy = (id: number) => {
     if (!view) return;
+    pick.end();
     const r = armyClicked(view, selection, id, canOrder);
     if (r.order) {
       if (order(r.order)) setSelection(NONE);
@@ -243,6 +254,7 @@ export function App({ onPlayWithFriends }: { onPlayWithFriends?(): void } = {}) 
 
   const describe = (p: number): string | undefined => {
     if (!view) return undefined;
+    if (pick.picking) return pick.candidates?.has(p) ? PICK_HERE : undefined;
     if (selectedArmy && selectedArmy.owner === view.me && canOrder && !selectedArmy.inBattle) return CLICK_TO_MARCH;
     const pv = view.provinces[p];
     const owner = view.nations[pv.owner];
@@ -328,7 +340,7 @@ export function App({ onPlayWithFriends }: { onPlayWithFriends?(): void } = {}) 
   const onPolicy = (p: Policy) => order({ type: 'setPolicy', nation: view.me, ...p });
   const onReform = (government: Government) => order({ type: 'reform', nation: view.me, government });
   const mapProps: WorldMapProps = gameMapProps(view, {
-    world: WORLD, owners, colors, sides, marks: provMarks, harbours, terrain, fogged, selection, focus, markers, describe,
+    world: WORLD, owners, colors, sides, marks: provMarks, harbours, terrain, fogged, selection, focus, markers, describe, candidates: pick.candidates,
     onSelect: onProvince, onArmyClick: onArmy, onTrackClick: onTrack,
   });
   const ribbon = gear === 0 && !over && (
@@ -478,6 +490,9 @@ export function App({ onPlayWithFriends }: { onPlayWithFriends?(): void } = {}) 
               army={selectedArmy}
               preferTracks={preferTracks}
               onPreferTracks={setPreferTracks}
+              actions={pick.actions}
+              onAction={pick.onAction}
+              picking={pick.picking}
               onHalt={() => order({ type: 'halt', nation: view.me, army: selectedArmy.id })}
               onSplit={(units) => order({ type: 'split', nation: view.me, army: selectedArmy.id, units })}
               onMerge={(into) => {

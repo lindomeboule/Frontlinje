@@ -2,7 +2,7 @@
 // It owns only what is on screen (tab, sheet stop, target mode); the game, the selection and orders stay with the caller.
 import { Crosshair, Home } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import type { ArmyId, NationView, Order, Trade } from '../../sim';
+import type { ArmyId, ArmyView, NationView, Order, Trade } from '../../sim';
 import type { World } from '../../world/world';
 import type { DiplomacyAction } from '../diplomacy';
 import type { Selection } from '../input';
@@ -10,6 +10,7 @@ import { ArmyCardBody } from '../ui/ArmyCard';
 import { CountryFlag, CountryPanelBody, countrySubtitle, type CountryInfo, type CountryPanelProps } from '../ui/CountryPanel';
 import { InboxList } from '../ui/Inbox';
 import { inboxCount, postBadgeCount } from '../ui/inboxCount';
+import { ACTION_LABEL, armyActions, plainOrder, targetsOf, type ArmyAction } from '../map/armyActions';
 import { etaLabel } from '../map/marks';
 import { MAP_MODE_LABEL, MAP_MODES, type MapMode } from '../map/relations';
 import { marchOrders, trackMarchOrders } from '../map/routeOrders';
@@ -20,7 +21,7 @@ import { BottomSheet } from './BottomSheet';
 import { MobileTopBar, topBarHeight, type MobileTopBarProps } from './MobileTopBar';
 import { lowGoods, preferTracksChoice, routeChoices, targetStep, type TargetMode } from './rules';
 import { peekFor, sheetHeights, TARGET_PEEK_H, type SheetStop } from './sheet';
-import { homeProvince, mayChooseTarget, routeTap, type MapTap } from './shell';
+import { armyPeekNeed, homeProvince, mayChooseTarget, routeTap, type MapTap } from './shell';
 import { TAB_BAR_H, TabBar, type MobileTab } from './TabBar';
 import { SHEET, TAB_LABEL } from './text';
 
@@ -148,6 +149,18 @@ export function MobileShell(p: MobileShellProps) {
     setStop('peek');
   };
 
+  /** a button of the army card: orders without a target go at once, the others start target mode */
+  const onAction = (army: ArmyView, action: ArmyAction) => {
+    if (action === 'dig' || action === 'stopBombard') {
+      order(plainOrder(view, army, action));
+      return;
+    }
+    const r = targetStep(target, { kind: 'start', army: army.id, action }, view);
+    setTarget(r.mode);
+    if (r.order) order(r.order);
+    if (r.mode.kind !== 'off') setStop('peek');
+  };
+
   const selectedArmy = selection.army !== null ? (view.armies.find((a) => a.id === selection.army) ?? null) : null;
   const provinceInfo = useMemo(
     () => (selection.province !== null ? p.countryInfo(view, selection.province, canOrder, order) : null),
@@ -175,11 +188,12 @@ export function MobileShell(p: MobileShellProps) {
   let title = '';
   let body: ReactNode = null;
   let action: ReactNode = null;
+  let armyNeed: number | undefined; // the peek height the army card's buttons need
   const btn = 'flex h-11 flex-1 items-center justify-center rounded-sm font-display text-[15px] font-semibold';
   const choosing = target.kind === 'confirm' ? view.armies.find((a) => a.id === target.army) : undefined;
-  const choices = target.kind === 'confirm' && choosing ? routeChoices(view, choosing, target.to) : [];
+  const choices = target.kind === 'confirm' && choosing && !target.action ? routeChoices(view, choosing, target.to) : [];
   // "Prefer tracks" is offered when some new step has a track; on, it is one march by track wherever there is one
-  const prefer = target.kind === 'confirm' && choosing ? preferTracksChoice(view, choosing, target.to) : null;
+  const prefer = target.kind === 'confirm' && choosing && !target.action ? preferTracksChoice(view, choosing, target.to) : null;
   if (target.kind !== 'off') {
     title = SHEET.chooseTarget;
     const cancel = (
@@ -202,7 +216,19 @@ export function MobileShell(p: MobileShellProps) {
           </label>
         )}
         <div className="flex gap-2">
-          {prefer && preferTracks ? (
+          {target.action ? (
+            <button
+              type="button"
+              onClick={() => {
+                const r = targetStep(target, { kind: 'march' }, view);
+                setTarget(r.mode);
+                if (r.order) order(r.order);
+              }}
+              className={`${btn} h-12 bg-[#7a231d] leading-tight text-amber-50 hover:bg-[#8e2a22]`}
+            >
+              {SHEET[target.action]}
+            </button>
+          ) : prefer && preferTracks ? (
             <button
               type="button"
               onClick={() => {
@@ -269,6 +295,8 @@ export function MobileShell(p: MobileShellProps) {
     title = TITLE.paper;
     body = p.extraTabs?.paper ?? null;
   } else if (selectedArmy) {
+    const actions = canOrder ? armyActions(view, selectedArmy) : [];
+    armyNeed = armyPeekNeed(view, selectedArmy, actions);
     title = SHEET.army; // short: 'Choose target' sits beside it in a 375 px handle row
     // 'Choose target' sits in the handle row, so it is in view even at a low peek (a phone on its side)
     if (mayChooseTarget(view, selectedArmy, canOrder)) {
@@ -291,6 +319,8 @@ export function MobileShell(p: MobileShellProps) {
           view={view}
           army={selectedArmy}
           hint={selectedArmy.inBattle ? undefined : null}
+          actions={actions}
+          onAction={(a) => onAction(selectedArmy, a)}
           onHalt={() => order({ type: 'halt', nation: view.me, army: selectedArmy.id })}
           onSplit={(units) => order({ type: 'split', nation: view.me, army: selectedArmy.id, units })}
           onMerge={(into) => {
@@ -308,7 +338,9 @@ export function MobileShell(p: MobileShellProps) {
 
   // the target being confirmed is drawn as the selected province
   const mapSel = target.kind === 'confirm' ? target.to : p.mapProps.selectedProvince;
-  const minPeek = target.kind !== 'off' ? TARGET_PEEK_H : undefined;
+  const aimed = target.kind !== 'off' && target.action ? view.armies.find((a) => a.id === target.army) : undefined;
+  const candidates = aimed && target.kind !== 'off' && target.action ? new Set(targetsOf(view, aimed, target.action)) : undefined;
+  const minPeek = target.kind !== 'off' ? TARGET_PEEK_H : armyNeed;
   const peekH = peekFor(sheetHeights(viewportH, TOP_BAR_H, tabH), minPeek);
 
   return (
@@ -331,6 +363,7 @@ export function MobileShell(p: MobileShellProps) {
           {...p.mapProps}
           mapMode={mapMode}
           onMapMode={setMapMode}
+          candidates={candidates}
           selectedProvince={mapSel}
           selectedNation={mapSel === null ? null : p.mapProps.owners[mapSel]}
           touch

@@ -5,6 +5,9 @@ export const TABS_LABEL = 'Tabs';
 export const SHEET = {
   chooseTarget: 'Choose target',
   march: 'March',
+  sail: 'Sail',
+  bombard: 'Bombard',
+  pave: 'Build road',
   cancel: 'Cancel',
   close: 'Close',
   myCountry: 'My country',

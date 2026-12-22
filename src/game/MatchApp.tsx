@@ -20,6 +20,7 @@ import { calendarDate, stateContext, TERRAIN_NAME } from './text';
 import { marchOrders, trackMarchOrders } from './map/routeOrders';
 import { AwaySummary as AwayDialog, AwaySummaryBody } from './ui/AwaySummary';
 import { ArmyCard } from './ui/ArmyCard';
+import { usePick } from './map/usePick';
 import { CountryPanel, type CountryInfo } from './ui/CountryPanel';
 import { EliminatedBanner } from './ui/EliminatedBanner';
 import { Inbox } from './ui/Inbox';
@@ -33,7 +34,7 @@ import { gameMapProps, harbourProvinces } from './map/mapProps';
 import { nationSides } from './map/relations';
 import { STOCK_NAME } from './words';
 import {
-  CLICK_TO_MARCH, CONNECTING, CONNECTING_MATCH, CONNECTION_LOST, DISCONNECTED, FIRST_PAPER_COMES, KEEP_PLAYING, matchOverText, NO_PAPER_THAT_DAY, PLAY_HERE, provinceHint, relationText, SCOREBOARD, SOMETHING_WRONG, THE_PAPER, TO_START, UNKNOWN_NATION,
+  CLICK_TO_MARCH, PICK_HERE, CONNECTING, CONNECTING_MATCH, CONNECTION_LOST, DISCONNECTED, FIRST_PAPER_COMES, KEEP_PLAYING, matchOverText, NO_PAPER_THAT_DAY, PLAY_HERE, provinceHint, relationText, SCOREBOARD, SOMETHING_WRONG, THE_PAPER, TO_START, UNKNOWN_NATION,
 } from './screenText';
 
 const NONE: Selection = { army: null, province: null };
@@ -254,8 +255,20 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
     return view.armies.map((a) => armyMarker(view, a, { selected: a.id === selection.army, canOrder }));
   }, [view, selection.army, canOrder]);
 
+  const pick = usePick(view, selectedArmy, canOrder, order);
+
   const onProvince = (p: number | null) => {
     if (!view) return;
+    // aiming a special order: this click is its target (or ends the aim); nothing else happens
+    if (pick.picking) {
+      const r = p === null ? (pick.end(), null) : pick.click(p);
+      if (r?.order) {
+        const army = selectedArmy?.id;
+        const sail = r.order.type === 'sail';
+        void order(r.order).then((ok) => ok && sail && setSelection((s) => (s.army === army ? NONE : s)));
+      }
+      return;
+    }
     if (p !== null && selectedArmy && selectedArmy.owner === view.me && canOrder) {
       const army = selectedArmy.id;
       void order(marchOrders(view.me, selectedArmy, p, preferTracks)[0]).then((ok) => ok && setSelection((s) => (s.army === army ? NONE : s)));
@@ -267,6 +280,7 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
 
   /** a click on a track line: march to the province at its far end, the first new step by the track */
   const onTrack = (to: number) => {
+    if (pick.picking) return pick.end();
     if (!view || !selectedArmy || selectedArmy.owner !== view.me || !canOrder || selectedArmy.inBattle) return;
     const army = selectedArmy.id;
     const [move, route] = trackMarchOrders(view.me, selectedArmy, to, preferTracks);
@@ -279,6 +293,7 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
 
   const onArmy = (id: number) => {
     if (!view) return;
+    pick.end();
     const r = armyClicked(view, selection, id, canOrder);
     if (r.order) {
       const army = selection.army;
@@ -288,6 +303,7 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
 
   const describe = (p: number): string | undefined => {
     if (!view) return undefined;
+    if (pick.picking) return pick.candidates?.has(p) ? PICK_HERE : undefined;
     if (selectedArmy && selectedArmy.owner === view.me && canOrder && !selectedArmy.inBattle) return CLICK_TO_MARCH;
     const pv = view.provinces[p];
     const owner = view.nations[pv.owner];
@@ -379,7 +395,7 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
 
   if (phone && view) {
     const mapProps: WorldMapProps = gameMapProps(view, {
-      world: WORLD, owners, colors, sides, marks: provMarks, harbours, terrain, fogged, selection, focus, markers, describe,
+      world: WORLD, owners, colors, sides, marks: provMarks, harbours, terrain, fogged, selection, focus, markers, describe, candidates: pick.candidates,
       onSelect: onProvince, onArmyClick: onArmy, onTrackClick: onTrack,
     });
     const onFocusHome = () => {
@@ -543,7 +559,7 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
       <main className="relative min-h-0 flex-1 overflow-hidden">
         <WorldMap
           {...gameMapProps(view, {
-            world: WORLD, owners, colors, sides, marks: provMarks, harbours, terrain, fogged, selection, focus, markers, describe,
+            world: WORLD, owners, colors, sides, marks: provMarks, harbours, terrain, fogged, selection, focus, markers, describe, candidates: pick.candidates,
             onSelect: onProvince, onArmyClick: onArmy, onTrackClick: onTrack,
           })}
         />
@@ -563,6 +579,9 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
               army={selectedArmy}
               preferTracks={preferTracks}
               onPreferTracks={setPreferTracks}
+              actions={pick.actions}
+              onAction={pick.onAction}
+              picking={pick.picking}
               onHalt={() => void order({ type: 'halt', nation: view.me, army: selectedArmy.id })}
               onSplit={(units) => void order({ type: 'split', nation: view.me, army: selectedArmy.id, units })}
               onMerge={(into) => {

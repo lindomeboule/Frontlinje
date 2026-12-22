@@ -88,3 +88,35 @@ test('a building tile says why it cannot be clicked while another building is un
   const idle = renderToStaticMarkup(h(ProvinceSection, { province: viewFor(tiny(), 0).provinces[0], ownerName: 'Noll', isCapital: true, stock: rich, tick: 0, onBuild: noop, onRecruit: noop }));
   expect(idle).not.toContain('already building');
 });
+
+function section(edit: (p: ReturnType<typeof tiny>['provinces'][number]) => void) {
+  const g = tiny();
+  edit(g.provinces[0]);
+  const rich = { food: 1000, wood: 1000, iron: 1000, coal: 1000, oil: 1000, money: 1000 };
+  return renderToStaticMarkup(h(ProvinceSection, { province: viewFor(g, 0).provinces[0], ownerName: 'Noll', isCapital: true, stock: rich, tick: 0, onBuild: noop, onRecruit: noop }));
+}
+
+test('the harbour and ship tiles are for coasts a fleet can sail from', () => {
+  const inland = section(() => undefined);
+  expect(inland).not.toContain('Harbour');
+  expect(inland).not.toContain('Transport ship');
+  expect(inland).toContain('Engineer');
+  expect(inland).toContain('Mountain trooper');
+  const coast = section((p) => { p.terrain = 'coast'; p.sails = [1]; });
+  expect(coast).toContain('Harbour');
+  expect(coast).toContain('Transport ship');
+  // a coast with no sailing reach (the Arctic ones): no harbour, no ship
+  for (const sails of [[], undefined]) {
+    const closed = section((p) => { p.terrain = 'coast'; if (sails) p.sails = sails; });
+    expect(closed).not.toContain('Harbour');
+    expect(closed).not.toContain('Transport ship');
+  }
+});
+
+test('locked tiles say what to build first', () => {
+  const coast = section((p) => { p.terrain = 'coast'; p.sails = [1]; });
+  expect(coast).toContain('Build a harbour'); // the ship tile
+  expect(coast).toContain('Build barracks'); // engineers and mountain troops
+  const built = section((p) => { p.terrain = 'coast'; p.sails = [1]; p.buildings = ['harbour']; });
+  expect(built).not.toContain('Build a harbour');
+});

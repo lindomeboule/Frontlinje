@@ -54,6 +54,11 @@ const STATS: { label: string; of: Record<UnitType, number> }[] = [
 export function ProvinceSection({ province: p, ownerName, isCapital, stock, tick, onBuild, onRecruit }: ProvinceSectionProps) {
   const mine = stock !== null;
   const hours = (done: number) => Math.max(1, Math.ceil((done - tick) / STEPS_PER_HOUR));
+  // a harbour is for the coast, and ships (like the harbour) only where a fleet has water to sail: not inland, not on a closed coast
+  const coast = p.terrain === 'coast';
+  const sails = coast && (p.sails?.length ?? 0) > 0;
+  const buildable = BUILDINGS.filter((b) => b !== 'harbour' || sails);
+  const recruitable = UNIT_TYPES.filter((u) => u !== 'ship' || sails);
   const yieldNow = p.morale === null ? null : dailyYield({ morale: p.morale, buildings: p.buildings });
   return (
     <Section title={p.name}>
@@ -102,7 +107,7 @@ export function ProvinceSection({ province: p, ownerName, isCapital, stock, tick
               <Hammer className="h-4 w-4" aria-hidden /> {BUILD}
             </h4>
             <div className="grid grid-cols-2 gap-2">
-              {BUILDINGS.map((b) => {
+              {buildable.map((b) => {
                 const built = p.buildings.includes(b);
                 const underway = p.construction?.building === b;
                 const lack = missingFor(BUILDING_COST[b], stock);
@@ -151,7 +156,7 @@ export function ProvinceSection({ province: p, ownerName, isCapital, stock, tick
               <UserPlus className="h-4 w-4" aria-hidden /> {RECRUIT}
             </h4>
             <div className="grid grid-cols-2 gap-2">
-              {UNIT_TYPES.map((u) => {
+              {recruitable.map((u) => {
                 const locked = !p.buildings.includes(UNIT_NEEDS[u]);
                 const lack = missingFor(UNIT_COST[u], stock);
                 const why = locked ? needs(BUILDING_NAME[UNIT_NEEDS[u]]) : p.recruiting ? ALREADY_RECRUITING : lack.length ? CANNOT_AFFORD : null;

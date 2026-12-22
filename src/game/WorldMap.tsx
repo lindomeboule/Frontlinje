@@ -65,6 +65,8 @@ export interface WorldMapProps {
   paved?: readonly (readonly [number, number])[];
   /** provinces with a harbour the player can see: it stands by the capital in the quay's place */
   harbours?: ReadonlySet<number>;
+  /** provinces an order being aimed (sail, bombard, build road) can end on: lit with a gold wash and edge */
+  candidates?: ReadonlySet<number>;
   /** desktop: a click on a track line leaving the selected army's province, with the province it leads to */
   onTrackClick?(to: number): void;
 }
@@ -510,6 +512,11 @@ export function WorldMap(props: WorldMapProps) {
           {props.fogged && props.fogged.size > 0 && (
             <g pointerEvents="none" fill="#4a5963" fillOpacity={0.22}>
               {[...props.fogged].map((p) => <path key={p} d={provincePaths[p]} />)}
+            </g>
+          )}
+          {props.candidates && props.candidates.size > 0 && (
+            <g pointerEvents="none" fill="#f6d27a" fillOpacity={0.4} stroke="#b8860b" strokeWidth={2} vectorEffect="non-scaling-stroke" data-candidates="">
+              {[...props.candidates].map((p) => provincePaths[p] && <path key={p} d={provincePaths[p]} vectorEffect="non-scaling-stroke" />)}
             </g>
           )}
           {selectedProvince !== null && (

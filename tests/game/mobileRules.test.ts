@@ -141,3 +141,44 @@ test('canEnter goes round closed land only through open provinces', () => {
   g.relations = ['peace'];
   expect(canEnter(viewFor(g, 0), 0, 3)).toBe(false);
 });
+
+// a fleet in port: army 0 of nation 0 has ships and the port sails to province 2 (an enemy coast) and 3 (inland, not a target)
+function fleetView() {
+  const g = tiny();
+  g.provinces[0].terrain = 'coast';
+  g.provinces[0].sails = [2];
+  g.provinces[2].terrain = 'coast';
+  g.armies[0].hp = { ...noUnits(), infantry: 50, ship: 10 };
+  return viewFor(g, 0);
+}
+const sailing = (): TargetMode => ({ kind: 'choosing', army: 0, hint: 'Tap the coast to sail to', action: 'sail' });
+
+test('starting a sail pick shows its hint', () => {
+  expect(targetStep({ kind: 'off' }, { kind: 'start', army: 0, action: 'sail' }, fleetView()).mode).toEqual(sailing());
+});
+test('a pick with no target does not start', () => {
+  expect(targetStep({ kind: 'off' }, { kind: 'start', army: 0, action: 'pave' }, fleetView()).mode).toEqual({ kind: 'off' });
+});
+test('with an action, tapping a non-target gives the refused hint and keeps the action', () => {
+  // province 1 can be marched to, but is not on the port's sailing list
+  const r = targetStep(sailing(), { kind: 'tapProvince', province: 1 }, fleetView());
+  expect(r.mode).toEqual({ kind: 'choosing', army: 0, hint: "The ships can't sail there.", action: 'sail' });
+  expect(targetStep(sailing(), { kind: 'tapSea' }, fleetView()).mode).toEqual({ kind: 'choosing', army: 0, hint: "The ships can't sail there.", action: 'sail' });
+});
+test('tapping a sail target then march returns the sail order', () => {
+  const v = fleetView();
+  const r = targetStep(sailing(), { kind: 'tapProvince', province: 2 }, v);
+  expect(r.mode).toEqual({ kind: 'confirm', army: 0, to: 2, action: 'sail' });
+  expect(r.order).toBeUndefined();
+  const done = targetStep(r.mode, { kind: 'march' }, v);
+  expect(done.mode).toEqual({ kind: 'off' });
+  expect(done.order).toEqual({ type: 'sail', nation: 0, army: 0, to: 2 });
+});
+test('one track to pave is paved at once', () => {
+  const g = tiny();
+  g.armies[0].hp = { ...noUnits(), infantry: 50, engineer: 10 };
+  for (const [x, y] of [[0, 1], [1, 0]]) g.provinces[x].neighbors.find((e) => e.to === y)!.track = true;
+  const r = targetStep({ kind: 'off' }, { kind: 'start', army: 0, action: 'pave' }, viewFor(g, 0));
+  expect(r.mode).toEqual({ kind: 'off' });
+  expect(r.order).toEqual({ type: 'pave', nation: 0, army: 0, to: 1 });
+});

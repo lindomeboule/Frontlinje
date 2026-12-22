@@ -2,6 +2,7 @@ import { findPath, RESOURCES, type ArmyId, type ArmyView, type NationView, type 
 import type { Route } from '../../sim/tracks';
 import type { Selection } from '../input';
 import { hoursLeft } from '../map/marks';
+import { PICK_HINT, PICK_REFUSED, pickOrder, targetsOf, type PickAction } from '../map/armyActions';
 import { marchStart } from '../map/routeOrders';
 
 /** The phone layout is used on narrow screens, and on short touch screens (a phone held sideways). */
@@ -53,11 +54,11 @@ export class TapTracker {
 
 export type TargetMode =
   | { kind: 'off' }
-  | { kind: 'choosing'; army: ArmyId; hint: string }
-  | { kind: 'confirm'; army: ArmyId; to: ProvinceId };
+  | { kind: 'choosing'; army: ArmyId; hint: string; action?: PickAction }
+  | { kind: 'confirm'; army: ArmyId; to: ProvinceId; action?: PickAction };
 
 export type TargetEvent =
-  | { kind: 'start'; army: ArmyId }
+  | { kind: 'start'; army: ArmyId; action?: PickAction }
   | { kind: 'tapProvince'; province: ProvinceId }
   | { kind: 'tapArmy'; army: ArmyId }
   | { kind: 'tapSea' }
@@ -153,9 +154,13 @@ export function lowGoods(view: Pick<NationView, 'stock' | 'upkeep'>): Set<Resour
 }
 
 function pick(view: NationView, mode: TargetMode & { army: ArmyId }, province: ProvinceId): { mode: TargetMode } {
-  return canEnter(view, mode.army, province)
-    ? { mode: { kind: 'confirm', army: mode.army, to: province } }
-    : { mode: { kind: 'choosing', army: mode.army, hint: REFUSED } };
+  const action = mode.kind === 'off' ? undefined : mode.action;
+  const a = view.armies.find((x) => x.id === mode.army);
+  // an order with a target (sail, bombard, build road) accepts only that order's targets
+  const ok = action ? a !== undefined && targetsOf(view, a, action).includes(province) : canEnter(view, mode.army, province);
+  return ok
+    ? { mode: { kind: 'confirm', army: mode.army, to: province, ...(action ? { action } : {}) } }
+    : { mode: { kind: 'choosing', army: mode.army, hint: action ? PICK_REFUSED[action] : REFUSED, ...(action ? { action } : {}) } };
 }
 
 /** One step of the army target mode: where to go next, and what to select or order. */
@@ -166,7 +171,19 @@ export function targetStep(
     const a = view.armies.find((x) => x.id === id);
     return a !== undefined && a.owner === view.me && !a.inBattle;
   };
-  if (event.kind === 'start') return mine(event.army) ? { mode: { kind: 'choosing', army: event.army, hint: HINT } } : { mode };
+  if (event.kind === 'start') {
+    if (!mine(event.army)) return { mode };
+    const a = view.armies.find((x) => x.id === event.army)!;
+    if (!event.action) return { mode: { kind: 'choosing', army: event.army, hint: HINT } };
+    const targets = targetsOf(view, a, event.action);
+    if (!targets.length) return { mode };
+    // one end of a track to pave: no need to ask
+    if (event.action === 'pave' && targets.length === 1) {
+      const order = pickOrder(view, a, 'pave', targets[0]);
+      if (order) return { mode: OFF, order };
+    }
+    return { mode: { kind: 'choosing', army: event.army, hint: PICK_HINT[event.action].tap, action: event.action } };
+  }
   if (mode.kind === 'off') return { mode };
   if (event.kind === 'cancel') return { mode: OFF };
   // the army must still be there, free and ours, or the mode ends without an order
@@ -175,7 +192,7 @@ export function targetStep(
     case 'view':
       return { mode };
     case 'tapSea':
-      return { mode: { kind: 'choosing', army: mode.army, hint: REFUSED } };
+      return { mode: { kind: 'choosing', army: mode.army, hint: mode.action ? PICK_REFUSED[mode.action] : REFUSED, ...(mode.action ? { action: mode.action } : {}) } };
     case 'tapProvince':
       return pick(view, mode, event.province);
     case 'tapArmy': {
@@ -184,9 +201,14 @@ export function targetStep(
       if (tapped.owner === view.me) return { mode: OFF, select: { army: tapped.id, province: null } };
       return pick(view, mode, tapped.path.length ? tapped.path[0] : tapped.at);
     }
-    case 'march':
-      return mode.kind === 'confirm'
-        ? { mode: OFF, order: { type: 'move', nation: view.me, army: mode.army, to: mode.to } }
-        : { mode };
+    case 'march': {
+      if (mode.kind !== 'confirm') return { mode };
+      if (mode.action) {
+        const a = view.armies.find((x) => x.id === mode.army);
+        const order = a ? pickOrder(view, a, mode.action, mode.to) : null;
+        return order ? { mode: OFF, order } : { mode: OFF };
+      }
+      return { mode: OFF, order: { type: 'move', nation: view.me, army: mode.army, to: mode.to } };
+    }
   }
 }
