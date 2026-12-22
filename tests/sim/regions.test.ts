@@ -57,9 +57,8 @@ describe('holding a region', () => {
     const g = game(), here = REGIONS[0].nations.flatMap((n) => WORLD.nations[n].provinces);
     expect(regionBonuses(g.provinces).every((b) => b === 0)).toBe(true);
     give(g, NORWAY, SWEDEN);
-    give(g, FINLAND, SWEDEN);
     expect(regionBonuses(g.provinces).map((b, i) => (b ? i : -1)).filter((i) => i >= 0)).toEqual([...here].sort((a, b) => a - b));
-    expect(regionStandings(g.provinces).get(0)).toMatchObject({ holder: SWEDEN, percent: 30, size: 34 });
+    expect(regionStandings(g.provinces).get(0)).toMatchObject({ holder: SWEDEN, percent: 27, size: 22 });
     g.provinces[here[3]].owner = id('Russia');
     expect(regionBonuses(g.provinces).every((b) => b === 0)).toBe(true);
   });
@@ -80,11 +79,10 @@ describe('holding a region', () => {
 
   test('theLastConquestIsNewsAndSoIsALoss', () => {
     const g = game(), russia = id('Russia');
-    give(g, NORWAY, SWEDEN);
-    const last = WORLD.nations[FINLAND].provinces[0];
-    for (const p of g.provinces) if (p.owner === FINLAND && p.id !== last) p.owner = SWEDEN;
+    const last = WORLD.nations[NORWAY].provinces[0];
+    for (const p of g.provinces) if (p.owner === NORWAY && p.id !== last) p.owner = SWEDEN;
     const pair = (a: number, b: number) => { const n = g.nations.length, [x, y] = a < b ? [a, b] : [b, a]; return (x * (2 * n - x - 1)) / 2 + (y - x - 1); };
-    g.relations[pair(SWEDEN, FINLAND)] = 'war';
+    g.relations[pair(SWEDEN, NORWAY)] = 'war';
     g.armies = [{ ...g.armies[SWEDEN], id: 1, owner: SWEDEN, at: last }];
     step(g);
     const news = g.events.filter((e) => e.type === 'region');
@@ -106,9 +104,9 @@ describe('holding a region', () => {
   });
 
   test('theCountryFileShowsHowFarItHasCome', () => {
-    const g = game();
-    give(g, NORWAY, SWEDEN);
+    const g = game(), taken = WORLD.nations[NORWAY].provinces.slice(0, 5);
+    for (const p of taken) g.provinces[p].owner = SWEDEN;
     const info = countryInfo(viewFor(g, SWEDEN), g.nations[SWEDEN].capital, true, () => undefined)!;
-    expect(info.regions[0]).toEqual({ region: 0, size: 34, owned: 24, percent: 30, holder: null });
+    expect(info.regions[0]).toEqual({ region: 0, size: 22, owned: 15, percent: 27, holder: null });
   });
 });

@@ -7,6 +7,8 @@ export const ALPHA2 = Object.fromEntries('242FJ 834TZ 732EH 124CA 840US 398KZ 86
 
 // atlas countries that have no ISO code
 export const NO_ISO = { Kosovo: 'Kosovo', 'N. Cyprus': 'Northern Cyprus', Somaliland: 'Somaliland', Palestine: 'Palestine', Myanmar: 'Myanmar' };
+// countries made up for the game, cut from the large ones (gen-world.mjs), always led by the computer
+export const INVENTED = ['Sibiria', 'Amuria', 'Rupertia', 'Cascadia', 'Amazonia', 'Turania', 'Deccania', 'Westralia', 'Patagonia', 'Saharia', 'Kasavia', 'Lapponia'];
 
 // Intl's English name where it is long or has punctuation, by alpha-2
 export const OVERRIDES = {
@@ -19,6 +21,7 @@ const en = new Intl.DisplayNames(['en'], { type: 'region' });
 /** English nation name for an atlas country: code is the ISO numeric id (or the atlas name when it has none) */
 export function englishNationName(code) {
   if (NO_ISO[code]) return NO_ISO[code];
+  if (INVENTED.includes(code)) return code;
   const a2 = ALPHA2[code];
   if (!a2) throw new Error('no ISO code for ' + code);
   return OVERRIDES[a2] ?? en.of(a2);

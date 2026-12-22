@@ -6,7 +6,7 @@ import {
 import { buildingSprite, goodsSprite, Sprite, unitSprite, type SpriteName } from '../art/sprites';
 import { missingFor, missingText, unlockText } from '../costText';
 import { TERRAIN_NAME } from '../text';
-import { buildingHelp, buildingName, STOCK_NAME, UNIT_HELP, UNIT_NAME } from '../words';
+import { buildingHelp, buildingName, STOCK_NAME, strengthText, UNIT_HELP, UNIT_NAME } from '../words';
 import { Section } from './parts';
 import { Bar, GoodsCost } from './panelArt';
 import { RegionRow, type RegionProgress } from './Regions';
@@ -173,7 +173,7 @@ export function ProvinceSection({ province: p, ownerName, isCapital, stock, tick
   const buildings = !mine ? [] : BUILDINGS.filter((b) => (b !== 'harbour' || sails) && !p.buildings.includes(b)).map(work);
   const upgrades = !mine ? [] : p.buildings.filter((b) => levelOf(p, b) < MAX_LEVEL).map(work);
   const units = !mine ? [] : UNIT_TYPES.filter((u) => u !== 'ship' || sails).map((u): Choice => ({
-    key: u, sprite: unitSprite(u), name: cap(UNIT_NAME[u]), help: UNIT_HELP[u], cost: UNIT_COST[u], hours: hoursFor(recruitSteps(p, u)),
+    key: u, sprite: unitSprite(u), name: cap(UNIT_NAME[u]), help: `${UNIT_HELP[u]} ${strengthText(u)}.`, cost: UNIT_COST[u], hours: hoursFor(recruitSteps(p, u)),
     first: p.buildings.includes(UNIT_NEEDS[u]) ? undefined : unlockText(u), lack: missingFor(UNIT_COST[u], stock), buy: buyFor(UNIT_COST[u]), order: () => onRecruit(u, missingFor(UNIT_COST[u], stock).length > 0),
   }));
 

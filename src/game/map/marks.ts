@@ -1,5 +1,6 @@
 // What the map draws on and around a province, as pure data: the army pieces, and where buildings and goods stand.
 // Sizes and offsets are in screen pixels (the layers keep them fixed at any zoom); only `armyMarker` and `provinceMarks` read a view.
+import { armyPower } from '../../sim/power';
 import { goodsPercent, railPercent, workSteps } from '../../sim/buildings';
 import { DIG_STEPS, RIVER_STEP_PERCENT, SPEED_M_PER_STEP, STEPS_PER_HOUR } from '../../sim/balance';
 import { sailKm } from '../../sim/sea';
@@ -98,6 +99,10 @@ export function armyMarker(view: NationView, a: ArmyView, ctx: { selected: boole
     far: a.composition === undefined,
     title: armyTitle(mine, owner?.name, a.units, a.size),
   };
+  if (a.composition) {
+    m.plate = UNIT_TYPES.filter((t) => a.composition![t] > 0).map((t): [UnitType, number] => [t, a.composition![t]]).sort((x, y) => y[1] - x[1]);
+    m.power = armyPower(a.composition);
+  }
   if (a.pontoon && !a.atSea && marching) {
     // engineers cross a river on a pontoon bridge: it lies across the middle of the step
     const to = view.provinces[a.path[0]].center, from = view.provinces[a.at].center;

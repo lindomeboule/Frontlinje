@@ -6,7 +6,7 @@ export const UNIT_HP = 10;
 /** 4, 8, 3 and 12 km/h */
 export const SPEED_M_PER_STEP: Record<UnitType, number> = { infantry: 667, cavalry: 1333, artillery: 500, armored: 2000, engineer: 667, mountain: 667, ship: 1333 };
 /** hp damage per unit and combat round */
-export const ATTACK_PER_UNIT: Record<UnitType, number> = { infantry: 2, cavalry: 3, artillery: 5, armored: 5, engineer: 1, mountain: 2, ship: 0 };
+export const ATTACK_PER_UNIT: Record<UnitType, number> = { infantry: 2, cavalry: 3, artillery: 5, armored: 6, engineer: 1, mountain: 2, ship: 0 };
 /** the same, for units fighting in a province their own nation owns */
 export const DEFENSE_PER_UNIT: Record<UnitType, number> = { infantry: 2, cavalry: 1, artillery: 2, armored: 3, engineer: 1, mountain: 2, ship: 0 };
 /** percent */
@@ -69,7 +69,7 @@ export const UNIT_NEEDS: Record<UnitType, Building> = { infantry: 'barracks', ca
 /** percent more of the same: mountain troops fight at this strength anywhere */
 export const MOUNTAIN_STRENGTH_PERCENT = 110;
 /** percent of their strength mountain troops keep, by the terrain of the province they fight in */
-export const MOUNTAIN_TERRAIN_PERCENT: Record<Terrain, number> = { plain: 75, forest: 150, mountain: 150, coast: 100 };
+export const MOUNTAIN_TERRAIN_PERCENT: Record<Terrain, number> = { plain: 75, forest: 180, mountain: 180, coast: 100 };
 /** percent of the length a step takes across a river without engineers */
 export const RIVER_STEP_PERCENT = 150;
 /** percent of its attack an army keeps in a battle while it crosses a river without a bridge */

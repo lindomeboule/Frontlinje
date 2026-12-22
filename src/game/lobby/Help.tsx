@@ -1,13 +1,13 @@
 // "How to play": a short walk through the game. The numbers come from the rules, so they cannot fall behind.
 import {
-  BUILDINGS, FORTRESS_PERCENT, MAX_LEVEL, RESOURCES, SHORTAGE_MORALE_LOSS, SOLO_WIN, ALLIANCE_WIN, UNIT_TYPES, USED_BY, regionPercent,
+  BUILDINGS, EDGE_PERCENT, FORTRESS_PERCENT, MAX_LEVEL, RESOURCES, SHORTAGE_MORALE_LOSS, SOLO_WIN, ALLIANCE_WIN, UNIT_TYPES, USED_BY, regionPercent,
 } from '../../sim';
 import { CONQUERED_MORALE, DESERTING_PERCENT, FIELDWORKS_DEFENSE, MORALE_CAP, MORALE_PER_DAY, SCORE_RULES, TERRAIN_DEFENSE, UPRISING_BELOW_MORALE } from '../../sim/balance';
 import { AUTO_FOOD_BELOW_DAYS } from '../../sim/market';
 import { JOIN_LAST_DAY } from '../../match/joinWindow';
 import { dayLength, PACE_NAMES, PACES } from '../../match/settings';
 import { buildingSprite, goodsSprite, Sprite, unitSprite, type SpriteName } from '../art/sprites';
-import { BUILDING_NAME, buildingHelp, STOCK_NAME, UNIT_HELP, UNIT_NAME } from '../words';
+import { BUILDING_NAME, buildingHelp, STOCK_NAME, strengthText, UNIT_HELP, UNIT_NAME } from '../words';
 import { Sheet, SitePage } from './SitePage';
 import { CREATE } from './text';
 
@@ -78,7 +78,8 @@ export function Help() {
       </Sheet>
       <Sheet title="Armies and battles">
         <div className="space-y-3 font-body text-[16px] leading-snug">
-          <Pictured items={UNIT_TYPES.map((u) => ({ sprite: unitSprite(u), name: cap(UNIT_NAME[u]), text: UNIT_HELP[u] }))} />
+          <Pictured items={UNIT_TYPES.map((u) => ({ sprite: unitSprite(u), name: cap(UNIT_NAME[u]), text: `${UNIT_HELP[u]} ${strengthText(u)}.` }))} />
+          <p>A unit does {EDGE_PERCENT}% more damage to what it is strong against. The plate above an army shows its units, and its strength in gold.</p>
           <p>To enter another country you must be at war with it, or have an alliance or right of passage. The defender is helped by the land: {TERRAIN_DEFENSE.forest}% less damage in forest and {TERRAIN_DEFENSE.mountain}% in mountains. Field works dug by engineers give {FIELDWORKS_DEFENSE}% and a fortress {FORTRESS_PERCENT[0]}–{FORTRESS_PERCENT[MAX_LEVEL - 1]}%.</p>
           <p>You see your own provinces and those next to them. What lies further off is hidden.</p>
         </div>

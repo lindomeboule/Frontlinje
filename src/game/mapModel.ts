@@ -142,6 +142,9 @@ export interface ArmyMarker {
   anchor?: number;
   /** the figure: its largest unit type */
   lead: UnitType;
+  /** what it is made of, most first, and its strength; missing for a distant army */
+  plate?: [UnitType, number][];
+  power?: number;
   /** a distant army: the grey unknown figure and a size band */
   far: boolean;
   /** it is on the water: the ship figure, also for a distant army */

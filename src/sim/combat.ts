@@ -7,8 +7,9 @@ import { pushEvent, routeAt, stepM } from './movement';
 import { areAtWar } from './relations';
 import { randInt } from './rng';
 import { seaBattles } from './sea';
+import { edgePercent } from './power';
 import { project } from './statecraft';
-import { LAND_UNIT_TYPES, UNIT_TYPES, type Army, type GameState, type NationId, type ProvinceId } from './types';
+import { LAND_UNIT_TYPES, noUnits, UNIT_TYPES, type Army, type GameState, type NationId, type ProvinceId } from './types';
 
 export interface Battle {
   /** the province, or for a road battle the lower province id of the road */
@@ -83,7 +84,7 @@ function allHp(army: Army): number {
 
 /**
  * One army's fighting strength in a round, before the defender's morale and the nation's spending: the unit powers, mountain
- * troops stronger (and stronger or weaker with the ground, inside a province), then the surprise of a track and the river
+ * troops stronger (and stronger or weaker with the ground, inside a province), each kind more against what it is good against, then the surprise of a track and the river
  * penalty of a crossing. Summed in hundredths and floored once, so small armies do not lose to rounding. Ships add nothing.
  */
 export function armyStrength(state: GameState, battle: Battle, army: Army, atHome: boolean): number {
@@ -95,12 +96,15 @@ export function armyStrength(state: GameState, battle: Battle, army: Army, atHom
   }
   const power = atHome ? DEFENSE_PER_UNIT : ATTACK_PER_UNIT;
   const terrain = battle.inProvince ? MOUNTAIN_TERRAIN_PERCENT[state.provinces[battle.province].terrain] : 100;
-  let sum = 0; // in ten-thousandths
+  const ground = battle.inProvince ? state.provinces[battle.province].terrain : null;
+  const foes = noUnits();
+  for (const other of battle.armies) if (areAtWar(state, army.owner, other.owner)) for (const t of LAND_UNIT_TYPES) foes[t] += other.hp[t];
+  let sum = 0; // in millionths
   for (const t of LAND_UNIT_TYPES) {
-    const base = Math.ceil(army.hp[t] / UNIT_HP) * power[t] * 10000;
+    const base = Math.ceil(army.hp[t] / UNIT_HP) * power[t] * 10000 * edgePercent(t, foes, ground);
     sum += t === 'mountain' ? Math.floor((base * MOUNTAIN_STRENGTH_PERCENT * terrain) / 10000) : base;
   }
-  let strength = Math.floor(sum / 10000);
+  let strength = Math.floor(sum / 1000000);
   if (army.surprise) strength = Math.floor((strength * 125) / 100);
   if (army.riverRounds) strength = Math.floor((strength * RIVER_ATTACK_PERCENT) / 100);
   return strength;

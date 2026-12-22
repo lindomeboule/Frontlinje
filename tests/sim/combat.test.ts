@@ -156,8 +156,9 @@ test('artillery hits harder than infantry when attacking', () => {
   const [, artillery] = duel((g) => (g.armies[1].hp = { ...noUnits(), infantry: 0, cavalry: 0, artillery: 50, armored: 0 }));
   expect(infantry).toBeGreaterThan(8);
   expect(infantry).toBeLessThan(12);
-  expect(artillery).toBeGreaterThan(22);
-  expect(artillery).toBeLessThan(28);
+  // its strength is two and a half times theirs, and it is good against infantry
+  expect(artillery).toBeGreaterThan(33);
+  expect(artillery).toBeLessThan(42);
 });
 
 test('cavalry is strong in attack and weak when defending its own province', () => {

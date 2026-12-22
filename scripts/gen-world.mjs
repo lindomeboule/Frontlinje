@@ -8,7 +8,7 @@ import { feature } from 'topojson-client';
 import { geoNaturalEarth1 } from 'd3-geo';
 import { Delaunay } from 'd3-delaunay';
 import pc from 'polygon-clipping';
-import { ALPHA2, NO_ISO, englishNationName, provinceNames } from './world-names.mjs';
+import { ALPHA2, INVENTED, NO_ISO, englishNationName, provinceNames } from './world-names.mjs';
 
 const [, , src, out] = process.argv;
 const topo = JSON.parse(readFileSync(src, 'utf8'));
@@ -17,11 +17,12 @@ const countries = feature(topo, topo.objects.countries).features;
 const EARTH_KM = 6371;
 const en = new Intl.DisplayNames(['en'], { type: 'region' });
 function nationName(c) {
+  if (c.invented) return c.id;
   return englishNationName(NO_ISO[c.properties.name] ? c.properties.name : c.id ?? c.properties.name);
 }
 const SKIP = new Set(['010', '260']); // Antarctica, Fr. S. Antarctic Lands: nobody lives there
 // how many provinces a country is split into, by the size of its land (km² on this map); the smallest are always led by the computer
-const provincesFor = (name, km2) => (km2 > 600e3 ? 12 : km2 > 300e3 ? 10 : km2 > 100e3 || LIFTED.has(name) ? 8 : 6);
+const provincesFor = (name, km2) => (INVENTED.includes(name) ? 6 : km2 > 600e3 ? 12 : km2 > 300e3 ? 10 : km2 > 100e3 || LIFTED.has(name) ? 8 : 6);
 /** small, but well known: large enough on the map to be played */
 const LIFTED = new Set(['Denmark', 'Netherlands', 'Belgium', 'Switzerland', 'Austria', 'Portugal', 'Israel']);
 const SPLIT_ATTEMPTS = 200;
@@ -160,35 +161,64 @@ function splitInto(shape, box, n) {
   }
   return cells.map(roundMulti).filter((m) => m.length && multiArea(m) >= MIN_CELL_KM2);
 }
-const provinces = [];
-const short = [];
-const nations = [];
-for (const c of countries) {
-  const code = c.id ?? c.properties.name;
-  if (SKIP.has(c.id)) continue;
-  let shape = projectFeature(c);
-  // a sliver cut off by the antimeridian (Russia east of 180°) is dropped; a country split evenly keeps its larger side
-  { const total = multiArea(shape); const box0 = bbox(shape); if (box0[2] - box0[0] > 20000) { const mid = (box0[0] + box0[2]) / 2; const left = shape.filter((p) => bbox([p])[0] < mid), right = shape.filter((p) => bbox([p])[0] >= mid); shape = multiArea(left) >= multiArea(right) ? left : right; } }
-  const box = bbox(shape);
-  const nation = { code, name: nationName(c), atlasName: c.properties.name, provinces: [] };
-  nations.push(nation);
-
-  const wanted = provincesFor(nation.name, multiArea(shape));
-  // a split where a cell comes out empty or too small
-  // to draw is thrown away and tried again with new seeds (the rng is fixed, so this stays the same every run)
+/** countries made up for the game: what lies within these bounds [west, south, east, north] of the countries named is cut out of them */
+const CUT = {
+  Sibiria: [['Russia'], [84, 48, 108, 62]], Amuria: [['Russia'], [108, 41, 143, 56]], Rupertia: [['Canada'], [-102, 47, -79, 58]], Cascadia: [['USA'], [-126, 42, -110, 49.6]],
+  Amazonia: [['Brazil'], [-75, -8, -57, 6]], Turania: [['Kazakhstan'], [59, 40, 82, 46.5]], Deccania: [['India'], [72, 6, 85, 18.5]], Westralia: [['Australia'], [112, -37, 129, -12]],
+  Patagonia: [['Argentina'], [-75, -56, -61, -39.5]], Saharia: [['Algeria'], [-9, 18, 13, 27.5]], Kasavia: [['DR Congo'], [15.5, -14, 32, -5.5]], Lapponia: [['Sweden', 'Finland'], [13, 65.4, 32, 71]],
+};
+/** the bounds on the map, with points enough along the sides to follow the projection's curves */
+const frame = ([w, s, e, n]) => {
+  const ring = [], N = 24;
+  for (let i = 0; i < N; i++) ring.push([w + ((e - w) * i) / N, n]);
+  for (let i = 0; i < N; i++) ring.push([e, n + ((s - n) * i) / N]);
+  for (let i = 0; i < N; i++) ring.push([e + ((w - e) * i) / N, s]);
+  for (let i = 0; i < N; i++) ring.push([w, s + ((n - s) * i) / N]);
+  const r = ring.map((p) => proj(p));
+  return [[...r, r[0]]];
+};
+/** a country's provinces: a split where a cell comes out empty or too small to draw is thrown away and tried again with new seeds */
+function splitCountry(name, shape) {
+  const box = bbox(shape), wanted = provincesFor(name, multiArea(shape));
   let cells = null, best = null;
   for (let attempt = 0; attempt < SPLIT_ATTEMPTS && !cells; attempt++) {
     const tried = splitInto(shape, box, wanted);
     if (tried.length === wanted) cells = tried;
     else if (!best || tried.length > best.length) best = tried;
   }
-  if (!cells) {
-    short.push(`${nation.name} (${c.properties.name}): ${best.length} of ${wanted}`);
-    cells = best;
+  return (cells ?? best).map((m) => ({ m, center: labelPoint(m).map(Math.round) }));
+}
+const cutShape = new Map(INVENTED.map((name) => [name, []]));
+const provinces = [];
+const short = [];
+const nations = [];
+for (const c of [...countries, ...INVENTED.map((name) => ({ id: name, properties: { name }, invented: true }))]) {
+  const code = c.id ?? c.properties.name;
+  if (SKIP.has(c.id)) continue;
+  let shape = c.invented ? pc.union(...cutShape.get(c.id).map((p) => [p])) : projectFeature(c);
+  // a sliver cut off by the antimeridian (Russia east of 180°) is dropped; a country split evenly keeps its larger side
+  { const total = multiArea(shape); const box0 = bbox(shape); if (box0[2] - box0[0] > 20000) { const mid = (box0[0] + box0[2]) / 2; const left = shape.filter((p) => bbox([p])[0] < mid), right = shape.filter((p) => bbox([p])[0] >= mid); shape = multiArea(left) >= multiArea(right) ? left : right; } }
+  const whole = shape;
+  if (!c.invented)
+    for (const [name, [from, bounds]] of Object.entries(CUT))
+      if (from.includes(nationName(c))) {
+        const part = pc.intersection(shape, frame(bounds)).filter((p) => polyArea(p) > 4000);
+        cutShape.get(name).push(...part);
+        shape = pc.difference(shape, part);
+      }
+  const nation = { code, name: nationName(c), atlasName: c.properties.name, provinces: [] };
+  nations.push(nation);
+  // a country that has lost a part is first split as it was, so that the numbers drawn for every other country stay the same
+  let split = splitCountry(nation.name, whole);
+  if (whole !== shape) {
+    const kept = seed;
+    split = splitCountry(nation.name, shape);
+    seed = kept;
   }
-  for (const m of cells) {
+  if (split.length < provincesFor(nation.name, multiArea(shape))) short.push(`${nation.name}: ${split.length}`);
+  for (const { m, center } of split) {
     const id = provinces.length;
-    provinces.push({ id, nation: nations.length - 1, shape: m, center: labelPoint(m).map(Math.round), areaKm2: Math.round(multiArea(m)), links: [] });
+    provinces.push({ id, nation: nations.length - 1, shape: m, center, areaKm2: Math.round(multiArea(m)), links: [] });
     nation.provinces.push(id);
   }
 }

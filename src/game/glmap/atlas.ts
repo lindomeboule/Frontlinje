@@ -2,9 +2,10 @@
 // When it is full it starts over (`version` goes up, and whoever holds places on it asks for them again).
 import { FLAG_BOX, paintFlag } from '../art/flags';
 import { INK, PAPER } from '../art/palette';
+import type { UnitType } from '../../sim/types';
 import { SPRITE_NAMES, type SpriteName } from '../art/sprites';
 import { SIDE_COLOR } from '../map/relations';
-import { BADGE, type Pic } from './layout';
+import { BADGE, PLATE_ROWS, plateSize, type Pic } from './layout';
 
 const SIZE = 2048;
 const GAP = 8; // room between pictures, so the smaller copies of the texture do not run into each other
@@ -24,11 +25,48 @@ export interface Place {
   h: number;
 }
 
+/** a sign for each kind of unit in a 16 × 16 box, dark on paper: read at a glance, where a picture would be a blur */
+function unitGlyph(c: CanvasRenderingContext2D, unit: UnitType): void {
+  const line = (d: string, width = 2) => {
+    c.lineWidth = width;
+    c.stroke(new Path2D(d));
+  };
+  const fill = (d: string) => c.fill(new Path2D(d));
+  c.strokeStyle = c.fillStyle = INK;
+  c.lineCap = c.lineJoin = 'round';
+  switch (unit) {
+    case 'infantry': // two crossed rifles
+      line('M2 14L13 2M14 14L3 2', 1.8);
+      return line('M2.4 13.6L5 10.8M13.6 13.6L11 10.8', 3.4);
+    case 'cavalry': // a horseshoe
+      line('M4 14C0 7 3 2 8 2S16 7 12 14', 3);
+      return line('M2.5 14H5.5M10.5 14H13.5', 2.2);
+    case 'artillery': // a gun on its wheel
+      line('M5 9L15 3', 3.4);
+      line('M6 10L1 14', 2);
+      return line('M10 11a3.6 3.6 0 1 1 -7.2 0a3.6 3.6 0 1 1 7.2 0', 1.8);
+    case 'armored': // a car with a turret
+      fill('M1 11V8L4 6H12L15 8V11ZM5 6V3H10V6Z');
+      line('M10 4H15', 1.6);
+      return fill('M6.500 12a2 2 0 1 1 -4 0a2 2 0 1 1 4 0M13.500 12a2 2 0 1 1 -4 0a2 2 0 1 1 4 0');
+    case 'engineer': // a spade
+      line('M13 2L7 9', 2);
+      line('M11 1.500L14.500 4.500', 2);
+      return fill('M3 7L9 12.500C7 15.500 3 15.500 1 15C.5 12.500 .8 9 3 7Z');
+    case 'mountain': // peaks
+      return fill('M0 14L6 3L9 8.500L10.500 6L16 14Z');
+    case 'ship': // a hull with a funnel
+      fill('M1 10H15L13 14.500H3ZM4 9V6H12V9Z');
+      return line('M8 5.500V2', 2.6);
+  }
+}
+
 const keyOf = (p: Pic): string => {
   switch (p.kind) {
     case 'sprite': return p.name;
     case 'text': return `t${p.px}${p.bold ? 'b' : ''}|${p.text}`;
     case 'badge': return `b${p.side}${p.color}|${p.label}`;
+    case 'plate': return `P${p.side}${p.color}|${p.power}|${p.rows.join()}`;
     case 'eta': return `e|${p.text}`;
     case 'goal': return `g${p.color}|${p.text}`;
     case 'bar': return `r${p.width}|${p.share}`;
@@ -216,6 +254,53 @@ export class Atlas {
             c.font = `700 12px ${BODY}`;
             c.fillStyle = p.side === 'ally' || p.side === 'enemy' ? '#ffffff' : INK;
             c.fillText(p.label, w / 2, 8.3);
+          },
+        };
+      }
+      case 'plate': {
+        const { w, h } = plateSize(p.rows.length), rows = p.rows.slice(0, PLATE_ROWS), foot = h - 15;
+        return {
+          w: w + 6, h: h + 6,
+          paint: (c) => {
+            c.translate(3, 2);
+            c.beginPath();
+            c.roundRect(0, 0, w, h, 4);
+            c.strokeStyle = 'rgba(42,29,18,0.85)';
+            c.lineWidth = 4;
+            c.stroke();
+            c.fillStyle = PAPER;
+            c.fill();
+            c.save();
+            c.clip();
+            c.fillStyle = SIDE_COLOR[p.side];
+            c.fillRect(0, 0, w, 4);
+            c.fillStyle = '#1d3241';
+            c.fillRect(0, foot, w, 15);
+            c.restore();
+            c.strokeStyle = SIDE_COLOR[p.side];
+            c.lineWidth = 1.8;
+            c.stroke();
+            c.textAlign = 'right';
+            rows.forEach(([unit, n], i) => {
+              const y = 12.5 + i * 13;
+              c.save();
+              c.translate(4, y - 6);
+              c.scale(0.75, 0.75);
+              unitGlyph(c, unit);
+              c.restore();
+              c.font = `700 11.5px ${BODY}`;
+              c.fillStyle = INK;
+              c.fillText(n > 999 ? `${Math.floor(n / 1000)}k` : String(n), w - 5, y + 0.8);
+            });
+            // the strength: a gold star and the number
+            c.fillStyle = '#ffcf4d';
+            c.beginPath();
+            for (let i = 0; i < 10; i++) c.lineTo(10.5 + Math.sin((i * Math.PI) / 5) * (i % 2 ? 2.2 : 5.2), foot + 7.8 - Math.cos((i * Math.PI) / 5) * (i % 2 ? 2.2 : 5.2));
+            c.closePath();
+            c.fill();
+            c.font = `700 11.5px ${BODY}`;
+            c.fillStyle = '#ffe3a0';
+            c.fillText(p.power > 9999 ? `${Math.floor(p.power / 1000)}k` : String(p.power), w - 5, foot + 8.3);
           },
         };
       }

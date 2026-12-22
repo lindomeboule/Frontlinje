@@ -8,6 +8,7 @@ import { kmPerPxOfBucket } from '../map/lod';
 import {
   badgeWidth, BADGE_H, BADGE_TOP_GAP, BUILDING_PX, closeBoost, ETA_H, goodsDrawKind, goodsPlacement, markSlots, marksVisible, pieceX, PIECE_PX, rowBuildings, type ProvinceMark,
 } from '../map/marks';
+import type { UnitType } from '../../sim/types';
 import { FLAG_FOOT } from '../art/flags';
 import { PAPER } from '../art/palette';
 import { goodsPx, type MapMode, type Side } from '../map/relations';
@@ -18,6 +19,7 @@ export type Pic =
   | { kind: 'sprite'; name: SpriteName }
   | { kind: 'text'; text: string; px: number; bold: boolean; italic?: boolean }
   | { kind: 'badge'; label: string; side: Side; color: string }
+  | { kind: 'plate'; rows: [UnitType, number][]; power: number; side: Side; color: string }
   | { kind: 'eta'; text: string }
   | { kind: 'goal'; text: string; color: string }
   | { kind: 'bar'; width: number; share: number }
@@ -220,13 +222,23 @@ export function layoutArmies(armies: readonly ArmyMarker[], bucket: number, sele
     if (a.digging !== undefined) add({ kind: 'bar', width: 22, share: barShare(a.digging) }, x, 4 * k, k);
     if (a.inBattle) add({ kind: 'sprite', name: 'battle' }, x, S * 0.05, S * 1.2, 0.5, 1);
     const label = pillLabel(a.units, a.size);
-    add({ kind: 'badge', label, side: a.side, color: a.color }, x, top, k, 0.5, 0);
+    // close by, or when chosen, the badge is a plate that tells what the army is made of
+    const plate = a.plate && a.plate.length > 0 && (kmPerPx <= PLATES_FROM || a.id === selected) ? plateSize(a.plate.length) : null;
+    const lift = plate ? (plate.h - BADGE_H) * k : 0;
+    if (plate) add({ kind: 'plate', rows: a.plate!, power: a.power ?? 0, side: a.side, color: a.color }, x, top - lift, k, 0.5, 0);
+    else add({ kind: 'badge', label, side: a.side, color: a.color }, x, top, k, 0.5, 0);
     const eta = a.eta !== undefined && (kmPerPx <= TAGS_FROM || a.id === selected);
-    if (eta) add({ kind: 'eta', text: a.eta! }, x, top - 3 * k, k, 0.5, 1);
-    const half = Math.max(touch ? 24 : 0, (PIECE_PX / 2) * k, (badgeWidth(label.length) / 2) * k);
-    return { army: a, items, dx: x, hit: { x0: x - half, x1: x + half, y0: top - (touch ? 8 : 2), y1: touch ? 14 : 4 } };
+    if (eta) add({ kind: 'eta', text: a.eta! }, x, top - lift - 3 * k, k, 0.5, 1);
+    const half = Math.max(touch ? 24 : 0, (PIECE_PX / 2) * k, ((plate?.w ?? badgeWidth(label.length)) / 2) * k);
+    return { army: a, items, dx: x, hit: { x0: x - half, x1: x + half, y0: top - lift - (touch ? 8 : 2), y1: touch ? 14 : 4 } };
   });
   return { pieces, fixed };
 }
+
+/** the plate above an army: a line for each kind of unit (the smallest are left out past the fourth), and its strength below */
+export const PLATE_ROWS = 4;
+export const plateSize = (kinds: number): { w: number; h: number } => ({ w: 44, h: 8 + Math.min(PLATE_ROWS, kinds) * 13 + 15 });
+/** plates come in from here */
+const PLATES_FROM = 2.8;
 
 export const BADGE = { height: BADGE_H, width: badgeWidth, etaHeight: ETA_H };

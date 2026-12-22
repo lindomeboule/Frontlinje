@@ -1,4 +1,5 @@
-import { FACTORY_PERCENT, FORTRESS_PERCENT, HOSPITAL_MORALE, RAILWAY_PERCENT, RECRUIT_PERCENT, TRADE_PERCENT, WORKS_PERCENT, type Building, type Resource, type UnitType } from '../sim';
+import { FACTORY_PERCENT, FORTRESS_PERCENT, HOSPITAL_MORALE, RAILWAY_PERCENT, RECRUIT_PERCENT, STRONG_AGAINST, TRADE_PERCENT, WORKS_PERCENT, type Building, type Resource, type UnitType } from '../sim';
+import { ATTACK_PER_UNIT } from '../sim/balance';
 
 export const UNIT_NAME: Record<UnitType, string> = { infantry: 'infantry', cavalry: 'cavalry', artillery: 'artillery', armored: 'armoured car', engineer: 'engineer', mountain: 'mountain trooper', ship: 'transport ship' };
 export const BUILDING_NAME: Record<Building, string> = { barracks: 'barracks', factory: 'factory', fortress: 'fortress', railway: 'railway', harbour: 'harbour', works: 'farm or mine', trade: 'trading house', hospital: 'hospital' };
@@ -46,6 +47,13 @@ export const RELATION_NAME: Record<'war' | 'peace' | 'passage' | 'alliance', str
   passage: 'Right of passage',
   alliance: 'Alliance',
 };
+
+/** "Strength 5 · strong against infantry and armoured cars" */
+export function strengthText(u: UnitType): string {
+  const good = STRONG_AGAINST[u].map((t) => UNIT_PLURAL[t]);
+  const against = good.length ? ` · strong against ${good.join(' and ')}${u === 'mountain' ? ' in mountains' : ''}` : '';
+  return u === 'ship' ? 'Carries, does not fight on land' : `Strength ${ATTACK_PER_UNIT[u]}${u === 'mountain' ? ', twice that in mountains and forests' : ''}${against}`;
+}
 
 /** "1 unit", "3 units" */
 export const unitsText = (n: number): string => `${n} ${n === 1 ? 'unit' : 'units'}`;

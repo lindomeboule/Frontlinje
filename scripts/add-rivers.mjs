@@ -34,12 +34,13 @@ function offsetFor(code) {
   for (const poly of n.outline) for (const [x, y] of poly[0]) { wx = Math.min(wx, x); wy = Math.min(wy, y); }
   return [sx - wx, sy - wy];
 }
-const o1 = offsetFor('752'), o2 = offsetFor('036');
+// two countries that nothing has been cut out of
+const o1 = offsetFor('616'), o2 = offsetFor('404');
 if (Math.abs(o1[0] - o2[0]) > RES * 2 || Math.abs(o1[1] - o2[1]) > RES * 2) {
-  throw new Error(`offsets disagree: Sweden ${o1}, Australia ${o2}`);
+  throw new Error(`offsets disagree: Poland ${o1}, Kenya ${o2}`);
 }
 const offset = [Math.round((o1[0] + o2[0]) / 2), Math.round((o1[1] + o2[1]) / 2)];
-console.log(`offset ${offset} (Sweden ${o1.map((v) => v.toFixed(1))}, Australia ${o2.map((v) => v.toFixed(1))})`);
+console.log(`offset ${offset} (Poland ${o1.map((v) => v.toFixed(1))}, Kenya ${o2.map((v) => v.toFixed(1))})`);
 
 // ---- project the rivers
 function simplify(pts, tol) {

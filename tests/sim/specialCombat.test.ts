@@ -84,8 +84,8 @@ test('the penalty is dropped when nobody is there', () => {
   expect(armyStrength(g, battle, g.armies[0], false)).toBe(Math.ceil(g.armies[0].hp.infantry / 10) * 2);
 });
 
-test("mountain troops: plus half in mountains and forest, minus a quarter on plain", () => {
-  const expected: Record<Terrain, number> = { mountain: 33, forest: 33, plain: 16, coast: 22 };
+test("mountain troops: twice as strong in mountains (and half again against infantry there), nearly so in forest, minus a quarter on plain", () => {
+  const expected: Record<Terrain, number> = { mountain: 59, forest: 39, plain: 16, coast: 22 };
   for (const t of Object.keys(expected) as Terrain[]) {
     const { g, battle, army } = field(t);
     set(army, { mountain: hp(10) });
@@ -99,13 +99,13 @@ test("mountain troops: plus half in mountains and forest, minus a quarter on pla
 test("the terrain bonus is only the mountain troops' share", () => {
   const { g, battle, army } = field('mountain');
   set(army, { mountain: hp(5), infantry: hp(5) });
-  expect(armyStrength(g, battle, army, false)).toBe(26);
+  expect(armyStrength(g, battle, army, false)).toBe(39);
 });
 
 test('mountain troops get the terrain on defence too', () => {
   const { g, battle, army } = field('forest');
   set(army, { mountain: hp(10) });
-  expect(armyStrength(g, battle, army, true)).toBe(33);
+  expect(armyStrength(g, battle, army, true)).toBe(39);
 });
 
 test('engineers are half infantry and ships do not fight on land', () => {

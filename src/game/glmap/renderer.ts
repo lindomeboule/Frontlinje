@@ -128,6 +128,8 @@ export class MapRenderer {
   private gliding = false;
   private dpr = 1;
   private time = 0;
+  /** the provinces with a fortress that is seen, as laid out */
+  private forts = '';
   /** capitals with an army on them */
   private occupied: ReadonlySet<number> = new Set();
   private last = 0;
@@ -190,7 +192,7 @@ export class MapRenderer {
     const quads = () => this.mesh(NONE, [2, 4, 4, 3], 1);
     this.meshes = {
       land: this.mesh(land, [2, 1], 0), province: lines(provinceLines), coast: lines(coast), river: lines(rivers), border: lines(borders),
-      road: lines(), track: lines(), sea: lines(), chosen: lines(), regions: lines(), wonMine: lines(), wonOther: lines(), regionHere: lines(), litRoad: lines(), litTrack: lines(),
+      road: lines(), track: lines(), sea: lines(), chosen: lines(), regions: lines(), wonMine: lines(), wonOther: lines(), regionHere: lines(), walls: lines(), litRoad: lines(), litTrack: lines(),
       pencilRoad: lines(), pencilTrack: lines(), routeRoad: lines(), routeTrack: lines(),
       decor: quads(), towns: quads(), marks: quads(), fixed: quads(), armies: quads(), fire: this.mesh(NONE, [2, 2, 2], 1), smoke: this.mesh(NONE, [2, 2, 2], 1), names: this.mesh(NONE, [2, 2, 1], 0),
     };
@@ -348,6 +350,15 @@ export class MapRenderer {
       const line: number[] = [];
       if (next.selectedProvince !== null) for (const poly of this.world.provinces[next.selectedProvince].shape) pushLine(line, poly[0]);
       this.fill(this.meshes.chosen, line);
+    }
+    if (changed('marks')) {
+      const forts = (next.marks ?? []).filter((m) => m.buildings.includes('fortress')).map((m) => m.id);
+      if (forts.join() !== this.forts) {
+        this.forts = forts.join();
+        const wall: number[] = [];
+        for (const id of forts) for (const poly of this.world.provinces[id].shape) pushLine(wall, poly[0]);
+        this.fill(this.meshes.walls, wall);
+      }
     }
     if (changed('tracks')) this.layLitTrack();
     this.wake();
@@ -795,6 +806,13 @@ export class MapRenderer {
     line(m.wonOther, '#f4ead2', 1, thick * 1.9, { cap: true });
     line(m.wonMine, '#4a3110', 1, thick * 4.4, { cap: true });
     line(m.wonMine, '#ffcf4d', 1, thick * 2.8, { cap: true });
+    // a fortified province has a wall all round: a dark line, stone upon it, and gaps for the battlements
+    if (z >= 0.12) {
+      const t = 2.4 + 3.4 * smooth(0.15, 0.7, z);
+      line(m.walls, '#2a1d12', 0.95, t + 3, { cap: true });
+      line(m.walls, '#8f8877', 1, t);
+      line(m.walls, '#ddd6c4', 1, t, { dash: [t * 1.5, t, 0] });
+    }
     if (s.selectedProvince !== null) {
       line(m.regionHere, '#2a1d12', 0.55, thick * 2.6);
       line(m.regionHere, '#fff8e4', 1, thick * 1.6, { dash: [9, 7, 0] });

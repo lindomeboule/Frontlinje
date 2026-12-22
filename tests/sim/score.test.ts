@@ -6,7 +6,7 @@ const fresh = () => createWorldGame(WORLD, { seed: 1, human: 0 });
 
 test('full land is 10 percent rounded up', () => {
   expect(fullLand(875)).toBe(88);
-  expect(fullLand(WORLD.provinces.length)).toBe(151);
+  expect(fullLand(WORLD.provinces.length)).toBe(158);
   expect(fullLand(10)).toBe(1);
 });
 
@@ -14,7 +14,7 @@ test('a nation with only its starting provinces cannot score high', () => {
   const g = fresh();
   for (const n of g.nations) {
     const s = scoreNation(g, n.id);
-    expect([19, 26, 33, 39]).toContain(s.land);
+    expect([18, 25, 31, 37]).toContain(s.land);
     expect(s.morale).toBeLessThanOrEqual(39);
     expect(s.rule).toBeLessThanOrEqual(39);
   }

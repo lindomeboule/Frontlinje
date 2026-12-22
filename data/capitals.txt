@@ -38,7 +38,7 @@ Slovenia: Ljubljana 46.1 14.5
 Italy: Rome 41.9 12.5 = Latium
 Spain: Madrid 40.4 -3.7 = Castile
 Portugal: Lisbon 38.7 -9.1
-Russia: Moscow 55.8 37.6
+Russia: Moscow 55.8 37.6 = Muscovy
 Turkey: Ankara 39.9 32.9
 Cyprus: Nicosia 35.1 33.4 = Nicosia
 Northern Cyprus: North Nicosia 35.2 33.4
@@ -175,3 +175,17 @@ Paraguay: Asuncion -25.3 -57.6
 Uruguay: Montevideo -34.9 -56.2
 Argentina: Buenos Aires -34.6 -58.4
 Falkland Islands: Stanley -51.7 -57.9
+
+# countries made up for the game
+Sibiria: Krasnoyarsk 56 93
+Amuria: Khabarovsk 48.5 135
+Rupertia: Winnipeg 49.9 -97.1
+Cascadia: Seattle 47.6 -122.3
+Amazonia: Manaus -3.1 -60
+Turania: Alma-Ata 43.3 76.9
+Deccania: Bangalore 13 77.6
+Westralia: Perth -32 115.9
+Patagonia: Rawson -43.3 -65.1
+Saharia: Tamanrasset 22.8 5.5 = Ahaggar
+Kasavia: Kananga -5.9 22.4
+Lapponia: Rovaniemi 66.5 25.7

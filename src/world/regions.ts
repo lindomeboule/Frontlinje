@@ -4,7 +4,7 @@ import { WORLD } from './world';
 /** name, and the countries in it by their name on the world map; the order is what a game's `region` numbers mean, so add at the end only */
 const LIST: [string, string[]][] = [
   // Europe
-  ['Scandinavia', ['Norway', 'Sweden', 'Finland']],
+  ['Scandinavia', ['Norway', 'Sweden']],
   ['The Baltic', ['Estonia', 'Latvia', 'Lithuania']],
   ['The British Isles', ['United Kingdom', 'Ireland', 'Iceland']],
   ['The Low Countries', ['Netherlands', 'Belgium', 'Luxembourg']],
@@ -22,16 +22,16 @@ const LIST: [string, string[]][] = [
   // Asia
   ['Anatolia', ['Turkey', 'Cyprus', 'Northern Cyprus']],
   ['The Caucasus', ['Georgia', 'Armenia', 'Azerbaijan']],
-  ['Northern Asia', ['Russia', 'Mongolia']],
-  ['Turkestan', ['Kazakhstan', 'Uzbekistan', 'Turkmenistan']],
-  ['The Pamirs', ['Kyrgyzstan', 'Tajikistan']],
+  ['Northern Asia', ['Russia', 'Kazakhstan']],
+  ['Turkestan', ['Uzbekistan', 'Turkmenistan']],
+  ['The Pamirs', ['Kyrgyzstan', 'Tajikistan', 'Turania']],
   ['The Levant', ['Syria', 'Lebanon', 'Israel']],
   ['Sinai', ['Egypt', 'Palestine', 'Jordan']],
   ['Mesopotamia', ['Iraq', 'Kuwait', 'Iran']],
   ['The Gulf', ['Saudi Arabia', 'Qatar', 'United Arab Emirates']],
   ['Southern Arabia', ['Yemen', 'Oman']],
   ['The Indus', ['Pakistan', 'Afghanistan']],
-  ['India and Ceylon', ['India', 'Sri Lanka']],
+  ['India and Ceylon', ['India', 'Deccania', 'Sri Lanka']],
   ['The Himalayas', ['Nepal', 'Bhutan']],
   ['The Bay of Bengal', ['Bangladesh', 'Myanmar', 'Thailand']],
   ['China and Formosa', ['China', 'Taiwan']],
@@ -42,10 +42,10 @@ const LIST: [string, string[]][] = [
   // Oceania
   ['Melanesia', ['Papua New Guinea', 'Solomon Islands']],
   ['The Coral Sea', ['Vanuatu', 'Fiji', 'New Caledonia']],
-  ['Australasia', ['Australia', 'New Zealand']],
+  ['Australasia', ['Australia', 'Westralia', 'New Zealand']],
   // Africa
   ['The Maghreb', ['Morocco', 'Algeria', 'Western Sahara']],
-  ['Tripolitania', ['Tunisia', 'Libya']],
+  ['Tripolitania', ['Tunisia', 'Libya', 'Saharia']],
   ['The Upper Nile', ['Sudan', 'South Sudan']],
   ['The Horn of Africa', ['Somalia', 'Somaliland', 'Djibouti']],
   ['Abyssinia', ['Ethiopia', 'Eritrea']],
@@ -57,7 +57,7 @@ const LIST: [string, string[]][] = [
   ['The Gold Coast', ['Ghana', 'Togo']],
   ['The Bight of Benin', ['Benin', 'Nigeria']],
   ['The Gulf of Guinea', ['Gabon', 'Equatorial Guinea', 'Congo']],
-  ['The Congo Basin', ['DR Congo', 'Angola']],
+  ['The Congo Basin', ['DR Congo', 'Angola', 'Kasavia']],
   ['The Great Lakes', ['Uganda', 'Rwanda', 'Burundi']],
   ['East Africa', ['Kenya', 'Tanzania']],
   ['The Zambezi', ['Zambia', 'Malawi', 'Zimbabwe']],
@@ -65,8 +65,8 @@ const LIST: [string, string[]][] = [
   ['The Kalahari', ['Botswana', 'Namibia']],
   ['The Cape', ['South Africa', 'Lesotho', 'Eswatini']],
   // the Americas
-  ['The Arctic North', ['Canada', 'Greenland']],
-  ['The Gulf Stream', ['USA', 'Bahamas']],
+  ['The Arctic North', ['Canada', 'Greenland', 'Rupertia']],
+  ['The Gulf Stream', ['USA', 'Bahamas', 'Cascadia']],
   ['Mesoamerica', ['Mexico', 'Belize', 'Guatemala']],
   ['Central America', ['Honduras', 'El Salvador', 'Nicaragua']],
   ['The Isthmus', ['Costa Rica', 'Panama']],
@@ -76,8 +76,12 @@ const LIST: [string, string[]][] = [
   ['The Guianas', ['Guyana', 'Suriname']],
   ['The Northern Andes', ['Colombia', 'Ecuador']],
   ['The Andes', ['Peru', 'Bolivia', 'Chile']],
-  ['Brazil and Paraguay', ['Brazil', 'Paraguay']],
-  ['The River Plate', ['Argentina', 'Uruguay', 'Falkland Islands']],
+  ['Brazil and Paraguay', ['Brazil', 'Paraguay', 'Amazonia']],
+  ['The River Plate', ['Argentina', 'Uruguay']],
+  // with the countries made up for the game
+  ['The Gulf of Bothnia', ['Finland', 'Lapponia']],
+  ['The Far East', ['Sibiria', 'Amuria', 'Mongolia']],
+  ['The Far South', ['Patagonia', 'Falkland Islands']],
 ];
 
 export interface Region {

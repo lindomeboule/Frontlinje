@@ -47,13 +47,13 @@ const pairOnly = (a, b) => {
   return n < 2;
 };
 /** one round of taking away; `strict`: the last road between two countries stays */
-function thin(most, strict, longest) {
+function thin(most, strict, longest, sea = false) {
   const stuck = new Set();
   for (;;) {
     let at = -1, over = 0;
     for (const p of P) if (!stuck.has(p.id) && p.links.length - most(p.id) > over) (over = p.links.length - most(p.id)), (at = p.id);
     if (at < 0) return stuck;
-    const order = P[at].links.filter((l) => !l.sea).sort((x, y) => Number(abroad(at, y.to)) - Number(abroad(at, x.to)) || y.km - x.km || x.to - y.to);
+    const order = P[at].links.filter((l) => sea || !l.sea).sort((x, y) => Number(abroad(at, y.to)) - Number(abroad(at, x.to)) || y.km - x.km || x.to - y.to);
     const gone = order.find((l) => P[l.to].links.length > 2 && wayRound(at, l.to, !abroad(at, l.to), longest) && (!abroad(at, l.to) ||
       ((!strict || !pairOnly(at, l.to)) && [P[at].nation, P[l.to].nation].every((n) => reach(n, [at, l.to]) >= Math.min(NEIGHBOURS, reach(n))))));
     if (!gone) {
@@ -66,7 +66,9 @@ function thin(most, strict, longest) {
 }
 thin(cap, true, ROUND);
 thin(cap, false, ROUND);
-const stuck = thin(() => MOST, false, ROUND_LAST);
+thin(() => MOST, false, ROUND_LAST);
+// an island with too many crossings gives up the longest
+const stuck = thin(() => MOST, false, ROUND_LAST, true);
 
 // ---- sea crossings for countries with too few neighbours ----
 const shore = new Set(world.land.flatMap((poly) => poly[0].map(([x, y]) => `${x},${y}`)));

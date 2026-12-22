@@ -5,9 +5,9 @@ import { englishNationName } from '../../scripts/world-names.mjs';
 
 const { nations, provinces } = WORLD;
 
-test('the world has 175 nations of six, eight, ten or twelve provinces', () => {
-  expect(nations.length).toBe(175);
-  expect(provinces.length).toBe(1506);
+test('the world has 187 nations of six, eight, ten or twelve provinces', () => {
+  expect(nations.length).toBe(187);
+  expect(provinces.length).toBe(1576);
   for (const n of nations) expect([n.name, [6, 8, 10, 12].includes(n.provinces.length)]).toEqual([n.name, true]);
 });
 
@@ -92,7 +92,7 @@ test('the geometry is exactly what gen-world and thin-roads make (the file with 
   });
   const bare = { ...w, nations: w.nations.map(strip), provinces: w.provinces.map(stripProvince) };
   const hash = createHash('sha256').update(JSON.stringify(bare)).digest('hex');
-  expect(hash).toBe('372dfd3299d9736b79de3d25f6439b9f333247f4432b22fa732f80b8f20865cd');
+  expect(hash).toBe('f8eae5bc65ea27ced2b7e6b07992a4e605621f84ed8dfe3b33475fab92532f04');
 });
 
 test('the map is wider than tall, like a world map', () => {

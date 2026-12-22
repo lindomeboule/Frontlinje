@@ -1,9 +1,9 @@
-# The names of the provinces: eight real regions or towns a country (more for the larger ones in province-names-more.txt), each with its rough place (latitude longitude).
+# The names of the provinces: about eight real regions or towns a country (more for the larger ones in province-names-more.txt), each with its rough place (latitude longitude).
 # scripts/name-provinces.mjs gives every province the name that lies nearest; a country of six leaves two out.
 # Europe
 Norway: Romsdal 62.5 7.8, Svalbard 78.6 16, Telemark 59.2 8, Hordaland 60.5 6.3, Trondelag 63.4 10.6, Finnmark 69.8 25, Hedmark 60.8 11.1, Nordland 65.5 13
-Sweden: Lapland 65.6 16.6, Dalarna 61 14.3, Norrbotten 66.5 22.2, Gotaland 57.7 14, Kiruna 67.8 19.8, Vasterbotten 64.3 18.8, Jamtland 63.3 14.5, Svealand 59.7 16.4
-Finland: Utsjoki 69.5 27, Karelia 62.2 28.6, Tavastia 61.6 23.6, Oulu 64.6 26.5, Kittila 67.8 25, Kuusamo 66.3 28.6, Rovaniemi 66.4 25.4, Inari 68.6 27.8
+Sweden: Lapland 65.6 16.6, Dalarna 61 14.3, Norrbotten 66.5 22.2, Gotaland 57.7 14, Vasterbotten 64.3 18.8, Jamtland 63.3 14.5, Svealand 59.7 16.4
+Finland: Karelia 62.2 28.6, Tavastia 61.6 23.6, Oulu 64.6 26.5, Kuusamo 66.3 28.6
 Denmark: Vendsyssel 57.3 10, Himmerland 56.8 9.6, Ringkobing 56.1 8.5, Aarhus 56.2 10.2, Ribe 55.4 8.8, Funen 55.3 10.4, Zealand 55.6 11.8, Lolland 54.9 11.5
 Iceland: Reykjavik 64.2 -21.3, Akureyri 65.7 -18.3, Vatnajokull 64.5 -16.5, Vik 63.8 -18.6, Husavik 66 -16.8, Eastfjords 65.1 -14.4, Westfjords 65.5 -22, Highlands 65.1 -17.6
 Ireland: Donegal 54.8 -8, Mayo 53.9 -9.2, Galway 53.3 -8.7, Dublin 53.3 -6.4, Limerick 52.6 -8.7, Kerry 52.1 -9.7, Cork 51.9 -8.5, Wexford 52.5 -6.6
@@ -178,5 +178,5 @@ Chile: Araucania -38.6 -72.3, Chiloe -42 -73, Tarapaca -20 -69.4, Atacama -26.5 
 Brazil: Para -3 -52, Pernambuco -7.5 -43, Upper Amazon -4 -61, Minas Gerais -17 -43.8, Mato Grosso -12 -55.5, Acre -8.5 -69, Sao Paulo -21.8 -50, Rio Negro -0.8 -66
 Paraguay: Chaco Boreal -20.5 -61, Alto Paraguay -20.8 -58.8, Mariscal -22.3 -60.4, Paraguayan Concepcion -22.8 -57.2, Villa Hayes -23.8 -58.8, Amambay -23.5 -55.8, Asuncion -25.6 -57.3, Encarnacion -26.5 -55.8
 Uruguay: Salto -31.2 -57, Rivera -31.4 -55.4, Paysandu -32.4 -57.5, Tacuarembo -32.2 -55.8, Cerro Largo -32.6 -54.3, Colonia -33.8 -57.6, Montevideo -34.3 -56, Rocha -34 -54.2
-Argentina: Patagonia -48.3 -70, Chubut -43.5 -68.5, Buenos Aires -36.5 -60, Tierra del Fuego -53 -69, San Luis -34 -66.2, Neuquen -38.8 -69, Gran Chaco -28 -60.5, Tucuman -27.5 -66
+Argentina: Chubut -43.5 -68.5, Buenos Aires -36.5 -60, Tierra del Fuego -53 -69, San Luis -34 -66.2, Neuquen -38.8 -69, Gran Chaco -28 -60.5, Tucuman -27.5 -66
 Falkland Islands: Weddell -51.9 -60.9, Saunders -51.4 -60.2, Port Howard -51.6 -59.6, Fox Bay -52 -60, San Carlos -51.5 -59, Darwin -51.85 -58.95, Lafonia -52.1 -59, Stanley -51.7 -57.9

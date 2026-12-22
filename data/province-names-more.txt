@@ -28,7 +28,7 @@ Nigeria: Ibadan 7.8 4, Kaduna 10.4 7.5, Adamawa Marches 8.8 12, Calabar 5.8 8.3
 Zambia: Kabwe -14.3 28.5, Mongu -15.5 23.2, Mpika -11.8 31.5, Solwezi -12.3 26.2
 Mozambique: Manica -19 33.5, Gaza -23 32.5, Quelimane -17.5 36.8, Nacala -14.5 40
 Angola: Moxico -12 21, Cunene -16.3 15.2, Uige -7.5 15.2, Huila -14.7 14.5
-Algeria: Tebessa 34.5 7.3, Ouargla 31 6, Tamanrasset 22 5, Tanezrouft 24 0
+Algeria: Tebessa 34.5 7.3, Ouargla 31 6, Tanezrouft 24 0
 Myanmar: Chin Hills 22.3 93.5, Karenni 19 97.4, Magwe 20.3 94.8, Mergui 12 99
 Mongolia: Bayankhongor 45.5 100, Khentii 48 110.5, Dundgobi 45.5 106.5, Sukhbaatar 46 113.5
 India: Gujarat 22.8 71.5, Bihar 25 85.5, Orissa 20.5 84.5, Mysore 14 76
@@ -75,7 +75,7 @@ Papua New Guinea: Lae -7 146.5, Kikori -7.6 143
 Indonesia: Pontianak -0.5 110.6
 Chile: Huasco -28.4 -70.5, Baker -48 -73.6, Osorno -40.9 -73
 Somalia: Eyl 7.3 48.6, Belet Huen 4.4 45.3, Galguduud 5.3 46.9, Bakool 3.7 43.4
-Russia: Tomsk 56.5 84, Irkutsk 55.3 105.5, Anadyr 63.5 172, Okhotsk 60 134.5, Yenisei 60.5 96.5, Ob 61.5 76, Kolyma 64.5 152
+Russia: Tomsk 56.5 84, Anadyr 63.5 172, Okhotsk 60 134.5, Yenisei 60.5 96.5, Ob 61.5 76, Kolyma 64.5 152
 Norway: Longyear 78.5 17
 Greenland: Humboldt Glacier 78.9 -43, Holsteinsborg 66.6 -51, Watkins Range 70.2 -33.5, Frederikshaab 62.3 -46
 Mexico: Campeche 18.8 -90, Quintana Roo 19.3 -88.3, Jalisco 20.5 -103.1, San Luis Potosi 22.7 -100.5, Chiapas 16.9 -93
@@ -116,3 +116,28 @@ Burkina Faso: Po 11.4 -0.9, Pama 11.5 0.7
 Gabon: Booue -0.6 11.8, Fougamou -1.5 10.6
 Central African Republic: Sibut 6.3 19
 Guinea: Dabola 10.7 -12.3
+# After the countries made up for the game were cut out.
+Sweden: Angermanland 63.3 18, Blekinge 56.2 15, Bohuslan 58.5 11.8
+Finland: Savonia 62.5 27.5, Satakunta 61.4 22, Kainuu 64.3 28.3, Kymi 61 27
+Russia: Perm 58 57, Vologda 59.5 41, Samara 53 50, Rostov 47.5 41, Archangel 63.5 43, Omsk 56 73
+Canada: Saskatoon 55 -107, Ottawa Valley 46.5 -78
+USA: Utah 39.5 -111.5, Carolina 35 -80, Wyoming 43 -107
+India: Calcutta 22.8 88, Sindhia 26.5 77.5, Nagpur 20.5 80
+Australia: Alice Springs -23.7 133.8, Eyre -31.5 135
+Argentina: Bahia Blanca -38 -62, Salta -25 -65, La Rioja -29.5 -67, Santa Fe -30 -61
+Algeria: Biskra 34.5 5.5, El Oued 32.5 7, Beni Abbes 29.5 -2, Timimoun 29 1, Laghouat 33.5 2.5, Saida 34.5 0.5
+DR Congo: Kisangani 0.5 25, Goma -1.5 28.5, Bandundu -4 18, Lodja -3.5 23.5, Uele 3.5 26.5
+Kazakhstan: Zhezkazgan 48 67, Semey 50 80
+Brazil: Tocantins -8 -48.5, Xingu -5 -53, Parana -24.5 -51.5
+Sibiria: Krasnoyarsk 56 93, Irkutsk 54 104, Abakan 53.5 91, Tuva 51.7 95, Bratsk 57 102, Angara 59.5 97, Barguzin 53 107, Turukhan 60 88
+Amuria: Khabarovsk 49.5 134.5, Vladivostok 44.5 133, Chita 52.5 113, Zeya 54 126, Nerchinsk 51.5 117.5, Ussuri 46.5 135.5, Uda 54.8 134, Skovorodino 54 121
+Rupertia: Winnipeg 50 -97.5, York Factory 57 -93.5, Moosonee 51.5 -82, Severn 55.5 -88, Kenora 50.3 -93, Thunder Bay 49.5 -88, Norway House 54.5 -98.5, Fort Hope 52 -87.5
+Cascadia: Seattle 47.7 -121.8, Portland 45 -122.3, Spokane 47.7 -118, Boise 43.5 -115.5, Helena 47 -112, Klamath 43 -121, Idaho 45.5 -115, Bitterroot 46 -113.5
+Amazonia: Manaus -3 -60, Solimoes -4 -66, Roraima 2.8 -61.3, Japura -1.3 -67.5, Jurua -6 -69.5, Madeira -6 -61.5, Tefe -4.8 -64.5, Purus -7 -65.5
+Turania: Shymkent 42.5 69, Taraz 43.5 71.5, Alma-Ata 43.8 77, Betpak 45.8 70, Aral 45.8 62, Taldykorgan 45.3 79, Turkistan 44 66.5, Balkhash 45.8 74.5
+Deccania: Bangalore 13 77.3, Travancore 9.3 77, Coromandel 11.3 79, Nellore 15 79.5, Bellary 15.3 76, Konkan 16.8 74, Vizag 18 82, Golconda 17.6 78.3
+Westralia: Perth -32 116.8, Kalgoorlie -30.5 122, Geraldton -27.5 116, Port Hedland -21.8 118.5, Broome -17.5 125.5, Esperance -32 125, Gibson -25 125, Gascoyne -25 116
+Patagonia: Rawson -43.5 -66.5, Comodoro -46 -68.5, Rio Gallegos -51 -70.5, Viedma -40.5 -66, Esquel -43 -71, Ushuaia -54 -67.8, Deseado -47.8 -68, San Julian -49.5 -70
+Saharia: Djanet 24.8 9, Tassili 26.3 7.5, In Guezzam 20.7 5.8, In Salah 26.8 2.5, Reggane 26 -0.5, Ahaggar 23 5.3, Bordj Mokhtar 22.3 1.8, Erg Chech 25.5 -4
+Kasavia: Lubumbashi -11.5 27.3, Kananga -6.8 22.5, Kamina -8.7 24.8, Kolwezi -10.4 24.5, Tshikapa -7 20.3, Kwilu -6.6 18, Upemba -8.8 27.2, Moba -7.3 29.2
+Lapponia: Kiruna 67.8 20.2, Gallivare 67 21, Inari 68.8 27.3, Utsjoki 69.6 27, Rovaniemi 66.4 25.8, Jokkmokk 66.4 18.5, Kittila 67.8 24.8, Sodankyla 67.2 27.5

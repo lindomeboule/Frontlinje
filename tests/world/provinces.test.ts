@@ -23,10 +23,11 @@ test('the map version is 3 and the old-map text is plain English', () => {
 });
 
 test('everyNationHasSixToTwelveProvincesByItsSize, and enough of them can be played', () => {
-  expect(nations.length).toBe(175);
-  expect(provinces.length).toBe(1506);
+  expect(nations.length).toBe(187); // 175 of the atlas and twelve made up for the game
+  expect(provinces.length).toBe(1576);
   const count = (k: number) => nations.filter((n) => n.provinces.length === k).length;
-  expect([6, 8, 10, 12].map(count)).toEqual([61, 45, 24, 45]);
+  expect([6, 8, 10, 12].map(count)).toEqual([73, 45, 25, 44]);
+  for (const n of nations.slice(175)) expect([n.name, n.provinces.length]).toEqual([n.name, 6]);
   expect(nations.filter((_, i) => isPlayable(i)).length).toBeGreaterThanOrEqual(100); // the largest match
   for (const n of ['Denmark', 'Netherlands', 'Belgium', 'Switzerland', 'Austria', 'Portugal', 'Israel']) expect([n, isPlayable(nations.findIndex((m) => m.name === n))]).toEqual([n, true]);
   expect(isPlayable(-1)).toBe(false);
@@ -90,7 +91,7 @@ test('tracksAboutHalfOnNewMap: exactly half the land links carry a track, never 
       expect(!!provinces[l.to].links.find((b) => b.to === p.id)!.track).toBe(!!l.track);
     }
   expect(tracks).toBe(Math.round(land / 2));
-  expect([land, tracks]).toEqual([2436, 1218]);
+  expect([land, tracks]).toEqual([2563, 1282]);
 });
 
 test('noPlaceHasMoreRoadsThanCanBeDefended, and every place can still be reached', () => {
@@ -112,7 +113,7 @@ test('landScoreStillReachable: the same share of the world scores the same land 
     // owned provinces are whole numbers, so the two maps may differ by what one old province was worth (500 / 88)
     expect(Math.abs(scoreNation(g, 0).land - oldPoints(share))).toBeLessThanOrEqual(6);
   }
-  expect(fullLand(provinces.length)).toBe(151);
+  expect(fullLand(provinces.length)).toBe(158);
   expect([SOLO_WIN, ALLIANCE_WIN]).toEqual([800, 1500]);
 });
 
