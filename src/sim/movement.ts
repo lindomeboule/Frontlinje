@@ -1,5 +1,6 @@
-import { EVENTS_PER_NATION, MAX_EVENTS, RAILWAY_SPEED, SPEED_M_PER_STEP } from './balance';
+import { EVENTS_PER_NATION, MAX_EVENTS, RAILWAY_SPEED, RIVER_STEP_PERCENT, SPEED_M_PER_STEP } from './balance';
 import { areAtWar, canEnter } from './relations';
+import { bridged, crossesRiver } from './rivers';
 import type { Route } from './tracks';
 import { LAND_UNIT_TYPES, type Army, type GameEvent, type GameState } from './types';
 
@@ -27,14 +28,27 @@ export function routeAt(army: Army, i: number): Route {
   return army.routes?.[i] ?? 'road';
 }
 
-/** Metres a step between two neighbouring provinces needs (a track runs as long as the road). */
-export function stepM(state: GameState, _army: Army, from: number, to: number, _route: Route): number {
-  return roadM(state, from, to);
+/**
+ * Metres a step between two neighbouring provinces needs (a track runs as long as the road). A river on the way makes it half
+ * as long again, unless the army has engineers enough to bridge it.
+ */
+export function stepM(state: GameState, army: Army, from: number, to: number, _route: Route): number {
+  const m = roadM(state, from, to);
+  if (m > 0 && crossesRiver(state, from, to) && !bridged(army)) return Math.round((m * RIVER_STEP_PERCENT) / 100);
+  return m;
 }
 
-/** Metres an army covers per step on a route: a track is half the pace and no railway helps it. */
+/** Pace on a track: mountain troops keep their road pace, everyone else goes at half; the slowest land type present decides. */
+export function trackSpeed(army: Army): number {
+  let speed = Infinity;
+  for (const t of LAND_UNIT_TYPES)
+    if (army.hp[t] > 0) speed = Math.min(speed, t === 'mountain' ? SPEED_M_PER_STEP[t] : Math.floor(SPEED_M_PER_STEP[t] / 2));
+  return speed === Infinity ? 0 : speed;
+}
+
+/** Metres an army covers per step on a route: a track is half the pace (mountain troops keep theirs) and no railway helps it. */
 export function stepSpeed(state: GameState, army: Army, route: Route): number {
-  if (route === 'track') return Math.floor(armySpeed(army) / 2);
+  if (route === 'track') return trackSpeed(army);
   // a return goes at the pace of its road, whatever railway lies behind it
   if (army.returning) return armySpeed(army);
   const from = state.provinces[army.at];

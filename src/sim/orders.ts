@@ -2,7 +2,7 @@ import { BUILDING_COST, BUILDING_STEPS, STEPS_PER_DAY, UNIT_COST, UNIT_HP, UNIT_
 import { applyDiplomacy } from './diplomacy';
 import { canAfford, pay } from './economy';
 import { MSG } from './messages';
-import { roadM, routeAt } from './movement';
+import { routeAt, stepM } from './movement';
 import { findPath } from './path';
 import { canEnter } from './relations';
 import { checkPolicy, checkReform, reform } from './statecraft';
@@ -125,7 +125,7 @@ export function applyOrder(state: GameState, order: Order): OrderResult {
       // turn round where it stands: it has only the distance it has covered to go back
       const route = routeAt(army, 0);
       const back = army.at;
-      const length = roadM(state, army.at, army.path[0]);
+      const length = stepM(state, army, army.at, army.path[0], route);
       army.at = army.path[0];
       army.path = [back];
       army.routes = [route];

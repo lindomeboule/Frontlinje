@@ -1,6 +1,7 @@
 // Rivers: a link between two provinces is `river` when the road between their centres crosses a major river.
 // The flag comes from the world data (or, on a generated map, from its own rivers) and sits on both sides.
-import type { GameState, ProvinceId } from './types';
+import { UNIT_HP, UNITS_PER_ENGINEER } from './balance';
+import { unitCount, type Army, type GameState, type ProvinceId } from './types';
 
 type Pt = [number, number];
 
@@ -22,4 +23,10 @@ export function crossesRiver(state: GameState, a: ProvinceId, b: ProvinceId): bo
   if (!from) return false;
   for (const e of from.neighbors) if (e.to === b) return e.river === true;
   return false;
+}
+
+/** An army that carries enough engineers to throw a pontoon bridge: at least one, and ten units covered for each. */
+export function bridged(army: Pick<Army, 'hp'>): boolean {
+  const engineers = Math.ceil(army.hp.engineer / UNIT_HP);
+  return engineers >= 1 && engineers * UNITS_PER_ENGINEER >= unitCount(army);
 }

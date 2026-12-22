@@ -169,3 +169,24 @@ test('no other nation\'s score parts reach a view, not even in its compact form'
   expect(fresh.scores).toEqual([]);
   expect(fresh.myScore).toBeNull();
 });
+
+test('stepM, pontoon and the near-only paces', () => {
+  const g = tiny();
+  for (const [p, q] of [[0, 1], [1, 0]]) g.provinces[p].neighbors.find((n) => n.to === q)!.river = true;
+  const a = g.armies[0];
+  a.hp = { ...noUnits(), infantry: 90, engineer: 10 };
+  a.path = [1];
+  a.progressM = 100;
+  const enemy = viewFor(g, 1).armies.find((v) => v.id === 0)!;
+  expect(enemy.pontoon).toBe(true);
+  expect(enemy.stepM).toBe(30000);
+  const own = viewFor(g, 0).armies.find((v) => v.id === 0)!;
+  expect(own.trackSpeedM).toBe(333);
+  expect(own.bridged).toBe(true);
+  expect(own.speedM).toBe(667);
+  g.armies[0].path = [];
+  expect(viewFor(g, 0).armies[0].stepM).toBe(0);
+  // the paces show only where the exact make-up does
+  for (const v of viewFor(g, 1).armies) expect(v.trackSpeedM !== undefined).toBe(v.speedM !== undefined);
+  for (const v of viewFor(g, 1).armies) expect(v.bridged !== undefined).toBe(v.speedM !== undefined);
+});

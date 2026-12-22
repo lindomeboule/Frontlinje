@@ -40,7 +40,9 @@ export function armyPoint(view: NationView, army: ArmyView): [number, number] {
   if (!army.path.length) return [from[0], from[1]];
   const to = view.provinces[army.path[0]].center;
   const road = view.provinces[army.at].neighbors.find((e) => e.to === army.path[0]);
-  const t = road ? Math.min(1, army.progressM / (road.km * 1000)) : 0;
+  // the step's own length counts a river; without it (an old view) the road's
+  const length = army.stepM > 0 ? army.stepM : road ? road.km * 1000 : 0;
+  const t = length > 0 ? Math.min(1, army.progressM / length) : 0;
   return [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t];
 }
 

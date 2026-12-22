@@ -1,7 +1,7 @@
 import {
   ATTACK_PER_UNIT, DAMAGE_ROLL_MAX, DAMAGE_ROLL_MIN, DEFENSE_PER_UNIT, FORTRESS_DEFENSE, STEPS_PER_HOUR, TERRAIN_DEFENSE, UNIT_HP,
 } from './balance';
-import { pushEvent, roadM, routeAt } from './movement';
+import { pushEvent, routeAt, stepM } from './movement';
 import { areAtWar } from './relations';
 import { randInt } from './rng';
 import { project } from './statecraft';
@@ -42,12 +42,15 @@ function findBattles(state: GameState): Battle[] {
   }
   const roads = [...onRoad.values()].sort((x, y) => x.a - y.a || x.b - y.b);
   for (const road of roads) {
-    const length = roadM(state, road.a, road.b);
-    // armies heading in opposite directions have met once their distances add up to the road
+    // armies heading in opposite directions have met once the shares of the road they have covered add up to the whole
+    // (a river can make the same road longer for one of them than for the other)
+    const len = (x: Army) => stepM(state, x, x.at, x.path[0], routeAt(x, 0));
     const met = road.armies.filter((x) =>
-      road.armies.some(
-        (y) => y.at !== x.at && areAtWar(state, x.owner, y.owner) && x.progressM + y.progressM >= length,
-      ),
+      road.armies.some((y) => {
+        if (y.at === x.at || !areAtWar(state, x.owner, y.owner)) return false;
+        const xl = len(x), yl = len(y);
+        return x.progressM * yl + y.progressM * xl >= xl * yl;
+      }),
     );
     if (met.length) battles.push({ province: road.a, inProvince: false, armies: met });
   }

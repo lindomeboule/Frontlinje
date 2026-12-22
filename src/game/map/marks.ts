@@ -1,6 +1,6 @@
 // What the map draws on and around a province, as pure data: the army pieces, and where buildings and goods stand.
 // Sizes and offsets are in screen pixels (the layers keep them fixed at any zoom); only `armyMarker` and `provinceMarks` read a view.
-import { BUILDING_STEPS, RAILWAY_SPEED, STEPS_PER_HOUR } from '../../sim/balance';
+import { BUILDING_STEPS, RAILWAY_SPEED, RIVER_STEP_PERCENT, STEPS_PER_HOUR } from '../../sim/balance';
 import { UNIT_TYPES, type Building, type Resource, type UnitType } from '../../sim/types';
 import type { ArmyView, NationView } from '../../sim';
 import type { ArmyMarker } from '../mapModel';
@@ -30,25 +30,28 @@ export function etaLabel(hours: number): string {
 }
 
 /**
- * Hours of marching left on an army's whole planned route: every step counted at its own pace (a track is half the road pace,
+ * Hours of marching left on an army's whole planned route: every step counted at its own pace (a track is half the road pace, mountain troops keep theirs, a river is half as long again unless engineers bridge it,
  * a railway doubles the road pace out of the army's own railway province), less what the first step has already covered.
  * Null when it is standing, or when its pace is not known (a distant army). Battles on the way are not predicted.
  */
 export function hoursLeft(
   view: Pick<NationView, 'provinces'>,
-  army: Pick<ArmyView, 'owner' | 'at' | 'path' | 'routes' | 'progressM' | 'speedM'>,
+  army: Pick<ArmyView, 'owner' | 'at' | 'path' | 'routes' | 'progressM' | 'speedM' | 'trackSpeedM' | 'bridged'>,
 ): number | null {
   const speed = army.speedM;
   if (!army.path.length || !speed) return null;
   let steps = 0;
   let from = army.at;
   army.path.forEach((to, i) => {
-    const km = view.provinces[from].neighbors.find((e) => e.to === to)?.km ?? 0;
+    const edge = view.provinces[from].neighbors.find((e) => e.to === to);
+    const m = (edge?.km ?? 0) * 1000;
+    // a river makes the step half as long again unless the army carries engineers enough to bridge it
+    const length = edge?.river && !army.bridged ? Math.round((m * RIVER_STEP_PERCENT) / 100) : m;
     const track = army.routes?.[i] === 'track';
     const here = view.provinces[from];
     const rail = !track && here.owner === army.owner && here.buildings.includes('railway') ? RAILWAY_SPEED : 1;
-    const pace = track ? Math.floor(speed / 2) : speed * rail;
-    const left = km * 1000 - (i === 0 ? army.progressM : 0);
+    const pace = track ? (army.trackSpeedM ?? Math.floor(speed / 2)) : speed * rail;
+    const left = length - (i === 0 ? army.progressM : 0);
     if (left > 0 && pace > 0) steps += Math.ceil(left / pace);
     from = to;
   });

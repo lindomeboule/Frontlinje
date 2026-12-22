@@ -1,6 +1,7 @@
 import { UNIT_HP } from './balance';
 import { dailyYield } from './economy';
-import { armySpeed, roadM, routeAt } from './movement';
+import { armySpeed, routeAt, stepM, trackSpeed } from './movement';
+import { bridged, crossesRiver } from './rivers';
 import type { Route } from './tracks';
 import { peaceMadeAt, relationOf } from './relations';
 import { dailyProjection } from './score';
@@ -36,6 +37,14 @@ export interface ArmyView {
   composition?: Record<UnitType, number>;
   /** metres per step on an ordinary road; absent for a distant army (the pace would give its make-up away) */
   speedM?: number;
+  /** metres per step on a track; with `speedM` only */
+  trackSpeedM?: number;
+  /** enough engineers to bridge a river; with `speedM` only */
+  bridged?: boolean;
+  /** metres the step it is on needs, a river counted (0 when standing) */
+  stepM: number;
+  /** it is crossing a river on a pontoon bridge */
+  pontoon: boolean;
   at: ProvinceId;
   /** the whole march for own and allied armies; only the next step for anyone else's */
   path: ProvinceId[];
@@ -172,7 +181,7 @@ function eventSeer(nation: NationId, visible: boolean[]): (e: GameEvent) => bool
 function armySeen(state: GameState, a: GameState['armies'][number], seers: boolean[], visible: boolean[]): boolean {
   if (seers[a.owner]) return true;
   if (a.path.length > 0 && routeAt(a, 0) === 'track') {
-    const length = roadM(state, a.at, a.path[0]);
+    const length = stepM(state, a, a.at, a.path[0], 'track');
     return a.progressM * 4 >= length * 3 && visible[a.path[0]];
   }
   return visible[a.at] || (a.path.length > 0 && visible[a.path[0]]);
@@ -287,12 +296,16 @@ export function viewFor(state: GameState, nation: NationId): NationView {
         path: friend ? [...a.path] : a.path.slice(0, 1),
         onTrack: a.path.length > 0 && routeAt(a, 0) === 'track',
         progressM: a.progressM,
+        stepM: a.path.length ? stepM(state, a, a.at, a.path[0], routeAt(a, 0)) : 0,
+        pontoon: a.path.length > 0 && crossesRiver(state, a.at, a.path[0]) && bridged(a),
         inBattle: a.inBattle,
       };
       // far from every army of ours (and our allies') only a size band shows; near, the exact make-up
       if (close) {
         army.units = unitCount(a);
         army.speedM = armySpeed(a);
+        army.trackSpeedM = trackSpeed(a);
+        army.bridged = bridged(a);
         army.composition = composition(a.hp);
       } else army.size = sizeBand(unitCount(a));
       // an enemy or neutral army never shows where it means to go

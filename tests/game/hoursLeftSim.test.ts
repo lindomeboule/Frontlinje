@@ -2,6 +2,7 @@ import { hoursLeft } from '../../src/game/map/marks';
 import { STEPS_PER_HOUR } from '../../src/sim/balance';
 import { moveArmies } from '../../src/sim/movement';
 import { viewFor } from '../../src/sim';
+import { noUnits } from '../../src/sim';
 import type { GameState } from '../../src/sim/types';
 import { tiny } from '../sim/helpers';
 
@@ -68,5 +69,46 @@ test('hoursLeft matches the sim: part-way through a track step, then road', () =
   a.path = [1, 2];
   a.routes = ['track', 'road'];
   a.progressM = 9000;
+  within1(g);
+});
+
+function river(g: GameState): void {
+  for (const [x, y] of [[0, 1], [1, 0]]) g.provinces[x].neighbors.find((e) => e.to === y)!.river = true;
+}
+function track(g: GameState): void {
+  for (const [x, y] of [[0, 1], [1, 0]]) g.provinces[x].neighbors.find((e) => e.to === y)!.track = true;
+}
+
+test('hoursLeft matches the sim: a river step', () => {
+  const g = world();
+  river(g);
+  g.armies[0].path = [1, 2];
+  within1(g);
+});
+
+test('hoursLeft matches the sim: a river step with engineers', () => {
+  const g = world();
+  river(g);
+  g.armies[0].hp = { ...noUnits(), infantry: 90, engineer: 10 };
+  g.armies[0].path = [1, 2];
+  within1(g);
+});
+
+test('hoursLeft matches the sim: mountain troops on a track', () => {
+  const g = world();
+  track(g);
+  g.armies[0].hp = { ...noUnits(), mountain: 50 };
+  g.armies[0].path = [1, 2];
+  g.armies[0].routes = ['track', 'road'];
+  within1(g);
+});
+
+test('hoursLeft matches the sim: mixed army on a track', () => {
+  const g = world();
+  track(g);
+  river(g);
+  g.armies[0].hp = { ...noUnits(), mountain: 50, infantry: 10 };
+  g.armies[0].path = [1, 2];
+  g.armies[0].routes = ['track', 'road'];
   within1(g);
 });
