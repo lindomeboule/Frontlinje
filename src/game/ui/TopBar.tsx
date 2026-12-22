@@ -53,13 +53,13 @@ function Change({ value }: { value: number }) {
 /** One store: its picture, the amount, a day's change under it, and a line in the colour of how it stands. */
 function Store(props: { icon: ReactNode; value: number; delta: number; tone?: Tone; title: string }) {
   return (
-    <span className="relative flex items-center gap-1 px-1.5 pb-1 lg:px-2" title={props.title} aria-label={props.title}>
+    <span className="relative flex items-center gap-1 px-1 pb-1 xl:px-1.5" title={props.title} aria-label={props.title}>
       {props.icon}
-      <span className="min-w-[2.1rem] text-left font-body">
+      <span className="min-w-[1.9rem] text-left font-body">
         <span className="block text-[17px] font-bold leading-[1.1] text-amber-50">{props.value.toLocaleString('en-GB')}</span>
         <Change value={props.delta} />
       </span>
-      {props.tone && <span className={`absolute inset-x-1.5 bottom-0 h-[3px] rounded-full ${TONE_BAR[props.tone]}`} />}
+      {props.tone && <span className={`absolute inset-x-1 bottom-0 h-[3px] rounded-full ${TONE_BAR[props.tone]}`} />}
     </span>
   );
 }
@@ -92,8 +92,8 @@ export function TopBar(p: TopBarProps) {
         aria-label={STORES}
         className="flex min-h-11 items-center rounded-sm border border-amber-500/30 bg-black/20 px-1 py-0.5 hover:bg-black/30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400"
       >
-        <Store icon={<Sprite name="money" size={30} />} value={p.gold} delta={p.goldPerDay} title={moneyHelp(p.goldPerDay)} />
-        {p.goods?.map((g) => <Store key={g.good} icon={<Sprite name={g.good} size={30} />} value={g.stock} delta={g.net} tone={g.tone} title={goodHelp(g)} />)}
+        <Store icon={<Sprite name="money" size={26} />} value={p.gold} delta={p.goldPerDay} title={moneyHelp(p.goldPerDay)} />
+        {p.goods?.map((g) => <Store key={g.good} icon={<Sprite name={g.good} size={26} />} value={g.stock} delta={g.net} tone={g.tone} title={goodHelp(g)} />)}
       </button>
       <div className="flex min-h-11 items-center rounded-sm border border-amber-500/30 bg-black/20 px-1 py-0.5">
         <Store icon={<Scale className="h-5 w-5 text-amber-300/90" aria-hidden />} value={p.stability} delta={p.stabilityTrend} title={`${STABILITY}. ${STABILITY_HELP}`} />

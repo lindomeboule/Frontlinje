@@ -20,18 +20,53 @@ const CLICK_SLOP = 5;
 // One renderer is kept and handed from screen to screen: building it takes about a second, showing it again nothing.
 let spare: { map: MapRenderer; world: World; touch: boolean } | null = null;
 
+/** losing the graphics this often within this time means they will be lost again: the SVG map takes over */
+const LOSSES_MAX = 3, LOSSES_WITHIN_MS = 120000;
+const losses: number[] = [];
+function lostTooOften(): boolean {
+  const now = Date.now();
+  losses.push(now);
+  while (now - losses[0] > LOSSES_WITHIN_MS) losses.shift();
+  return losses.length >= LOSSES_MAX;
+}
+
+/** resolves when the page is in view: a browser gives no graphics to a hidden one */
+const inView = (): Promise<void> =>
+  document.visibilityState !== 'hidden'
+    ? Promise.resolve()
+    : new Promise((done) => {
+        const on = () => {
+          if (document.visibilityState === 'hidden') return;
+          document.removeEventListener('visibilitychange', on);
+          done();
+        };
+        document.addEventListener('visibilitychange', on);
+      });
+
 async function acquire(world: World, touch: boolean): Promise<MapRenderer> {
   if (spare && spare.world === world && spare.touch === touch) {
     const { map } = spare;
     spare = null;
-    return map;
+    if (map.usable) return map;
   }
-  return MapRenderer.create(world, touch);
+  await inView();
+  try {
+    return await MapRenderer.create(world, touch);
+  } catch {
+    // a picture that did not come, or graphics that were just being reset: once more, a little later
+    await new Promise((r) => setTimeout(r, 1000));
+    await inView();
+    return MapRenderer.create(world, touch);
+  }
 }
 
 function release(map: MapRenderer): void {
   map.stop();
   map.canvas.remove();
+  if (!map.usable) return;
+  map.onLost = () => {
+    if (spare?.map === map) spare = null;
+  };
   spare?.map.destroy();
   spare = { map, world: map.world, touch: map.touch };
 }
@@ -62,7 +97,8 @@ export function GlWorldMap(props: WorldMapProps & { onFail(): void }) {
           mine = null;
           setMap(null);
           m.canvas.remove();
-          setRound((r) => r + 1);
+          if (lostTooOften()) latest.current.onFail();
+          else setRound((r) => r + 1);
         };
         const box = host.current!, { canvas } = m;
         canvas.className = 'absolute inset-0 block h-full w-full cursor-grab';

@@ -195,8 +195,8 @@ describe('what stands on the map', () => {
   test('aStrangerIsLeftOutFromAfarUnlessItFightsOrIsSelected', () => {
     const list = [army(1), army(2, { side: 'enemy' }), army(3, { side: 'neutral' }), army(4, { side: 'neutral', inBattle: true }), army(5, { side: 'neutral' })];
     const ids = (kmPerPx: number) => layoutArmies(list, zoomBucket(kmPerPx), 5).pieces.map((p) => p.army.id);
-    expect(ids(10)).toEqual([1, 2, 4, 5]);
-    expect(ids(3)).toEqual([1, 2, 3, 4, 5]);
+    expect(ids(14)).toEqual([1, 2, 4, 5]);
+    expect(ids(8)).toEqual([1, 2, 3, 4, 5]);
   });
 
   test('armiesOnOneSpotStandSideBySide', () => {

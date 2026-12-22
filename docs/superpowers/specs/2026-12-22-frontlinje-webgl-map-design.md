@@ -30,9 +30,9 @@ map, as in the prototype: chosen.
 
 ## Rules of the picture
 
-- Neutral armies show from 4.2 km a pixel and closer (always when fighting or selected); own, allied and hostile ones always.
+- Neutral armies show from 10 km a pixel and closer (always when fighting or selected); own, allied and hostile ones always.
 - Towns are left out when more than 16 km fit in a pixel. Nation names fade as they grow past 46 px.
-- A lost graphics context rebuilds the renderer.
+- A lost graphics context rebuilds the renderer (once the page is in view); the third loss within two minutes brings the SVG map.
 
 ## Tests
 

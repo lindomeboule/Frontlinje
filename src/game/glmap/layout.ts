@@ -152,7 +152,7 @@ export function layoutMarks(marks: readonly ProvinceMark[], bucket: number, view
 // ---- armies ----
 
 /** further out than this an army that is neither friend nor foe is left out: it is not what the player is looking for */
-export const NEUTRAL_FROM_KM_PER_PX = 4.2;
+export const NEUTRAL_FROM_KM_PER_PX = 10;
 
 /** a piece's size against its size close by: it shrinks a little toward the view of the whole world */
 export function pieceScale(kmPerPx: number): number {

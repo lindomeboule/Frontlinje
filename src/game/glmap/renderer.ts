@@ -245,8 +245,18 @@ export class MapRenderer {
     this.wake();
   }
 
+  /** false once the browser has taken the graphics away: this renderer is of no more use */
+  get usable(): boolean {
+    return !this.gl.isContextLost();
+  }
+
   start(): void {
     this.running = true;
+    // another screen, maybe another game: nothing glides or spreads over from the last one
+    this.at.clear();
+    this.waves.clear();
+    for (let i = this.world.provinces.length * 8 + 3; i < this.stateData.length; i += 4) this.stateData[i] = 255;
+    this.scene = null;
     this.last = 0;
     this.wake();
   }

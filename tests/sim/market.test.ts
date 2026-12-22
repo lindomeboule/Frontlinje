@@ -92,7 +92,7 @@ describe('the order', () => {
 describe('the computer', () => {
   test('buysFoodBeforeItsArmyStarvesAndSellsWhatPilesUp', () => {
     const g = game(), v = viewFor(g, 1);
-    const hungry = { ...v, upkeep: 20, income: { ...v.income, food: 8 }, stock: { ...v.stock, food: 10, iron: 320, money: 400 } };
+    const hungry = { ...v, upkeep: 20, income: { ...v.income, food: 8 }, stock: { ...v.stock, food: 10, wood: 60, coal: 60, oil: 60, iron: 320, money: 400 } };
     const orders = marketOrders(hungry, { ...hungry.stock });
     expect(orders).toEqual([
       { type: 'market', nation: 1, good: 'food', amount: 90 },
@@ -100,6 +100,11 @@ describe('the computer', () => {
     ]);
     const poor = { ...hungry, stock: { ...hungry.stock, iron: 0, money: 45 } };
     expect(marketOrders(poor, { ...poor.stock })).toEqual([{ type: 'market', nation: 1, good: 'food', amount: 10 }]);
+    // not when the price has fallen, and never out of the stores of a person who is away
+    const cheap = { ...hungry, market: { ...hungry.market, iron: 800 } };
+    expect(marketOrders(cheap, { ...cheap.stock }).map((o) => o.type === 'market' && o.good)).toEqual(['food']);
+    const away = { ...hungry, nations: hungry.nations.map((n) => ({ ...n, isHuman: true })) };
+    expect(marketOrders(away, { ...away.stock }).map((o) => o.type === 'market' && o.good)).toEqual(['food']);
     expect(marketOrders({ ...hungry, upkeep: 0, stock: { ...v.stock } }, { ...v.stock })).toEqual([]);
   });
 });
