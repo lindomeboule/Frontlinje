@@ -1,3 +1,4 @@
+import { joinNames } from '../sim/names';
 import { AIR_DEFENCE_PERCENT, DRONE_RANGE_KM, FACTORY_COUNTRY_PERCENT, FACTORY_PERCENT, FORTRESS_PERCENT, HOSPITAL_MORALE, RAILWAY_PERCENT, RECRUIT_PERCENT, STRONG_AGAINST, TRADE_PERCENT, WORKS_PERCENT, type Building, type Recruit, type Resource, type UnitType } from '../sim';
 import { ATTACK_PER_UNIT, DEFENSE_PER_UNIT } from '../sim/balance';
 
@@ -54,12 +55,12 @@ export const RELATION_NAME: Record<'war' | 'peace' | 'passage' | 'alliance', str
   alliance: 'Alliance',
 };
 
-/** "Strength 5 · strong against infantry and armoured cars" */
+/** "Attack 5 · defence 2 · strong against infantry, armoured cars and tanks" */
 export function strengthText(u: Recruit): string {
   if (u === 'drone') return 'Air defence can shoot it down';
   const good = STRONG_AGAINST[u].map((t) => UNIT_PLURAL[t]);
-  const against = good.length ? ` · strong against ${good.join(' and ')}${u === 'mountain' ? ' in mountains' : ''}` : '';
-  return u === 'ship' ? 'Carries, does not fight on land' : `Strength ${ATTACK_PER_UNIT[u]}${DEFENSE_PER_UNIT[u] > ATTACK_PER_UNIT[u] ? `, ${DEFENSE_PER_UNIT[u]} in defence` : ''}${u === 'mountain' ? ', twice that in mountains and forests' : ''}${against}`;
+  const against = good.length ? ` · strong against ${joinNames(good)}${u === 'mountain' ? ' in mountains' : ''}` : '';
+  return u === 'ship' ? 'Carries, does not fight on land' : `Attack ${ATTACK_PER_UNIT[u]} · defence ${DEFENSE_PER_UNIT[u]}${u === 'mountain' ? ', twice that in mountains and forests' : ''}${against}`;
 }
 
 /** "1 unit", "3 units" */

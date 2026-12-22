@@ -59,6 +59,8 @@ interface Choice {
   /** the level an upgrade leads to */
   level?: number;
   help: string;
+  /** what it is good for, shown also while it cannot be had yet */
+  tip?: string;
   cost: Partial<Stock>;
   hours: number;
   /** what stands in the way: something to build first, or goods that are lacking */
@@ -148,6 +150,7 @@ function Choices({ list, verb, busy, done }: { list: Choice[]; verb: string; bus
                 <span className="opacity-50 grayscale"><Sprite name={c.sprite} size={32} /></span>
                 <span className="min-w-0 flex-1 text-[15px] leading-tight text-ink/80">
                   {c.name}
+                  {c.tip && <span className="copy block text-[13px] leading-snug text-ink/70">{c.tip}</span>}
                   <span className="block text-[13px] text-[#8e2a22]">{c.first ?? cap(missingText(c.lack))}</span>
                 </span>
                 <span className="text-[13px] text-ink/75"><GoodsCost cost={c.cost} lacking={c.lack.map((m) => m.good)} size={14} /></span>
@@ -181,7 +184,7 @@ export function ProvinceSection({ province: p, ownerName, isCapital, stock, tick
   const buildings = !mine ? [] : BUILDINGS.filter((b) => (b !== 'harbour' || sails) && !p.buildings.includes(b)).map(work);
   const upgrades = !mine ? [] : p.buildings.filter((b) => levelOf(p, b) < MAX_LEVEL).map(work);
   const units = !mine ? [] : ([...UNIT_TYPES, 'drone'] as Recruit[]).filter((u) => u !== 'ship' || sails).map((u): Choice => ({
-    key: u, sprite: unitSprite(u), name: cap(UNIT_NAME[u]), help: `${UNIT_HELP[u]} ${strengthText(u)}.`, cost: recruitCost(u), hours: hoursFor(recruitSteps(p, u)),
+    key: u, sprite: unitSprite(u), name: cap(UNIT_NAME[u]), help: `${UNIT_HELP[u]} ${strengthText(u)}.`, tip: `${strengthText(u)}.`, cost: recruitCost(u), hours: hoursFor(recruitSteps(p, u)),
     first: canRecruit(p, u) ? undefined : unlockText(u), lack: missingFor(recruitCost(u), stock), buy: buyFor(recruitCost(u)), order: () => onRecruit(u, missingFor(recruitCost(u), stock).length > 0),
   }));
 
