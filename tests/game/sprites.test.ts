@@ -31,10 +31,13 @@ describe('sprites', () => {
     expect(unitSprite('infantry')).toBe('soldier');
     expect(unitSprite('artillery')).toBe('cannon');
     expect(unitSprite('armored')).toBe('armored');
+    expect(unitSprite('engineer')).toBe('engineer');
+    expect(unitSprite('mountain')).toBe('mountain');
+    expect(unitSprite('ship')).toBe('ship');
   });
 
   it('buildingSpriteCoversAll', () => {
-    const all: Building[] = ['barracks', 'factory', 'fortress', 'railway'];
+    const all: Building[] = ['barracks', 'factory', 'fortress', 'railway', 'harbour'];
     for (const b of all) {
       expect(names.has(buildingSprite(b, false))).toBe(true);
       expect(names.has(buildingSprite(b, true))).toBe(true);

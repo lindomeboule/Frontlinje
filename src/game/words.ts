@@ -1,13 +1,14 @@
 import type { Building, Resource, UnitType } from '../sim';
 
-export const UNIT_NAME: Record<UnitType, string> = { infantry: 'infantry', cavalry: 'cavalry', artillery: 'artillery', armored: 'armoured car' };
-export const BUILDING_NAME: Record<Building, string> = { barracks: 'barracks', factory: 'factory', fortress: 'fortress', railway: 'railway' };
-export const BUILDING_ICON: Record<Building, string> = { barracks: '⚑', factory: '⚙', fortress: '♜', railway: '≡' };
+export const UNIT_NAME: Record<UnitType, string> = { infantry: 'infantry', cavalry: 'cavalry', artillery: 'artillery', armored: 'armoured car', engineer: 'engineer', mountain: 'mountain trooper', ship: 'transport ship' };
+export const BUILDING_NAME: Record<Building, string> = { barracks: 'barracks', factory: 'factory', fortress: 'fortress', railway: 'railway', harbour: 'harbour' };
+export const BUILDING_ICON: Record<Building, string> = { barracks: '⚑', factory: '⚙', fortress: '♜', railway: '≡', harbour: '⚓' };
 export const BUILDING_HELP: Record<Building, string> = {
-  barracks: 'Lets you recruit infantry and cavalry here.',
+  barracks: 'Lets you recruit infantry, cavalry, engineers and mountain troops here.',
   factory: "Lets you recruit artillery and armoured cars here and gives 50% more of the province's resource.",
   fortress: 'Your armies here take 40% less damage.',
   railway: 'Your armies leave the province twice as fast.',
+  harbour: 'Lets you build transport ships here. Coastal provinces only.',
 };
 export const STOCK_NAME: Record<Resource | 'money', string> = { food: 'food', wood: 'timber', iron: 'iron', coal: 'coal', oil: 'oil', money: 'money' };
 export const STOCK_ICON: Record<Resource | 'money', string> = { food: '🌾', wood: '🪵', iron: '⛏', coal: '⚫', oil: '🛢', money: '💰' };
@@ -29,7 +30,7 @@ export const RELATION_NAME: Record<'war' | 'peace' | 'passage' | 'alliance', str
 /** "1 unit", "3 units" */
 export const unitsText = (n: number): string => `${n} ${n === 1 ? 'unit' : 'units'}`;
 
-const UNIT_PLURAL: Record<UnitType, string> = { infantry: 'infantry', cavalry: 'cavalry', artillery: 'artillery', armored: 'armoured cars' };
+const UNIT_PLURAL: Record<UnitType, string> = { infantry: 'infantry', cavalry: 'cavalry', artillery: 'artillery', armored: 'armoured cars', engineer: 'engineers', mountain: 'mountain troops', ship: 'transport ships' };
 
 /** "1 armoured car", "3 armoured cars", "40 infantry" */
 export const unitNamed = (type: UnitType, n: number): string => `${n} ${n === 1 ? UNIT_NAME[type] : UNIT_PLURAL[type]}`;

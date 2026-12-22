@@ -1,3 +1,4 @@
+import { noUnits } from '../../src/sim';
 import { viewFor } from '../../src/sim';
 import { armyRows, armyStatus, homeProvince, mayChooseTarget, routeTap } from '../../src/game/mobile/shell';
 import type { TargetMode } from '../../src/game/mobile/rules';
@@ -17,7 +18,7 @@ test('army status words', () => {
 
 test('armyRows lists only own armies with place and status', () => {
   const g = tiny();
-  g.armies.push({ id: 2, owner: 0, hp: { infantry: 20, cavalry: 0, artillery: 0, armored: 0 }, at: 1, path: [], progressM: 0, inBattle: true });
+  g.armies.push({ id: 2, owner: 0, hp: { ...noUnits(), infantry: 20, cavalry: 0, artillery: 0, armored: 0 }, at: 1, path: [], progressM: 0, inBattle: true });
   const rows = armyRows(viewFor(g, 0));
   expect(rows.map((r) => r.id)).toEqual([0, 2]);
   expect(rows[0]).toMatchObject({ id: 0, place: 'P0', status: 'Standing still' });

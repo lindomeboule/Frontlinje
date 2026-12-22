@@ -17,9 +17,11 @@ const RELATIONS = ['war', 'peace', 'passage', 'alliance'];
 const KINDS = ['peace', 'passage', 'alliance', 'trade'];
 const RESOURCES = ['food', 'wood', 'iron', 'coal', 'oil'];
 const STOCK = [...RESOURCES, 'money'];
-const BUILDINGS = ['barracks', 'factory', 'fortress', 'railway'];
+const BUILDINGS = ['barracks', 'factory', 'fortress', 'railway', 'harbour'];
 const SCORE_PARTS = ['land', 'building', 'army', 'morale', 'rule', 'economy'] as const;
-const UNITS = ['infantry', 'cavalry', 'artillery', 'armored'];
+const UNITS = ['infantry', 'cavalry', 'artillery', 'armored', 'engineer', 'mountain', 'ship'];
+/** unit types added after the first saves: an army without them has none */
+const NEW_UNITS = ['engineer', 'mountain', 'ship'];
 
 function check(ok: boolean, what: string): asserts ok {
   if (!ok) throw new Error(`saved game is damaged: ${what}`);
@@ -51,6 +53,9 @@ function read(json: string, versions: number[]): GameState {
   check(isObj(s), 'not a saved game');
   check(versions.includes(s.version as number), 'unknown version');
   check(Array.isArray(s.provinces) && Array.isArray(s.nations) && Array.isArray(s.armies) && Array.isArray(s.events), 'lists');
+  // older games know only the first four unit types: the rest are none (everything else stays a check below)
+  for (const a of s.armies as unknown[])
+    if (isObj(a) && isObj(a.hp)) for (const u of NEW_UNITS) if (!(u in a.hp)) a.hp[u] = 0;
   check(s.mapVersion === undefined || isNat(s.mapVersion), 'map version');
   check(isNat(s.tick) && isNat(s.rng) && isNat(s.seed) && isNat(s.nextArmyId), 'counters');
   check(isNum(s.width) && isNum(s.height) && s.width > 0 && s.height > 0, 'map size');
@@ -63,7 +68,9 @@ function read(json: string, versions: number[]): GameState {
   s.provinces.forEach((p: unknown, i: number) => {
     check(isObj(p) && p.id === i && typeof p.name === 'string', 'province');
     check(isPoint(p.center) && Array.isArray(p.polygon) && p.polygon.length >= 3 && p.polygon.every(isPoint), 'province shape');
-    check(Array.isArray(p.neighbors) && p.neighbors.every((e: unknown) => isObj(e) && isProvince(e.to) && isInt(e.km) && e.km > 0 && (e.track === undefined || e.track === true)), 'roads');
+    check(Array.isArray(p.neighbors) && p.neighbors.every((e: unknown) => isObj(e) && isProvince(e.to) && isInt(e.km) && e.km > 0 && (e.track === undefined || e.track === true) && (e.river === undefined || e.river === true) && (e.sea === undefined || e.sea === true)), 'roads');
+    check(p.sails === undefined || (Array.isArray(p.sails) && p.sails.every(isProvince)), 'sailing reach');
+    check(p.fieldworks === undefined || p.fieldworks === true, 'field works');
     check(TERRAINS.includes(p.terrain) && isNation(p.owner) && isInt(p.morale) && p.morale >= 0 && p.morale <= 100, 'province state');
     check(RESOURCES.includes(p.resource) && Array.isArray(p.buildings), 'province economy');
     check(p.buildings.every((b: unknown) => BUILDINGS.includes(b as string)) && new Set(p.buildings).size === p.buildings.length, 'buildings');

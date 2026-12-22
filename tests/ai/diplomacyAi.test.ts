@@ -1,3 +1,4 @@
+import { noUnits } from '../../src/sim';
 import { decideOrders } from '../../src/ai/simpleAi';
 import { AI_PEACEFUL_DAYS } from '../../src/ai/diplomacyAi';
 import { applyOrder, createGame, step, STEPS_PER_DAY, viewFor, type GameState, type Order } from '../../src/sim';
@@ -172,8 +173,8 @@ test('an army cut off by a nation at peace is not ordered home along a road it m
   g.relations = ['peace', 'peace', 'war'];
   g.peaceMade = [-1, -1, -1];
   g.opinion = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
-  g.armies.push({ id: 2, owner: 1, hp: { infantry: 30, cavalry: 0, artillery: 0, armored: 0 }, at: 0, path: [], progressM: 0, inBattle: false });
-  g.armies.push({ id: 3, owner: 2, hp: { infantry: 200, cavalry: 0, artillery: 0, armored: 0 }, at: 2, path: [], progressM: 0, inBattle: false });
+  g.armies.push({ id: 2, owner: 1, hp: { ...noUnits(), infantry: 30, cavalry: 0, artillery: 0, armored: 0 }, at: 0, path: [], progressM: 0, inBattle: false });
+  g.armies.push({ id: 3, owner: 2, hp: { ...noUnits(), infantry: 200, cavalry: 0, artillery: 0, armored: 0 }, at: 2, path: [], progressM: 0, inBattle: false });
   g.nextArmyId = 4;
   const orders = ordersOf(g, 1);
   for (const o of orders) expect({ o, r: applyOrder(g, o) }).toEqual({ o, r: { ok: true } });
@@ -186,7 +187,7 @@ function row5(): GameState {
   g.provinces[3].neighbors.push({ to: 4, km: 30 });
   [0, 1, 2, 2, 3].forEach((owner, i) => (g.provinces[i].owner = owner));
   g.nations = [0, 1, 2, 3].map((id) => ({ ...g.nations[1], id, name: `N${id}`, capital: [0, 1, 2, 4][id], isHuman: id === 0, stock: { ...g.nations[1].stock } }));
-  g.armies = [{ id: 0, owner: 2, hp: { infantry: 50, cavalry: 0, artillery: 0, armored: 0 }, at: 2, path: [], progressM: 0, inBattle: false }];
+  g.armies = [{ id: 0, owner: 2, hp: { ...noUnits(), infantry: 50, cavalry: 0, artillery: 0, armored: 0 }, at: 2, path: [], progressM: 0, inBattle: false }];
   g.nextArmyId = 1;
   g.relations = new Array(6).fill('peace');
   g.peaceMade = new Array(6).fill(-1);

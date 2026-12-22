@@ -52,6 +52,8 @@ export const MSG = {
   noTrack: 'There is no track there.',
   notMarching: 'The army is not marching.',
   alreadyUnderway: 'The army is already on its way there.',
+  notCoastal: 'Only a coastal province can have a harbour.',
+  shipsCannotMarch: 'Ships can only sail.',
 
   // statecraft
   taxRange: (max: number) => `Tax must be a whole number from 0 to ${max}%.`,

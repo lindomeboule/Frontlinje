@@ -4,7 +4,7 @@ import {
 import { pushEvent } from './movement';
 import { OPINION_PROVINCE_TAKEN } from './balance';
 import { alliesOf, areAtWar, remember, sendHomeFrom } from './relations';
-import type { GameState, Nation } from './types';
+import { landUnits, type GameState, type Nation } from './types';
 
 /** A nation that lost its capital rules from its province with the highest morale; with no provinces it is out. */
 function afterLoss(state: GameState, loser: Nation): void {
@@ -45,6 +45,7 @@ export function resolveConquest(state: GameState): void {
   let changed = false;
   for (const army of [...state.armies]) {
     if (army.path.length || army.inBattle) continue;
+    if (landUnits(army) === 0) continue; // ships alone take no land
     if (!state.armies.includes(army)) continue; // removed when its nation was eliminated this step
     const province = state.provinces[army.at];
     if (province.owner === army.owner || !areAtWar(state, army.owner, province.owner)) continue;

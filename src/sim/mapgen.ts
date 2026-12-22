@@ -1,6 +1,7 @@
 import { Delaunay } from 'd3-delaunay';
-import { PROVINCE_SPACING_KM, RESOURCE_ODDS, START_MORALE } from './balance';
+import { PROVINCE_SPACING_KM, RESOURCE_ODDS, SAIL_MAX_KM, START_MORALE } from './balance';
 import { makeNames } from './names';
+import { segmentsCross } from './rivers';
 import { randInt, type RngState } from './rng';
 import { RESOURCES, type Edge, type Province, type Resource, type Terrain } from './types';
 
@@ -183,5 +184,34 @@ export function generateMap(s: RngState, provinceCount: number): GeneratedMap {
         provinces[e.to].neighbors.find((b) => b.to === p.id)!.track = true;
       }
 
-  return { width: maxX - minX, height: maxY - minY, provinces };
+  const width = maxX - minX, height = maxY - minY;
+
+  // three rivers, straight across the map; drawn from a stream of their own, seeded from the current state
+  // and leaving it where it is, so that the owners, terrain and resources of every seed stay as they were
+  const river: RngState = { rng: s.rng };
+  const rivers: [[number, number], [number, number]][] = [];
+  for (let k = 0; k < 3; k++) {
+    const a = randInt(river, 1, Math.max(1, (k % 2 === 0 ? width : height) - 1));
+    const b = randInt(river, 1, Math.max(1, (k % 2 === 0 ? width : height) - 1));
+    rivers.push(k % 2 === 0 ? [[a, 0], [b, height]] : [[0, a], [width, b]]);
+  }
+  for (const p of provinces)
+    for (const e of p.neighbors) {
+      if (p.id > e.to) continue;
+      const q = provinces[e.to];
+      if (!rivers.some(([c, d]) => segmentsCross(p.center, q.center, c, d))) continue;
+      e.river = true;
+      q.neighbors.find((b) => b.to === p.id)!.river = true;
+    }
+
+  // what a fleet can reach: the other coastal provinces within sailing distance, nearest first by id
+  const coasts = provinces.filter((p) => p.terrain === 'coast');
+  for (const p of coasts) {
+    const reach = coasts
+      .filter((o) => o.id !== p.id && Math.hypot(o.center[0] - p.center[0], o.center[1] - p.center[1]) <= SAIL_MAX_KM)
+      .map((o) => o.id);
+    if (reach.length) p.sails = reach;
+  }
+
+  return { width, height, provinces };
 }

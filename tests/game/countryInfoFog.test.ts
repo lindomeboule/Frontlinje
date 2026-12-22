@@ -1,3 +1,4 @@
+import { noUnits } from '../../src/sim';
 import { countryInfo } from '../../src/game/countryInfo';
 import { SCORE_RULES } from '../../src/sim/balance';
 import { viewFor } from '../../src/sim/view';
@@ -12,7 +13,7 @@ function setup() {
   const foe = g.armies.find((a) => a.owner === p.owner)!;
   foe.at = p.id;
   foe.path = [];
-  foe.hp = { infantry: 30, cavalry: 0, artillery: 0, armored: 0 }; // 3 units
+  foe.hp = { ...noUnits(), infantry: 30, cavalry: 0, artillery: 0, armored: 0 }; // 3 units
   g.armies = g.armies.filter((a) => a.owner !== 0 && (a === foe || a.owner !== p.owner));
   return { g, p, mine, foe };
 }
@@ -27,7 +28,7 @@ test('a nation with a distant army shows sizes, not units', () => {
 
 test('a nation whose armies are all near shows exact units', () => {
   const { g, p, mine } = setup();
-  g.armies.push({ id: 900, owner: 0, hp: { infantry: 50, cavalry: 0, artillery: 0, armored: 0 }, at: mine.id, path: [], progressM: 0, inBattle: false });
+  g.armies.push({ id: 900, owner: 0, hp: { ...noUnits(), infantry: 50, cavalry: 0, artillery: 0, armored: 0 }, at: mine.id, path: [], progressM: 0, inBattle: false });
   const info = countryInfo(viewFor(g, 0), p.id, false, () => undefined)!;
   expect(info.units).toBe(3);
 });

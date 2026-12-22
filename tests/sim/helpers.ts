@@ -1,6 +1,6 @@
 import { CONQUEST_RULES } from '../../src/sim/balance';
 import { START_STATECRAFT } from '../../src/sim/statecraft';
-import type { ArmyId, GameState, Province, ProvinceId } from '../../src/sim/types';
+import { noUnits, type ArmyId, type GameState, type Province, type ProvinceId } from '../../src/sim/types';
 
 const statecraft = () => ({ ...START_STATECRAFT, budget: { ...START_STATECRAFT.budget } });
 
@@ -34,8 +34,8 @@ export function tiny(): GameState {
       { id: 1, name: 'Ett', color: '#33c', capital: 3, isHuman: false, alive: true, stock: stock(), statecraft: statecraft() },
     ],
     armies: [
-      { id: 0, owner: 0, hp: { infantry: 50, cavalry: 0, artillery: 0, armored: 0 }, at: 0, path: [], progressM: 0, inBattle: false },
-      { id: 1, owner: 1, hp: { infantry: 50, cavalry: 0, artillery: 0, armored: 0 }, at: 3, path: [], progressM: 0, inBattle: false },
+      { id: 0, owner: 0, hp: { ...noUnits(), infantry: 50, cavalry: 0, artillery: 0, armored: 0 }, at: 0, path: [], progressM: 0, inBattle: false },
+      { id: 1, owner: 1, hp: { ...noUnits(), infantry: 50, cavalry: 0, artillery: 0, armored: 0 }, at: 3, path: [], progressM: 0, inBattle: false },
     ],
     nextArmyId: 2,
     events: [],

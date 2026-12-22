@@ -6,9 +6,9 @@ export type NationId = number;
 export type ProvinceId = number;
 export type ArmyId = number;
 export type Terrain = 'plain' | 'forest' | 'mountain' | 'coast';
-export type UnitType = 'infantry' | 'cavalry' | 'artillery' | 'armored';
+export type UnitType = 'infantry' | 'cavalry' | 'artillery' | 'armored' | 'engineer' | 'mountain' | 'ship';
 export type Resource = 'food' | 'wood' | 'iron' | 'coal' | 'oil';
-export type Building = 'barracks' | 'factory' | 'fortress' | 'railway';
+export type Building = 'barracks' | 'factory' | 'fortress' | 'railway' | 'harbour';
 /** what a nation keeps in store: the five resources and money */
 export type Stock = Record<Resource | 'money', number>;
 
@@ -38,13 +38,15 @@ export interface Proposal {
   rejected: boolean;
 }
 
-export const UNIT_TYPES: UnitType[] = ['infantry', 'cavalry', 'artillery', 'armored'];
+export const UNIT_TYPES: UnitType[] = ['infantry', 'cavalry', 'artillery', 'armored', 'engineer', 'mountain', 'ship'];
+/** every unit type that can march: ships only sail */
+export const LAND_UNIT_TYPES: UnitType[] = UNIT_TYPES.filter((t) => t !== 'ship');
 export const RESOURCES: Resource[] = ['food', 'wood', 'iron', 'coal', 'oil'];
-export const BUILDINGS: Building[] = ['barracks', 'factory', 'fortress', 'railway'];
+export const BUILDINGS: Building[] = ['barracks', 'factory', 'fortress', 'railway', 'harbour'];
 export const STOCK_KEYS: (Resource | 'money')[] = [...RESOURCES, 'money'];
 
 export function noUnits(): Record<UnitType, number> {
-  return { infantry: 0, cavalry: 0, artillery: 0, armored: 0 };
+  return { infantry: 0, cavalry: 0, artillery: 0, armored: 0, engineer: 0, mountain: 0, ship: 0 };
 }
 
 export interface Edge {
@@ -52,6 +54,10 @@ export interface Edge {
   km: number;
   /** a track runs beside the main road (never on a sea link) */
   track?: true;
+  /** the road crosses a major river (set on both sides) */
+  river?: true;
+  /** a sea crossing between landmasses (set on both sides) */
+  sea?: true;
 }
 
 export interface Province {
@@ -73,6 +79,10 @@ export interface Province {
   construction: { building: Building; done: number } | null;
   /** the unit being recruited and the tick it is ready */
   recruiting: { unit: UnitType; done: number } | null;
+  /** coastal provinces only: the other coastal provinces a fleet from here can reach, ascending */
+  sails?: ProvinceId[];
+  /** the province has been dug in by engineers */
+  fieldworks?: true;
 }
 
 export interface Nation {
@@ -199,4 +209,16 @@ export function unitCount(army: Pick<Army, 'hp'>): number {
   let n = 0;
   for (const t of UNIT_TYPES) n += Math.ceil(army.hp[t] / UNIT_HP);
   return n;
+}
+
+/** Units that can march: every type but ships. */
+export function landUnits(army: Pick<Army, 'hp'>): number {
+  let n = 0;
+  for (const t of LAND_UNIT_TYPES) n += Math.ceil(army.hp[t] / UNIT_HP);
+  return n;
+}
+
+/** Ships in an army. */
+export function shipCount(army: Pick<Army, 'hp'>): number {
+  return Math.ceil(army.hp.ship / UNIT_HP);
 }

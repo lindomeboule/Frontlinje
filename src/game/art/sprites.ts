@@ -18,6 +18,9 @@ const UNIT_SPRITE: Record<UnitType | 'unknown', SpriteName> = {
   cavalry: 'cavalry',
   artillery: 'cannon',
   armored: 'armored',
+  engineer: 'engineer',
+  mountain: 'mountain',
+  ship: 'ship',
   unknown: 'unknown',
 };
 

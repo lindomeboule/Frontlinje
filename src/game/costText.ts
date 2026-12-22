@@ -24,6 +24,7 @@ export function missingText(m: Missing[]): string {
 }
 
 /** What to build before a unit can be recruited. */
-export function unlockText(unit: UnitType): 'Build barracks' | 'Build a factory' {
-  return UNIT_NEEDS[unit] === 'barracks' ? 'Build barracks' : 'Build a factory';
+export function unlockText(unit: UnitType): 'Build barracks' | 'Build a factory' | 'Build a harbour' {
+  const needs = UNIT_NEEDS[unit];
+  return needs === 'barracks' ? 'Build barracks' : needs === 'harbour' ? 'Build a harbour' : 'Build a factory';
 }

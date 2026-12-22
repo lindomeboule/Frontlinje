@@ -1,7 +1,7 @@
 import { EVENTS_PER_NATION, MAX_EVENTS, RAILWAY_SPEED, SPEED_M_PER_STEP } from './balance';
 import { areAtWar, canEnter } from './relations';
 import type { Route } from './tracks';
-import { UNIT_TYPES, type Army, type GameEvent, type GameState } from './types';
+import { LAND_UNIT_TYPES, type Army, type GameEvent, type GameState } from './types';
 
 export function pushEvent(state: GameState, e: GameEvent): void {
   state.events.push(e);
@@ -9,10 +9,10 @@ export function pushEvent(state: GameState, e: GameEvent): void {
   if (state.events.length > cap) state.events.splice(0, state.events.length - cap);
 }
 
-/** An army moves at the pace of its slowest unit type. */
+/** An army marches at the pace of its slowest land unit type; ships add nothing, and an army of ships alone cannot march. */
 export function armySpeed(army: Army): number {
   let speed = Infinity;
-  for (const t of UNIT_TYPES) if (army.hp[t] > 0) speed = Math.min(speed, SPEED_M_PER_STEP[t]);
+  for (const t of LAND_UNIT_TYPES) if (army.hp[t] > 0) speed = Math.min(speed, SPEED_M_PER_STEP[t]);
   return speed === Infinity ? 0 : speed;
 }
 

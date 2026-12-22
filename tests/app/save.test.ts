@@ -1,7 +1,7 @@
-import { clearSave, deserialize, loadFromBrowser, SAVE_KEY, saveToBrowser, serialize } from '../../src/app/save';
+import { clearSave, deserialize, deserializeStored, loadFromBrowser, SAVE_KEY, saveToBrowser, serialize } from '../../src/app/save';
 import { createGame } from '../../src/sim';
 import { SCORE_RULES, SOLO_RULES } from '../../src/sim/balance';
-import { createWorldGame } from '../../src/sim/worldSetup';
+import { createWorldGame, refreshFromWorld } from '../../src/sim/worldSetup';
 import { WORLD } from '../../src/world/world';
 import { runWithAi } from '../sim/helpers';
 
@@ -251,4 +251,63 @@ test('routes, surprise and returning survive a round trip; an old save without r
   const bad = JSON.parse(serialize(g));
   bad.armies[0].routes = ['track'];
   expect(() => deserialize(JSON.stringify(bad))).toThrow();
+});
+
+describe('special troops, the harbour and world flags', () => {
+  const worldText = () => serialize(createWorldGame(WORLD, { seed: 1, human: 0 }));
+  const flagsOf = (g: ReturnType<typeof deserialize>) =>
+    g.provinces.map((p) => [p.sails, p.neighbors.map((e) => [e.river, e.sea])]);
+
+  test.each([['deserialize', deserialize], ['deserializeStored', deserializeStored]] as const)(
+    'old save loads with the new units at 0 and the world flags (%s)',
+    (_name, read) => {
+      const fresh = createWorldGame(WORLD, { seed: 1, human: 0 });
+      const s = JSON.parse(serialize(fresh));
+      for (const a of s.armies) for (const k of ['engineer', 'mountain', 'ship']) delete a.hp[k];
+      for (const p of s.provinces) {
+        delete p.sails;
+        for (const e of p.neighbors) {
+          delete e.river;
+          delete e.sea;
+        }
+      }
+      const g = read(JSON.stringify(s));
+      for (const a of g.armies) expect([a.hp.engineer, a.hp.mountain, a.hp.ship]).toEqual([0, 0, 0]);
+      expect(flagsOf(g)).not.toEqual(flagsOf(fresh));
+      refreshFromWorld(g);
+      expect(flagsOf(g)).toEqual(flagsOf(fresh));
+      expect(g).toEqual(fresh);
+    },
+  );
+
+  test('a save with a harbour and new units round-trips', () => {
+    const g = createWorldGame(WORLD, { seed: 1, human: 0 });
+    g.provinces[0].buildings = ['barracks', 'harbour'];
+    g.provinces[0].construction = { building: 'harbour', done: 10 };
+    g.provinces[0].recruiting = { unit: 'ship', done: 20 };
+    g.provinces[0].fieldworks = true;
+    g.armies[0].hp = { ...g.armies[0].hp, engineer: 10, mountain: 20, ship: 30 };
+    expect(deserialize(serialize(g))).toEqual(g);
+  });
+
+  test('a damaged new unit is refused', () => {
+    const s = JSON.parse(worldText());
+    s.armies[0].hp.ship = -1;
+    expect(() => deserialize(JSON.stringify(s))).toThrow();
+    const t = JSON.parse(worldText());
+    t.armies[0].hp.engineer = 1.5;
+    expect(() => deserialize(JSON.stringify(t))).toThrow();
+  });
+
+  test.each([
+    ['a river marked false', (s: any) => (s.provinces[0].neighbors[0].river = false)],
+    ['a sea link marked with a number', (s: any) => (s.provinces[0].neighbors[0].sea = 1)],
+    ['sails that are not a list', (s: any) => (s.provinces[0].sails = 'x')],
+    ['sails to a province that does not exist', (s: any) => (s.provinces[0].sails = [99999])],
+    ['field works marked false', (s: any) => (s.provinces[0].fieldworks = false)],
+  ])('refuses %s', (_name, damage) => {
+    const s = JSON.parse(worldText());
+    damage(s);
+    expect(() => deserialize(JSON.stringify(s))).toThrow();
+  });
 });

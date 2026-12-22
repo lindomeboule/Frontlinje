@@ -1,3 +1,4 @@
+import { noUnits } from '../../src/sim';
 import { viewFor } from '../../src/sim';
 import { canEnter, isPhoneLayout, PHONE_QUERY, TapTracker, targetStep, type TargetMode } from '../../src/game/mobile/rules';
 import { place, tiny } from '../sim/helpers';
@@ -81,7 +82,7 @@ test('a good tap after a refusal confirms', () => {
 });
 test('tapOwnArmySwitches', () => {
   const g = tiny();
-  g.armies.push({ id: 2, owner: 0, hp: { infantry: 20, cavalry: 0, artillery: 0, armored: 0 }, at: 1, path: [], progressM: 0, inBattle: false });
+  g.armies.push({ id: 2, owner: 0, hp: { ...noUnits(), infantry: 20, cavalry: 0, artillery: 0, armored: 0 }, at: 1, path: [], progressM: 0, inBattle: false });
   const r = targetStep(choosing(), { kind: 'tapArmy', army: 2 }, viewFor(g, 0));
   expect(r.mode).toEqual({ kind: 'off' });
   expect(r.select).toEqual({ army: 2, province: null });

@@ -7,7 +7,7 @@ import { findPath } from './path';
 import { canEnter } from './relations';
 import { checkPolicy, checkReform, reform } from './statecraft';
 import { hasTrack, type Route } from './tracks';
-import { BUILDINGS, noUnits, UNIT_TYPES, unitCount, type Army, type GameState, type Order, type OrderResult } from './types';
+import { BUILDINGS, landUnits, noUnits, UNIT_TYPES, unitCount, type Army, type GameState, type Order, type OrderResult } from './types';
 
 const OK: OrderResult = { ok: true };
 const no = (reason: string): OrderResult => ({ ok: false, reason });
@@ -49,6 +49,7 @@ export function applyOrder(state: GameState, order: Order): OrderResult {
     if (province.owner !== nation.id) return no(MSG.notYourProvince);
     if (order.type === 'build') {
       if (!BUILDINGS.includes(order.building)) return no(MSG.unknownBuilding);
+      if (order.building === 'harbour' && province.terrain !== 'coast') return no(MSG.notCoastal);
       if (province.buildings.includes(order.building)) return no(MSG.alreadyBuilt);
       if (province.construction) return no(MSG.alreadyBuilding);
       if (!canAfford(nation.stock, BUILDING_COST[order.building])) return no(MSG.cantAfford);
@@ -71,6 +72,7 @@ export function applyOrder(state: GameState, order: Order): OrderResult {
 
   switch (order.type) {
     case 'move': {
+      if (landUnits(army) === 0) return no(MSG.shipsCannotMarch);
       if (!isId(order.to) || !state.provinces[order.to]) return no(MSG.unknownProvince);
       const start = army.path.length ? army.path[0] : army.at;
       const open = (p: number) => canEnter(state, nation.id, p);

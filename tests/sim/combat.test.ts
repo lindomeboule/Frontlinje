@@ -1,3 +1,4 @@
+import { noUnits } from '../../src/sim';
 import { applyOrder } from '../../src/sim/orders';
 import { step } from '../../src/sim/step';
 import { place, tiny, allAtWar } from './helpers';
@@ -89,7 +90,7 @@ test('arriving in a province with an enemy army stops the march', () => {
 test('three nations in one province: nobody crashes, damage is shared', () => {
   const g = tiny();
   g.nations.push({ ...g.nations[1], id: 2, name: 'Tredje' });
-  g.armies.push({ id: 2, owner: 2, hp: { infantry: 50, cavalry: 0, artillery: 0, armored: 0 }, at: 1, path: [], progressM: 0, inBattle: false });
+  g.armies.push({ id: 2, owner: 2, hp: { ...noUnits(), infantry: 50, cavalry: 0, artillery: 0, armored: 0 }, at: 1, path: [], progressM: 0, inBattle: false });
   g.nextArmyId = 3;
   allAtWar(g);
   place(g, 0, 1);
@@ -105,7 +106,7 @@ test('five nations of one unit each do not stall forever', () => {
   g.armies = [];
   for (let n = 0; n < 5; n++) {
     if (n > 1) g.nations.push({ ...g.nations[1], id: n, name: `N${n}` });
-    g.armies.push({ id: n, owner: n, hp: { infantry: 10, cavalry: 0, artillery: 0, armored: 0 }, at: 1, path: [], progressM: 0, inBattle: false });
+    g.armies.push({ id: n, owner: n, hp: { ...noUnits(), infantry: 10, cavalry: 0, artillery: 0, armored: 0 }, at: 1, path: [], progressM: 0, inBattle: false });
   }
   allAtWar(g);
   for (let i = 0; i < 6 * 40; i++) step(g);
@@ -152,7 +153,7 @@ function duel(setup: (g: ReturnType<typeof tiny>) => void): [number, number] {
 
 test('artillery hits harder than infantry when attacking', () => {
   const [, infantry] = duel(() => {});
-  const [, artillery] = duel((g) => (g.armies[1].hp = { infantry: 0, cavalry: 0, artillery: 50, armored: 0 }));
+  const [, artillery] = duel((g) => (g.armies[1].hp = { ...noUnits(), infantry: 0, cavalry: 0, artillery: 50, armored: 0 }));
   expect(infantry).toBeGreaterThan(8);
   expect(infantry).toBeLessThan(12);
   expect(artillery).toBeGreaterThan(22);
@@ -160,8 +161,8 @@ test('artillery hits harder than infantry when attacking', () => {
 });
 
 test('cavalry is strong in attack and weak when defending its own province', () => {
-  const [, attacking] = duel((g) => (g.armies[1].hp = { infantry: 0, cavalry: 50, artillery: 0, armored: 0 }));
-  const [defending] = duel((g) => (g.armies[0].hp = { infantry: 0, cavalry: 50, artillery: 0, armored: 0 }));
+  const [, attacking] = duel((g) => (g.armies[1].hp = { ...noUnits(), infantry: 0, cavalry: 50, artillery: 0, armored: 0 }));
+  const [defending] = duel((g) => (g.armies[0].hp = { ...noUnits(), infantry: 0, cavalry: 50, artillery: 0, armored: 0 }));
   expect(attacking).toBeGreaterThan(13);
   expect(attacking).toBeLessThan(17);
   expect(defending).toBeGreaterThan(3);
@@ -186,11 +187,11 @@ test('a fortress spares its owner 40 percent of the damage, on top of the terrai
 test('an army moves at the pace of its slowest unit type', () => {
   const g = tiny();
   const a = g.armies[0];
-  a.hp = { infantry: 0, cavalry: 10, artillery: 0, armored: 10 };
+  a.hp = { ...noUnits(), infantry: 0, cavalry: 10, artillery: 0, armored: 10 };
   expect(armySpeed(a)).toBe(1333);
-  a.hp = { infantry: 10, cavalry: 10, artillery: 10, armored: 10 };
+  a.hp = { ...noUnits(), infantry: 10, cavalry: 10, artillery: 10, armored: 10 };
   expect(armySpeed(a)).toBe(500);
-  a.hp = { infantry: 0, cavalry: 0, artillery: 0, armored: 20 };
+  a.hp = { ...noUnits(), infantry: 0, cavalry: 0, artillery: 0, armored: 20 };
   expect(armySpeed(a)).toBe(2000);
 });
 
@@ -199,7 +200,7 @@ import { setRelation } from '../../src/sim/relations';
 test('a third nation at peace with both sides stands aside: free to move, unhurt, not named in the battle', () => {
   const g = tiny();
   g.nations.push({ ...g.nations[1], id: 2, name: 'Tredje' });
-  g.armies.push({ id: 2, owner: 2, hp: { infantry: 50, cavalry: 0, artillery: 0, armored: 0 }, at: 1, path: [], progressM: 0, inBattle: false });
+  g.armies.push({ id: 2, owner: 2, hp: { ...noUnits(), infantry: 50, cavalry: 0, artillery: 0, armored: 0 }, at: 1, path: [], progressM: 0, inBattle: false });
   g.nextArmyId = 3;
   allAtWar(g);
   setRelation(g, 0, 2, 'passage');

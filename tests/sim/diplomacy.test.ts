@@ -1,3 +1,4 @@
+import { noUnits } from '../../src/sim';
 import { applyOrder, createGame, step, viewFor } from '../../src/sim';
 import { CONQUEST_RULES, DAYS_PROPOSAL_LASTS, SCORE_RULES, STEPS_PER_DAY, VICTORY_OWN_PERCENT } from '../../src/sim/balance';
 import { areAtWar, relationOf, setRelation } from '../../src/sim/relations';
@@ -361,7 +362,7 @@ function withThird(at: number): GameState {
   g.nations.push({ ...g.nations[1], id: 2, name: 'Tredje', capital: 3, stock: { ...g.nations[1].stock } });
   g.provinces[3].owner = 2;
   g.nations[1].capital = 2;
-  g.armies.push({ id: 2, owner: 2, hp: { infantry: 50, cavalry: 0, artillery: 0, armored: 0 }, at, path: [], progressM: 0, inBattle: false });
+  g.armies.push({ id: 2, owner: 2, hp: { ...noUnits(), infantry: 50, cavalry: 0, artillery: 0, armored: 0 }, at, path: [], progressM: 0, inBattle: false });
   g.nextArmyId = 3;
   g.relations = new Array(3).fill('peace');
   g.peaceMade = [-1, -1, -1];

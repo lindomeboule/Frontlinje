@@ -1,3 +1,4 @@
+import { noUnits } from '../../src/sim';
 import { compactView } from '../../src/match/compact';
 import { applyOrder } from '../../src/sim/orders';
 import { step } from '../../src/sim/step';
@@ -58,11 +59,11 @@ test('lastQuarterIsSeenOnlyByWhoSeesTheDestination', () => {
 
 test('allySeesTrackArmyAllTheWay', () => {
   const g = withAlly(march());
-  g.armies[0].hp = { infantry: 25, cavalry: 0, artillery: 10, armored: 0 };
+  g.armies[0].hp = { ...noUnits(), infantry: 25, cavalry: 0, artillery: 10, armored: 0 };
   g.armies[0].progressM = 100;
   const a = seen(g, 2)!;
   expect(a).toBeDefined();
-  expect(a.composition).toEqual({ infantry: 3, cavalry: 0, artillery: 1, armored: 0 });
+  expect(a.composition).toEqual({ ...noUnits(), infantry: 3, cavalry: 0, artillery: 1, armored: 0 });
   expect(a.routes).toEqual(['track']);
   expect(a.path).toEqual([1]);
 });
@@ -138,7 +139,7 @@ test('roadArmyStillSeenByNeighbour', () => {
 function enemyAt2(): GameState {
   const g = tiny();
   g.armies[1].at = 2;
-  g.armies[1].hp = { infantry: 25, cavalry: 0, artillery: 10, armored: 0 };
+  g.armies[1].hp = { ...noUnits(), infantry: 25, cavalry: 0, artillery: 10, armored: 0 };
   return g;
 }
 const enemy = (g: GameState) => viewFor(g, 0).armies.find((a) => a.id === 1)!;
@@ -148,7 +149,7 @@ test('nearEnemyShowsComposition', () => {
   g.armies[0].at = 1; // own army in the province next door
   const e = enemy(g);
   expect(e.units).toBe(4);
-  expect(e.composition).toEqual({ infantry: 3, cavalry: 0, artillery: 1, armored: 0 });
+  expect(e.composition).toEqual({ ...noUnits(), infantry: 3, cavalry: 0, artillery: 1, armored: 0 });
   expect('size' in e).toBe(false);
   expect('routes' in e || 'surprise' in e || 'returning' in e).toBe(false);
 });
@@ -168,7 +169,7 @@ test('farEnemyShowsSizeBandOnly', () => {
 
 test('allyArmyMakesEnemyNear', () => {
   const g = withAlly(enemyAt2());
-  g.armies.push({ id: 2, owner: 2, hp: { infantry: 50, cavalry: 0, artillery: 0, armored: 0 }, at: 1, path: [], progressM: 0, inBattle: false });
+  g.armies.push({ id: 2, owner: 2, hp: { ...noUnits(), infantry: 50, cavalry: 0, artillery: 0, armored: 0 }, at: 1, path: [], progressM: 0, inBattle: false });
   g.nextArmyId = 3;
   g.armies[0].at = 0;
   expect(enemy(g).composition).toBeDefined();
@@ -188,7 +189,7 @@ test('bandBoundaries', () => {
   const g = enemyAt2();
   g.armies[0].at = 0;
   for (const [units, size] of [[1, 'small'], [5, 'small'], [6, 'medium'], [15, 'medium'], [16, 'large'], [40, 'large']] as const) {
-    g.armies[1].hp = { infantry: units * 10, cavalry: 0, artillery: 0, armored: 0 };
+    g.armies[1].hp = { ...noUnits(), infantry: units * 10, cavalry: 0, artillery: 0, armored: 0 };
     expect(enemy(g).size).toBe(size);
   }
 });

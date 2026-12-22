@@ -2,7 +2,7 @@ import { armyMarker, etaLabel, goodsDrawKind, GOODS_SPRITES_MAX, goodsPlacement,
 import { goodsPx, nationFillOpacity, nationSides, provinceFills, SIDE_COLOR, sideOf, type Side } from '../../src/game/map/relations';
 import { applyOrder } from '../../src/sim/orders';
 import { viewFor } from '../../src/sim/view';
-import type { Building, Relation, UnitType } from '../../src/sim/types';
+import { noUnits, type Building, type Relation, type UnitType } from '../../src/sim/types';
 import { tiny } from '../sim/helpers';
 
 // a small view: three provinces 30 km apart, speed 1000 m a step (6 steps an hour), province 0 owned by nation 0
@@ -115,7 +115,7 @@ test('goodsModeFadesNations', () => {
   expect(goodsPx('goods')).toBeGreaterThan(goodsPx('nations')); // goods icons grow in goods mode
 });
 
-const comp = (i: number, c: number, a: number, r: number): Record<UnitType, number> => ({ infantry: i, cavalry: c, artillery: a, armored: r });
+const comp = (i: number, c: number, a: number, r: number): Record<UnitType, number> => ({ ...noUnits(), infantry: i, cavalry: c, artillery: a, armored: r });
 
 test('leadTypePicksLargest', () => {
   expect(leadType(comp(2, 7, 1, 0), 10)).toBe('cavalry');

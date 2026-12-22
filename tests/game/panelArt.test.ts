@@ -1,3 +1,4 @@
+import { noUnits } from '../../src/sim';
 import { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { missingFor, missingText, unlockText } from '../../src/game/costText';
@@ -36,6 +37,9 @@ test('unlockTextByUnit', () => {
   expect(unlockText('cavalry')).toBe('Build barracks');
   expect(unlockText('artillery')).toBe('Build a factory');
   expect(unlockText('armored')).toBe('Build a factory');
+  expect(unlockText('engineer')).toBe('Build barracks');
+  expect(unlockText('mountain')).toBe('Build barracks');
+  expect(unlockText('ship')).toBe('Build a harbour');
 });
 
 function overview() {
@@ -62,7 +66,7 @@ test('armyCardShowsFiguresWithCounts, far armies only the unknown figure', () =>
   const view = viewFor(g, 0);
   const mine = view.armies.find((a) => a.owner === 0)!;
   const body = (army: typeof mine) => renderToStaticMarkup(h(ArmyCardBody, { view, army, onHalt: noop, onSplit: noop, onMerge: noop }));
-  const own = sprites(body({ ...mine, composition: { infantry: 3, cavalry: 2, artillery: 0, armored: 0 } }));
+  const own = sprites(body({ ...mine, composition: { ...noUnits(), infantry: 3, cavalry: 2, artillery: 0, armored: 0 } }));
   expect(own.some((u) => u.endsWith('/soldier.png'))).toBe(true);
   expect(own.some((u) => u.endsWith('/cavalry.png'))).toBe(true);
   expect(own.some((u) => u.endsWith('/cannon.png'))).toBe(false);

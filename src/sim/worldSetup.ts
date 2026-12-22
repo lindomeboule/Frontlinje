@@ -100,6 +100,8 @@ export function createWorldGame(world: World, opts: WorldGameOptions): GameState
         to: l.to,
         km: Math.max(1, Math.round(l.sea ? l.km * SEA_KM_FACTOR : l.km)),
         ...(l.track ? { track: true as const } : {}),
+        ...(l.river ? { river: true as const } : {}),
+        ...(l.sea ? { sea: true as const } : {}),
       })),
       terrain,
       owner: wp.nation,
@@ -108,6 +110,7 @@ export function createWorldGame(world: World, opts: WorldGameOptions): GameState
       buildings: [],
       construction: null,
       recruiting: null,
+      ...(wp.sails ? { sails: [...wp.sails] } : {}),
     };
   });
 
@@ -183,17 +186,26 @@ export function isOldMap(state: GameState, world: World = WORLD): boolean {
 
 /**
  * Old saves and stored matches keep the names and roads they were made with. When the state is a game on the
- * world map (same province and nation counts, ids unchanged), take the names and tracks from the world again.
+ * world map (same province and nation counts, ids unchanged), take the names, tracks, rivers, sea links and sailing reach from the world again.
  */
 export function refreshFromWorld(state: GameState, world: World = WORLD): void {
   if (state.provinces.length !== world.provinces.length || state.nations.length !== world.nations.length) return;
   state.provinces.forEach((p, i) => {
     p.name = world.provinces[i].name;
-    // tracks are part of the world map: stored matches predate them
+    // tracks, rivers and sea links are part of the world map: stored matches predate them
     for (const e of p.neighbors) {
-      if (world.provinces[i].links.find((l) => l.to === e.to)?.track) e.track = true;
+      const link = world.provinces[i].links.find((l) => l.to === e.to);
+      if (link?.track) e.track = true;
       else delete e.track;
+      if (link?.river) e.river = true;
+      else delete e.river;
+      if (link?.sea) e.sea = true;
+      else delete e.sea;
     }
+    // so is each coast's sailing reach
+    const sails = world.provinces[i].sails;
+    if (sails) p.sails = [...sails];
+    else delete p.sails;
   });
   state.nations.forEach((n, i) => (n.name = world.nations[i].name));
 }
