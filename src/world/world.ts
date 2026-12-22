@@ -40,6 +40,9 @@ export interface WorldNation {
   /** ISO 3166 numeric code from the source map, or the source name when the country has none */
   code: string;
   provinces: number[];
+  /** the province its capital lies in, and that city's name */
+  capital?: number;
+  city?: string;
   /** the country as it is at the start: the union of its provinces */
   outline: Polygon[];
 }

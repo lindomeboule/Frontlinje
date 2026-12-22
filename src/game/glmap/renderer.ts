@@ -12,7 +12,6 @@ import { zoomBucket } from '../map/lod';
 import { LAND_BASE, landColor, SEA_COLOR, staticLayerSpec } from '../map/staticLayer';
 import { nationFillOpacity, provinceFills, SIDE_COLOR, type MapMode, type Side } from '../map/relations';
 import type { NationLabel } from '../map/nationLabels';
-import { coastalProvinces } from '../map/towns';
 import { PIECE_PX, type ProvinceMark } from '../map/marks';
 import type { Leg } from '../map/routeOrders';
 import type { Box } from '../map/TownLayer';
@@ -101,7 +100,6 @@ export class MapRenderer {
   private readonly gl: WebGL2RenderingContext;
   private readonly atlas: Atlas;
   private readonly boxes: Float64Array;
-  private readonly coastal: ReadonlySet<number>;
   /** the lines with a region on one side only: where one region ends */
   private readonly regionEdges: Edge[];
   private readonly programs;
@@ -159,7 +157,6 @@ export class MapRenderer {
     this.lively = !touch && !this.calm;
     this.camera = new Camera({ width: world.width, height: world.height, maxScale: touch ? MAX_SCALE_TOUCH : MAX_SCALE_DESKTOP, cover: !touch });
     this.boxes = boxesOf(world);
-    this.coastal = coastalProvinces(world);
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
     gl.disable(gl.DEPTH_TEST);
 
@@ -648,7 +645,7 @@ export class MapRenderer {
       if (d.decor) this.fill(this.meshes.decor, this.layDecor(s));
       if (d.towns) {
         const data: number[] = [];
-        this.pack(data, layoutTowns({ world: this.world, capitals: s.capitals, coastal: this.coastal, harbours: s.harbours, quiet: s.mode === 'regions' }, bucket, this.cull));
+        this.pack(data, layoutTowns({ world: this.world, capitals: s.capitals, harbours: s.harbours, quiet: s.mode === 'regions' }, bucket, this.cull));
         this.fill(this.meshes.towns, data);
       }
       if (d.marks) {

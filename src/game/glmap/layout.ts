@@ -12,7 +12,7 @@ import {
 } from '../map/marks';
 import { goodsPx, type MapMode, type Side } from '../map/relations';
 import type { Box } from '../map/TownLayer';
-import { capitalName, layoutNames, townNames, townsOf, type NameItem } from '../map/towns';
+import { capitalName, layoutNames, type NameItem } from '../map/towns';
 
 export type Pic =
   | { kind: 'sprite'; name: SpriteName }
@@ -55,65 +55,54 @@ const inBox = (b: Box | null, x: number, y: number) => !b || (x >= b.x0 && x <= 
 
 /** further out than this the nations' names say enough */
 export const TOWNS_FROM_KM_PER_PX = 16;
-/** the small towns, with their names */
-const SMALL_TOWNS_FROM_KM_PER_PX = 1.7;
-const TOWN_MIN_PX = 9;
 /** names come in after the towns: a nation's capital first, the others when the nations' names have begun to fade */
-const CAPITAL_NAMES_FROM_KM_PER_PX = 3.2;
-const NAMES_FROM = 2.4;
-/** from afar a capital is a small dot, and an ordinary town is nothing at all: the map shows countries and armies, the rest comes closer in */
+const CAPITAL_NAMES_FROM_KM_PER_PX = 4.4;
+const NAMES_FROM = 2.6;
+/** from afar a capital is a small dot, and the other provinces have nothing: the map shows countries and armies, the rest comes closer in */
 const CAPITAL_PICTURE_FROM = 5.2;
-const TOWN_PICTURE_FROM = 2.9;
+const DOTS_FROM = 3.4;
 const NAMES_MAX = 220;
 
 export interface TownInput {
   world: World;
   capitals: ReadonlySet<number>;
-  coastal: ReadonlySet<number>;
   harbours?: ReadonlySet<number>;
   /** the names of the towns are left out (the regions map has names of its own) */
   quiet?: boolean;
 }
 
-/** size on screen of the town at a province's capital, or 0 for none */
-export function townPx(across: number, nation: boolean, kmPerPx: number): number {
-  if (kmPerPx > TOWNS_FROM_KM_PER_PX) return 0;
-  const px = nation ? Math.min(46, 12 + 110 / kmPerPx) : Math.min(34, (across / kmPerPx) * 0.26);
-  return px < TOWN_MIN_PX ? 0 : px;
-}
+/** size on screen of a capital's city, or 0 while it is only a dot */
+export const capitalPx = (kmPerPx: number): number => (kmPerPx > CAPITAL_PICTURE_FROM ? 0 : Math.min(50, 14 + 110 / kmPerPx));
 
+/** One city a country, its capital, drawn as a city with a star by its name; every other province has a dot and its name. */
 export function layoutTowns(t: TownInput, bucket: number, view: Box | null): Item[] {
   const kmPerPx = kmPerPxOfBucket(bucket);
   const out: Item[] = [], names: (NameItem & { px: number; bold: boolean })[] = [];
-  const small = kmPerPx <= SMALL_TOWNS_FROM_KM_PER_PX;
-  const fontPx = kmPerPx <= 3.2 ? 13 : 12;
+  const fontPx = kmPerPx <= 1.8 ? 14 : 13;
   for (const p of t.world.provinces) {
     const [x, y] = p.center;
     if (!inBox(view, x, y)) continue;
     const nation = t.capitals.has(p.id), across = Math.sqrt(p.areaKm2);
-    const far = kmPerPx > (nation ? CAPITAL_PICTURE_FROM : TOWN_PICTURE_FROM);
-    const px = far ? 0 : townPx(across, nation, kmPerPx);
-    if (far && nation && !t.quiet && kmPerPx <= TOWNS_FROM_KM_PER_PX) out.push(item(x, y, { kind: 'dot', color: '#3a2f22' }, 0, 0));
-    if (px) {
-      const harbour = t.harbours?.has(p.id) === true;
-      if (harbour ? px >= 14 : t.coastal.has(p.id) && px > 24) {
-        const q = px * (harbour ? 0.8 : 0.6);
-        out.push(item(x, y, { kind: 'sprite', name: harbour ? 'harbour' : 'quay' }, -px * 0.5 - q * 0.42, 3, q, 0.5, 1));
-      }
-      standing(out, x, y, nation ? 'capital' : 'town', 0, 3, px);
-    }
-    const text = !(t.quiet && kmPerPx > NAMES_FROM / 2) && kmPerPx <= (nation ? CAPITAL_NAMES_FROM_KM_PER_PX : NAMES_FROM) ? capitalName(p.name, nation, across / kmPerPx, kmPerPx) : '';
-    if (text) names.push({ id: p.id, text, x, y: y + (px ? 12 : 9) * kmPerPx, rank: nation ? 0 : 1 + 1e5 / p.areaKm2, px: fontPx, bold: nation });
-    if (small)
-      townsOf(p).forEach(([tx, ty], i) => {
-        if (!inBox(view, tx, ty)) return;
-        out.push(item(tx, ty, { kind: 'sprite', name: 'town' }, 0, 3, 14, 0.5, 1));
-        const name = townNames(p.id)[i];
-        if (name.length * 5 < (across / kmPerPx) * 0.7) names.push({ id: 100000 + p.id * 2 + i, text: name, x: tx, y: ty + 10 * kmPerPx, rank: 1e7 + p.id * 2 + i, px: 11, bold: false });
-      });
+    const px = nation && !t.quiet ? capitalPx(kmPerPx) : 0;
+    if (px) standing(out, x, y, 'capital', 0, 3, px);
+    else if (nation ? !t.quiet && kmPerPx <= TOWNS_FROM_KM_PER_PX : kmPerPx <= DOTS_FROM) out.push(item(x, y, { kind: 'dot', color: '#3a2f22' }, 0, 0, nation ? 1.2 : 1));
+    // a harbour is a building the player has paid for: it shows beside whatever stands there
+    if (t.harbours?.has(p.id) && kmPerPx <= DOTS_FROM) out.push(item(x, y, { kind: 'sprite', name: 'harbour' }, -(px / 2 + 13), 4, 24, 0.5, 1));
+    if (t.quiet && kmPerPx > NAMES_FROM / 2) continue;
+    if (kmPerPx > (nation ? CAPITAL_NAMES_FROM_KM_PER_PX : NAMES_FROM)) continue;
+    const text = nation ? `★ ${cityOf(t.world, p.id) ?? p.name}` : capitalName(p.name, false, across / kmPerPx, kmPerPx);
+    if (text) names.push({ id: p.id, text, x, y: y + (px ? 13 : 11) * kmPerPx, rank: nation ? 0 : 1 + 1e5 / p.areaKm2, px: nation ? fontPx + 1 : fontPx, bold: nation });
   }
   for (const n of layoutNames(names, kmPerPx, fontPx).slice(0, NAMES_MAX)) out.push(item(n.x, n.y, { kind: 'text', text: n.text, px: n.px, bold: n.bold }, 0, 0));
   return out;
+}
+
+const cities = new WeakMap<World, Map<number, string>>();
+/** the city a country's capital is in the world, if this is its province (a government that has fled sits in a province without one) */
+function cityOf(world: World, province: number): string | undefined {
+  let m = cities.get(world);
+  if (!m) cities.set(world, (m = new Map(world.nations.flatMap((n) => (n.capital !== undefined && n.city ? [[n.capital, n.city] as const] : [])))));
+  return m.get(province);
 }
 
 // ---- goods, buildings, construction, field works ----

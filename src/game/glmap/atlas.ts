@@ -263,8 +263,8 @@ export class Atlas {
             c.arc(3, 3, 2.2, 0, Math.PI * 2);
             c.fillStyle = p.color;
             c.fill();
-            c.strokeStyle = '#fff';
-            c.lineWidth = 0.7;
+            c.strokeStyle = '#fff8e6';
+            c.lineWidth = 0.9;
             c.stroke();
           },
         };

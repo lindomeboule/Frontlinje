@@ -1,0 +1,182 @@
+# The names of the provinces: eight real regions or towns a country, each with its rough place (latitude longitude).
+# scripts/name-provinces.mjs gives every province the name that lies nearest, so that all eight are used once.
+# Europe
+Norway: Romsdal 62.5 7.8, Svalbard 78.6 16, Telemark 59.2 8, Hordaland 60.5 6.3, Trondelag 63.4 10.6, Finnmark 69.8 25, Hedmark 60.8 11.1, Nordland 65.5 13
+Sweden: Lapland 65.6 16.6, Dalarna 61 14.3, Norrbotten 66.5 22.2, Gotaland 57.7 14, Kiruna 67.8 19.8, Vasterbotten 64.3 18.8, Jamtland 63.3 14.5, Svealand 59.7 16.4
+Finland: Utsjoki 69.5 27, Karelia 62.2 28.6, Tavastia 61.6 23.6, Oulu 64.6 26.5, Kittila 67.8 25, Kuusamo 66.3 28.6, Rovaniemi 66.4 25.4, Inari 68.6 27.8
+Denmark: Vendsyssel 57.3 10, Himmerland 56.8 9.6, Ringkobing 56.1 8.5, Aarhus 56.2 10.2, Ribe 55.4 8.8, Funen 55.3 10.4, Zealand 55.6 11.8, Lolland 54.9 11.5
+Iceland: Reykjavik 64.2 -21.3, Akureyri 65.7 -18.3, Vatnajokull 64.5 -16.5, Vik 63.8 -18.6, Husavik 66 -16.8, Eastfjords 65.1 -14.4, Westfjords 65.5 -22, Highlands 65.1 -17.6
+Ireland: Donegal 54.8 -8, Mayo 53.9 -9.2, Galway 53.3 -8.7, Dublin 53.3 -6.4, Limerick 52.6 -8.7, Kerry 52.1 -9.7, Cork 51.9 -8.5, Wexford 52.5 -6.6
+United Kingdom: Argyll 56.4 -5, Midlands 53 -1.2, Scottish Highlands 57.8 -4.6, Ulster 54.6 -6.6, London 51.5 0, Wessex 51.4 -2.3, Lothian 55.6 -3.5, Yorkshire 54.3 -1.8
+Netherlands: Friesland 53.1 5.8, Groningen 53.2 6.7, Drenthe 52.8 6.6, Holland 52.4 4.8, Gelderland 52.1 6, Zeeland 51.5 3.9, Brabant 51.6 5.1, Limburg 51.3 5.9
+Belgium: Flanders 51.1 3.1, Ghent 51 3.8, Antwerp 51.2 4.6, Brussels 50.8 4.4, Hainaut 50.4 3.9, Namur 50.3 4.9, Liege 50.6 5.7, Ardennes 49.9 5.5
+Luxembourg: Clervaux 50.05 6, Wiltz 49.97 5.93, Vianden 49.93 6.2, Echternach 49.81 6.42, Diekirch 49.87 6.1, Mersch 49.75 6.1, Esch 49.5 5.98, Remich 49.55 6.36
+Germany: Hanover 52.6 9.3, Pomerania 53.5 12.8, Franconia 49.8 9.5, Saxony 51.4 11.5, Rhineland 50.9 7.2, Nuremberg 49.5 11.2, Swabia 48.4 9.8, Bavaria 48.3 12.2
+France: Brittany 48.2 -2.8, Normandy 49 0.2, Paris 48.8 2.4, Lorraine 48.6 6, Aquitaine 44.6 -0.3, Auvergne 45.6 3, Provence 43.8 5.8, Guiana 4 -53
+Switzerland: Geneva 46.3 6.3, Neuchatel 47 6.8, Bern 46.9 7.5, Basel 47.4 7.8, Zurich 47.4 8.6, Valais 46.2 7.6, Ticino 46.3 8.8, Graubunden 46.7 9.7
+Austria: Vorarlberg 47.2 9.9, Tyrol 47.2 11.3, Salzburg 47.4 13.1, Carinthia 46.8 13.8, Upper Austria 48.2 14, Styria 47.2 15, Lower Austria 48.4 15.7, Burgenland 47.6 16.4
+Hungary: Zala 46.7 16.9, Gyor 47.6 17.6, Pecs 46.1 18.2, Budapest 47.5 19, Kecskemet 46.8 19.7, Szeged 46.4 20.4, Miskolc 48.1 20.7, Debrecen 47.6 21.6
+Czechia: Ostrava 49.7 18.4, Budweis 49.1 14.4, Brno 49.1 16.9, Jihlava 49.5 15.7, Prague 50.3 14.3, Olomouc 49.9 17.3, Liberec 50.4 15.3, Karlsbad 50 13
+Slovakia: Bratislava 48.3 17.2, Trencin 48.9 18, Nitra 48.2 18.3, Zilina 49.2 18.9, Zvolen 48.5 19.2, Tatra 49.1 20.1, Kosice 48.7 21.2, Zemplin 49 21.8
+Poland: West Pomerania 53.7 15.3, Danzig 54 18.3, Masuria 53.8 21.3, Greater Poland 52.3 17, Masovia 52.3 21, Silesia 51 16.8, Lesser Poland 50.1 20.2, Lublin 51.2 22.8
+Lithuania: Klaipeda 55.7 21.3, Siauliai 56 23.2, Panevezys 55.8 24.4, Utena 55.5 25.8, Taurage 55.3 22.3, Kaunas 54.9 23.8, Vilnius 54.7 25.3, Alytus 54.3 24
+Latvia: Rezekne 56.7 27.4, Riga 57.2 24.4, Daugavpils 56 26.2, Jelgava 56.7 24.9, Latgale 56.2 27.8, Liepaja 56.6 21.3, Valmiera 57.4 26, Kuldiga 56.9 22.5
+Estonia: Tartu 58.5 26.8, Valga 57.9 26.1, Viljandi 58.4 25.6, Laane 58.9 23.7, Parnu 58.3 24.6, Voru 57.8 27, Tallinn 59.3 25.2, Narva 59.2 27.5
+Belarus: Grodno 53.6 24.3, Brest-Litovsk 52.2 24.3, Minsk 53.9 27.5, Pinsk 52.2 26.7, Lida 53.8 25.3, Mogilev 53.9 30.4, Bobruisk 53 29, Gomel 52.3 30.6
+Ukraine: Galicia 49.6 24.2, Volhynia 50.8 26.5, Chernigov 51.4 31.6, Kiev 50.3 31, Kharkov 49.7 36, Donbas 48.2 38, Zaporozhye 47.5 34.5, Odessa 46.9 30.8
+Moldova: Soroca 48.1 28.3, Ungheni 47.5 27.8, Orhei 47.6 28.9, Edinet 48.2 27.1, Hincesti 46.9 28.5, Chisinau 47.2 28.4, Balti 48 27.7, Calarasi 47.3 28.2
+Romania: Banat 45.5 21.5, Crisana 46.9 22.2, Maramures 47.6 24, Transylvania 46.4 24.3, Romanian Moldavia 46.9 26.9, Oltenia 44.4 23.6, Wallachia 44.6 25.8, Dobruja 44.5 28.3
+Bulgaria: Dobrich 43.6 27.8, Plovdiv 42.4 25, Burgas 42.5 27.3, Varna 43.2 27.2, Ruse 43.6 25.9, Haskovo 41.8 25.6, Vratsa 43.2 24, Sofia 42.3 23.5
+Greece: Epirus 39.5 20.8, Macedonia 40.5 21.6, Salonica 40.9 23.2, Peloponnese 37.1 22.3, Thessaly 39.6 22.3, Aetolia 38.2 21.6, Attica 38.4 23.2, Crete 35.2 25
+Albania: Shkoder 42.1 19.6, Kukes 42.1 20.3, Durres 41.4 19.6, Tirana 41.3 20, Elbasan 41 20.2, Fier 40.7 19.6, Korce 40.6 20.7, Gjirokaster 40 20.2
+North Macedonia: Tetovo 42 20.9, Skopje 42 21.5, Kumanovo 42.2 22, Ohrid 41.2 20.8, Prilep 41.4 21.6, Bitola 41 21.3, Stip 41.7 22.4, Strumica 41.4 22.7
+Kosovo: Mitrovica 42.95 20.8, Peja 42.65 20.3, Gjakova 42.4 20.4, Prizren 42.2 20.8, Pristina 42.65 21.1, Podujevo 42.9 21.2, Ferizaj 42.35 21.2, Gjilan 42.45 21.5
+Montenegro: Pljevlja 43.3 19.3, Zabljak 43.1 19.1, Niksic 42.8 18.9, Berane 42.85 19.9, Kotor 42.5 18.6, Cetinje 42.4 18.9, Podgorica 42.45 19.3, Ulcinj 42 19.3
+Serbia: Subotica 46 19.7, Novi Sad 45.4 19.7, Zrenjanin 45.4 20.6, Belgrade 44.6 20.5, Uzice 43.8 19.9, Kragujevac 44 21, Zajecar 43.9 22.2, Nis 43.1 22
+Bosnia and Herzegovina: Bihac 44.8 15.9, Banja Luka 44.8 17.2, Doboj 44.8 18.1, Tuzla 44.5 18.8, Livno 43.9 16.8, Travnik 44.2 17.6, Sarajevo 43.8 18.6, Mostar 43.2 17.9
+Croatia: Istria 45.2 14, Zagreb 45.7 15.9, Lika 44.6 15.4, Varazdin 46.1 16.6, Slavonia 45.4 17.6, Osijek 45.5 18.6, Zadar 44 16, Dubrovnik 43 17.2
+Slovenia: Gorizia 45.95 13.7, Triglav 46.35 13.9, Ljubljana 46.05 14.5, Carniola 45.6 14.3, Celje 46.25 15.2, Novo Mesto 45.75 15.1, Maribor 46.5 15.6, Prekmurje 46.65 16.2
+Italy: Latium 42.2 12.7, Piedmont 44.8 7.8, Naples 40.8 15.4, Sardinia 40.2 9.1, Romagna 44.2 11.6, Venetia 45.9 12, Liguria 44.5 9.4, Lombardy 45.8 10
+Spain: Spanish Galicia 42.9 -8, Leon 42.3 -5.4, Navarre 42.6 -1.8, Catalonia 41.8 1.5, Castile 40.3 -3.6, Valencia 39.4 -0.8, Andalusia 37.4 -5.4, Murcia 37.9 -2
+Portugal: Santarem 39.2 -8.1, Braganza 41.6 -7, Lisbon 39 -9.1, Setubal 38.1 -8.6, Minho 41.5 -8.3, Beira 40.4 -7.6, Evora 38.3 -7.7, Algarve 37.2 -8
+Russia: Yakutia 65 140, Evenkia 62 102, Urals 61 60, Yamal 65 82, Chukotka 66 172, Muscovy 57 41, Vilyuy 62 121, Amur 51.5 133
+# Asia
+Turkey: Ankara 39.9 32.3, Smyrna 38.6 28.2, Erzurum 40.2 41.8, Kurdistan 38.2 43.2, Diyarbakir 37.8 39.8, Amasya 40.6 35.3, Cilicia 37.6 35.2, Sivas 39.7 37.9
+Cyprus: Paphos 34.85 32.5, Troodos 34.95 32.85, Limassol 34.75 33.05, Morphou 35.05 33, Nicosia 35.08 33.35, Larnaca 34.92 33.5, Dhekelia 35 33.75, Ayia Napa 35.02 33.95
+Northern Cyprus: Lefke 35.12 32.85, Guzelyurt 35.2 32.99, Lapta 35.33 33.15, Kyrenia 35.32 33.35, Mesaoria 35.24 33.5, Lefkoniko 35.27 33.75, Famagusta 35.15 33.88, Karpasia 35.5 34.2
+Georgia: Kakheti 41.5 46.1, Abkhazia 43 41.4, Mingrelia 42.5 41.9, Borjomi 41.7 43.6, Batumi 41.8 42.1, Kutaisi 42.3 43, Tiflis 42 44.8, Rustavi 41.5 45.3
+Armenia: Gyumri 40.8 43.8, Lori 41 44.5, Tavush 40.9 45.1, Yerevan 40.2 44.5, Sevan 40.3 45.2, Gavar 40.1 45.6, Vayots Dzor 39.75 45.4, Syunik 39.3 46.3
+Azerbaijan: Talysh 38.9 48.4, Shirvan 40.2 48.2, Lankaran 38.5 48.8, Karabakh 39.8 47, Ganja 40.7 46.3, Baku 40.4 49.5, Shaki 41.1 47.9, Salyan 39.6 49
+Kazakhstan: Akmola 51 71, Mangystau 44.5 53.5, Kyzylorda 46 64, Aktobe 49 57.5, Uralsk 50 51, Semirechye 46.5 78, Atyrau 47.8 53, Kostanay 52.5 64
+Uzbekistan: Samarkand 39.7 67, Muynak 44.5 58.5, Nukus 42.5 58, Karakalpakstan 43.7 56, Tashkent 42 67, Kyzylkum 42.3 62, Bukhara 40 63.8, Khiva 42.5 60
+Turkmenistan: Krasnovodsk 40 53.5, Balkan 38.8 55, Dashoguz 41.5 58.5, Karakum 39.6 58.8, Ashgabat 38.2 58, Merv 37.8 61.8, Chardzhou 39 63.3, Kushka 36 62.5
+Kyrgyzstan: Talas 42.5 72.3, Bishkek 42.7 74.3, Jalal-Abad 41.5 72.8, Osh 40.3 72.8, Batken 39.9 71, Naryn 41.4 75.5, Issyk-Kul 42.3 77.3, At-Bashy 40.9 76
+Tajikistan: Garm 38.9 70.5, Zeravshan 39.2 69.6, Hisor 38.6 68.5, Dushanbe 38.7 69.2, Kulob 37.9 69.8, Rasht 39 70.8, Khorog 37.6 71.8, Murghab 38.3 73.8
+Afghanistan: Herat 34.3 62.5, Farah 32.5 62.3, Helmand 31 64, Kandahar 31.8 66, Balkh 36.5 67, Hazarajat 34.5 66.8, Kabul 34.2 69.2, Badakhshan 36.8 70.8
+Pakistan: Gilgit 35.8 74.4, Multan 29.8 71.4, Peshawar 34 72, Quetta 30.2 67.5, Bannu 32.8 70.8, Lahore 31.4 73.8, Kalat 28 65.8, Sindh 25.8 68.5
+India: Kashmir 33.5 76, Rajputana 26.5 73, Ganges Plain 26.5 81, Bombay 20 75, Central Provinces 22 80.5, Hyderabad 17 79, Madras 11.5 78, Assam 26.3 93
+Nepal: Mahakali 29.4 80.6, Karnali 29.4 82.3, Lumbini 27.9 83, Dhaulagiri 28.7 83.5, Gorkha 28.2 84.8, Kathmandu 27.7 85.4, Everest 27.8 86.8, Mechi 26.9 87.8
+Bhutan: Haa 27.3 89.2, Paro 27.5 89.4, Gasa 28 89.8, Thimphu 27.4 89.8, Tsirang 27 90.2, Bumthang 27.7 90.8, Trongsa 27.3 90.5, Tashigang 27.3 91.6
+Bangladesh: Bogra 24.9 89.4, Dacca 24 90.4, Sylhet 24.9 91.8, Rangpur 25.8 89.2, Jessore 23.2 89.2, Rajshahi 24.5 88.7, Comilla 24 91.2, Mymensingh 24.5 90.4
+Sri Lanka: Jaffna 9.5 80.2, Anuradhapura 8.5 80.4, Trincomalee 8.6 81.1, Puttalam 7.8 79.9, Kandy 7.3 80.7, Batticaloa 7.6 81.6, Colombo 6.8 80, Galle 6.2 80.8
+Myanmar: Kachin 26 97.3, Sagaing 24.5 95, Mandalay 21.8 96, Shan 21.5 98.3, Arakan 20 93.8, Pegu 18.3 96.3, Irrawaddy 16.8 95, Tenasserim 13 98.8
+Thailand: Kanchanaburi 14.3 99.5, Bangkok 14 101, Songkhla 7.6 100, Chiang Mai 18.7 99, Phuket 8.6 98.6, Ubon 15.2 104.6, Phitsanulok 16.6 100.4, Udon 17.2 103
+Laos: Phongsaly 21.5 102.1, Luang Prabang 20 102.2, Sam Neua 20.3 104, Xiangkhouang 19.4 103.2, Vientiane 18.3 102.5, Thakhek 17.7 105.2, Savannakhet 16.5 105.8, Pakse 14.9 106.2
+Cambodia: Battambang 13 103.1, Siem Reap 13.6 104, Preah Vihear 13.7 105, Kampong Cham 12.2 105.5, Ratanakiri 13.4 106.9, Koh Kong 11.6 103.4, Phnom Penh 11.6 104.8, Kompong Thom 12.7 105.2
+Vietnam: Dalat 12.4 108.3, Son La 21.4 104.3, Lai Chau 22.2 103.2, Vinh 19 105, Annam 14.6 108.4, Mekong Delta 10 105.8, Saigon 11.2 107, Tonkin 21.5 106.5
+Malaysia: Sandakan 5 118, Pahang 3.2 102.8, Kelantan 4.8 102.2, Baram 3.7 115, Sarawak 2.6 113.6, Kuching 1.8 111.5, Sabah 5.7 116.6, Kedah 5.4 100.7
+Brunei: Muara 5 115.05, Jerudong 4.93 114.85, Tutong 4.78 114.65, Bandar 4.85 114.9, Seria 4.6 114.35, Belait 4.35 114.5, Labi 4.4 114.7, Temburong 4.6 115.15
+Philippines: Negros 9.9 123, Bicol 13.7 123, Zamboanga 7.3 124.6, Davao 8.3 126, Manila 15.4 120.8, Ilocos 17.3 121.2, Palawan 10.2 119, Mindoro 13 121.1
+Indonesia: East Kalimantan 1.2 116.5, Riau 0 101.7, West Kalimantan -0.2 110, West Papua -3.6 137.5, Banjarmasin -3 115, Central Kalimantan -1 113, South Sumatra -3.2 103.7, Java -7.3 110.5
+Timor-Leste: Lautem -8.4 127, Dili -8.6 125.6, Manatuto -8.6 126.2, Maliana -9.1 125.1, Baucau -8.5 126.6, Suai -9.2 125.5, Viqueque -8.9 126.1, Liquica -8.8 125.2
+China: Sinkiang 41.5 84, Tibet 32 88, Inner Mongolia 42 111, Manchuria 46 126, Szechwan 30 103, Peking 38 115.5, Yangtze 30.5 116, Canton 24 111
+Taiwan: Taipei 25 121.6, Tainan 23.3 120.3, Nantou 23.9 121, Kaohsiung 22.8 120.5, Hualien 24.2 121.6, Taitung 22.6 120.9, Hsinchu 24.8 121.1, Taichung 24.3 120.8
+Mongolia: Uvs 49.5 91.5, Khovd 47 92, Khuvsgul 50 100, Gobi-Altai 45.8 96.5, Arkhangai 47.6 101.5, Urga 47.9 107, Dornod 47.8 114, Omnogovi 43.5 105
+North Korea: Sinuiju 40 124.8, Pyongyang 39.1 125.9, Hwanghae 38.3 125.8, Kanggye 40.9 126.5, Hamhung 40 127.5, Wonsan 39.1 127.2, Paektu 41.4 128.3, Chongjin 41.9 129.6
+South Korea: Seoul 37.5 126.9, Kangwon 37.7 128.3, Chungcheong 36.5 126.9, Andong 36.6 128.7, Jeonju 35.7 127.1, Taegu 35.8 128.5, Gwangju 34.9 126.8, Pusan 35.3 128.9
+Japan: Hokkaido 43.8 142.2, Tohoku 39.3 140.9, Hidaka 42.7 142.6, Abashiri 43.7 144.3, Kyushu 32.8 130.8, Kansai 35 136, Kanto 36.6 139.3, Chugoku 34.8 133
+Syria: Latakia 35.4 36, Aleppo 36.3 37.2, Raqqa 36 39, Hasakah 36.6 40.9, Hama 35 37.2, Palmyra 34.3 38.4, Deir ez-Zor 35 40.4, Damascus 33.2 36.5
+Lebanon: Akkar 34.55 36.2, Tripoli 34.35 35.85, Baalbek 34.1 36.3, Mount Lebanon 34 35.75, Beirut 33.85 35.55, Zahle 33.8 35.95, Sidon 33.5 35.45, Hermon 33.4 35.75
+Israel: Eilat 29.9 34.9, Beersheba 31.3 34.7, Dimona 31 35.1, Revivim 31 34.5, Galilee 32.9 35.4, Jaffa 32 34.8, Negev 30.6 34.7, Arad 31.3 35.2
+Palestine: Jenin 32.45 35.25, Tulkarm 32.3 35.1, Nablus 32.2 35.35, Ramallah 31.95 35.2, Jericho 31.9 35.45, Bethlehem 31.7 35.25, Hebron 31.5 35.05, Yatta 31.4 35.2
+Jordan: Zarqa 31.9 37, Mafraq 32.3 37, Ruwaished 32.5 38.3, Amman 31.9 36, Karak 31.1 35.8, Azraq 31.6 36.8, Ma'an 30.2 36.2, Aqaba 29.6 35.4
+Iraq: Mosul 36.3 42.5, Kirkuk 35.5 44.3, Sulaymaniyah 35.6 45.5, Anbar 33.2 41.5, Baghdad 33.4 44.3, Najaf 31.3 43.8, Kut 32.5 46, Basra 30.7 46.8
+Kuwait: Abdali 30 47.7, Mina Abdullah 28.95 48.15, Jahra 29.4 47.6, Kuwait City 29.35 48, Salmi 29.15 46.8, Ahmadi 29 48.05, Wafra 28.65 47.95, Manageesh 28.9 47.5
+Iran: Fars 29.2 53.8, Khorasan 35 59, Baluchistan 27.4 60.5, Tehran 35.2 51, Isfahan 32.3 52, Tabriz 37.6 46.8, Damghan 36 55, Kerman 30.4 57.8
+Saudi Arabia: Hejaz 25 38.5, Tabuk 28.5 37, Ha'il 27.5 42, Mecca 21.3 41, Asir 18.5 42.8, Nejd 24.3 46, Hasa 25.5 49.5, Empty Quarter 20 50
+Qatar: Ruwais 26.1 51.2, Zubarah 25.9 51.1, Al Khor 25.65 51.4, Dukhan 25.45 50.85, Doha 25.3 51.45, Umm Bab 25.15 50.95, Mesaieed 24.95 51.4, Salwa 24.75 51
+United Arab Emirates: Sila 24 51.9, Liwa 23 52.5, Habshan 23.6 54, Abu Dhabi 24 54.2, Madinat Zayed 23.5 53.2, Al Ain 23.5 55.2, Ruwais Coast 24.1 52.8, Mezairaa 23 53.6
+Oman: Adam 21.3 56, Masirah 20.9 58.2, Wusta 19.7 57, Buraimi 24 56.2, Dhofar 17.6 54, Marmul 18.7 55, Muscat 22.9 58.6, Nizwa 22.7 57.2
+Yemen: Saada 17 43.8, Sanaa 15.4 44.2, Hodeidah 14.8 43.1, Aden 13.3 44.8, Marib 15.5 45.8, Shabwa 14.6 47, Hadhramaut 16.2 49, Mahra 16.8 51.7
+# Oceania
+Papua New Guinea: Sandaun -3.6 141.8, Morobe -6.8 146.5, New Britain -5.8 149.8, Bougainville -5.8 153, Sepik -4.8 143, Fly River -7.6 142.3, Madang -5.2 145.2, Port Moresby -8.8 147.4
+Solomon Islands: Honiara -9.4 160, Makira -10.6 161.8, Malaita -9.2 161.1, Avu Avu -9.8 160.2, Auki -8.7 160.8, Santa Isabel -8 159.2, Lambi Bay -9.6 159.7, Marau -9.8 160.8
+Vanuatu: Port Olry -15 167.1, Luganville -15.6 167.1, Ambrym -16.3 168, Lamap -16.5 167.8, Espiritu Santo -15.4 166.7, Malekula -16.2 167.4, Tasmate -15.3 166.5, Big Bay -15.1 166.9
+Fiji: Nadi -17.8 177.4, Macuata -16.5 179.2, Cakaudrove -16.6 179.8, Nadroga -18.1 177.6, Ba -17.5 177.8, Ra -17.5 178.3, Naitasiri -17.9 178, Suva -18 178.5
+New Caledonia: Koumac -20.5 164.3, Hienghene -20.7 164.9, Kone -21.1 165, Poindimie -21 165.4, Bourail -21.6 165.6, Thio -21.6 166.2, Noumea -22.2 166.5, Yate -22.1 166.9
+Australia: Goldfields -29 121, Queensland -21.5 144.5, Arnhem Land -17 134, Simpson Desert -26 134.5, Pilbara -22 122, Darling -28 143, New South Wales -33 147.8, Adelaide -34 139.8
+New Zealand: Nelson -41.4 173, Kaikoura -42.4 173.3, Otago -44.8 170, Southland -46.2 168.3, Waikato -38.2 175.6, Fiordland -45.3 167.6, Wellington -40.2 175.5, Westland -43 171.2
+# Africa
+Morocco: Fez 33.6 -5.6, Marrakesh 32 -7.8, Agadir 30.6 -9.2, Tan-Tan 28.3 -10.6, Tafilalt 31.2 -5.2, Oujda 33 -3, Tangier 34.7 -4.8, Tarfaya 26.6 -13
+Algeria: Oran 35 -0.5, Algiers 35.8 3, Constantine 35.8 7, Bechar 31 -2, Ghardaia 32 4, Tindouf 27.5 -6, Tuat 26.5 1, Hoggar 24 6
+Tunisia: Beja 36.7 9.1, Gafsa 34.4 8.7, Tataouine 32 9.6, Gabes 33.8 10.2, Tozeur 33.4 8.5, Djerba 32.8 11, Kairouan 35 9.8, Tunis 36.3 10.1
+Libya: Murzuq 25 15.5, Sirte 29.3 16.8, Tripolis 31.6 13.6, Tobruk 29.6 23, Tazirbu 25.2 21, Ghat 25 11, Ghadames 29 11, Kufra 23 23
+Egypt: Alexandria 30.8 29, Nile Delta 30.8 31.3, Luxor 25.9 32.6, Siwa 28.8 26.5, Faiyum 28.3 30.5, Red Sea Coast 26 33.5, Kharga 25 28.5, Aswan 23.2 32.5
+Western Sahara: Dakhla 23.7 -15.5, Bir Anzarane 23.9 -14, Smara 26.7 -11.2, Guelta 25 -12.3, Lagouira 21.4 -16, Aousserd 22.4 -13.5, Zug 23.9 -12.4, Tifariti 26.5 -9.5
+Mauritania: Nouadhibou 21 -16.3, Nouakchott 18.4 -15.5, Rosso 16.8 -14.5, Adrar 20.5 -12.8, Tiris 24 -11.5, Tagant 18.4 -11.3, Assaba 16.5 -11, Hodh 17.5 -7.5
+Mali: Tessalit 20.3 0.5, Mopti 15 -3.8, Bamako 13 -7.6, Taoudenni 22 -4, Menaka 16.2 3, Gao 16.3 0.5, Timbuktu 17.5 -1.5, Kidal 18.6 2
+Niger: Tillaberi 14.3 1.5, Dosso 13 3.3, Tahoua 15.5 5.2, Maradi 13.8 7.3, Zinder 14.2 9.5, Agadez 18 8, Diffa 15 12.5, Bilma 20 12.5
+Chad: Tibesti 21 17, Borkou 18 17.5, Ennedi 17 22, Kanem 14.5 15.3, Ouaddai 13.7 21, Guera 11.8 18.5, Logone 8.8 16, Moyen-Chari 9.2 18.6
+Sudan: Dongola 19 29.5, Port Sudan 19.8 35.8, Northern Darfur 15.5 25, Southern Darfur 11.5 25, Kordofan 13 30, Khartoum 15.6 32.6, Kassala 14.8 35.3, Blue Nile 12.2 33.8
+South Sudan: Bahr el Ghazal 8.5 26, Aweil 9 27.5, Bentiu 9.2 29.8, Malakal 9.8 32, Rumbek 7 29.5, Jonglei 7.3 32, Yambio 5 28.3, Juba 4.8 31.8
+Eritrea: Barentu 15.1 37.4, Nakfa 16.8 38.2, Keren 15.9 38.4, Asmara 15.3 38.9, Adi Quala 14.7 38.8, Massawa 15.5 39.5, Danakil 14.4 40.6, Assab 13.1 42.4
+Ethiopia: Tigray 13.8 38.8, Gondar 12.2 37.2, Wollo 11.3 40.3, Welega 9 35.6, Shewa 9.2 39.2, Kaffa 6.8 36.5, Harar 8 42, Ogaden 6.3 44.3
+Djibouti: Obock 12.1 43.1, Moussa Ali 12.4 42.4, Tadjoura 11.9 42.6, Yoboki 11.5 42.2, Lake Assal 11.6 42.5, Djibouti Town 11.5 43.05, Dikhil 11.1 42.4, Ali Sabieh 11.15 42.75
+Somaliland: Zeila 11.1 43.3, Oodweyne 9.4 45, Hargeisa 9.4 44.2, Berbera 10.2 45, Burao 9.3 45.6, Sanaag 10.6 47.3, Aynabo 8.9 46.4, Las Anod 8.5 47.5
+Somalia: Bosaso 11 49.8, Garowe 8.7 48.6, Hafun 10 50.6, Galkayo 6.6 47.6, Baidoa 3.6 43.7, Gedo 2.7 42.3, Mogadishu 2.5 44.8, Kismayo 0.4 42.4
+Kenya: Turkana 3.3 35.5, Marsabit 2.8 38, Mandera 3.2 40.8, Kisumu 0 34.8, Nakuru 0 36.2, Nairobi -1.6 37, Garissa -0.4 39.8, Mombasa -3.4 39.2
+Uganda: West Nile 3 31.3, Gulu 3 32.5, Karamoja 2.8 34.2, Bunyoro 1.5 31.3, Buganda 0.6 32.3, Busoga 0.9 33.6, Toro 0.4 30.4, Ankole -0.6 30.8
+Rwanda: Musanze -1.5 29.6, Byumba -1.55 30.1, Nyagatare -1.4 30.4, Kibuye -2.05 29.4, Gitarama -2.05 29.8, Kigali -1.95 30.15, Kibungo -2.15 30.6, Butare -2.55 29.7
+Burundi: Ruyigi -3.6 30.2, Kayanza -2.9 29.7, Makamba -4.3 29.7, Bujumbura -3.4 29.4, Kirundo -2.6 30.2, Gitega -3.3 29.95, Bururi -3.9 29.5, Muyinga -3 30.5
+Tanzania: Bukoba -2.5 31.3, Mwanza -3 33.3, Arusha -3.5 36.5, Kigoma -5.3 30.8, Tabora -5.8 33.3, Dar es Salaam -6.7 38, Mbeya -8 33.3, Lindi -10 38
+DR Congo: Bas-Congo -5.2 14.5, Equateur 1.5 20, Mai-Ndombe -2.5 18.5, Orientale 2.5 25.5, Kivu -1.5 27.8, Kwango -6.3 18.8, Kasai -5.5 22.5, Katanga -9 26.5
+Congo: Likouala 2 17.6, Sangha 1.8 15.2, Ouesso 0.7 16, Cuvette -0.4 15.6, Plateaux -2 15.6, Brazzaville -3.6 15, Niari -3 12.8, Pointe-Noire -4.5 12.2
+Gabon: Woleu-Ntem 1.8 11.7, Libreville 0.4 9.7, Makokou 0.8 13.2, Port-Gentil -1 9.2, Lambarene -0.8 10.6, Lastoursville -0.8 12.8, Franceville -1.7 13.7, Mayumba -3 11
+Equatorial Guinea: Bata 1.85 9.85, Mbini 1.5 9.8, Kogo 1.15 9.85, Niefang 1.85 10.25, Evinayong 1.45 10.5, Micomeseng 2.1 10.6, Ebebiyin 2.05 11.2, Mongomo 1.6 11.2
+Cameroon: Kapsiki 10.7 14.3, Garoua 9 13.7, Adamawa 7.2 13.6, Bamenda 6.2 10.3, Nanga Eboko 4.9 12.9, Yaounde 4 11.8, Bertoua 4.8 14, Kribi 2.7 11
+Central African Republic: Bouar 6 15.2, Ouham 7 17.6, Birao 10 22.5, Bria 7 21.8, Bangui 4.6 18.3, Lobaye 3.8 16.8, Bangassou 5 22.8, Obo 5.8 25.8
+Nigeria: Sokoto 12.6 5.3, Kano 12 8.5, Bornu 11.7 13, Niger Bend 9.8 5, Lagos 7 3.6, Benue 7.5 8.8, Bauchi 9.8 10.8, Biafra 5.2 7
+Benin: Alibori 11.4 2.9, Atacora 10.6 1.4, Nikki 10 3, Parakou 9.3 2.5, Djougou 9.5 1.7, Savalou 8 2, Abomey 7.2 2, Porto-Novo 6.6 2.6
+Togo: Dapaong 10.8 0.2, Kara 9.7 1, Bassar 9.3 0.6, Sokode 8.9 1.2, Blitta 8.3 0.9, Atakpame 7.6 1.1, Kpalime 7 0.7, Lome 6.4 1.3
+Ghana: Wa 10 -2.4, Tamale 9.6 -0.8, Bawku 10.6 -0.4, Gonja 8.7 -1.7, Ashanti 6.9 -1.6, Volta 7.8 0.2, Accra 5.9 -0.2, Sekondi 5.4 -2.4
+Ivory Coast: Odienne 9.6 -7.4, Korhogo 9.5 -5.6, Bouna 9 -3.4, Man 7.4 -7.6, Bouake 7.8 -5, Abengourou 6.7 -3.5, Sassandra 5.4 -6.4, Abidjan 5.6 -4.2
+Burkina Faso: Fada N'Gourma 12.1 0.3, Ouagadougou 12.6 -1.5, Gaoua 10.6 -3.2, Dori 14.1 -0.3, Bobo-Dioulasso 11 -4.6, Dedougou 12 -4, Ouahigouya 13.2 -3, Batie 9.9 -3
+Liberia: Zwedru 5.8 -8, Monrovia 6.3 -10.2, Nimba 6.2 -8.7, Buchanan 6 -9.9, Maryland 4.7 -7.8, Lofa 8.2 -10, Gbarnga 7.2 -9.6, Greenville 5.1 -9
+Sierra Leone: Kono 8.6 -10.9, Kenema 7.9 -11.2, Kabala 9.7 -11.8, Bo 7.9 -12.3, Koinadugu 9.3 -11.1, Freetown 8.6 -13, Pujehun 7.3 -11.7, Makeni 8.9 -12
+Guinea: Boke 11.2 -14.2, Conakry 9.8 -13.4, Labe 11.6 -12.3, Mamou 10.4 -12, Siguiri 11.5 -9.6, Kouroussa 10.5 -10.2, Kissidougou 9.2 -10.2, Nzerekore 8 -8.9
+Guinea-Bissau: Mansoa 12 -15.4, Farim 12.5 -15.3, Cacheu 12.3 -16.3, Quebo 11.6 -14.8, Catio 11.4 -15.3, Bafata 12.1 -14.7, Bissau 11.9 -16, Gabu 12.3 -14.1
+Senegal: Saint-Louis 16.2 -15.9, Podor 16.2 -14.4, Dakar 14.8 -17, Djourbel 14.9 -16.2, Ferlo 15 -14.2, Linguere 15.4 -15, Tambacounda 13.9 -14.2, Kedougou 13 -12.6
+Gambia: Kiang 13.3 -16, Kerewan 13.5 -16.2, Farafenni 13.5 -15.5, Janjanbureh 13.6 -14.9, Basse 13.4 -14.1, Brikama 13.2 -16.7, Soma 13.4 -15.7, Banjul 13.5 -16.6
+Angola: Huambo -12 16, Luanda -8 13.8, Malanje -9 17, Lunda -9.5 20.5, Benguela -12.5 14, Bie -12.5 17.3, Namibe -16 13.5, Cuando Cubango -15.8 20
+Zambia: Barotseland -15.5 23, Mwinilunga -12.3 24.5, Kafue -14.8 26, Copperbelt -13 28, Lusaka -15.4 28.5, Livingstone -17.2 26.6, Kasama -10.2 31, Luangwa -13.5 32
+Malawi: Rumphi -11.3 33.8, Zomba -15.5 35.4, Kasungu -12.7 33.7, Mangochi -14.7 35.3, Blantyre -16 34.8, Karonga -10.3 33.9, Lilongwe -13.8 33.7, Dedza -14.4 34.5
+Zimbabwe: Wankie -18.4 27, Kariba -17 29, Mashonaland -16.8 31.3, Harare -17.9 31.2, Bulawayo -20 28.5, Midlands of Gwelo -19.3 30, Umtali -19.3 32.3, Fort Victoria -21 31
+Mozambique: Tete -15.5 32.5, Niassa -13 36.5, Cabo Delgado -12.3 39.4, Nampula -15.2 39, Zambezia -16.8 37, Sofala -19 34.5, Inhambane -22.5 34.5, Lourenco Marques -24.5 33
+Madagascar: Tulear -22.5 44, Antananarivo -19.5 47, Fianarantsoa -20.8 46.9, Antalaha -15 50, Toamasina -17 49, Diego Suarez -13.3 49.2, Fort Dauphin -24.7 46, Mahajanga -15.8 46.8
+Namibia: Kaokoland -18.5 13.5, Ovamboland -18 16.5, Caprivi -18 21.5, Damaraland -20.8 15, Windhoek -22.5 17, Gobabis -22 19.4, Luderitz -26 16, Karasburg -27.5 18.6
+Botswana: Okavango -19.3 22.5, Chobe -18.4 24.8, Francistown -20.8 27.2, Ghanzi -21.8 21.6, Central Kalahari -22.3 23.8, Serowe -22.5 26.8, Tsabong -25.5 22, Gaborone -24.6 25.6
+South Africa: Namaqualand -29.8 18.5, Cape Town -33.3 19.5, Karoo -31.8 22.5, Kimberley Fields -28.2 23.5, Transkei -32.2 27, Orange -28.5 27, Natal -28.8 31, Transvaal -24.8 29
+Lesotho: Leribe -28.9 28.1, Butha-Buthe -28.8 28.5, Maseru -29.4 27.7, Mokhotlong -29.2 29, Thaba-Tseka -29.6 28.6, Mafeteng -29.8 27.4, Mohale's Hoek -30.1 27.7, Quthing -30.3 28.1
+Eswatini: Piggs Peak -26 31.3, Mhlume -26 31.8, Mbabane -26.4 31.1, Manzini -26.5 31.45, Siteki -26.5 31.9, Mankayane -26.8 31.05, Hlatikulu -27 31.4, Lavumisa -27.2 31.8
+# The Americas
+Canada: Keewatin 63 -100, Ontario 51 -88, Mackenzie 63 -122, Athabasca 60.5 -110, Quebec 52 -72, British Columbia 54 -124, Prairies 52.5 -108, Yukon 63 -136
+Greenland: King Christian Land 76.6 -26, Ice Cap 77.5 -44, Melville Bay 77.5 -56, Godthaab 65 -48.5, Scoresby 71 -34, Disko 72 -48, Peary Land 80.5 -35, Thule 78.5 -64
+USA: Alaska 65 -152, Oregon 45 -119, California 37 -118, Rockies 41.5 -108, Dakota 46 -99, Texas 32 -98.5, Great Lakes 41.5 -84, Dixie 33.5 -85
+Mexico: Sinaloa 27 -109.3, Durango 24 -104.6, Mexico City 19.5 -99.6, Chihuahua 30 -106.3, Monterrey 25 -100.2, Coahuila 27 -103.5, Sonora 30 -110.6, Sierra Madre 28.2 -107.6
+Guatemala: Peten 17 -90, Huehuetenango 15.6 -91.6, Coban 15.7 -90.4, Izabal 15.5 -89, San Marcos 14.9 -92, Atitlan 14.6 -91.2, Guatemala City 14.5 -90.4, Jutiapa 14.4 -89.7
+Belize: Corozal 18.25 -88.35, Orange Walk 17.9 -88.75, Belize City 17.6 -88.3, Belmopan 17.25 -88.7, San Ignacio 17.1 -89.05, Dangriga 16.9 -88.35, Placencia 16.55 -88.45, Punta Gorda 16.15 -88.85
+Honduras: Tegucigalpa 14.2 -86.8, Gracias a Dios 15.1 -83.8, San Pedro Sula 15.4 -87.7, Copan 14.7 -88.6, Mosquitia 14.9 -84.9, Brus Laguna 15.8 -84.5, Olancho 15 -85.9, Atlantida 15.7 -85.6
+El Salvador: Santa Ana 14.1 -89.55, Ahuachapan 13.8 -89.85, Chalatenango 14.05 -89, San Salvador 13.65 -89.2, Cabanas 13.85 -88.7, Usulutan 13.4 -88.55, San Miguel 13.55 -88.2, La Union 13.6 -87.9
+Nicaragua: Esteli 13.3 -86.4, Jinotega 13.8 -85.6, Puerto Cabezas 14.2 -83.8, Matagalpa 12.9 -85.5, Managua 12.2 -86.3, Bluefields 12.3 -84, Rivas 11.6 -85.8, San Juan 11.2 -84.3
+Costa Rica: Guanacaste 10.6 -85.5, Nicoya 10 -85.4, Alajuela 10.7 -84.6, Puntarenas 9.8 -84.6, San Jose 9.8 -84, Limon 10.2 -83.4, General Valley 9.3 -83.6, Osa 8.7 -83.1
+Panama: Veraguas 8.2 -81.1, Bocas del Toro 9.4 -82.6, Almirante 9 -82.4, Chiriqui 8.5 -82.7, San Blas 9.4 -79.2, Darien 8.4 -77.9, Cocle 8.7 -80.3, David 8.4 -82.1
+Cuba: Matanzas 22.8 -81.5, Camaguey 21.4 -77.7, Holguin 20.9 -76.1, Ciego de Avila 21.9 -78.7, Bayamo 20.3 -76.7, Guantanamo 20.2 -74.9, Santa Clara 22.4 -80, Santiago 20 -75.7
+Jamaica: Montego Bay 18.4 -78, Savanna-la-Mar 18.25 -78.15, Falmouth 18.4 -77.6, Mandeville 18.05 -77.5, Ocho Rios 18.35 -77.1, May Pen 17.95 -77.2, Kingston 18.05 -76.8, Port Antonio 18.15 -76.4
+Haiti: Gonaives 19.4 -72.6, Saint-Marc 19 -72.5, Hinche 19.1 -72, Jacmel 18.3 -72.7, Port-au-Prince 18.4 -72, Cap-Haitien 19.6 -72, Leogane 18.5 -72.5, Jeremie 18.4 -74
+Dominican Republic: Monte Cristi 19.6 -71.4, Cibao 19.4 -70.7, Samana 19.3 -69.8, San Juan Valley 18.8 -71.3, El Seibo 18.8 -69.1, Barahona 18.2 -71.3, Santo Domingo 18.6 -70, Higuey 18.6 -68.7
+Puerto Rico: Aguadilla 18.4 -67.1, Mayaguez 18.15 -67.05, Arecibo 18.4 -66.65, Ponce 18.1 -66.6, Bayamon 18.35 -66.2, Guayama 18.05 -66.15, San Juan Bautista 18.35 -65.95, Humacao 18.15 -65.8
+Bahamas: Freeport 26.6 -78.3, Hope Town 26.5 -78.65, Abaco 26.5 -77, Cherokee Sound 26.2 -77.2, West End 26.7 -78.95, Grand Bahama 26.7 -78.5, Little Abaco 26.8 -77.8, Andros 24.6 -78
+Trinidad and Tobago: Chaguaramas 10.7 -61.6, Port of Spain 10.65 -61.45, Toco 10.75 -61.05, Chaguanas 10.45 -61.4, Sangre Grande 10.5 -61.15, San Fernando 10.25 -61.4, Mayaro 10.25 -61.05, Cedros 10.1 -61.75
+Colombia: Guajira 10.8 -73.3, Cartagena 8.8 -75.5, Choco 5.5 -76.6, Antioquia 6.8 -75, Bogota 4.8 -73.8, Cauca 2.5 -76.3, Llanos 4.8 -70.2, Caqueta 0.3 -72.5
+Venezuela: Caracas 9.8 -67.2, Amazonas 1.5 -66, Manapiare 4.5 -66, Apure 6.8 -66.5, Barinas 8.3 -70.3, Gran Sabana 5.3 -62.5, Orinoco Delta 8.7 -62.8, Atabapo 3.2 -67
+Guyana: Rupununi 2.4 -59.3, Kurupukari 4.6 -58.7, New River 2.5 -57.7, Georgetown 6.2 -58.1, Barima 7.7 -59.7, Cuyuni 6.4 -60.3, Potaro 5.3 -59.4, Annai 3.6 -59
+Suriname: Saramacca 4.1 -56, Sipaliwini 2.8 -56.4, Nickerie 5.4 -56.8, Kabalebo 4.2 -57.4, Coronie 5.6 -55.8, Marowijne 4.2 -54.6, Tapanahoni 3 -54.8, Paramaribo 5.4 -54.9
+Ecuador: Esmeraldas 0.8 -79.3, Quito 0 -78.4, Manabi -0.9 -80, Sucumbios 0 -76.6, Guayaquil -2.2 -79.9, Riobamba -1.9 -78.5, Loja -3.9 -79.4, Pastaza -2 -76.8
+Peru: Loreto -3.6 -72, Lima -10 -77, Iquitos -2.5 -74.5, Ucayali -7.5 -75, Yurimaguas -5.2 -74.2, Piura -5.6 -79.6, Arequipa -15.5 -71.8, Huaraz -9 -77.5
+Bolivia: Pando -11.2 -67.3, Beni -13.6 -65.3, La Paz -15.5 -68, Moxos -15.2 -65, Cochabamba -17.2 -65.5, Santa Cruz -17 -61.5, Potosi -21 -66.8, Tarija -20.8 -63.2
+Chile: Araucania -38.6 -72.3, Chiloe -42 -73, Tarapaca -20 -69.4, Atacama -26.5 -69.9, Maule -35.6 -71.5, Coquimbo -30.2 -70.9, Magallanes -49 -73.5, Antofagasta -23.6 -69.4
+Brazil: Para -3 -52, Pernambuco -7.5 -43, Upper Amazon -4 -61, Minas Gerais -17 -43.8, Mato Grosso -12 -55.5, Acre -8.5 -69, Sao Paulo -21.8 -50, Rio Negro -0.8 -66
+Paraguay: Chaco Boreal -20.5 -61, Alto Paraguay -20.8 -58.8, Mariscal -22.3 -60.4, Paraguayan Concepcion -22.8 -57.2, Villa Hayes -23.8 -58.8, Amambay -23.5 -55.8, Asuncion -25.6 -57.3, Encarnacion -26.5 -55.8
+Uruguay: Salto -31.2 -57, Rivera -31.4 -55.4, Paysandu -32.4 -57.5, Tacuarembo -32.2 -55.8, Cerro Largo -32.6 -54.3, Colonia -33.8 -57.6, Montevideo -34.3 -56, Rocha -34 -54.2
+Argentina: Patagonia -48.3 -70, Chubut -43.5 -68.5, Buenos Aires -36.5 -60, Tierra del Fuego -53 -69, San Luis -34 -66.2, Neuquen -38.8 -69, Gran Chaco -28 -60.5, Tucuman -27.5 -66
+Falkland Islands: Weddell -51.9 -60.9, Saunders -51.4 -60.2, Port Howard -51.6 -59.6, Fox Bay -52 -60, San Carlos -51.5 -59, Darwin -51.85 -58.95, Lafonia -52.1 -59, Stanley -51.7 -57.9

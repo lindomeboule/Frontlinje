@@ -62,8 +62,8 @@ describe('sailing reach in the world data', () => {
   const reaches = (a: number[], b: number[]): boolean => a.some((id) => sails(id).some((q) => b.includes(q)));
 
   it('Panama: the Pacific coast does not reach the Caribbean coast', () => {
-    const pacific = ['South Panama', 'Southwest Panama', 'Inner East Panama', 'Inner Southwest Panama'].map(byName);
-    const caribbean = ['Inner Northwest Panama', 'Northeast Panama', 'East Panama'].map(byName);
+    const pacific = ['Veraguas', 'Chiriqui', 'Cocle', 'David'].map(byName);
+    const caribbean = ['Almirante', 'Panama Bay', 'Darien'].map(byName);
     expect(reaches(pacific, caribbean)).toBe(false);
     expect(reaches(caribbean, pacific)).toBe(false);
     // and both sides do sail somewhere
@@ -72,8 +72,8 @@ describe('sailing reach in the world data', () => {
   });
 
   it('Suez: the Red Sea does not reach the Mediterranean', () => {
-    const red = ['Southeast Egypt', 'East Egypt', 'Northeast Egypt'].map(byName);
-    const med = [byName('Northwest Egypt')];
+    const red = ['Red Sea Coast', 'Luxor', 'Nile Delta'].map(byName);
+    const med = [byName('Alexandria')];
     expect(reaches(red, med)).toBe(false);
     expect(reaches(med, red)).toBe(false);
     expect(sails(med[0]).length).toBeGreaterThan(0);

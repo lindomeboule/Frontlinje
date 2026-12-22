@@ -118,12 +118,12 @@ export function createWorldGame(world: World, opts: WorldGameOptions): GameState
 
   const colors = colorNations(world);
   const nations: Nation[] = world.nations.map((wn, id) => {
-    // the capital is the province nearest the middle of the nation's land, weighted by area
+    // the capital is where the world map has it; without that, the province nearest the middle of the nation's land, weighted by area
     const own = wn.provinces.map((p) => world.provinces[p]);
     const area = own.reduce((s, p) => s + p.areaKm2, 0) || 1;
     const cx = own.reduce((s, p) => s + p.center[0] * p.areaKm2, 0) / area;
     const cy = own.reduce((s, p) => s + p.center[1] * p.areaKm2, 0) / area;
-    const capital = own.reduce((a, b) =>
+    const capital = wn.capital ?? own.reduce((a, b) =>
       Math.hypot(b.center[0] - cx, b.center[1] - cy) < Math.hypot(a.center[0] - cx, a.center[1] - cy) ? b : a,
     ).id;
     return {

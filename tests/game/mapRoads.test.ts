@@ -149,8 +149,8 @@ test('every nation has a capital in its own land, and coastal provinces are foun
 
 test('a name fits whole or is left out: never cut, never longer than the room', () => {
   const longest = WORLD.provinces.reduce((a, b) => (b.name.length > a.length ? b.name : a), '');
-  expect(longest.length).toBeGreaterThan(40);
-  for (const room of [4, 8, 12, 20, 30]) {
+  expect(longest.length).toBeGreaterThan(14);
+  for (const room of [4, 8, 12, longest.length - 1]) {
     const t = fitName(longest, room);
     expect(t).toBe('');
   }

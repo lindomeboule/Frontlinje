@@ -112,6 +112,7 @@ export function townNames(province: number): string[] {
 /** The capital province of each nation at the start: nearest the middle of its land, weighted by area (as the game sets it up). */
 export function nationCapitals(world: World): number[] {
   return world.nations.map((wn) => {
+    if (wn.capital !== undefined) return wn.capital;
     const own = wn.provinces.map((p) => world.provinces[p]);
     const area = own.reduce((s, p) => s + p.areaKm2, 0) || 1;
     const cx = own.reduce((s, p) => s + p.center[0] * p.areaKm2, 0) / area;

@@ -26,43 +26,26 @@ test('everyNationHasEightProvinces: every nation holds exactly eight, and the wo
   expect(wrong).toEqual([]);
 });
 
-test('provincesAreEnglishAndUnique: no Swedish, no doubled direction words, all names unique', () => {
+test('everyProvinceHasANameOfItsOwn: a real place, not a point of the compass and not its country', () => {
   const names = provinces.map((p) => p.name);
   expect(new Set(names).size).toBe(names.length);
-  const swedish = /(Norra|Södra|Östra|Västra|Nordöstra|Nordvästra|Sydöstra|Sydvästra|Centrala|[åäöÅÄÖ])/;
-  const direction = /^(East|West|North|South|Central|Northeast|Northwest|Southeast|Southwest)$/;
   for (const p of provinces) {
-    expect(p.name).not.toMatch(swedish);
-    expect(p.name).not.toMatch(/\s(I|II|III|IV|V|\d+)$/);
-    const words = p.name.split(' ').filter((w) => direction.test(w));
-    expect([p.name, new Set(words).size === words.length]).toEqual([p.name, true]);
-    expect(p.name.endsWith(nations[p.nation].name)).toBe(true);
+    expect(p.name).toMatch(/^[A-Z]/);
+    expect(p.name).not.toMatch(/[^\x20-\x7e]|\d|[()]/);
+    expect(p.name.length).toBeLessThan(23);
+    expect([p.name, p.name.includes(nations[p.nation].name) && /^(Inner|North|South|East|West|Central)/.test(p.name)]).toEqual([p.name, false]);
   }
 });
 
-test('a nation named for a direction never gets a plain direction glued on front', () => {
-  const base = ['East', 'West', 'North', 'South', 'Central', 'Northeast', 'Northwest', 'Southeast', 'Southwest'];
-  let checked = 0;
+test('everyCountryHasItsCapitalOnItsOwnLand', () => {
   for (const n of nations) {
-    if (!base.includes(n.name.split(' ')[0])) continue;
-    checked++;
-    for (const id of n.provinces) for (const d of base) expect(provinces[id].name.startsWith(`${d} ${n.name}`) || provinces[id].name.startsWith(`Inner ${d} ${n.name}`)).toBe(false);
+    expect([n.name, n.provinces.includes(n.capital!)]).toEqual([n.name, true]);
+    expect(n.city!.length).toBeGreaterThan(2);
   }
-  expect(checked).toBeGreaterThanOrEqual(4); // South Africa, South Korea, North Korea, South Sudan, Central African Republic ...
-  const names = provinces.map((p) => p.name);
-  for (const bad of ['East Central African Republic', 'West South Africa', 'North North Korea', 'Inner East South Africa']) expect(names).not.toContain(bad);
-  // every nation keeps plain edge names and the names stay short where they can
-  expect(provinces.filter((p) => p.name.length > 32).length).toBeLessThan(30);
-});
-
-test('names say where a province lies in its nation: north of south, east of west', () => {
-  for (const n of nations) {
-    const at = (name: string) => provinces.find((p) => p.nation === nations.indexOf(n) && p.name === name)?.center;
-    const north = at('North ' + n.name), south = at('South ' + n.name);
-    if (north && south) expect([n.name, north[1] < south[1]]).toEqual([n.name, true]);
-    const east = at('East ' + n.name), west = at('West ' + n.name);
-    if (east && west) expect([n.name, east[0] > west[0]]).toEqual([n.name, true]);
-  }
+  const at = (n: string) => { const x = nations.find((m) => m.name === n)!; return [x.city, provinces[x.capital!].name]; };
+  expect(at('Sweden')).toEqual(['Stockholm', 'Svealand']);
+  expect(at('France')).toEqual(['Paris', 'Paris']);
+  expect(at('Germany')).toEqual(['Berlin', 'Brandenburg']);
 });
 
 test('tracksAboutHalfOnNewMap: exactly half the land links carry a track, never a sea link, same both ways', () => {

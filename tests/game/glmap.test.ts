@@ -4,7 +4,7 @@ import { borderEdges, boxesOf, distanceTo, provinceAt, shoresOf, triangulate, ty
 import { barShare, layoutArmies, layoutMarks, layoutTowns, pieceScale, type Item } from '../../src/game/glmap/layout';
 import { zoomBucket } from '../../src/game/map/lod';
 import type { ProvinceMark } from '../../src/game/map/marks';
-import { coastalProvinces, nationCapitals } from '../../src/game/map/towns';
+import { nationCapitals } from '../../src/game/map/towns';
 import type { ArmyMarker } from '../../src/game/mapModel';
 import { WORLD } from '../../src/world/world';
 
@@ -22,7 +22,7 @@ describe('triangles', () => {
         expect(Math.abs(sum / ringArea(poly[0]) - 1)).toBeLessThan(0.1);
       }
     // two outlines in the world data cross themselves: a little of them is covered twice
-    expect(off).toEqual(['North Nicaragua', 'North Syria']);
+    expect(off).toEqual(['Jinotega', 'Aleppo']);
   });
 
   test('aHollowShapeKeepsItsHollow', () => {
@@ -172,24 +172,34 @@ describe('camera', () => {
 describe('what stands on the map', () => {
   const kinds = (items: Item[], kind: string) => items.filter((i) => i.pic.kind === kind);
   const sprites = (items: Item[]) => items.flatMap((i) => (i.pic.kind === 'sprite' ? [i.pic.name] : []));
-  const towns = { world: WORLD, capitals: new Set(nationCapitals(WORLD)), coastal: coastalProvinces(WORLD) };
+  const towns = { world: WORLD, capitals: new Set(nationCapitals(WORLD)) };
   const army = (id: number, over: Partial<ArmyMarker> = {}): ArmyMarker => ({ id, x: 0, y: 0, color: '#336633', units: 5, side: 'self', inBattle: false, anchor: 1, lead: 'infantry', far: false, boat: false, title: 'Army', ...over });
 
-  test('theWholeWorldShowsNoTownsAndACloseViewShowsThemWithNames', () => {
+  const around = (p: number) => ({ x0: WORLD.provinces[p].center[0] - 900, x1: WORLD.provinces[p].center[0] + 900, y0: WORLD.provinces[p].center[1] - 500, y1: WORLD.provinces[p].center[1] + 500 });
+  const sweden = WORLD.nations.find((n) => n.name === 'Sweden')!;
+  const texts = (items: Item[]) => items.flatMap((i) => (i.pic.kind === 'text' ? [i.pic.text] : []));
+
+  test('onlyTheCapitalIsACityAndTheOthersAreDotsWithNames', () => {
     expect(layoutTowns(towns, zoomBucket(20), null)).toEqual([]);
-    const c = WORLD.provinces[towns.world.nations[0].provinces[0]].center;
-    const near = layoutTowns(towns, zoomBucket(2), { x0: c[0] - 900, x1: c[0] + 900, y0: c[1] - 500, y1: c[1] + 500 });
-    expect(sprites(near)).toContain('capital');
-    expect(kinds(near, 'text').length).toBeGreaterThan(0);
+    const near = layoutTowns(towns, zoomBucket(1), around(sweden.capital!));
+    const here = near.filter((i) => WORLD.provinces.some((p) => sweden.provinces.includes(p.id) && p.center[0] === i.x && p.center[1] === i.y));
+    expect(sprites(here)).toEqual(['capital']);
+    expect(texts(near)).toContain('★ Stockholm');
+    expect(texts(near)).toContain('Gotaland');
+    expect(near.filter((i) => i.pic.kind === 'dot').length).toBeGreaterThan(2);
   });
 
-  test('aHarbourTakesTheQuaysPlace', () => {
-    const p = WORLD.provinces.find((q) => towns.coastal.has(q.id) && towns.capitals.has(q.id))!;
-    const box = { x0: p.center[0] - 1, x1: p.center[0] + 1, y0: p.center[1] - 1, y1: p.center[1] + 1 };
-    expect(sprites(layoutTowns(towns, zoomBucket(2), box))).toContain('quay');
-    const built = sprites(layoutTowns({ ...towns, harbours: new Set([p.id]) }, zoomBucket(2), box));
-    expect(built).toContain('harbour');
-    expect(built).not.toContain('quay');
+  test('aGovernmentThatHasMovedSitsInAProvinceWithItsOwnName', () => {
+    const moved = sweden.provinces.find((p) => p !== sweden.capital)!;
+    const near = texts(layoutTowns({ ...towns, capitals: new Set([moved]) }, zoomBucket(1), around(moved)));
+    expect(near).toContain(`★ ${WORLD.provinces[moved].name}`);
+    expect(near).not.toContain('★ Stockholm');
+  });
+
+  test('aHarbourShowsWhereItIsBuilt', () => {
+    const p = sweden.provinces.find((q) => q !== sweden.capital)!, c = WORLD.provinces[p].center, box = { x0: c[0] - 1, x1: c[0] + 1, y0: c[1] - 1, y1: c[1] + 1 };
+    expect(sprites(layoutTowns(towns, zoomBucket(2), box))).toEqual([]);
+    expect(sprites(layoutTowns({ ...towns, harbours: new Set([p]) }, zoomBucket(2), box))).toEqual(['harbour']);
   });
 
   test('aStrangerIsLeftOutFromAfarUnlessItFightsOrIsSelected', () => {

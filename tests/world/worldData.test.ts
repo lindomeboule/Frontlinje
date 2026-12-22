@@ -67,8 +67,6 @@ test('names are English and no two provinces share a name', () => {
   for (const n of names) expect(nations.map((x) => x.name)).toContain(n);
   expect(new Set(provinces.map((p) => p.name)).size).toBe(provinces.length);
   expect(new Set(nations.map((n) => n.name)).size).toBe(nations.length);
-  const sweden = nations.find((n) => n.name === 'Sweden')!;
-  expect(sweden.provinces.map((p) => provinces[p].name).every((s) => s.includes('Sweden'))).toBe(true);
 });
 
 test('no name has å/ä/ö, " - " or parentheses', () => {
@@ -83,16 +81,11 @@ test('nation names are the English names the script produces, and no province na
   for (const n of nations) expect(n.name).toBe(englishNationName(n.code));
   const swedish = /^(Norra|Södra|Östra|Västra|Nordöstra|Nordvästra|Sydöstra|Sydvästra|Centrala)\b/;
   for (const p of provinces) expect(p.name).not.toMatch(swedish);
-  const english = /^(East|Northeast|North|Northwest|West|Southwest|South|Southeast|Central|Eastern|Northeastern|Northern|Northwestern|Western|Southwestern|Southern|Southeastern|Inner) /;
-  for (const n of nations) for (const id of n.provinces) {
-    const name = provinces[id].name;
-    expect(name === n.name || (english.test(name) && name.includes(' ' + n.name))).toBe(true);
-  }
 });
 
 test('the geometry is exactly what gen-world makes (the file with every name, track, river and sea reach removed)', () => {
   const { rivers, ...w } = data as { rivers?: unknown; nations: Record<string, unknown>[]; provinces: Record<string, unknown>[] };
-  const strip = ({ name, ...rest }: Record<string, unknown>) => rest;
+  const strip = ({ name, capital, city, ...rest }: Record<string, unknown>) => rest;
   const stripProvince = ({ sails, ...p }: Record<string, unknown>) => ({
     ...strip(p),
     links: (p.links as Record<string, unknown>[]).map(({ track, river, ...link }) => link),
@@ -115,26 +108,10 @@ test('each nation comes with its outline and the world with its coastline, for d
   expect(WORLD.land.length).toBeGreaterThan(20);
 });
 
-test('compass names point the right way: north is up on the map (smaller y)', () => {
+test('names lie where the places are: north is up on the map (smaller y), east is to the right', () => {
   const at = (name: string) => provinces.find((p) => p.name === name)!.center;
-  expect(at('North Chile')[1]).toBeLessThan(at('Southeast Chile')[1]);
-  expect(at('Northeast Sweden')[1]).toBeLessThan(at('Southwest Sweden')[1]);
-  const usa = provinces.filter((p) => p.name.endsWith('USA') || p.name.includes('USA '));
-  const east = usa.filter((p) => p.name === 'East USA'), west = usa.filter((p) => p.name === 'Northwest USA');
-  expect(east.length).toBeGreaterThan(0);
-  expect(west.length).toBeGreaterThan(0);
-  expect(east[0].center[0]).toBeGreaterThan(west[0].center[0]);
-});
-
-test('no province name repeats a direction word: "Southern South Africa", not "South South Africa"', () => {
-  const direction = /^(East|West|North|South|Central|Northeast|Northwest|Southeast|Southwest)$/;
-  for (const p of provinces) {
-    const words = p.name.split(' ').filter((w) => direction.test(w));
-    expect([p.name, new Set(words).size === words.length]).toEqual([p.name, true]);
-  }
-  const names = provinces.map((p) => p.name);
-  for (const n of ['Northern North Korea', 'Southern South Korea', 'Inner Northwestern Central African Republic', 'Western South Africa'])
-    expect(names).toContain(n);
-  for (const n of ['Central Central African Republic', 'North North Korea', 'South South Africa', 'South South Korea', 'East Central African Republic', 'West South Africa'])
-    expect(names).not.toContain(n);
+  expect(at('Tarapaca')[1]).toBeLessThan(at('Magallanes')[1]);
+  expect(at('Norrbotten')[1]).toBeLessThan(at('Gotaland')[1]);
+  expect(at('New England')[0]).toBeGreaterThan(at('California')[0]);
+  expect(at('Brittany')[0]).toBeLessThan(at('Lorraine')[0]);
 });
