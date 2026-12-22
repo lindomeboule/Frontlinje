@@ -10,6 +10,16 @@ export const BUILDING_HELP: Record<Building, string> = {
   railway: 'Your armies leave the province twice as fast.',
   harbour: 'Lets you build transport ships here. Coastal provinces only.',
 };
+/** what each unit is for, in a few words */
+export const UNIT_HELP: Record<UnitType, string> = {
+  infantry: 'Cheap and steady. Good at holding land.',
+  cavalry: 'Fast. Good for quick attacks.',
+  artillery: 'Hits hard, moves slowly.',
+  armored: 'Strong and quick, but dear.',
+  engineer: 'Bridges rivers, digs in and builds roads.',
+  mountain: 'Best in mountains and forests.',
+  ship: 'Carries 10 units over the sea.',
+};
 export const STOCK_NAME: Record<Resource | 'money', string> = { food: 'food', wood: 'timber', iron: 'iron', coal: 'coal', oil: 'oil', money: 'money' };
 export const STOCK_ICON: Record<Resource | 'money', string> = { food: '🌾', wood: '🪵', iron: '⛏', coal: '⚫', oil: '🛢', money: '💰' };
 

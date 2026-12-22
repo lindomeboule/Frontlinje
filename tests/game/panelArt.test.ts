@@ -77,16 +77,18 @@ test('armyCardShowsFiguresWithCounts, far armies only the unknown figure', () =>
   expect(far).toContain('A medium army');
 });
 
-test('a building tile says why it cannot be clicked while another building is under way', () => {
+test('while a building is under way nothing else can be built, and the province says so once', () => {
   const g = tiny();
   const rich = { food: 1000, wood: 1000, iron: 1000, coal: 1000, oil: 1000, money: 1000 };
   g.provinces[0].construction = { building: 'barracks', done: 50 };
   const p = viewFor(g, 0).provinces[0];
   const html = renderToStaticMarkup(h(ProvinceSection, { province: p, ownerName: 'Noll', isCapital: true, stock: rich, tick: 0, onBuild: noop, onRecruit: noop }));
-  // every tile but the one being built shows the reason (and has it as its title)
-  expect(html.match(/already building/g)?.length).toBeGreaterThanOrEqual(2);
+  expect(html.match(/already building/g)?.length).toBe(1);
+  expect(html).not.toContain('Build: ');
+  expect(html).toContain('done in 9 h');
   const idle = renderToStaticMarkup(h(ProvinceSection, { province: viewFor(tiny(), 0).provinces[0], ownerName: 'Noll', isCapital: true, stock: rich, tick: 0, onBuild: noop, onRecruit: noop }));
   expect(idle).not.toContain('already building');
+  expect(idle).toContain('Build: Barracks');
 });
 
 function section(edit: (p: ReturnType<typeof tiny>['provinces'][number]) => void) {
@@ -111,6 +113,14 @@ test('the harbour and ship tiles are for coasts a fleet can sail from', () => {
     expect(closed).not.toContain('Harbour');
     expect(closed).not.toContain('Transport ship');
   }
+});
+
+test('what cannot be afforded is folded away with what it lacks', () => {
+  const g = tiny();
+  const html = renderToStaticMarkup(h(ProvinceSection, { province: viewFor(g, 0).provinces[0], ownerName: 'Noll', isCapital: true, stock: stock({ wood: 40, money: 60 }), tick: 0, onBuild: noop, onRecruit: noop }));
+  expect(html).toContain('Build: Barracks');
+  expect(html).not.toContain('Build: Factory');
+  expect(html).toContain('Needs 50 more iron and more');
 });
 
 test('locked tiles say what to build first', () => {

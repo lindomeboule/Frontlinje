@@ -1,15 +1,14 @@
-import { Check, Hammer, Lock, MapPin, UserPlus } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
 import {
-  ATTACK_PER_UNIT, BUILDING_COST, BUILDING_STEPS, BUILDINGS, DEFENSE_PER_UNIT, SPEED_M_PER_STEP, STEPS_PER_HOUR, UNIT_COST, UNIT_NEEDS,
-  UNIT_STEPS, UNIT_TYPES, dailyYield,
+  BUILDING_COST, BUILDING_STEPS, BUILDINGS, STEPS_PER_HOUR, UNIT_COST, UNIT_NEEDS, UNIT_STEPS, UNIT_TYPES, dailyYield,
   type Building, type ProvinceView, type Stock, type UnitType,
 } from '../../sim';
-import { buildingSprite, goodsSprite, Sprite, unitSprite } from '../art/sprites';
+import { buildingSprite, goodsSprite, Sprite, unitSprite, type SpriteName } from '../art/sprites';
 import { missingFor, missingText, unlockText } from '../costText';
 import { TERRAIN_NAME } from '../text';
-import { BUILDING_HELP, BUILDING_NAME, STOCK_NAME, UNIT_NAME } from '../words';
+import { BUILDING_HELP, BUILDING_NAME, STOCK_NAME, UNIT_HELP, UNIT_NAME } from '../words';
 import { Section } from './parts';
-import { Bar, Chip, GoodsCost, ProvinceBand } from './panelArt';
+import { Bar, GoodsCost } from './panelArt';
 
 export interface ProvinceSectionProps {
   province: ProvinceView;
@@ -22,191 +21,176 @@ export interface ProvinceSectionProps {
   onRecruit(u: UnitType): void;
 }
 
-const CAPITAL = ' · capital';
-const BUILDINGS_LABEL = 'Buildings:';
-const NONE = 'none';
 const BUILD = 'Build';
 const RECRUIT = 'Recruit';
-const ALREADY_BUILDING = 'The province is already building.';
-const ALREADY_RECRUITING = 'The province is already recruiting.';
-const CANNOT_AFFORD = "You can't afford it.";
-const moraleText = (morale: number | null): string => `Morale ${morale === null ? 'unknown' : `${morale}%`}`;
-const perDay = (n: number): string => ` ${n}/day`;
-const building = (name: string, hours: number): string => `Building ${name}, done in ${hours} h.`;
-const recruiting = (name: string, hours: number): string => `Recruiting ${name}, done in ${hours} h.`;
-const needs = (name: string): string => `Needs a ${name}.`;
+const ALREADY_BUILDING = 'The province is already building. Wait until it is done.';
+const ALREADY_RECRUITING = 'The province is already recruiting. Wait until it is done.';
+const ALL_BUILT = 'Everything is built here.';
+const NOTHING_YET = 'Nothing you can order right now.';
+const notYet = (n: number): string => `Not yet (${n})`;
+const doneIn = (hours: number): string => `done in ${hours} h`;
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-
-/** the tile every build and recruit choice is drawn on */
-const TILE = 'flex min-h-11 w-full gap-2 rounded-sm border border-ink/30 bg-parchment-light/50 p-2 text-left font-body hover:bg-ink/10 disabled:cursor-not-allowed';
 const hoursFor = (steps: number): number => Math.ceil(steps / STEPS_PER_HOUR);
-const HOURS = (h: number): string => `${h} h`;
-const BUILT = 'Built';
-const maxOf = (r: Record<UnitType, number>): number => Math.max(...UNIT_TYPES.map((u) => r[u]));
-const STATS: { label: string; of: Record<UnitType, number> }[] = [
-  { label: 'Attack', of: ATTACK_PER_UNIT },
-  { label: 'Defence', of: DEFENSE_PER_UNIT },
-  { label: 'Speed', of: SPEED_M_PER_STEP },
-];
 
-/** A province: what it is and yields, and for the player's own the buildings and recruits it can order. */
+/** something the province can be told to make */
+interface Choice {
+  key: string;
+  sprite: SpriteName;
+  name: string;
+  help: string;
+  cost: Partial<Stock>;
+  hours: number;
+  /** what stands in the way: something to build first, or goods that are lacking */
+  first?: string;
+  lack: ReturnType<typeof missingFor>;
+  order(): void;
+}
+
+/** Three facts at a glance: what it makes, how content it is, what the land is like. */
+function Fact({ picture, value, label }: { picture: ReactNode; value: ReactNode; label: string }) {
+  return (
+    <div className="flex min-w-0 flex-1 items-center gap-2 px-2 py-1.5">
+      {picture}
+      <div className="min-w-0 leading-tight">
+        <div className="text-[17px] font-bold">{value}</div>
+        <div className="truncate text-[13px] text-ink/65">{label}</div>
+      </div>
+    </div>
+  );
+}
+
+/** What is being made now, and how far it has come. */
+function UnderWay({ sprite, name, hours, share }: { sprite: SpriteName; name: string; hours: number; share: number }) {
+  return (
+    <div className="flex items-center gap-2.5 rounded-sm border border-amber-600/60 bg-amber-200/35 px-2 py-1.5 font-body">
+      <Sprite name={sprite} size={36} />
+      <div className="min-w-0 flex-1 space-y-1">
+        <div className="flex justify-between text-[15px] leading-tight">
+          <span className="font-semibold">{cap(name)}</span>
+          <span className="text-ink/75">{doneIn(hours)}</span>
+        </div>
+        <Bar value={share} />
+      </div>
+    </div>
+  );
+}
+
+/** One list of choices: what can be ordered now with a button each, and the rest folded away with what they wait for. */
+function Choices({ list, verb, busy, done }: { list: Choice[]; verb: string; busy?: string; done: string }) {
+  if (!list.length) return <p className="copy font-body text-[14px] italic text-ink/70">{done}</p>;
+  if (busy) return <p className="copy font-body text-[14px] italic text-ink/70">{busy}</p>;
+  const ready = list.filter((c) => !c.first && !c.lack.length), waiting = list.filter((c) => c.first || c.lack.length);
+  return (
+    <div className="space-y-2 font-body">
+      {ready.length > 0 ? (
+        <ul className="divide-y divide-ink/10 rounded-sm border border-ink/20 bg-parchment-light/60">
+          {ready.map((c) => (
+            <li key={c.key} className="flex items-center gap-2.5 px-2 py-2">
+              <Sprite name={c.sprite} size={44} />
+              <div className="min-w-0 flex-1 space-y-0.5">
+                <div className="text-[16px] font-semibold leading-tight">{c.name}</div>
+                <div className="copy text-[13px] leading-snug text-ink/70">{c.help}</div>
+                <div className="flex flex-wrap items-center gap-x-3 text-[14px]">
+                  <GoodsCost cost={c.cost} size={18} />
+                  <span className="text-ink/60">{c.hours} h</span>
+                </div>
+              </div>
+              <button type="button" onClick={c.order} aria-label={`${verb}: ${c.name}`} className="seal-green min-h-11 w-[74px] shrink-0 rounded-sm text-[14px] font-semibold text-amber-50">
+                {verb}
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="copy text-[14px] italic text-ink/70">{NOTHING_YET}</p>
+      )}
+      {waiting.length > 0 && (
+        <details open={ready.length === 0} className="rounded-sm border border-ink/15">
+          <summary className="flex min-h-11 cursor-pointer items-center px-3 text-[14px] font-semibold text-ink/75 hover:bg-ink/5">{notYet(waiting.length)}</summary>
+          <ul className="divide-y divide-ink/10 border-t border-ink/10">
+            {waiting.map((c) => (
+              <li key={c.key} title={c.help} className="flex items-center gap-2.5 px-2 py-1.5">
+                <span className="opacity-50 grayscale"><Sprite name={c.sprite} size={32} /></span>
+                <span className="min-w-0 flex-1 text-[15px] leading-tight text-ink/80">
+                  {c.name}
+                  <span className="block text-[13px] text-[#8e2a22]">{c.first ?? cap(missingText(c.lack))}</span>
+                </span>
+                <span className="text-[13px] text-ink/75"><GoodsCost cost={c.cost} lacking={c.lack.map((m) => m.good)} size={14} /></span>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </div>
+  );
+}
+
+/** A province: what it gives and has, what is under way, and for the player's own one list at a time of what it can build or recruit. */
 export function ProvinceSection({ province: p, ownerName, isCapital, stock, tick, onBuild, onRecruit }: ProvinceSectionProps) {
+  const [shown, setShown] = useState<'build' | 'recruit'>('build');
   const mine = stock !== null;
   const hours = (done: number) => Math.max(1, Math.ceil((done - tick) / STEPS_PER_HOUR));
   // a harbour is for the coast, and ships (like the harbour) only where a fleet has water to sail: not inland, not on a closed coast
-  const coast = p.terrain === 'coast';
-  const sails = coast && (p.sails?.length ?? 0) > 0;
-  const buildable = BUILDINGS.filter((b) => b !== 'harbour' || sails);
-  const recruitable = UNIT_TYPES.filter((u) => u !== 'ship' || sails);
+  const sails = p.terrain === 'coast' && (p.sails?.length ?? 0) > 0;
   const yieldNow = p.morale === null ? null : dailyYield({ morale: p.morale, buildings: p.buildings });
+  const good = cap(STOCK_NAME[p.resource]);
+
+  const buildings = !mine ? [] : BUILDINGS.filter((b) => (b !== 'harbour' || sails) && !p.buildings.includes(b)).map((b): Choice => ({
+    key: b, sprite: buildingSprite(b, false), name: cap(BUILDING_NAME[b]), help: BUILDING_HELP[b], cost: BUILDING_COST[b], hours: hoursFor(BUILDING_STEPS[b]),
+    lack: missingFor(BUILDING_COST[b], stock), order: () => onBuild(b),
+  }));
+  const units = !mine ? [] : UNIT_TYPES.filter((u) => u !== 'ship' || sails).map((u): Choice => ({
+    key: u, sprite: unitSprite(u), name: cap(UNIT_NAME[u]), help: UNIT_HELP[u], cost: UNIT_COST[u], hours: hoursFor(UNIT_STEPS[u]),
+    first: p.buildings.includes(UNIT_NEEDS[u]) ? undefined : unlockText(u), lack: missingFor(UNIT_COST[u], stock), order: () => onRecruit(u),
+  }));
+
   return (
     <Section title={p.name}>
-      <ProvinceBand terrain={p.terrain} capital={isCapital} hasQuay={p.terrain === 'coast'} />
-      <p className="flex flex-wrap items-center gap-1.5">
-        <Chip>
-          <MapPin className="h-4 w-4" aria-hidden /> {ownerName}
-          {isCapital && <span className="italic">{CAPITAL}</span>}
-        </Chip>
-        <Chip>{TERRAIN_NAME[p.terrain]}</Chip>
-        <Chip title={cap(STOCK_NAME[p.resource])}>
-          <Sprite name={goodsSprite(p.resource)} size={18} />
-          {cap(STOCK_NAME[p.resource])}
-          {yieldNow && perDay(yieldNow[0])}
-        </Chip>
-        <Chip>{moraleText(p.morale)}</Chip>
-      </p>
-      {p.visible && !mine && (
-        <p className="copy flex flex-wrap items-center gap-2 font-body text-[14px]">
-          {BUILDINGS_LABEL}
-          {p.buildings.length ? (
-            p.buildings.map((b) => (
-              <span key={b} className="inline-flex items-center gap-0.5" title={cap(BUILDING_NAME[b])}>
-                <Sprite name={buildingSprite(b, false)} size={32} /> {BUILDING_NAME[b]}
-              </span>
-            ))
-          ) : (
-            <span className="italic text-ink/65">{NONE}</span>
-          )}
-        </p>
+      <div className="flex divide-x divide-ink/15 rounded-sm border border-ink/20 bg-parchment-light/60 font-body">
+        <Fact picture={<Sprite name={goodsSprite(p.resource)} size={38} />} value={yieldNow ? `${yieldNow[0]}/day` : good} label={yieldNow ? good : 'Makes'} />
+        <Fact picture={<Sprite name={isCapital ? 'capital' : 'town'} size={38} />} value={TERRAIN_NAME[p.terrain]} label={isCapital ? 'Capital' : mine ? 'Your land' : ownerName} />
+        {p.morale !== null && (
+          <div className="flex-1 space-y-1.5 px-2.5 py-2 leading-tight">
+            <div className="text-[17px] font-bold">{p.morale}% <span className="text-[13px] font-normal text-ink/65">morale</span></div>
+            <Bar value={p.morale / 100} tone={p.morale < 35 ? 'red' : 'ink'} />
+          </div>
+        )}
+      </div>
+
+      {p.visible && p.buildings.length > 0 && (
+        <ul className="flex flex-wrap gap-x-3 gap-y-1 font-body text-[14px]">
+          {p.buildings.map((b) => (
+            <li key={b} title={BUILDING_HELP[b]} className="flex items-center gap-1">
+              <Sprite name={buildingSprite(b, false)} size={30} /> {cap(BUILDING_NAME[b])}
+            </li>
+          ))}
+        </ul>
       )}
+
+      {mine && p.construction && (
+        <UnderWay sprite={buildingSprite(p.construction.building, true)} name={BUILDING_NAME[p.construction.building]} hours={hours(p.construction.done)} share={1 - (p.construction.done - tick) / BUILDING_STEPS[p.construction.building]} />
+      )}
+      {mine && p.recruiting && (
+        <UnderWay sprite={unitSprite(p.recruiting.unit)} name={UNIT_NAME[p.recruiting.unit]} hours={hours(p.recruiting.done)} share={1 - (p.recruiting.done - tick) / UNIT_STEPS[p.recruiting.unit]} />
+      )}
+
       {mine && (
-        <>
-          {p.construction && (
-            <p className="copy font-body text-[14px] italic">
-              {building(BUILDING_NAME[p.construction.building], hours(p.construction.done))}
-            </p>
-          )}
-          {p.recruiting && (
-            <p className="copy font-body text-[14px] italic">
-              {recruiting(UNIT_NAME[p.recruiting.unit], hours(p.recruiting.done))}
-            </p>
-          )}
-          <div className="space-y-1.5">
-            <h4 className="flex items-center gap-1 font-display text-[13px] font-semibold uppercase tracking-wider text-ink/70">
-              <Hammer className="h-4 w-4" aria-hidden /> {BUILD}
-            </h4>
-            <div className="grid grid-cols-2 gap-2">
-              {buildable.map((b) => {
-                const built = p.buildings.includes(b);
-                const underway = p.construction?.building === b;
-                const lack = missingFor(BUILDING_COST[b], stock);
-                const why = built ? null : p.construction ? ALREADY_BUILDING : lack.length ? CANNOT_AFFORD : null;
-                const progress = underway && p.construction ? 1 - (p.construction.done - tick) / BUILDING_STEPS[b] : 0;
-                return (
-                  <button
-                    key={b}
-                    type="button"
-                    disabled={built || why !== null}
-                    onClick={() => onBuild(b)}
-                    title={why !== null && !built && !underway ? why : BUILDING_HELP[b]}
-                    className={`${TILE} ${built ? 'opacity-70' : why !== null && !underway ? 'opacity-60' : ''}`}
-                  >
-                    <span className="relative shrink-0 self-start">
-                      <Sprite name={buildingSprite(b, underway)} size={44} />
-                      {built && <Check className="absolute -right-1 -top-1 h-4 w-4 rounded-full bg-[#55602f] p-0.5 text-amber-50" aria-label={BUILT} />}
-                    </span>
-                    <span className="min-w-0 flex-1 space-y-0.5">
-                      <span className="block text-[15px] font-semibold leading-tight">{cap(BUILDING_NAME[b])}</span>
-                      {built ? (
-                        <span className="copy block text-[13px] italic text-ink/70">{BUILT}</span>
-                      ) : underway ? (
-                        <span className="block space-y-1">
-                          <span className="copy block text-[13px] italic">{building(BUILDING_NAME[b], hours(p.construction!.done))}</span>
-                          <Bar value={progress} />
-                        </span>
-                      ) : (
-                        <>
-                          <span className="copy block text-[13px] leading-snug">
-                            <GoodsCost cost={BUILDING_COST[b]} lacking={lack.map((m) => m.good)} size={14} />
-                          </span>
-                          <span className="copy block text-[13px] text-ink/70">{HOURS(hoursFor(BUILDING_STEPS[b]))}</span>
-                          {p.construction && <span className="copy block text-[13px] italic text-ink/75">{ALREADY_BUILDING}</span>}
-                          {lack.length > 0 && <span className="copy block text-[13px] text-[#8e2a22]">{missingText(lack)}</span>}
-                        </>
-                      )}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
+        <div className="space-y-2">
+          <div role="tablist" aria-label="Orders" className="flex overflow-hidden rounded-sm border border-ink/35 font-display text-[15px] font-semibold">
+            {([['build', BUILD, 'barracks'], ['recruit', RECRUIT, 'soldier']] as const).map(([id, label, sprite]) => (
+              <button key={id} type="button" role="tab" aria-selected={shown === id} onClick={() => setShown(id)} className={`flex h-11 flex-1 items-center justify-center gap-2 ${shown === id ? 'bg-wood text-amber-50' : 'hover:bg-ink/10'}`}>
+                <Sprite name={sprite} size={26} /> {label}
+              </button>
+            ))}
           </div>
-          <div className="space-y-1.5">
-            <h4 className="flex items-center gap-1 font-display text-[13px] font-semibold uppercase tracking-wider text-ink/70">
-              <UserPlus className="h-4 w-4" aria-hidden /> {RECRUIT}
-            </h4>
-            <div className="grid grid-cols-2 gap-2">
-              {recruitable.map((u) => {
-                const locked = !p.buildings.includes(UNIT_NEEDS[u]);
-                const lack = missingFor(UNIT_COST[u], stock);
-                const why = locked ? needs(BUILDING_NAME[UNIT_NEEDS[u]]) : p.recruiting ? ALREADY_RECRUITING : lack.length ? CANNOT_AFFORD : null;
-                return (
-                  <button
-                    key={u}
-                    type="button"
-                    disabled={why !== null}
-                    onClick={() => onRecruit(u)}
-                    title={why ?? undefined}
-                    className={`${TILE} flex-col ${why !== null ? 'opacity-70' : ''}`}
-                  >
-                    <span className="flex items-end gap-2">
-                      <span className={`relative shrink-0 ${locked ? 'opacity-45 grayscale' : ''}`}>
-                        <Sprite name={unitSprite(u)} size={44} />
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="flex items-center gap-1 text-[15px] font-semibold leading-tight">
-                          {cap(UNIT_NAME[u])}
-                          {locked && <Lock className="h-3.5 w-3.5 shrink-0 text-ink/70" aria-label="Locked" />}
-                        </span>
-                      </span>
-                    </span>
-                    <span className="block w-full space-y-0.5" aria-hidden={locked}>
-                      {STATS.map((st) => (
-                        <span key={st.label} className="flex items-center gap-1.5 text-[11px] leading-none text-ink/70">
-                          <span className="w-[42px] shrink-0">{st.label}</span>
-                          <Bar value={st.of[u] / maxOf(st.of)} />
-                        </span>
-                      ))}
-                    </span>
-                    {locked ? (
-                      <span className="copy block text-[13px] font-semibold text-[#8e2a22]">{unlockText(u)}</span>
-                    ) : (
-                      <>
-                        <span className="copy block text-[13px]">
-                          <GoodsCost cost={UNIT_COST[u]} lacking={lack.map((m) => m.good)} size={14} />
-                        </span>
-                        <span className="copy block text-[13px] text-ink/70">
-                          {HOURS(hoursFor(UNIT_STEPS[u]))}
-                          {lack.length > 0 && <span className="text-[#8e2a22]"> · {missingText(lack)}</span>}
-                        </span>
-                      </>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
+          <div role="tabpanel" hidden={shown !== 'build'}>
+            <Choices list={buildings} verb={BUILD} busy={p.construction ? ALREADY_BUILDING : undefined} done={ALL_BUILT} />
           </div>
-        </>
+          <div role="tabpanel" hidden={shown !== 'recruit'}>
+            <Choices list={units} verb={RECRUIT} busy={p.recruiting ? ALREADY_RECRUITING : undefined} done={NOTHING_YET} />
+          </div>
+        </div>
       )}
     </Section>
   );

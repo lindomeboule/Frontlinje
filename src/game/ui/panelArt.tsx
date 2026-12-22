@@ -1,5 +1,4 @@
-import type { ReactNode } from 'react';
-import { STOCK_KEYS, type Resource, type Stock, type Terrain } from '../../sim';
+import { STOCK_KEYS, type Resource, type Stock } from '../../sim';
 import { Sprite, type SpriteName } from '../art/sprites';
 import { STOCK_NAME } from '../words';
 
@@ -13,44 +12,6 @@ export function GoodsCost({ cost, lacking = [], size = 16 }: { cost: Partial<Sto
           {cost[k]}
         </span>
       ))}
-    </span>
-  );
-}
-
-/** a soft band colour per terrain, behind the capital in the province header */
-export const TERRAIN_BAND: Record<Terrain, string> = {
-  plain: '#d8d3a6',
-  forest: '#b8c79b',
-  mountain: '#c9c4b6',
-  coast: '#b9d0d8',
-};
-const TERRAIN_DECOR: Record<Terrain, SpriteName | null> = { plain: 'hills', forest: 'forest', mountain: 'mountains', coast: null };
-
-/** The province header: its capital (and the terrain's scenery) on a soft terrain-coloured band. */
-export function ProvinceBand({ terrain, capital, hasQuay }: { terrain: Terrain; capital: boolean; hasQuay: boolean }) {
-  const decor = TERRAIN_DECOR[terrain];
-  return (
-    <div className="relative flex h-[72px] items-end justify-center gap-1 overflow-hidden rounded-sm border border-ink/20 px-3" style={{ background: TERRAIN_BAND[terrain] }}>
-      {decor && (
-        <span className="absolute bottom-0 left-3 opacity-90">
-          <Sprite name={decor} size={56} />
-        </span>
-      )}
-      <Sprite name="capital" size={capital ? 72 : 64} />
-      {hasQuay && (
-        <span className="absolute bottom-0 right-3">
-          <Sprite name="quay" size={48} />
-        </span>
-      )}
-    </div>
-  );
-}
-
-/** a small rounded fact in the header strip */
-export function Chip({ children, title }: { children: ReactNode; title?: string }) {
-  return (
-    <span title={title} className="inline-flex items-center gap-1 rounded-full border border-ink/20 bg-parchment-light/70 px-2 py-0.5 font-body text-[14px] text-ink/90">
-      {children}
     </span>
   );
 }
