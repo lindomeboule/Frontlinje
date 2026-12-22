@@ -2,9 +2,10 @@ import { UNIT_HP } from './balance';
 import { dailyYield } from './economy';
 import { armySpeed, routeAt, stepM, trackSpeed } from './movement';
 import { bridged, crossesRiver } from './rivers';
-import type { Route } from './tracks';
+import { isPaved, type Route } from './tracks';
 import { peaceMadeAt, relationOf } from './relations';
 import { dailyProjection } from './score';
+import { type ArmyWork } from './types';
 import { type Government, type Projection, type Statecraft } from './statecraft';
 import { noUnits, STOCK_KEYS, UNIT_TYPES, unitCount, type Stock, type UnitType, type ArmyId, type GameEvent, type GameState, type MatchRules, type NationId, type Proposal, type Province, type ProvinceId, type Relation, type ScoreCard } from './types';
 
@@ -50,6 +51,8 @@ export interface ArmyView {
   path: ProvinceId[];
   /** how each step of `path` is marched; own and allied armies only, missing = all by road */
   routes?: Route[];
+  /** engineers at work where the army stands; own and allied armies only */
+  work?: ArmyWork;
   /** the step it is on goes by a track */
   onTrack: boolean;
   progressM: number;
@@ -106,6 +109,8 @@ export interface NationView {
   provinces: ProvinceView[];
   armies: ArmyView[];
   events: GameEvent[];
+  /** tracks paved into roads (public: the road shows, and armies see it from a distance), lower id first */
+  paved: [ProvinceId, ProvinceId][];
   /** proposals made to or by the viewer */
   proposals: Proposal[];
   /** how the viewer runs its nation, and what that brings per day; null for an unknown nation */
@@ -176,11 +181,11 @@ function eventSeer(nation: NationId, visible: boolean[]): (e: GameEvent) => bool
 /**
  * Whether the viewer sees an army: its own and its allies' always; otherwise by the land it stands in
  * or is leaving. An army on a track is hidden from everyone else until it has covered three quarters
- * of it, and after that is seen only by whoever sees the province it is heading for.
+ * of it, and after that is seen only by whoever sees the province it is heading for. A paved track is a road: no hiding.
  */
 function armySeen(state: GameState, a: GameState['armies'][number], seers: boolean[], visible: boolean[]): boolean {
   if (seers[a.owner]) return true;
-  if (a.path.length > 0 && routeAt(a, 0) === 'track') {
+  if (a.path.length > 0 && routeAt(a, 0) === 'track' && !isPaved(state.paved, a.at, a.path[0])) {
     const length = stepM(state, a, a.at, a.path[0], 'track');
     return a.progressM * 4 >= length * 3 && visible[a.path[0]];
   }
@@ -274,17 +279,22 @@ export function viewFor(state: GameState, nation: NationId): NationView {
       stability: n.statecraft.stability,
       discontent: n.statecraft.discontent,
     })),
-    provinces: state.provinces.map((p) => ({
-      ...p,
-      center: [p.center[0], p.center[1]],
-      polygon: p.polygon.map(([x, y]) => [x, y] as [number, number]),
-      neighbors: p.neighbors.map((e) => ({ ...e })),
-      morale: visible[p.id] ? p.morale : null,
-      buildings: visible[p.id] ? [...p.buildings] : [],
-      construction: p.owner === nation && p.construction ? { ...p.construction } : null,
-      recruiting: p.owner === nation && p.recruiting ? { ...p.recruiting } : null,
-      visible: visible[p.id],
-    })),
+    provinces: state.provinces.map((p) => {
+      const view: ProvinceView = {
+        ...p,
+        center: [p.center[0], p.center[1]],
+        polygon: p.polygon.map(([x, y]) => [x, y] as [number, number]),
+        neighbors: p.neighbors.map((e) => ({ ...e })),
+        morale: visible[p.id] ? p.morale : null,
+        buildings: visible[p.id] ? [...p.buildings] : [],
+        construction: p.owner === nation && p.construction ? { ...p.construction } : null,
+        recruiting: p.owner === nation && p.recruiting ? { ...p.recruiting } : null,
+        visible: visible[p.id],
+      };
+      // field works are seen only where the viewer sees (the spread above copies whatever the province carries)
+      if (!visible[p.id]) delete view.fieldworks;
+      return view;
+    }),
     armies: state.armies.filter((a) => armySeen(state, a, seers, visible)).map((a) => {
       const friend = seers[a.owner];
       const next = a.path.length ? a.path[0] : -1;
@@ -310,8 +320,10 @@ export function viewFor(state: GameState, nation: NationId): NationView {
       } else army.size = sizeBand(unitCount(a));
       // an enemy or neutral army never shows where it means to go
       if (friend && a.routes) army.routes = [...a.routes];
+      if (friend && a.work) army.work = { ...a.work };
       return army;
     }),
+    paved: (state.paved ?? []).map(([a, b]) => [a, b] as [ProvinceId, ProvinceId]),
     events: state.events
       .filter(sees)
       .map((e) => (e.type === 'battle' ? { ...e, nations: [...e.nations] } : e.type === 'victory' ? { ...e, allies: [...e.allies] } : { ...e })),

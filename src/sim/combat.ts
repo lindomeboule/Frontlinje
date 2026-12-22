@@ -1,5 +1,5 @@
 import {
-  ATTACK_PER_UNIT, DAMAGE_ROLL_MAX, DAMAGE_ROLL_MIN, DEFENSE_PER_UNIT, FORTRESS_DEFENSE, MOUNTAIN_STRENGTH_PERCENT,
+  ATTACK_PER_UNIT, DAMAGE_ROLL_MAX, DAMAGE_ROLL_MIN, DEFENSE_PER_UNIT, FIELDWORKS_DEFENSE, FORTRESS_DEFENSE, MOUNTAIN_STRENGTH_PERCENT,
   MOUNTAIN_TERRAIN_PERCENT, RIVER_ATTACK_PERCENT, STEPS_PER_HOUR, TERRAIN_DEFENSE, UNIT_HP,
 } from './balance';
 import { pushEvent, routeAt, stepM } from './movement';
@@ -109,7 +109,9 @@ function fightRound(state: GameState, battle: Battle): void {
     let damage = incoming.get(nation)!;
     if (damage <= 0) continue;
     if (battle.inProvince && province.owner === nation) {
-      const fortress = province.buildings.includes('fortress') ? 100 - FORTRESS_DEFENSE : 100;
+      // a fortress and field works do not add up: the larger cut applies
+      const cut = Math.max(province.buildings.includes('fortress') ? FORTRESS_DEFENSE : 0, province.fieldworks ? FIELDWORKS_DEFENSE : 0);
+      const fortress = 100 - cut;
       damage = Math.max(1, Math.floor((damage * (100 - TERRAIN_DEFENSE[province.terrain]) * fortress) / 10000));
     }
     for (const army of battle.armies) {

@@ -53,6 +53,7 @@ export function resolveConquest(state: GameState): void {
     province.owner = army.owner;
     remember(state, from, army.owner, OPINION_PROVINCE_TAKEN);
     province.morale = CONQUERED_MORALE;
+    delete province.fieldworks;
     province.construction = null;
     province.recruiting = null;
     sendHomeFrom(state, province.id);

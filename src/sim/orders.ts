@@ -1,4 +1,4 @@
-import { BUILDING_COST, BUILDING_STEPS, STEPS_PER_DAY, UNIT_COST, UNIT_HP, UNIT_NEEDS, UNIT_STEPS } from './balance';
+import { BUILDING_COST, BUILDING_STEPS, DIG_STEPS, PAVE_STEPS, STEPS_PER_DAY, UNIT_COST, UNIT_HP, UNIT_NEEDS, UNIT_STEPS } from './balance';
 import { applyDiplomacy } from './diplomacy';
 import { canAfford, pay } from './economy';
 import { MSG } from './messages';
@@ -6,7 +6,8 @@ import { routeAt, stepM } from './movement';
 import { findPath } from './path';
 import { canEnter } from './relations';
 import { checkPolicy, checkReform, reform } from './statecraft';
-import { hasTrack, type Route } from './tracks';
+import { hasTrack, isPaved, type Route } from './tracks';
+import { isFriendlyLand } from './works';
 import { BUILDINGS, landUnits, noUnits, UNIT_TYPES, unitCount, type Army, type GameState, type Order, type OrderResult } from './types';
 
 const OK: OrderResult = { ok: true };
@@ -96,6 +97,7 @@ export function applyOrder(state: GameState, order: Order): OrderResult {
         return OK;
       }
       if (route.length === 0) return no(MSG.alreadyThere);
+      delete army.work; // it leaves its work
       army.path = route;
       army.routes = fresh;
       delete army.returning;
@@ -116,6 +118,7 @@ export function applyOrder(state: GameState, order: Order): OrderResult {
     }
     case 'turnBack': {
       if (!army.path.length) return no(MSG.notMarching);
+      delete army.work;
       if (army.progressM <= 0) {
         // not yet a step on the way: simply stay
         army.path = [];
@@ -173,6 +176,23 @@ export function applyOrder(state: GameState, order: Order): OrderResult {
         left -= take;
       }
       state.armies.push(fresh);
+      return OK;
+    }
+    case 'dig': {
+      if (army.path.length) return no(MSG.armyMustStand);
+      if (army.hp.engineer <= 0) return no(MSG.noEngineers);
+      if (!isFriendlyLand(state, army)) return no(MSG.cantDigHere);
+      if (state.provinces[army.at].fieldworks) return no(MSG.alreadyDugIn);
+      army.work = { kind: 'dig', done: state.tick + DIG_STEPS };
+      return OK;
+    }
+    case 'pave': {
+      if (!isId(order.to)) return no(MSG.invalidOrder);
+      if (army.path.length) return no(MSG.armyMustStand);
+      if (army.hp.engineer <= 0) return no(MSG.noEngineers);
+      if (!hasTrack(state, army.at, order.to)) return no(MSG.noTrack);
+      if (isPaved(state.paved, army.at, order.to)) return no(MSG.alreadyPaved);
+      army.work = { kind: 'pave', to: order.to, done: state.tick + PAVE_STEPS };
       return OK;
     }
     default:

@@ -1,7 +1,7 @@
 import { EVENTS_PER_NATION, MAX_EVENTS, RAILWAY_SPEED, RIVER_ROUNDS, RIVER_STEP_PERCENT, SPEED_M_PER_STEP } from './balance';
 import { areAtWar, canEnter } from './relations';
 import { bridged, crossesRiver } from './rivers';
-import type { Route } from './tracks';
+import { isPaved, type Route } from './tracks';
 import { LAND_UNIT_TYPES, type Army, type GameEvent, type GameState } from './types';
 
 export function pushEvent(state: GameState, e: GameEvent): void {
@@ -48,7 +48,8 @@ export function trackSpeed(army: Army): number {
 
 /** Metres an army covers per step on a route: a track is half the pace (mountain troops keep theirs) and no railway helps it. */
 export function stepSpeed(state: GameState, army: Army, route: Route): number {
-  if (route === 'track') return trackSpeed(army);
+  // a paved track is a road in all but name: road pace, and still no railway
+  if (route === 'track') return isPaved(state.paved, army.at, army.path[0]) ? armySpeed(army) : trackSpeed(army);
   // a return goes at the pace of its road, whatever railway lies behind it
   if (army.returning) return armySpeed(army);
   const from = state.provinces[army.at];
@@ -71,6 +72,7 @@ export function moveArmies(state: GameState): void {
       continue;
     }
     delete army.surprise; // it has moved on
+    delete army.work; // and left its work
     delete army.riverRounds;
     const route = routeAt(army, 0);
     army.progressM += stepSpeed(state, army, route);
@@ -79,6 +81,7 @@ export function moveArmies(state: GameState): void {
     const wasReturning = army.returning === true;
     delete army.returning;
     const crossed = crossesRiver(state, army.at, army.path[0]);
+    const paved = route === 'track' && isPaved(state.paved, army.at, army.path[0]);
     army.at = army.path.shift()!;
     army.routes?.shift();
     army.progressM = 0;
@@ -89,7 +92,7 @@ export function moveArmies(state: GameState): void {
     if (army.path.length && !canEnter(state, army.owner, army.path[0])) army.path = [];
     if (army.path.length === 0) {
       army.routes = [];
-      if (route === 'track' && !wasReturning) army.surprise = true;
+      if (route === 'track' && !wasReturning && !paved) army.surprise = true;
       if (crossed && !bridged(army)) army.riverRounds = RIVER_ROUNDS;
       pushEvent(state, { tick: state.tick, type: 'arrived', nation: army.owner, army: army.id, province: army.at });
     }

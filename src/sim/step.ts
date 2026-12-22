@@ -5,6 +5,7 @@ import { cleanProposals, dailyDiplomacy } from './diplomacy';
 import { dailyUpdate, finishWork } from './economy';
 import { moveArmies } from './movement';
 import { scoreDay } from './score';
+import { finishArmyWork } from './works';
 import type { GameState } from './types';
 
 /** Advance the game by one step (10 game minutes). */
@@ -14,7 +15,10 @@ export function step(state: GameState): void {
   resolveCombat(state);
   resolveConquest(state);
   state.tick += 1;
-  if (state.winner === null) finishWork(state);
+  if (state.winner === null) {
+    finishWork(state);
+    finishArmyWork(state);
+  }
   cleanProposals(state);
   if (state.winner === null && state.tick % STEPS_PER_DAY === 0) {
     dailyUpdate(state);

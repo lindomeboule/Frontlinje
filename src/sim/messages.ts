@@ -54,6 +54,10 @@ export const MSG = {
   alreadyUnderway: 'The army is already on its way there.',
   notCoastal: 'Only a coastal province can have a harbour.',
   shipsCannotMarch: 'Ships can only sail.',
+  noEngineers: 'The army has no engineers.',
+  cantDigHere: "Field works can only be dug in your own or an ally's province.",
+  alreadyDugIn: 'The province already has field works.',
+  alreadyPaved: 'That track is already a road.',
 
   // statecraft
   taxRange: (max: number) => `Tax must be a whole number from 0 to ${max}%.`,

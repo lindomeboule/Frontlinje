@@ -97,6 +97,9 @@ export interface Nation {
   statecraft: Statecraft;
 }
 
+/** a standing work order of engineers: dig in where they stand, or pave the track to a neighbour; `done` is the tick it is finished */
+export type ArmyWork = { kind: 'dig'; done: number } | { kind: 'pave'; to: ProvinceId; done: number };
+
 export interface Army {
   id: ArmyId;
   owner: NationId;
@@ -113,10 +116,12 @@ export interface Army {
   routes?: Route[];
   /** arrived by track and stopped: +25 % attack in its first battle round; ends with that round or when it moves on */
   surprise?: true;
-  /** crossed a river unbridged and stopped: attack at 75 % for this many battle rounds (1–3); gone when it moves on or finds no battle */
+  /** crossed a river unbridged and stopped: attack at 75 % for this many battle rounds (1ï¿½3); gone when it moves on or finds no battle */
   riverRounds?: number;
   /** turned back on the march: never gets surprise */
   returning?: true;
+  /** engineers at work where the army stands; ends when it moves */
+  work?: ArmyWork;
 }
 
 export type GameEvent =
@@ -186,6 +191,8 @@ export interface GameState {
   rules: MatchRules;
   /** one card per nation; empty until the first score day, and always empty in conquest games */
   scores: ScoreCard[];
+  /** tracks paved into roads, as pairs of province ids with the lower first; the list is sorted */
+  paved?: [ProvinceId, ProvinceId][];
 }
 
 export type Order =
@@ -195,6 +202,8 @@ export type Order =
   | { type: 'halt'; nation: NationId; army: ArmyId }
   | { type: 'merge'; nation: NationId; army: ArmyId; into: ArmyId }
   | { type: 'split'; nation: NationId; army: ArmyId; units: number }
+  | { type: 'dig'; nation: NationId; army: ArmyId }
+  | { type: 'pave'; nation: NationId; army: ArmyId; to: ProvinceId }
   | { type: 'build'; nation: NationId; province: ProvinceId; building: Building }
   | { type: 'recruit'; nation: NationId; province: ProvinceId; unit: UnitType }
   | { type: 'declareWar'; nation: NationId; target: NationId }

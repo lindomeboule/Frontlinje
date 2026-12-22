@@ -60,6 +60,7 @@ export function sendHomeFrom(state: GameState, province: ProvinceId): void {
     army.at = state.nations[army.owner].capital;
     army.progressM = 0;
     army.inBattle = false;
+    delete army.work;
   }
 }
 
@@ -85,5 +86,6 @@ export function sendHome(state: GameState, a: NationId, b: NationId): void {
     army.progressM = 0;
     army.inBattle = false;
     delete army.returning;
+    delete army.work;
   }
 }

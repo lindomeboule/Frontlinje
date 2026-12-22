@@ -112,3 +112,19 @@ test('hoursLeft matches the sim: mixed army on a track', () => {
   g.armies[0].routes = ['track', 'road'];
   within1(g);
 });
+
+test('hoursLeft matches the sim: a paved track', () => {
+  const g = world();
+  track(g);
+  g.paved = [[0, 1]];
+  g.armies[0].path = [1, 2];
+  g.armies[0].routes = ['track', 'road'];
+  within1(g);
+  const h = world();
+  track(h);
+  h.paved = [[0, 1]];
+  h.provinces[0].buildings = ['railway'];
+  h.armies[0].path = [1, 2];
+  h.armies[0].routes = ['track', 'road'];
+  within1(h);
+});

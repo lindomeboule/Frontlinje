@@ -57,6 +57,18 @@ function read(json: string, versions: number[]): GameState {
   for (const a of s.armies as unknown[])
     if (isObj(a) && isObj(a.hp)) for (const u of NEW_UNITS) if (!(u in a.hp)) a.hp[u] = 0;
   check(s.mapVersion === undefined || isNat(s.mapVersion), 'map version');
+  const provinceCount = Array.isArray(s.provinces) ? s.provinces.length : 0;
+  check(
+    s.paved === undefined ||
+      (Array.isArray(s.paved) &&
+        s.paved.every((p: unknown, i: number) => {
+          if (!Array.isArray(p) || p.length !== 2 || !isNat(p[0]) || !isNat(p[1]) || p[0] >= p[1] || p[1] >= provinceCount) return false;
+          // sorted, and each pair once
+          const q = (s.paved as number[][])[i - 1];
+          return i === 0 || q[0] < p[0] || (q[0] === p[0] && q[1] < p[1]);
+        })),
+    'paved tracks',
+  );
   check(isNat(s.tick) && isNat(s.rng) && isNat(s.seed) && isNat(s.nextArmyId), 'counters');
   check(isNum(s.width) && isNum(s.height) && s.width > 0 && s.height > 0, 'map size');
   const provinces = s.provinces.length, nations = s.nations.length;
@@ -100,6 +112,11 @@ function read(json: string, versions: number[]): GameState {
     check(a.surprise === undefined || a.surprise === true, 'army surprise');
     check(a.riverRounds === undefined || (Number.isInteger(a.riverRounds) && a.riverRounds >= 1 && a.riverRounds <= 3), 'army river rounds');
     check(a.returning === undefined || a.returning === true, 'army turning back');
+    check(
+      a.work === undefined ||
+        (isObj(a.work) && isNat(a.work.done) && (a.work.kind === 'dig' || (a.work.kind === 'pave' && isProvince(a.work.to)))),
+      'army work',
+    );
   }
   for (const e of s.events as unknown[]) {
     check(isObj(e) && isNat(e.tick) && EVENT_TYPES.includes(e.type), 'event');

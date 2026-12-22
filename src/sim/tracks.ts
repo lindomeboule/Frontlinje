@@ -20,3 +20,10 @@ export function trackKind(state: GameState, a: ProvinceId, b: ProvinceId): Track
   if (!hasTrack(state, a, b)) return null;
   return state.provinces[a].terrain === 'mountain' || state.provinces[b].terrain === 'mountain' ? 'mountain' : 'forest';
 }
+
+/** true when the track between a and b has been paved into a road (either order) */
+export function isPaved(paved: readonly (readonly [number, number])[] | undefined, a: ProvinceId, b: ProvinceId): boolean {
+  if (!paved) return false;
+  const lo = Math.min(a, b), hi = Math.max(a, b);
+  return paved.some((p) => p[0] === lo && p[1] === hi);
+}

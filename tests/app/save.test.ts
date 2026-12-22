@@ -311,3 +311,32 @@ describe('special troops, the harbour and world flags', () => {
     expect(() => deserialize(JSON.stringify(s))).toThrow();
   });
 });
+
+describe('work, field works and paved tracks', () => {
+  const fresh = () => createWorldGame(WORLD, { seed: 1, human: 0 });
+
+  test('work, field works and paved tracks round-trip', () => {
+    const g = fresh();
+    g.provinces[3].fieldworks = true;
+    g.paved = [[0, 1], [4, 9]];
+    g.armies[0].work = { kind: 'dig', done: 77 };
+    g.armies[1].work = { kind: 'pave', to: 2, done: 500 };
+    expect(deserialize(serialize(g))).toEqual(g);
+  });
+
+  test.each([
+    ['a pair with the higher id first', (s: any) => (s.paved = [[5, 2]])],
+    ['a pair of the same province', (s: any) => (s.paved = [[2, 2]])],
+    ['a pair outside the map', (s: any) => (s.paved = [[0, 99999]])],
+    ['a pair of three', (s: any) => (s.paved = [[0, 1, 2]])],
+    ['paved that is not a list', (s: any) => (s.paved = 'x')],
+    ['an unsorted list', (s: any) => (s.paved = [[3, 4], [0, 1]])],
+    ['work of an unknown kind', (s: any) => (s.armies[0].work = { kind: 'rest', done: 3 })],
+    ['work that is never done', (s: any) => (s.armies[0].work = { kind: 'dig', done: -1 })],
+    ['paving to a province that does not exist', (s: any) => (s.armies[0].work = { kind: 'pave', to: 99999, done: 3 })],
+  ])('refuses %s', (_name, damage) => {
+    const s = JSON.parse(serialize(fresh()));
+    damage(s);
+    expect(() => deserialize(JSON.stringify(s))).toThrow();
+  });
+});
