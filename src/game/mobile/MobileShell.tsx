@@ -7,7 +7,8 @@ import type { World } from '../../world/world';
 import type { DiplomacyAction } from '../diplomacy';
 import type { Selection } from '../input';
 import { ArmyCardBody } from '../ui/ArmyCard';
-import { CountryFlag, CountryPanelBody, countrySubtitle, type CountryInfo, type CountryPanelProps } from '../ui/CountryPanel';
+import { Flag } from '../art/flags';
+import { CountryPanelBody, countrySubtitle, type CountryInfo, type CountryPanelProps } from '../ui/CountryPanel';
 import { InboxList } from '../ui/Inbox';
 import { inboxCount, postBadgeCount } from '../ui/inboxCount';
 import { ACTION_LABEL, armyActions, plainOrder, targetsOf, type ArmyAction } from '../map/armyActions';
@@ -187,7 +188,8 @@ export function MobileShell(p: MobileShellProps) {
       {info && (
         // the desktop panel's header line: flag, government and relation (the name is the sheet title)
         <div className="flex items-center gap-2 px-3 pb-1">
-          <CountryFlag color={info.color} className="h-6 w-5" />
+          <Flag nation={info.id} width={36} />
+          <span className="h-5 w-1.5 shrink-0 rounded-full border border-ink/50" style={{ background: info.color }} aria-hidden />
           <p className="min-w-0 font-body text-[15px] italic text-ink/75">{countrySubtitle(info)}</p>
         </div>
       )}

@@ -179,11 +179,15 @@ describe('what stands on the map', () => {
   const sweden = WORLD.nations.find((n) => n.name === 'Sweden')!;
   const texts = (items: Item[]) => items.flatMap((i) => (i.pic.kind === 'text' ? [i.pic.text] : []));
 
-  test('onlyTheCapitalHasAFlagInItsHoldersColour', () => {
+  test('onlyTheCapitalFliesAFlagThatOfItsHolder', () => {
     expect(layoutTowns(towns, zoomBucket(20), null)).toEqual([]);
-    const near = layoutTowns({ ...towns, colorOf: (p) => (p === sweden.capital ? '#123456' : '#999999') }, zoomBucket(1), around(sweden.capital!));
+    const near = layoutTowns({ ...towns, holderOf: (p) => ({ nation: p === sweden.capital ? 7 : 8, color: '#123456' }) }, zoomBucket(1), around(sweden.capital!));
     const here = near.filter((i) => WORLD.provinces.some((p) => sweden.provinces.includes(p.id) && p.center[0] === i.x && p.center[1] === i.y));
-    expect(here.flatMap((i) => (i.pic.kind === 'flag' ? [i.pic.color] : []))).toEqual(['#123456']);
+    expect(here.flatMap((i) => (i.pic.kind === 'flag' ? [i.pic.nation] : []))).toEqual([7]);
+    // with an army on it the flag stands beside, the marker stays
+    const flagAt = (occupied?: ReadonlySet<number>) => layoutTowns({ ...towns, occupied }, zoomBucket(1), around(sweden.capital!)).find((i) => i.pic.kind === 'flag' && i.x === WORLD.provinces[sweden.capital!].center[0])!.dx;
+    expect(flagAt()).toBe(0);
+    expect(flagAt(new Set([sweden.capital!]))).toBeLessThan(-30);
     expect(texts(near)).toContain('Stockholm');
     expect(texts(near)).toContain('Gotaland');
     expect(near.filter((i) => i.pic.kind === 'place').length).toBeGreaterThan(2);

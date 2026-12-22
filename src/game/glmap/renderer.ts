@@ -2,6 +2,7 @@
 // of each province (owner, colour, fog) is a small texture that a conquest rewrites. `update` takes the scene and works out what changed.
 import type { Terrain } from '../../sim/types';
 import type { World } from '../../world/world';
+import { loadFlags } from '../art/flags';
 import { loadSprites, SPRITE_NAMES, type SpriteName } from '../art/sprites';
 import { mix } from '../art/palette';
 import { visibleLabels, type ArmyMarker } from '../mapModel';
@@ -127,6 +128,8 @@ export class MapRenderer {
   private gliding = false;
   private dpr = 1;
   private time = 0;
+  /** capitals with an army on them */
+  private occupied: ReadonlySet<number> = new Set();
   private last = 0;
   private raf = 0;
   private timer = 0;
@@ -135,15 +138,15 @@ export class MapRenderer {
   /** throws when the browser cannot do it: the caller then shows the SVG map */
   static async create(world: World, touch: boolean): Promise<MapRenderer> {
     const fonts = Promise.all(['600 40px Cinzel', '500 13px "EB Garamond"', '700 12px "EB Garamond"'].map((f) => document.fonts.load(f)));
-    const sprites = await loadSprites(SPRITE_NAMES, 128);
+    const [sprites, flags] = await Promise.all([loadSprites(SPRITE_NAMES, 128), loadFlags()]);
     // a slow or blocked font does not hold up the map: its texts are drawn again when it comes
     const ready = await Promise.race([fonts.then(() => true, () => true), new Promise<false>((r) => setTimeout(() => r(false), 1500))]);
-    const map = new MapRenderer(world, touch, sprites);
+    const map = new MapRenderer(world, touch, sprites, flags);
     if (!ready) void fonts.then(() => map.redrawTexts(), () => undefined);
     return map;
   }
 
-  private constructor(readonly world: World, readonly touch: boolean, sprites: ReadonlyMap<SpriteName, ImageBitmap>) {
+  private constructor(readonly world: World, readonly touch: boolean, sprites: ReadonlyMap<SpriteName, ImageBitmap>, flags: ImageBitmap | null) {
     const density = window.devicePixelRatio || 1;
     const gl = this.canvas.getContext('webgl2', { antialias: density < 2, alpha: false, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: true });
     if (!gl) throw new Error('no WebGL2');
@@ -226,7 +229,7 @@ export class MapRenderer {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
     gl.generateMipmap(gl.TEXTURE_2D);
-    this.atlas = new Atlas(gl, sprites);
+    this.atlas = new Atlas(gl, sprites, flags);
     this.atlasVersion = this.atlas.version;
     const error = gl.getError();
     if (error) throw new Error(`WebGL error ${error}`);
@@ -329,6 +332,13 @@ export class MapRenderer {
     if (changed('labels', 'names')) this.dirty.names = true;
     if (changed('capitals', 'harbours', 'mode', 'owners', 'colors')) this.dirty.towns = true;
     if (changed('marks', 'mode', 'armies')) this.dirty.marks = true;
+    if (changed('capitals', 'armies')) {
+      const here = new Set(next.armies.flatMap((a) => (a.anchor !== undefined && next.capitals.has(a.anchor) ? [a.anchor] : [])));
+      if (here.size !== this.occupied.size || [...here].some((p) => !this.occupied.has(p))) {
+        this.occupied = here;
+        this.dirty.towns = true;
+      }
+    }
     if (changed('mode')) this.dirty.armies = true;
     if (changed('armies', 'selectedArmy', 'touch')) {
       this.dirty.armies = true;
@@ -645,7 +655,7 @@ export class MapRenderer {
       if (d.decor) this.fill(this.meshes.decor, this.layDecor(s));
       if (d.towns) {
         const data: number[] = [];
-        this.pack(data, layoutTowns({ world: this.world, capitals: s.capitals, harbours: s.harbours, colorOf: (p) => s.colors[s.owners[p]], quiet: s.mode === 'regions' }, bucket, this.cull));
+        this.pack(data, layoutTowns({ world: this.world, capitals: s.capitals, harbours: s.harbours, holderOf: (p) => ({ nation: s.owners[p], color: s.colors[s.owners[p]] }), occupied: this.occupied, quiet: s.mode === 'regions' }, bucket, this.cull));
         this.fill(this.meshes.towns, data);
       }
       if (d.marks) {
@@ -811,11 +821,12 @@ export class MapRenderer {
       gl.uniform1f(programs.quad.u('dpr'), this.dpr);
       for (const mesh of meshes) if (mesh.count) this.instances(mesh);
     };
-    pictures(...(z > 0.24 ? [m.decor] : []), m.towns);
+    if (z > 0.24) pictures(m.decor);
     begin(programs.name);
     gl.uniform1i(programs.name.u('atlas'), 5);
     this.triangles(m.names);
-    pictures(m.marks, m.fixed);
+    // flags and town names stand on top of the nations' names
+    pictures(m.towns, m.marks, m.fixed);
     const battle = (mesh: Mesh) => {
       if (!mesh.count) return;
       begin(programs.battle);

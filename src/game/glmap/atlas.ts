@@ -1,6 +1,7 @@
 // Every small picture of the GPU map on one texture: the sprites from the start, texts and badges as they are first needed.
 // When it is full it starts over (`version` goes up, and whoever holds places on it asks for them again).
-import { INK, mix, PAPER } from '../art/palette';
+import { FLAG_BOX, paintFlag } from '../art/flags';
+import { INK, PAPER } from '../art/palette';
 import { SPRITE_NAMES, type SpriteName } from '../art/sprites';
 import { SIDE_COLOR } from '../map/relations';
 import { BADGE, type Pic } from './layout';
@@ -32,7 +33,7 @@ const keyOf = (p: Pic): string => {
     case 'goal': return `g${p.color}|${p.text}`;
     case 'bar': return `r${p.width}|${p.share}`;
     case 'dot': return `d${p.color}`;
-    case 'flag': return `f${p.color}`;
+    case 'flag': return `f${p.nation}`;
     default: return `*${p.kind}`;
   }
 };
@@ -50,7 +51,7 @@ export class Atlas {
   private readonly pad = document.createElement('canvas');
   private readonly ctx: CanvasRenderingContext2D;
 
-  constructor(private readonly gl: WebGL2RenderingContext, private readonly sprites: ReadonlyMap<SpriteName, ImageBitmap>) {
+  constructor(private readonly gl: WebGL2RenderingContext, private readonly sprites: ReadonlyMap<SpriteName, ImageBitmap>, private readonly flags: ImageBitmap | null) {
     this.ctx = this.pad.getContext('2d', { willReadFrequently: true })!;
     this.texture = gl.createTexture()!;
     this.use();
@@ -164,38 +165,11 @@ export class Atlas {
           },
         };
       case 'flag':
-        // a banner with a pale band on a pole, in the country's colour; its foot is at (52, 62)
         return {
-          w: 64, h: 64, unit: true,
+          w: 112, h: 112, unit: true,
           paint: (c) => {
-            c.lineJoin = c.lineCap = 'round';
-            c.strokeStyle = '#2a1d12';
-            c.lineWidth = 7;
-            c.beginPath();
-            c.moveTo(52, 60);
-            c.lineTo(52, 8);
-            c.stroke();
-            c.strokeStyle = '#d9bd86';
-            c.lineWidth = 2.5;
-            c.stroke();
-            const cloth = new Path2D('M50 11C38 5 24 17 6 10L14 25L6 40C24 47 38 35 50 41Z');
-            c.fillStyle = mix(p.color, '#2a1d12', 0.12);
-            c.fill(cloth);
-            c.save();
-            c.clip(cloth);
-            c.strokeStyle = '#fff4d6';
-            c.lineWidth = 8;
-            c.stroke(new Path2D('M52 26C38 20 24 32 4 25'));
-            c.restore();
-            c.strokeStyle = '#2a1d12';
-            c.lineWidth = 3.5;
-            c.stroke(cloth);
-            c.fillStyle = '#e6ae3c';
-            c.lineWidth = 2.5;
-            c.beginPath();
-            c.arc(52, 7, 4, 0, Math.PI * 2);
-            c.fill();
-            c.stroke();
+            c.scale(112 / FLAG_BOX, 112 / FLAG_BOX);
+            paintFlag(c, this.flags, p.nation, p.color);
           },
         };
       case 'place':

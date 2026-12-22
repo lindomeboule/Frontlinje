@@ -7,6 +7,7 @@ import {
 } from '../../sim';
 import { attitude, type ActionChoice, type DiplomacyAction } from '../diplomacy';
 import { theNation } from '../../sim/names';
+import { Flag } from '../art/flags';
 import { Sprite, type SpriteName } from '../art/sprites';
 import { RELATION_NAME, STOCK_NAME, unitsText } from '../words';
 import type { GoodMade, GoodStatus } from '../goods';
@@ -181,11 +182,6 @@ export function countrySubtitle(info: CountryInfo): string {
   return gov + (info.isPlayer ? YOUR_NATION : info.relationToPlayer ? withYou(RELATION_NAME[info.relationToPlayer]) : '');
 }
 
-/** The country's flag: a shield in its colour. */
-export function CountryFlag({ color, className = '' }: { color: string; className?: string }) {
-  return <span className={`shrink-0 rounded-b-full border-2 border-ink/60 shadow-inner ${className}`} style={{ background: color }} aria-hidden />;
-}
-
 export function CountryPanel({ info, onClose, onPolicy, onReform, onDiplomacy, onMarket, onAutoFood, showEconomy }: CountryPanelProps) {
   const [tab, setTab] = useState<Tab>('overview');
   useEffect(() => {
@@ -208,7 +204,11 @@ export function CountryPanel({ info, onClose, onPolicy, onReform, onDiplomacy, o
         <div className="wood-frame flex min-h-0 flex-1 flex-col rounded-sm border border-amber-500/50 p-1.5 shadow-[0_10px_40px_rgba(0,0,0,0.6)]">
           <div className="parchment flex min-h-0 flex-1 flex-col rounded-[2px] border border-amber-600/40 text-ink">
             <header className="flex items-start gap-3 border-b border-ink/20 px-4 pb-3 pt-4">
-              <CountryFlag color={info.color} className="mt-1 h-9 w-7" />
+              <span className="mt-1 flex shrink-0 flex-col items-center gap-1">
+                <Flag nation={info.id} width={54} />
+                {/* and its colour on the map */}
+                <span className="h-1.5 w-full rounded-full border border-ink/50" style={{ background: info.color }} aria-hidden />
+              </span>
               <div className="min-w-0 flex-1">
                 <h2 className="font-display text-[26px] font-bold leading-[1.05] tracking-wide">{info.name}</h2>
                 <p className="font-body text-[15px] italic text-ink/75">{countrySubtitle(info)}</p>

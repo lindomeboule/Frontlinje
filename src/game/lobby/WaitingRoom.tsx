@@ -5,6 +5,7 @@ import { ApiError, getMatch, startMatch, type LobbyInfo } from '../../net/api';
 import { dayLength, playersToStart } from '../../match/settings';
 import { inviteLink, personalLink } from '../../net/routes';
 import { NEED_TWO, SENDING_ERROR, LOAD_ERROR, TO_START, takenText, WAITING } from './text';
+import { Flag } from '../art/flags';
 import { ErrorText, LobbyMap, LobbyPanel, nationName, primaryButton } from './LobbyParts';
 
 /** how often the room asks the server who is in */
@@ -128,7 +129,7 @@ export function WaitingRoom({ code, playerKey, onStarted }: { code: string; play
                 {info.players.map((p) => (
                   <li key={p.nation} className="flex justify-between px-3 py-2 font-body text-[15px]">
                     <span>{p.name}</span>
-                    <span className="text-ink/70">{nationName(p.nation)}</span>
+                    <span className="flex items-center gap-2 text-ink/70">{nationName(p.nation)} <Flag nation={p.nation} width={27} /></span>
                   </li>
                 ))}
               </ul>
