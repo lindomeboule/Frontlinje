@@ -1,5 +1,6 @@
 import { decideOrders } from '../../src/ai/simpleAi';
-import { noUnits, viewFor, type GameState, type Order } from '../../src/sim';
+import { AI_GARRISON } from '../../src/ai/simpleAi';
+import { applyOrder, landUnits, noUnits, step, viewFor, type GameState, type Order } from '../../src/sim';
 import { tiny } from '../sim/helpers';
 
 const recruits = (orders: Order[], unit: string) => orders.filter((o) => o.type === 'recruit' && o.unit === unit);
@@ -116,4 +117,51 @@ test('the same view gives the same orders', () => {
   g.provinces[1].neighbors.push({ to: 2, km: 30, river: true });
   const v = viewFor(g, 0);
   expect(decideOrders(v)).toEqual(decideOrders(v));
+});
+
+test('a ship recruited into the garrison: the capital keeps its garrison and a landing force sails', () => {
+  const g = islands();
+  g.provinces[0].buildings.push('harbour');
+  g.armies[0].hp = { ...noUnits(), infantry: 120 }; // 12 units at home
+  expect(applyOrder(g, { type: 'recruit', nation: 0, province: 0, unit: 'ship' })).toEqual({ ok: true });
+  while (g.provinces[0].recruiting) step(g); // finishWork puts the ship into the garrison army
+  expect(g.armies.find((a) => a.owner === 0 && a.at === 0)!.hp.ship).toBeGreaterThan(0);
+
+  let sailed = false;
+  for (let t = 0; t < 400 && !sailed; t++) {
+    if (t % 36 === 0) for (const o of decideOrders(viewFor(g, 0))) applyOrder(g, o);
+    step(g);
+    sailed = g.armies.some((a) => a.owner === 0 && a.path.length > 0);
+    // the capital is never left bare
+    const home = g.armies.filter((a) => a.owner === 0 && a.at === 0 && a.path.length === 0).reduce((n, a) => n + landUnits(a), 0);
+    expect(home).toBeGreaterThanOrEqual(AI_GARRISON);
+  }
+  expect(sailed).toBe(true);
+  const fleet = g.armies.find((a) => a.owner === 0 && a.path.length > 0)!;
+  expect(fleet.hp.ship).toBeGreaterThan(0);
+  expect(landUnits(fleet)).toBeGreaterThan(0);
+  expect(landUnits(fleet)).toBeLessThanOrEqual(10 * Math.ceil(fleet.hp.ship / 10));
+});
+
+test('a ships-only army at the capital is merged into the garrison', () => {
+  const g = islands();
+  g.provinces[0].buildings.push('harbour');
+  g.armies.push({ id: 2, owner: 0, hp: { ...noUnits(), ship: 10 }, at: 0, path: [], progressM: 0, inBattle: false });
+  g.nextArmyId = 3;
+  expect(decideOrders(viewFor(g, 0))).toContainEqual({ type: 'merge', nation: 0, army: 2, into: 0 });
+});
+
+test('a coast out of sight is assumed defended, so the odds are checked', () => {
+  const g = islands();
+  g.provinces[0].sails = [2, 3];
+  g.provinces[2].terrain = 'coast';
+  g.provinces[0].buildings.push('harbour');
+  g.armies.push({ id: 2, owner: 0, hp: { ...noUnits(), infantry: 40, ship: 10 }, at: 0, path: [], progressM: 0, inBattle: false });
+  g.nextArmyId = 3;
+  const v = viewFor(g, 0);
+  expect(v.provinces[2].visible || v.provinces[3].visible).toBe(false); // both blind
+  // 4 units against the assumed garrison of 3: 400 < 450, so it does not sail blind
+  expect(decideOrders(v).some((o) => o.type === 'sail')).toBe(false);
+  g.armies[2].hp.infantry = 60; // 6 units: 600 >= 450
+  expect(decideOrders(viewFor(g, 0))).toContainEqual({ type: 'sail', nation: 0, army: 2, to: 2 });
 });

@@ -144,11 +144,25 @@ function hops(view: NationView, from: ProvinceId, closed: Set<number>): number[]
 function sailTarget(view: NationView, army: ArmyView, enemyUnits: number[], atWar: (n: number) => boolean): ProvinceId {
   const port = view.provinces[army.at];
   if (port.terrain !== 'coast') return -1;
+  // a coast out of sight is assumed defended: the nation's visible average per province, at least the garrison every capital keeps
+  const assumed = (id: ProvinceId): number => {
+    const p = view.provinces[id];
+    if (p.visible) return enemyUnits[id];
+    const seen = sum(view.armies.filter((a) => a.owner === p.owner).map(unitsAtLeast));
+    const land = view.provinces.filter((q) => q.owner === p.owner).length;
+    return Math.max(enemyUnits[id], AI_GARRISON, Math.ceil(seen / Math.max(1, land)));
+  };
   let target = -1;
-  for (const id of port.sails ?? [])
-    if (atWar(view.provinces[id].owner) && (target === -1 || enemyUnits[id] < enemyUnits[target] || (enemyUnits[id] === enemyUnits[target] && id < target)))
+  let best = 0;
+  for (const id of port.sails ?? []) {
+    if (!atWar(view.provinces[id].owner)) continue;
+    const defenders = assumed(id);
+    if (target === -1 || defenders < best || (defenders === best && id < target)) {
       target = id;
-  return target !== -1 && landOf(army) * 100 >= enemyUnits[target] * AI_ODDS_PERCENT ? target : -1;
+      best = defenders;
+    }
+  }
+  return target !== -1 && landOf(army) * 100 >= best * AI_ODDS_PERCENT ? target : -1;
 }
 
 /**
@@ -183,16 +197,25 @@ export function decideOrders(view: NationView): Order[] {
     .sort((a, b) => a.id - b.id);
   const used = new Set<number>();
 
-  // the garrison is the oldest army standing in the capital
-  // a fleet (any army with ships) is never the garrison: splitting it would leave the ships behind
-  const garrison = ready.find((a) => a.at === capital && shipsOf(a) === 0);
-  let garrisonUnits = garrison ? unitsAtLeast(garrison) : 0;
-  if (garrison) {
+  // the garrison is the oldest army standing in the capital; a ship recruited at home joins it, so a fleet may hold it
+  const garrison = ready.find((a) => a.at === capital && shipsOf(a) === 0) ?? ready.find((a) => a.at === capital && landOf(a) > 0);
+  let garrisonUnits = garrison ? landOf(garrison) : 0;
+  if (garrison && shipsOf(garrison) > 0) {
+    // it holds ships: send out a landing force of at most ships x capacity with the ships, and leave the rest at home as the garrison
+    used.add(garrison.id);
+    const land = landOf(garrison);
+    if (land >= AI_GARRISON + AI_FIELD_ARMY_MIN) {
+      const landing = Math.min(land - AI_GARRISON, shipsOf(garrison) * SHIP_CAPACITY);
+      orders.push({ type: 'split', nation: me, army: garrison.id, units: land - landing }); // the home part leaves; the ships stay with the landing force
+    }
+  } else if (garrison) {
     used.add(garrison.id);
     for (const other of ready) {
-      if (other === garrison || other.at !== capital || garrisonUnits >= AI_GARRISON || shipsOf(other) > 0) continue;
+      if (other === garrison || other.at !== capital || used.has(other.id)) continue;
+      // ships alone always join the garrison; other armies only while it is under strength, and never a fleet
+      if (landOf(other) > 0 && (garrisonUnits >= AI_GARRISON || shipsOf(other) > 0)) continue;
       orders.push({ type: 'merge', nation: me, army: other.id, into: garrison.id });
-      garrisonUnits += unitsAtLeast(other);
+      garrisonUnits += landOf(other);
       used.add(other.id);
     }
     if (unitsAtLeast(garrison) >= AI_GARRISON + AI_FIELD_ARMY_MIN)
