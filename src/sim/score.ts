@@ -1,6 +1,7 @@
 import { ALLIANCE_WIN, FULL_LAND_PERCENT, SCORE_ARMY_UNITS, SCORE_BUILDINGS_PER_PROVINCE, SCORE_INCOME, SCORE_PART_MAX, SOLO_WIN, STEPS_PER_DAY } from './balance';
 import { dailyYield } from './economy';
 import { pushEvent } from './movement';
+import { regionBonuses } from './regions';
 import { areAtWar, relationOf } from './relations';
 import { project, type Projection } from './statecraft';
 import { unitCount, type GameState, type NationId, type ScoreCard } from './types';
@@ -17,7 +18,8 @@ export function dailyProjection(state: GameState, nation: NationId): Projection 
   const self = state.nations[nation];
   if (!self) return null;
   let baseMoney = 0;
-  for (const p of state.provinces) if (p.owner === nation) baseMoney += dailyYield(p)[1];
+  const regions = regionBonuses(state.provinces);
+  for (const p of state.provinces) if (p.owner === nation) baseMoney += dailyYield(p, regions[p.id])[1];
   let wars = 0;
   for (const n of state.nations) if (n.alive && n.id !== nation && areAtWar(state, nation, n.id)) wars++;
   return project(self.statecraft, { baseMoney, wars, starving: false });

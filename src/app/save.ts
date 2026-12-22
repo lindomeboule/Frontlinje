@@ -12,7 +12,7 @@ export function serialize(state: GameState): string {
 }
 
 const TERRAINS = ['plain', 'forest', 'mountain', 'coast'];
-const EVENT_TYPES = ['arrived', 'battle', 'armyDestroyed', 'conquered', 'eliminated', 'victory', 'built', 'recruited', 'starving', 'uprising', 'warDeclared', 'treatyBroken', 'proposed', 'rejected', 'treaty'];
+const EVENT_TYPES = ['arrived', 'battle', 'armyDestroyed', 'conquered', 'eliminated', 'region', 'victory', 'built', 'recruited', 'starving', 'uprising', 'warDeclared', 'treatyBroken', 'proposed', 'rejected', 'treaty'];
 const RELATIONS = ['war', 'peace', 'passage', 'alliance'];
 const KINDS = ['peace', 'passage', 'alliance', 'trade'];
 const RESOURCES = ['food', 'wood', 'iron', 'coal', 'oil'];
@@ -93,6 +93,7 @@ function read(json: string, versions: number[]): GameState {
     check(Array.isArray(p.neighbors) && p.neighbors.every((e: unknown) => isObj(e) && isProvince(e.to) && isInt(e.km) && e.km > 0 && (e.track === undefined || e.track === true) && (e.river === undefined || e.river === true) && (e.sea === undefined || e.sea === true)), 'roads');
     check(p.sails === undefined || (Array.isArray(p.sails) && p.sails.every(isProvince)), 'sailing reach');
     check(p.fieldworks === undefined || p.fieldworks === true, 'field works');
+    check(p.region === undefined || isNat(p.region), 'region');
     check(TERRAINS.includes(p.terrain) && isNation(p.owner) && isInt(p.morale) && p.morale >= 0 && p.morale <= 100, 'province state');
     check(RESOURCES.includes(p.resource) && Array.isArray(p.buildings), 'province economy');
     check(p.buildings.every((b: unknown) => BUILDINGS.includes(b as string)) && new Set(p.buildings).size === p.buildings.length, 'buildings');
@@ -132,6 +133,7 @@ function read(json: string, versions: number[]): GameState {
   for (const e of s.events as unknown[]) {
     check(isObj(e) && isNat(e.tick) && EVENT_TYPES.includes(e.type), 'event');
     if (e.type === 'battle') check(Array.isArray(e.nations) && e.nations.every(isNation), 'battle event');
+    if (e.type === 'region') check(isNation(e.nation) && isNat(e.region) && typeof e.held === 'boolean', 'region event');
     if (e.type === 'built') check(BUILDINGS.includes(e.building), 'built event');
     if (e.type === 'starving') check(isNat(e.deserted), 'starving event');
     if (e.type === 'recruited') check(UNITS.includes(e.unit), 'recruited event');

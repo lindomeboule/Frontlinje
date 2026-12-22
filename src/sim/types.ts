@@ -83,6 +83,8 @@ export interface Province {
   sails?: ProvinceId[];
   /** the province has been dug in by engineers */
   fieldworks?: true;
+  /** the region it belongs to (world map games only; its number in world/regions.ts): see regions.ts */
+  region?: number;
 }
 
 export interface Nation {
@@ -138,6 +140,8 @@ export type GameEvent =
   | { tick: number; type: 'starving'; nation: NationId; deserted: number }
   | { tick: number; type: 'uprising'; nation: NationId; province: ProvinceId }
   | { tick: number; type: 'eliminated'; nation: NationId }
+  /** a nation now holds every province of a region, or no longer does */
+  | { tick: number; type: 'region'; nation: NationId; region: number; held: boolean }
   | { tick: number; type: 'victory'; nation: NationId; allies: NationId[] }
   | { tick: number; type: 'warDeclared'; nation: NationId; target: NationId }
   | { tick: number; type: 'treatyBroken'; nation: NationId; target: NationId; kind: 'passage' | 'alliance' }

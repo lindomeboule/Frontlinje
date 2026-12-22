@@ -1,6 +1,6 @@
 // What the country panel shows for a clicked province, and the order a diplomacy button gives.
 // Shared by the single-player game and a match on the server.
-import { STEPS_PER_DAY, type NationView, type Order, type Trade } from '../sim';
+import { regionStandings, STEPS_PER_DAY, type NationView, type Order, type Trade } from '../sim';
 import { WORLD } from '../world/world';
 import { actionsFor, type DiplomacyAction } from './diplomacy';
 import { goodsMade, goodsStatus } from './goods';
@@ -8,6 +8,7 @@ import { sizesText } from './screenText';
 import { stateContext } from './text';
 import type { CountryInfo, DiplomacyRow, Relation } from './ui/CountryPanel';
 import { ProvinceSection } from './ui/ProvinceSection';
+import type { RegionProgress } from './ui/Regions';
 
 /** The panel's contents for the nation owning `province`, or null. Orders go through `order`. */
 export function countryInfo(view: NationView, province: number, canOrder: boolean, order: (o: Order) => unknown): CountryInfo | null {
@@ -32,6 +33,13 @@ export function countryInfo(view: NationView, province: number, canOrder: boolea
     return { nation: o, name: other.name, color: other.color, relation, neighbour: land, opinion: isPlayer ? other.opinionOfMe : undefined };
   });
   rows.sort((a, b) => a.name.localeCompare(b.name, 'en'));
+  const standings = regionStandings(view.provinces);
+  const progress = (region: number | undefined): RegionProgress | undefined => {
+    const r = region === undefined ? undefined : standings.get(region);
+    return r && { region: r.region, size: r.size, percent: r.percent, owned: r.owned.get(n.id) ?? 0, holder: r.holder === null ? null : r.holder === view.me ? 'You' : view.nations[r.holder].name };
+  };
+  // the regions it has land in, the nearest to whole first
+  const regions = [...standings.keys()].map((k) => progress(k)!).filter((r) => r.owned > 0).sort((a, b) => b.owned / b.size - a.owned / a.size || b.size - a.size);
   const theirs = view.armies.filter((a) => a.owner === n.id);
   return {
     id: n.id,
@@ -48,6 +56,7 @@ export function countryInfo(view: NationView, province: number, canOrder: boolea
         ? { statecraft: view.statecraft, context: stateContext(view), stock: view.stock, income: view.income, upkeep: view.upkeep, stores: goodsStatus(view), prices: view.market, marketStep: view.marketStep, marketDays: view.marketDays, autoFood: view.autoFood }
         : null,
     goods: goodsMade(view, n.id),
+    regions,
     armies: theirs.length,
     units: theirs.every((a) => a.units !== undefined) ? theirs.reduce((s, a) => s + (a.units ?? 0), 0) : null,
     sizes: sizesText(theirs.map((a) => a.units), theirs.map((a) => a.size)),
@@ -63,6 +72,7 @@ export function countryInfo(view: NationView, province: number, canOrder: boolea
         isCapital={n.capital === pv.id}
         stock={isPlayer && canOrder ? view.stock : null}
         prices={view.market}
+        region={progress(pv.region)}
         marketStep={view.marketStep}
         tick={view.tick}
         onBuild={(building, buyMissing) => void order({ type: 'build', nation: view.me, province: pv.id, building, ...(buyMissing ? { buyMissing } : {}) })}

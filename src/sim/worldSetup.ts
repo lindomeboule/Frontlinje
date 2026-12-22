@@ -1,5 +1,6 @@
 // A game on the real world map: every country is a nation and keeps its own provinces. The world data is
 // passed in (it is precomputed at build time, see scripts/gen-world.mjs), so this module stays pure.
+import { REGION_OF_PROVINCE } from '../world/regions';
 import { WORLD, WORLD_MAP_VERSION, type World } from '../world/world';
 import { CONQUEST_RULES, RESOURCE_ODDS, START_MORALE, START_STOCK, START_UNITS, UNIT_HP } from './balance';
 import { pairCount } from './relations';
@@ -111,6 +112,7 @@ export function createWorldGame(world: World, opts: WorldGameOptions): GameState
       construction: null,
       recruiting: null,
       ...(wp.sails ? { sails: [...wp.sails] } : {}),
+      ...(world === WORLD && REGION_OF_PROVINCE[wp.id] >= 0 ? { region: REGION_OF_PROVINCE[wp.id] } : {}),
     };
   });
 
@@ -206,6 +208,9 @@ export function refreshFromWorld(state: GameState, world: World = WORLD): void {
     const sails = world.provinces[i].sails;
     if (sails) p.sails = [...sails];
     else delete p.sails;
+    // and the region it lies in
+    if (world === WORLD && REGION_OF_PROVINCE[i] >= 0) p.region = REGION_OF_PROVINCE[i];
+    else delete p.region;
   });
   state.nations.forEach((n, i) => (n.name = world.nations[i].name));
 }

@@ -1,0 +1,115 @@
+import { deserialize, serialize } from '../../src/app/save';
+import { countryInfo } from '../../src/game/countryInfo';
+import { REGION_COLORS } from '../../src/game/map/relations';
+import { describeEvent } from '../../src/game/text';
+import { createWorldGame, dailyYield, regionBonuses, regionPercent, regionStandings, step, STEPS_PER_DAY, viewFor, type GameState } from '../../src/sim';
+import { refreshFromWorld } from '../../src/sim/worldSetup';
+import { REGION_OF_PROVINCE, REGIONS } from '../../src/world/regions';
+import { WORLD } from '../../src/world/world';
+
+const id = (name: string) => WORLD.nations.findIndex((n) => n.name === name);
+const SWEDEN = id('Sweden'), NORWAY = id('Norway'), FINLAND = id('Finland');
+const game = () => createWorldGame(WORLD, { seed: 5, human: SWEDEN });
+const give = (g: GameState, from: number, to: number) => g.provinces.forEach((p) => p.owner === from && (p.owner = to));
+
+describe('the regions of the world', () => {
+  test('everyCountryIsInExactlyOneAndEachHasTwoOrThree', () => {
+    const all = REGIONS.flatMap((r) => r.nations);
+    expect([...all].sort((a, b) => a - b)).toEqual(WORLD.nations.map((_, i) => i));
+    for (const r of REGIONS) expect([2, 3], r.name).toContain(r.nations.length);
+    expect(REGION_OF_PROVINCE.every((r) => r >= 0)).toBe(true);
+    expect(new Set(REGIONS.map((r) => r.name)).size).toBe(REGIONS.length);
+  });
+
+  test('theCountriesOfARegionHangTogether', () => {
+    const apart = REGIONS.filter((r) => {
+      const seen = new Set([r.nations[0]]), todo = [r.nations[0]];
+      while (todo.length)
+        for (const p of WORLD.nations[todo.pop()!].provinces)
+          for (const l of WORLD.provinces[p].links) {
+            const o = WORLD.provinces[l.to].nation;
+            if (r.nations.includes(o) && !seen.has(o)) seen.add(o), todo.push(o);
+          }
+      return seen.size < r.nations.length;
+    }).map((r) => r.name);
+    // a strip of other land or open water lies between them
+    expect(apart.sort()).toEqual(['The Himalayas', 'The Sea of Japan']);
+  });
+
+  test('neighbouringRegionsDifferInColour', () => {
+    for (const p of WORLD.provinces)
+      for (const l of p.links) {
+        const a = REGION_OF_PROVINCE[p.id], b = REGION_OF_PROVINCE[l.to];
+        if (a !== b && !l.sea) expect(REGION_COLORS[a], `${REGIONS[a].name} / ${REGIONS[b].name}`).not.toBe(REGION_COLORS[b]);
+      }
+  });
+});
+
+describe('holding a region', () => {
+  test('givesMoreTheLargerItIs', () => {
+    expect(regionPercent(16)).toBe(40);
+    expect(regionPercent(24)).toBe(60);
+    expect(dailyYield({ morale: 100, buildings: [] })).toEqual([10, 10]);
+    expect(dailyYield({ morale: 100, buildings: [] }, 60)).toEqual([16, 16]);
+    expect(dailyYield({ morale: 80, buildings: ['factory'] }, 40)).toEqual([16, 11]);
+  });
+
+  test('countsOnlyWhenEveryProvinceIsTheNationsOwn', () => {
+    const g = game(), here = REGIONS[0].nations.flatMap((n) => WORLD.nations[n].provinces);
+    expect(regionBonuses(g.provinces).every((b) => b === 0)).toBe(true);
+    give(g, NORWAY, SWEDEN);
+    give(g, FINLAND, SWEDEN);
+    expect(regionBonuses(g.provinces).map((b, i) => (b ? i : -1)).filter((i) => i >= 0)).toEqual([...here].sort((a, b) => a - b));
+    expect(regionStandings(g.provinces).get(0)).toMatchObject({ holder: SWEDEN, percent: 60, size: 24 });
+    g.provinces[here[3]].owner = id('Russia');
+    expect(regionBonuses(g.provinces).every((b) => b === 0)).toBe(true);
+  });
+
+  test('theViewTheDayAndTheStateBudgetAgree', () => {
+    const before = viewFor(game(), SWEDEN), g = game();
+    give(g, NORWAY, SWEDEN);
+    give(g, FINLAND, SWEDEN);
+    const v = viewFor(g, SWEDEN);
+    expect(v.income.money).toBeGreaterThan(before.income.money * 3);
+    g.nations[SWEDEN].stock = { food: 1000, wood: 0, iron: 0, coal: 0, oil: 0, money: 0 };
+    g.nations[SWEDEN].statecraft.discontent = 0;
+    for (const p of g.provinces) p.morale = 80;
+    const promised = viewFor(g, SWEDEN).income;
+    while (g.tick < STEPS_PER_DAY) step(g);
+    for (const good of ['wood', 'iron', 'coal', 'oil'] as const) expect(g.nations[SWEDEN].stock[good]).toBe(promised[good]);
+  });
+
+  test('theLastConquestIsNewsAndSoIsALoss', () => {
+    const g = game(), russia = id('Russia');
+    give(g, NORWAY, SWEDEN);
+    const last = WORLD.nations[FINLAND].provinces[0];
+    for (const p of g.provinces) if (p.owner === FINLAND && p.id !== last) p.owner = SWEDEN;
+    const pair = (a: number, b: number) => { const n = g.nations.length, [x, y] = a < b ? [a, b] : [b, a]; return (x * (2 * n - x - 1)) / 2 + (y - x - 1); };
+    g.relations[pair(SWEDEN, FINLAND)] = 'war';
+    g.armies = [{ ...g.armies[SWEDEN], id: 1, owner: SWEDEN, at: last }];
+    step(g);
+    const news = g.events.filter((e) => e.type === 'region');
+    expect(news).toEqual([{ tick: 0, type: 'region', nation: SWEDEN, region: 0, held: true }]);
+    expect(describeEvent(viewFor(g, SWEDEN), news[0])).toBe('You hold all of Scandinavia! Every province there yields more.');
+    g.relations[pair(SWEDEN, russia)] = 'war';
+    g.armies = [{ ...g.armies[0], id: 2, owner: russia, at: last }];
+    step(g);
+    expect(g.events.filter((e) => e.type === 'region').at(-1)).toMatchObject({ nation: SWEDEN, held: false });
+    expect(deserialize(serialize(g)).events).toEqual(g.events);
+  });
+
+  test('gamesFromBeforeTheRegionsGetThem', () => {
+    const g = game();
+    for (const p of g.provinces) delete p.region;
+    expect(regionStandings(g.provinces).size).toBe(0);
+    refreshFromWorld(g);
+    expect(g.provinces.map((p) => p.region)).toEqual(REGION_OF_PROVINCE);
+  });
+
+  test('theCountryFileShowsHowFarItHasCome', () => {
+    const g = game();
+    give(g, NORWAY, SWEDEN);
+    const info = countryInfo(viewFor(g, SWEDEN), g.nations[SWEDEN].capital, true, () => undefined)!;
+    expect(info.regions[0]).toEqual({ region: 0, size: 24, owned: 16, percent: 60, holder: null });
+  });
+});

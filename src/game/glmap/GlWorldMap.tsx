@@ -3,17 +3,19 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { TapTracker } from '../mobile/rules';
 import type { ArmyMarker } from '../mapModel';
 import { MapModes, MapTip, ZoomButtons } from '../map/MapChrome';
-import { nationLabels } from '../map/nationLabels';
+import { nationLabels, regionLabels } from '../map/nationLabels';
 import type { MapMode } from '../map/relations';
 import { trackNeighbours } from '../map/routeOrders';
 import { SEA_COLOR } from '../map/staticLayer';
 import { nationCapitals as worldCapitals } from '../map/towns';
 import type { WorldMapProps } from '../map/worldMapProps';
 import { MAP_LABEL, TRACK_TITLE } from '../screenText';
+import { REGION_OF_PROVINCE, REGIONS } from '../../world/regions';
 import type { World } from '../../world/world';
 import { MapRenderer, type Hit, type Scene } from './renderer';
 
 const NO_ARMIES: ArmyMarker[] = [];
+const REGION_NAMES = REGIONS.map((r) => r.name.replace(/^The /, ''));
 /** a mouse that moves less than this between press and release has clicked */
 const CLICK_SLOP = 5;
 
@@ -134,14 +136,18 @@ export function GlWorldMap(props: WorldMapProps & { onFail(): void }) {
   const names = useMemo(() => nameKey.split('|'), [nameKey]);
   const ownerKey = owners.join(',');
   const heldOwners = useMemo(() => owners, [ownerKey]); // eslint-disable-line react-hooks/exhaustive-deps
-  const labels = useMemo(() => nationLabels(world, heldOwners, names), [world, heldOwners, names]);
+  const nationNames = useMemo(() => nationLabels(world, heldOwners, names), [world, heldOwners, names]);
+  // the regions map names the regions instead
+  const regions = mode === 'regions' && world.provinces.length === REGION_OF_PROVINCE.length;
+  const regionNames = useMemo(() => (regions ? { labels: regionLabels(world, REGION_OF_PROVINCE, REGION_NAMES), names: REGION_NAMES } : null), [world, regions]);
+  const labels = regionNames?.labels ?? nationNames;
   const capKey = props.nationCapitals?.join(',');
   const capitals = useMemo(() => new Set(props.nationCapitals ?? worldCapitals(world)), [world, capKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const orderFrom = props.armies?.find((a) => a.id === props.selectedArmy)?.orderFrom;
   const tracks = useMemo(() => (orderFrom === undefined || touch ? null : { from: orderFrom, to: trackNeighbours(world, orderFrom) }), [world, orderFrom, touch]);
   const scene: Scene = {
     owners: heldOwners, colors, player, sides: props.sides, mode, terrain: props.terrain, fogged: props.fogged, candidates: props.candidates, paved: props.paved,
-    harbours: props.harbours, capitals, labels, names, marks: props.marks, armies: props.armies ?? NO_ARMIES, selectedArmy: props.selectedArmy ?? null,
+    harbours: props.harbours, capitals, labels, names: regionNames?.names ?? names, marks: props.marks, armies: props.armies ?? NO_ARMIES, selectedArmy: props.selectedArmy ?? null,
     selectedNation: props.selectedNation, selectedProvince: props.selectedProvince, tracks, touch,
   };
   // every render: the renderer compares part by part and does only what is needed

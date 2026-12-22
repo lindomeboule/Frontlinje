@@ -9,6 +9,7 @@ import { TERRAIN_NAME } from '../text';
 import { BUILDING_HELP, BUILDING_NAME, STOCK_NAME, UNIT_HELP, UNIT_NAME } from '../words';
 import { Section } from './parts';
 import { Bar, GoodsCost } from './panelArt';
+import { RegionRow, type RegionProgress } from './Regions';
 
 export interface ProvinceSectionProps {
   province: ProvinceView;
@@ -19,6 +20,8 @@ export interface ProvinceSectionProps {
   tick: number;
   /** the world market, for buying what is lacking along with the order */
   prices?: Prices;
+  /** the region it lies in, as the owner stands there */
+  region?: RegionProgress;
   marketStep?: number;
   onBuild(b: Building, buyMissing: boolean): void;
   onRecruit(u: UnitType, buyMissing: boolean): void;
@@ -137,14 +140,14 @@ function Choices({ list, verb, busy, done }: { list: Choice[]; verb: string; bus
 }
 
 /** A province: what it gives and has, what is under way, and for the player's own one list at a time of what it can build or recruit. */
-export function ProvinceSection({ province: p, ownerName, isCapital, stock, tick, prices = normalPrices(), marketStep = 5, onBuild, onRecruit }: ProvinceSectionProps) {
+export function ProvinceSection({ province: p, ownerName, isCapital, stock, tick, region, prices = normalPrices(), marketStep = 5, onBuild, onRecruit }: ProvinceSectionProps) {
   const buyFor = (cost: Partial<Stock>) => (stock ? purchasesFor(cost, stock, prices, marketStep) : null);
   const [shown, setShown] = useState<'build' | 'recruit'>('build');
   const mine = stock !== null;
   const hours = (done: number) => Math.max(1, Math.ceil((done - tick) / STEPS_PER_HOUR));
   // a harbour is for the coast, and ships (like the harbour) only where a fleet has water to sail: not inland, not on a closed coast
   const sails = p.terrain === 'coast' && (p.sails?.length ?? 0) > 0;
-  const yieldNow = p.morale === null ? null : dailyYield({ morale: p.morale, buildings: p.buildings });
+  const yieldNow = p.morale === null ? null : dailyYield({ morale: p.morale, buildings: p.buildings }, region && region.owned === region.size ? region.percent : 0);
   const good = cap(STOCK_NAME[p.resource]);
 
   const buildings = !mine ? [] : BUILDINGS.filter((b) => (b !== 'harbour' || sails) && !p.buildings.includes(b)).map((b): Choice => ({
@@ -168,6 +171,8 @@ export function ProvinceSection({ province: p, ownerName, isCapital, stock, tick
           </div>
         )}
       </div>
+
+      {region && <RegionRow r={region} mine={mine} />}
 
       {p.visible && p.buildings.length > 0 && (
         <ul className="flex flex-wrap gap-x-3 gap-y-1 font-body text-[14px]">

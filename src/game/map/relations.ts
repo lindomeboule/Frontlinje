@@ -1,15 +1,18 @@
 // Friend or foe on the map, as pure data: who stands where to the viewer, and the colours that say so.
 import type { NationId, Relation } from '../../sim/types';
+import { NATION_PALETTE } from '../../sim/worldSetup';
+import { REGION_OF_PROVINCE, REGIONS } from '../../world/regions';
+import { WORLD } from '../../world/world';
 
 /** what the map colours by: nation colours, friend-or-foe washes, or faded nations with big goods icons */
-export type MapMode = 'nations' | 'relations' | 'goods';
+export type MapMode = 'nations' | 'relations' | 'goods' | 'regions';
 
 /** how a nation stands to the viewer */
 export type Side = 'self' | 'ally' | 'enemy' | 'neutral';
 
-export const MAP_MODES: MapMode[] = ['nations', 'relations', 'goods'];
+export const MAP_MODES: MapMode[] = ['nations', 'relations', 'goods', 'regions'];
 
-export const MAP_MODE_LABEL: Record<MapMode, string> = { nations: 'Nations', relations: 'Friends & foes', goods: 'Goods' };
+export const MAP_MODE_LABEL: Record<MapMode, string> = { nations: 'Nations', relations: 'Friends & foes', goods: 'Goods', regions: 'Regions' };
 
 /** gold: you; blue: allies; red: at war; light grey: everyone else (peace, passage) */
 export const SIDE_COLOR: Record<Side, string> = {
@@ -29,8 +32,26 @@ export function nationSides(view: { me: NationId; nations: { relation: Relation 
   return view.nations.map((n, id) => sideOf(view.me, id, n.relation));
 }
 
+/** a colour for every region, no two neighbours alike */
+export const REGION_COLORS: string[] = (() => {
+  const near = REGIONS.map(() => new Set<number>());
+  for (const p of WORLD.provinces)
+    for (const l of p.links) {
+      const a = REGION_OF_PROVINCE[p.id], b = REGION_OF_PROVINCE[l.to];
+      if (a >= 0 && b >= 0 && a !== b) near[a].add(b);
+    }
+  const color: number[] = [];
+  for (const r of REGIONS) {
+    const taken = new Set([...near[r.id]].map((o) => color[o]));
+    const free = NATION_PALETTE.map((_, k) => (r.id * 3 + k) % NATION_PALETTE.length).find((k) => !taken.has(k));
+    color[r.id] = free ?? r.id % NATION_PALETTE.length;
+  }
+  return color.map((c) => NATION_PALETTE[c]);
+})();
+
 /** the fill of each province: its nation's colour, or in friends & foes mode one of the four washes */
 export function provinceFills(mode: MapMode, owners: number[], colors: string[], sides: Side[]): string[] {
+  if (mode === 'regions') return owners.map((o, p) => (REGION_OF_PROVINCE[p] >= 0 && owners.length === REGION_OF_PROVINCE.length ? REGION_COLORS[REGION_OF_PROVINCE[p]] : colors[o]));
   return owners.map((o) => (mode === 'relations' ? SIDE_COLOR[sides[o] ?? 'neutral'] : colors[o]));
 }
 

@@ -5,6 +5,8 @@ import type { World } from '../../world/world';
 import { loadSprites, SPRITE_NAMES, type SpriteName } from '../art/sprites';
 import { mix } from '../art/palette';
 import { visibleLabels, type ArmyMarker } from '../mapModel';
+import { regionStandings } from '../../sim/regions';
+import { REGION_OF_PROVINCE } from '../../world/regions';
 import { legPoint, type LegKind } from '../map/roads';
 import { zoomBucket } from '../map/lod';
 import { LAND_BASE, landColor, SEA_COLOR, staticLayerSpec } from '../map/staticLayer';
@@ -17,7 +19,7 @@ import type { Box } from '../map/TownLayer';
 import { Atlas } from './atlas';
 import { Camera } from './camera';
 import { BorderField } from './field';
-import { borderEdges, boxesOf, distanceTo, provinceAt, pushLine, sample, shoresOf, triangulate, type P } from './geom';
+import { borderEdges, boxesOf, distanceTo, provinceAt, pushLine, sample, shoresOf, triangulate, type Edge, type P } from './geom';
 import { layoutArmies, layoutMarks, layoutTowns, pieceScale, type ArmyLayout, type Item } from './layout';
 import * as S from './shaders';
 
@@ -100,6 +102,8 @@ export class MapRenderer {
   private readonly atlas: Atlas;
   private readonly boxes: Float64Array;
   private readonly coastal: ReadonlySet<number>;
+  /** the lines with a region on one side only: where one region ends */
+  private readonly regionEdges: Edge[];
   private readonly programs;
   private readonly meshes;
   private readonly tex;
@@ -179,12 +183,14 @@ export class MapRenderer {
       if (id !== undefined) for (const i of triangulate(ring)) land.push(ring[i][0], ring[i][1], id);
     }
     for (const r of world.rivers ?? []) pushLine(rivers, r);
-    for (const e of borderEdges(world, this.boxes)) pushLine(borders, [e.a, e.b], e.province, e.other);
+    const edges = borderEdges(world, this.boxes), regionOf = (p: number) => (p < 0 || world.provinces.length !== REGION_OF_PROVINCE.length ? -1 : REGION_OF_PROVINCE[p]);
+    this.regionEdges = edges.filter((e) => regionOf(e.province) !== regionOf(e.other));
+    for (const e of edges) pushLine(borders, [e.a, e.b], e.province, e.other);
     const lines = (data: readonly number[] = NONE) => this.mesh(data, [4, 1, 2], 1);
     const quads = () => this.mesh(NONE, [2, 4, 4, 3], 1);
     this.meshes = {
       land: this.mesh(land, [2, 1], 0), province: lines(provinceLines), coast: lines(coast), river: lines(rivers), border: lines(borders),
-      road: lines(), track: lines(), sea: lines(), chosen: lines(), litRoad: lines(), litTrack: lines(),
+      road: lines(), track: lines(), sea: lines(), chosen: lines(), regions: lines(), wonMine: lines(), wonOther: lines(), regionHere: lines(), litRoad: lines(), litTrack: lines(),
       pencilRoad: lines(), pencilTrack: lines(), routeRoad: lines(), routeTrack: lines(),
       decor: quads(), towns: quads(), marks: quads(), fixed: quads(), armies: quads(), fire: this.mesh(NONE, [2, 2, 2], 1), smoke: this.mesh(NONE, [2, 2, 2], 1), names: this.mesh(NONE, [2, 2, 1], 0),
     };
@@ -318,12 +324,15 @@ export class MapRenderer {
     this.scene = next;
     const changed = (...keys: (keyof Scene)[]) => !old || keys.some((k) => old[k] !== next[k]);
     if (changed('owners', 'colors', 'sides', 'mode', 'fogged', 'candidates', 'player')) this.writeState(next, old !== null && old.player === next.player);
+    if (changed('owners', 'player')) this.layRegions(next);
+    if (changed('selectedProvince')) this.fill(this.meshes.regionHere, this.regionLine((r) => next.selectedProvince !== null && r === REGION_OF_PROVINCE[next.selectedProvince]));
     if (changed('terrain')) this.shapeLand(next.terrain);
     if (changed('terrain', 'mode')) this.dirty.decor = true;
     if (!old || key(old.paved) !== key(next.paved)) this.layRoads(next.paved);
     if (changed('labels', 'names')) this.dirty.names = true;
-    if (changed('capitals', 'harbours')) this.dirty.towns = true;
+    if (changed('capitals', 'harbours', 'mode')) this.dirty.towns = true;
     if (changed('marks', 'mode', 'armies')) this.dirty.marks = true;
+    if (changed('mode')) this.dirty.armies = true;
     if (changed('armies', 'selectedArmy', 'touch')) {
       this.dirty.armies = true;
       this.layRoutes(next);
@@ -431,6 +440,26 @@ export class MapRenderer {
     gl.generateMipmap(gl.TEXTURE_2D);
     gl.deleteTexture(list);
     gl.deleteTexture(map);
+  }
+
+  /** the outlines of the regions that `which` picks */
+  private regionLine(which: (region: number) => boolean): number[] {
+    const out: number[] = [];
+    for (const e of this.regionEdges) if (which(REGION_OF_PROVINCE[e.province]) || (e.other >= 0 && which(REGION_OF_PROVINCE[e.other]))) pushLine(out, [e.a, e.b]);
+    return out;
+  }
+
+  /** regions one nation holds whole: the player's own in gold, anyone else's in white */
+  private layRegions(s: Scene): void {
+    if (!this.regionEdges.length) return;
+    const standings = regionStandings(s.owners.map((owner, p) => ({ owner, region: REGION_OF_PROVINCE[p] })));
+    const won = (mine: boolean) => (r: number) => {
+      const holder = standings.get(r)?.holder ?? null;
+      return holder !== null && (holder === s.player) === mine;
+    };
+    this.fill(this.meshes.wonMine, this.regionLine(won(true)));
+    this.fill(this.meshes.wonOther, this.regionLine(won(false)));
+    if (!this.meshes.regions.count) this.fill(this.meshes.regions, this.regionLine(() => true));
   }
 
   private curve(a: number, b: number, kind: LegKind): P[] {
@@ -619,7 +648,7 @@ export class MapRenderer {
       if (d.decor) this.fill(this.meshes.decor, this.layDecor(s));
       if (d.towns) {
         const data: number[] = [];
-        this.pack(data, layoutTowns({ world: this.world, capitals: s.capitals, coastal: this.coastal, harbours: s.harbours }, bucket, this.cull));
+        this.pack(data, layoutTowns({ world: this.world, capitals: s.capitals, coastal: this.coastal, harbours: s.harbours, quiet: s.mode === 'regions' }, bucket, this.cull));
         this.fill(this.meshes.towns, data);
       }
       if (d.marks) {
@@ -629,7 +658,7 @@ export class MapRenderer {
         this.fill(this.meshes.marks, data);
       }
       if (d.armies) {
-        this.army = layoutArmies(s.armies, bucket, s.selectedArmy, s.touch);
+        this.army = layoutArmies(s.armies, bucket, s.selectedArmy, s.touch, s.mode === 'regions');
         const data: number[] = [];
         this.pack(data, this.army.fixed);
         this.fill(this.meshes.fixed, data);
@@ -753,6 +782,15 @@ export class MapRenderer {
     line(m.coast, '#3f5a66', 1, thick, { cap: true });
     if (s.player !== null && s.sides) line(m.border, SIDE_COLOR.self, 1, thick * 1.2, { cap: true, only: 2, nation: s.player });
     if (s.selectedNation !== null) line(m.border, '#f6d27a', 1, thick * 1.7, { cap: true, only: 2, nation: s.selectedNation });
+    if (s.mode === 'regions') line(m.regions, '#2a1d12', 0.9, thick * 2.6, { cap: true });
+    line(m.wonOther, '#2a1d12', 1, thick * 3.4, { cap: true });
+    line(m.wonOther, '#f4ead2', 1, thick * 1.9, { cap: true });
+    line(m.wonMine, '#4a3110', 1, thick * 4.4, { cap: true });
+    line(m.wonMine, '#ffcf4d', 1, thick * 2.8, { cap: true });
+    if (s.selectedProvince !== null) {
+      line(m.regionHere, '#2a1d12', 0.55, thick * 2.6);
+      line(m.regionHere, '#fff8e4', 1, thick * 1.6, { dash: [9, 7, 0] });
+    }
     line(m.chosen, '#7a5410', 1, 4.4, { cap: true });
     line(m.chosen, '#ffe08a', 1, 2.4, { cap: true });
     line(m.litRoad, '#f6d27a', 0.95, 3);

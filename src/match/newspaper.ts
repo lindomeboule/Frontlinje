@@ -1,4 +1,5 @@
 import { joinNames, theNation } from '../sim/names';
+import { regionName } from '../world/regions';
 import { SOLO_WIN, STEPS_PER_DAY } from '../sim/balance';
 import { relationOf } from '../sim/relations';
 import { candidateGroups, dailyNet, scoreAll } from '../sim/score';
@@ -71,6 +72,13 @@ export function makeNewspaper(state: GameState, dayEvents: GameEvent[], yesterda
         const text = `${Name(e.nation)} has been eliminated`;
         lines.push(text);
         offer(1, text);
+        break;
+      }
+      case 'region': {
+        if (!e.held) break;
+        const text = `${Name(e.nation)} holds all of ${regionName(e.region).replace(/^The /, 'the ')}`;
+        lines.push(text);
+        offer(3.5, text);
         break;
       }
       case 'treaty': {

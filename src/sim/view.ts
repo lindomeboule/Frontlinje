@@ -1,6 +1,7 @@
 import { SAIL_SIGHT_KM, UNIT_HP } from './balance';
 import { marketStep, pricesOf, type Prices } from './market';
 import { dailyYield } from './economy';
+import { regionBonuses } from './regions';
 import { armySpeed, routeAt, stepM, trackSpeed } from './movement';
 import { bridged, crossesRiver } from './rivers';
 import { isPaved, type Route } from './tracks';
@@ -180,7 +181,7 @@ function nearSets(state: GameState, seers: boolean[]): { standing: boolean[]; ma
 
 function eventSeer(nation: NationId, visible: boolean[]): (e: GameEvent) => boolean {
   return (e) => {
-    if (e.type === 'eliminated' || e.type === 'victory' || e.type === 'warDeclared' || e.type === 'treatyBroken') return true;
+    if (e.type === 'eliminated' || e.type === 'region' || e.type === 'victory' || e.type === 'warDeclared' || e.type === 'treatyBroken') return true;
     if (e.type === 'treaty') return e.kind !== 'trade' || e.nation === nation || e.target === nation;
     if (e.type === 'proposed' || e.type === 'rejected') return e.nation === nation || e.target === nation;
     if (e.type === 'battle') return e.nations.includes(nation) || visible[e.province];
@@ -250,9 +251,10 @@ export function viewFor(state: GameState, nation: NationId): NationView {
   if (self) for (const k of STOCK_KEYS) stock[k] = self.stock[k];
   const income = zeroStock();
   let upkeep = 0;
+  const regions = regionBonuses(state.provinces);
   for (const p of state.provinces)
     if (p.owner === nation) {
-      const [amount, money] = dailyYield(p);
+      const [amount, money] = dailyYield(p, regions[p.id]);
       income[p.resource] += amount;
       income.money += money;
     }

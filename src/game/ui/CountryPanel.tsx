@@ -12,6 +12,7 @@ import { RELATION_NAME, STOCK_NAME, unitsText } from '../words';
 import type { GoodMade, GoodStatus } from '../goods';
 import { GoodsMade, StoresTable } from './Goods';
 import { Market, rescue, type OnMarket } from './Market';
+import { RegionRow, type RegionProgress } from './Regions';
 import { TAB_SPRITE } from './panelArt';
 import { Delta, Meter, Section, Slider, Stat } from './parts';
 
@@ -64,6 +65,8 @@ export interface CountryInfo {
   own: OwnBooks | null;
   /** what its land makes */
   goods: GoodMade[];
+  /** the regions it has land in, the nearest to whole first */
+  regions: RegionProgress[];
   /** armies the player can see */
   armies: number;
   /** exact units of the visible armies; null when some are far off and only their size is known */
@@ -103,6 +106,8 @@ const TABS: { id: Tab; label: string; sprite: SpriteName }[] = [
   { id: 'diplomacy', label: 'Diplomacy', sprite: TAB_SPRITE.diplomacy },
 ];
 
+/** the nearest to whole are what the player can do something about */
+const REGIONS_SHOWN = 4;
 const TAB_LABEL = 'Tabs';
 const PROVINCES = 'Provinces';
 const SPENDING_HELP = 'How much of the tax the state spends on the budget items below. A higher level gives stronger effects but less for the treasury.';
@@ -248,6 +253,13 @@ function Overview({ info, onMarket }: { info: CountryInfo; onMarket?: OnMarket }
       {info.own && (
         <Section title="Your stores">
           <StoresTable goods={info.own.stores} extra={(g) => <Rescue good={g} own={info.own!} onMarket={onMarket} />} />
+        </Section>
+      )}
+      {info.regions.length > (info.own ? 0 : 1) && (
+        <Section title="Regions">
+          <div className="space-y-1.5">
+            {info.regions.slice(0, REGIONS_SHOWN).map((r) => <RegionRow key={r.region} r={r} mine={info.own !== null} />)}
+          </div>
         </Section>
       )}
       <div className="grid grid-cols-2 gap-2">

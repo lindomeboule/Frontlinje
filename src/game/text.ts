@@ -1,5 +1,6 @@
 // Pure helpers for the game screen: dates, words and where things are drawn. No React, no DOM.
-import { dailyYield, STEPS_PER_DAY, STOCK_KEYS, type ArmyView, type GameEvent, type NationView, type StateContext, type Stock, type Terrain } from '../sim';
+import { regionName } from '../world/regions';
+import { dailyYield, regionBonuses, STEPS_PER_DAY, STOCK_KEYS, type ArmyView, type GameEvent, type NationView, type StateContext, type Stock, type Terrain } from '../sim';
 import { joinNames, theNation } from '../sim/names';
 import { BUILDING_NAME, STOCK_NAME, TREATY_NAME, UNIT_NAME, unitsText } from './words';
 
@@ -29,7 +30,8 @@ export function costText(cost: Partial<Stock>): string {
 /** What the viewer's treasury is fed by today: money from its provinces before tax, and its wars. */
 export function stateContext(view: NationView): StateContext {
   let baseMoney = 0;
-  for (const p of view.provinces) if (p.owner === view.me && p.morale !== null) baseMoney += dailyYield({ morale: p.morale, buildings: p.buildings })[1];
+  const regions = regionBonuses(view.provinces);
+  for (const p of view.provinces) if (p.owner === view.me && p.morale !== null) baseMoney += dailyYield({ morale: p.morale, buildings: p.buildings }, regions[p.id])[1];
   const wars = view.nations.filter((n) => n.alive && n.relation === 'war').length;
   return { baseMoney, wars, starving: false };
 }
@@ -76,6 +78,11 @@ export function describeEvent(view: NationView, e: GameEvent): string | null {
         : `Uprising in ${province(e.province)}.`;
     case 'eliminated':
       return e.nation === view.me ? 'You have been eliminated.' : `${nation(e.nation, true)} has been eliminated.`;
+    case 'region': {
+      const name = regionName(e.region), place = name.replace(/^The /, 'the ');
+      if (e.held) return e.nation === view.me ? `You hold all of ${place}! Every province there yields more.` : `${nation(e.nation, true)} now holds all of ${place}.`;
+      return e.nation === view.me ? `You no longer hold all of ${place}. The extra yield is gone until you do.` : `${nation(e.nation, true)} no longer holds all of ${place}.`;
+    }
     case 'victory': {
       const together = e.allies.length ? ` together with ${list(e.allies)}` : '';
       if (e.nation === view.me) return `You have won${together}!`;

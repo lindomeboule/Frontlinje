@@ -3,6 +3,7 @@ import {
 } from './balance';
 import { pushEvent } from './movement';
 import { OPINION_PROVINCE_TAKEN } from './balance';
+import { regionStandings } from './regions';
 import { alliesOf, areAtWar, remember, sendHomeFrom } from './relations';
 import { landUnits, type GameState, type Nation } from './types';
 
@@ -50,6 +51,7 @@ export function resolveConquest(state: GameState): void {
     const province = state.provinces[army.at];
     if (province.owner === army.owner || !areAtWar(state, army.owner, province.owner)) continue;
     const from = province.owner;
+    const lost = province.region !== undefined && regionStandings(state.provinces).get(province.region)?.holder === from;
     province.owner = army.owner;
     remember(state, from, army.owner, OPINION_PROVINCE_TAKEN);
     province.morale = CONQUERED_MORALE;
@@ -58,6 +60,10 @@ export function resolveConquest(state: GameState): void {
     province.recruiting = null;
     sendHomeFrom(state, province.id);
     pushEvent(state, { tick: state.tick, type: 'conquered', nation: army.owner, from, province: province.id });
+    if (province.region !== undefined) {
+      if (lost) pushEvent(state, { tick: state.tick, type: 'region', nation: from, region: province.region, held: false });
+      if (regionStandings(state.provinces).get(province.region)?.holder === army.owner) pushEvent(state, { tick: state.tick, type: 'region', nation: army.owner, region: province.region, held: true });
+    }
     const loser = state.nations[from];
     if (loser && loser.alive) afterLoss(state, loser);
     changed = true;

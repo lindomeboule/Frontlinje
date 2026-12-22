@@ -8,7 +8,7 @@ import type { ArmyView, NationView } from '../../sim';
 import type { ArmyMarker } from '../mapModel';
 import { armyTitle } from '../screenText';
 import { armyPoint } from '../text';
-import { sideOf } from './relations';
+import { sideOf, type MapMode } from './relations';
 import { marchStart, routeLegs } from './routeOrders';
 
 // ---- pieces ----
@@ -217,7 +217,7 @@ export function slotBoxes(s: Slots, goodsPx = GOODS_SLOT_PX): SlotBox[] {
 }
 
 /** What each zoom level draws by a capital: goods as sprites, as dots far out, or not at all; buildings or not. */
-export function marksVisible(kmPerPx: number, mode: 'nations' | 'relations' | 'goods'): { goods: 'sprite' | 'dot' | null; buildings: boolean } {
+export function marksVisible(kmPerPx: number, mode: MapMode): { goods: 'sprite' | 'dot' | null; buildings: boolean } {
   const goods = mode === 'goods' ? (kmPerPx <= 12 ? 'sprite' : kmPerPx <= 120 ? 'dot' : null) : kmPerPx <= 3.4 ? 'sprite' : null;
   return { goods, buildings: kmPerPx <= 2.6 };
 }

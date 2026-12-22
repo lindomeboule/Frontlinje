@@ -68,6 +68,8 @@ export interface TownInput {
   capitals: ReadonlySet<number>;
   coastal: ReadonlySet<number>;
   harbours?: ReadonlySet<number>;
+  /** the names of the towns are left out (the regions map has names of its own) */
+  quiet?: boolean;
 }
 
 /** size on screen of the town at a province's capital, or 0 for none */
@@ -86,7 +88,7 @@ export function layoutTowns(t: TownInput, bucket: number, view: Box | null): Ite
     const [x, y] = p.center;
     if (!inBox(view, x, y)) continue;
     const nation = t.capitals.has(p.id), across = Math.sqrt(p.areaKm2);
-    const px = townPx(across, nation, kmPerPx);
+    const px = t.quiet && kmPerPx > NAMES_FROM ? 0 : townPx(across, nation, kmPerPx);
     if (px) {
       const harbour = t.harbours?.has(p.id) === true;
       if (harbour ? px >= 14 : t.coastal.has(p.id) && px > 24) {
@@ -95,7 +97,7 @@ export function layoutTowns(t: TownInput, bucket: number, view: Box | null): Ite
       }
       standing(out, x, y, nation ? 'capital' : 'town', 0, 3, px);
     }
-    const text = kmPerPx <= (nation ? CAPITAL_NAMES_FROM_KM_PER_PX : NAMES_FROM) ? capitalName(p.name, nation, across / kmPerPx, kmPerPx) : '';
+    const text = !(t.quiet && kmPerPx > NAMES_FROM / 2) && kmPerPx <= (nation ? CAPITAL_NAMES_FROM_KM_PER_PX : NAMES_FROM) ? capitalName(p.name, nation, across / kmPerPx, kmPerPx) : '';
     if (text) names.push({ id: p.id, text, x, y: y + (px ? 12 : 9) * kmPerPx, rank: nation ? 0 : 1 + 1e5 / p.areaKm2, px: fontPx, bold: nation });
     if (small)
       townsOf(p).forEach(([tx, ty], i) => {
@@ -128,7 +130,7 @@ export function layoutMarks(marks: readonly ProvinceMark[], bucket: number, view
   const goods = goodsDrawKind(vis.goods, seen.length);
   const bpx = BUILDING_PX * close;
   for (const m of seen) {
-    if (!vis.buildings && kmPerPx <= RINGS_FROM_KM_PER_PX && m.buildings.includes('fortress')) out.push(item(m.x, m.y, { kind: 'fortRing' }, 0, 0));
+    if (!vis.buildings && mode !== 'regions' && kmPerPx <= RINGS_FROM_KM_PER_PX && m.buildings.includes('fortress')) out.push(item(m.x, m.y, { kind: 'fortRing' }, 0, 0));
     if (goods === 'dot') out.push(item(m.x, m.y, { kind: 'dot', color: GOODS_DOT[m.resource] }, 5, -5));
     const n = armies.get(m.id) ?? 1;
     if (goods === 'sprite') {
@@ -177,9 +179,9 @@ export interface ArmyLayout {
 
 const spotOf = (a: ArmyMarker) => (a.anchor !== undefined ? 'p' + a.anchor : Math.round(a.x) + ',' + Math.round(a.y));
 
-export function layoutArmies(armies: readonly ArmyMarker[], bucket: number, selected: number | null, touch = false): ArmyLayout {
+export function layoutArmies(armies: readonly ArmyMarker[], bucket: number, selected: number | null, touch = false, quiet = false): ArmyLayout {
   const kmPerPx = kmPerPxOfBucket(bucket), k = pieceScale(kmPerPx), lod = lodFor(kmPerPx);
-  const shown = armies.filter((a) => a.side !== 'neutral' || a.inBattle || a.id === selected || kmPerPx <= NEUTRAL_FROM_KM_PER_PX);
+  const shown = armies.filter((a) => a.side !== 'neutral' || a.inBattle || a.id === selected || (!quiet && kmPerPx <= NEUTRAL_FROM_KM_PER_PX));
   const spots = new Map<string, number>(), seen = new Map<string, number>();
   for (const a of shown) spots.set(spotOf(a), (spots.get(spotOf(a)) ?? 0) + 1);
   const fixed: Item[] = [];

@@ -4,6 +4,7 @@ import {
 } from './balance';
 import { feedFromMarket } from './market';
 import { pushEvent } from './movement';
+import { regionBonuses } from './regions';
 import { randInt } from './rng';
 import { areAtWar } from './relations';
 import { dailyStatecraft, project, UPRISING_DISCONTENT } from './statecraft';
@@ -47,10 +48,10 @@ export function finishWork(state: GameState): void {
   }
 }
 
-/** What a province yields in a day at its present morale: [of its resource, money]. */
-export function dailyYield(p: { morale: number; buildings: string[] }): [number, number] {
+/** What a province yields in a day at its present morale: [of its resource, money]. `region`: percent more for a region held whole (see regions.ts). */
+export function dailyYield(p: { morale: number; buildings: string[] }, region = 0): [number, number] {
   const bonus = p.buildings.includes('factory') ? 100 + FACTORY_BONUS : 100;
-  return [Math.floor((RESOURCE_PER_DAY * p.morale * bonus) / 10000), Math.floor((MONEY_PER_DAY * p.morale) / 100)];
+  return [Math.floor((RESOURCE_PER_DAY * p.morale * bonus * (100 + region)) / 1000000), Math.floor((MONEY_PER_DAY * p.morale * (100 + region)) / 10000)];
 }
 
 /** Units leave a nation that cannot feed them: the cheapest kinds first, oldest armies first. */
@@ -72,6 +73,7 @@ export function dailyUpdate(state: GameState): void {
   // what the way each nation is run does to its provinces today
   const calm = { baseMoney: 0, wars: 0, starving: false };
   const production = state.nations.map((n) => project(n.statecraft, calm).production);
+  const regions = regionBonuses(state.provinces);
   const baseMoney = new Array<number>(state.nations.length).fill(0), food = new Array<number>(state.nations.length).fill(0);
   for (const p of state.provinces) {
     const owner = state.nations[p.owner];
@@ -86,7 +88,7 @@ export function dailyUpdate(state: GameState): void {
       pushEvent(state, { tick: state.tick, type: 'uprising', nation: owner.id, province: p.id });
       continue;
     }
-    const [amount, money] = dailyYield(p);
+    const [amount, money] = dailyYield(p, regions[p.id]);
     const made = Math.floor((amount * production[owner.id]) / 100);
     owner.stock[p.resource] += made;
     if (p.resource === 'food') food[owner.id] += made;
