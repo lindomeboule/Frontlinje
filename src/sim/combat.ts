@@ -1,13 +1,14 @@
 import {
-  ATTACK_PER_UNIT, DAMAGE_ROLL_MAX, DAMAGE_ROLL_MIN, DEFENSE_PER_UNIT, FORTRESS_DEFENSE, STEPS_PER_HOUR, TERRAIN_DEFENSE, UNIT_HP,
+  ATTACK_PER_UNIT, DAMAGE_ROLL_MAX, DAMAGE_ROLL_MIN, DEFENSE_PER_UNIT, FORTRESS_DEFENSE, MOUNTAIN_STRENGTH_PERCENT,
+  MOUNTAIN_TERRAIN_PERCENT, RIVER_ATTACK_PERCENT, STEPS_PER_HOUR, TERRAIN_DEFENSE, UNIT_HP,
 } from './balance';
 import { pushEvent, routeAt, stepM } from './movement';
 import { areAtWar } from './relations';
 import { randInt } from './rng';
 import { project } from './statecraft';
-import { UNIT_TYPES, type Army, type GameState, type NationId, type ProvinceId } from './types';
+import { LAND_UNIT_TYPES, UNIT_TYPES, type Army, type GameState, type NationId, type ProvinceId } from './types';
 
-interface Battle {
+export interface Battle {
   /** the province, or for a road battle the lower province id of the road */
   province: ProvinceId;
   /** true when fought inside a province (owner gets terrain and morale effects) */
@@ -57,10 +58,30 @@ function findBattles(state: GameState): Battle[] {
   return battles;
 }
 
-function totalHp(army: Army): number {
+/** Hit points of the land units: an army with none left is destroyed, ships and all. */
+function landHp(army: Army): number {
   let hp = 0;
-  for (const t of UNIT_TYPES) hp += army.hp[t];
+  for (const t of LAND_UNIT_TYPES) hp += army.hp[t];
   return hp;
+}
+
+/**
+ * One army's fighting strength in a round, before the defender's morale and the nation's spending: the unit powers, mountain
+ * troops stronger (and stronger or weaker with the ground, inside a province), then the surprise of a track and the river
+ * penalty of a crossing. Summed in hundredths and floored once, so small armies do not lose to rounding. Ships add nothing.
+ */
+export function armyStrength(state: GameState, battle: Battle, army: Army, atHome: boolean): number {
+  const power = atHome ? DEFENSE_PER_UNIT : ATTACK_PER_UNIT;
+  const terrain = battle.inProvince ? MOUNTAIN_TERRAIN_PERCENT[state.provinces[battle.province].terrain] : 100;
+  let sum = 0; // in ten-thousandths
+  for (const t of LAND_UNIT_TYPES) {
+    const base = Math.ceil(army.hp[t] / UNIT_HP) * power[t] * 10000;
+    sum += t === 'mountain' ? Math.floor((base * MOUNTAIN_STRENGTH_PERCENT * terrain) / 10000) : base;
+  }
+  let strength = Math.floor(sum / 10000);
+  if (army.surprise) strength = Math.floor((strength * 125) / 100);
+  if (army.riverRounds) strength = Math.floor((strength * RIVER_ATTACK_PERCENT) / 100);
+  return strength;
 }
 
 function fightRound(state: GameState, battle: Battle): void {
@@ -70,15 +91,8 @@ function fightRound(state: GameState, battle: Battle): void {
 
   for (const nation of nations) {
     const atHome = battle.inProvince && province.owner === nation;
-    const power = atHome ? DEFENSE_PER_UNIT : ATTACK_PER_UNIT;
     let strength = 0;
-    for (const army of battle.armies) {
-      if (army.owner !== nation) continue;
-      let own = 0;
-      for (const t of UNIT_TYPES) own += Math.ceil(army.hp[t] / UNIT_HP) * power[t];
-      // arrived by track: a surprise, in the first round only
-      strength += army.surprise ? Math.floor((own * 125) / 100) : own;
-    }
+    for (const army of battle.armies) if (army.owner === nation) strength += armyStrength(state, battle, army, atHome);
     if (atHome)
       strength = Math.floor((strength * (100 + province.morale)) / 200);
     // a nation that spends on its military fights harder
@@ -100,7 +114,8 @@ function fightRound(state: GameState, battle: Battle): void {
     }
     for (const army of battle.armies) {
       if (army.owner !== nation || damage <= 0) continue;
-      for (const t of UNIT_TYPES) {
+      // ships take no part on land: they are not hit, and go down with the army if its land units are gone
+      for (const t of LAND_UNIT_TYPES) {
         const hit = Math.min(damage, army.hp[t]);
         army.hp[t] -= hit;
         damage -= hit;
@@ -109,7 +124,12 @@ function fightRound(state: GameState, battle: Battle): void {
   }
 
   for (const army of battle.armies) {
-    if (totalHp(army) > 0) continue;
+    // a river penalty runs three rounds of the fighting, whoever is hit
+    if (army.riverRounds) {
+      army.riverRounds -= 1;
+      if (army.riverRounds <= 0) delete army.riverRounds;
+    }
+    if (landHp(army) > 0) continue;
     state.armies.splice(state.armies.indexOf(army), 1);
     pushEvent(state, { tick: state.tick, type: 'armyDestroyed', nation: army.owner, province: army.at });
   }
@@ -133,6 +153,9 @@ export function resolveCombat(state: GameState): void {
 
   if (state.tick % STEPS_PER_HOUR !== 0) return;
   for (const battle of battles) fightRound(state, battle);
-  // the surprise is spent with the first round (or was never needed)
-  for (const army of state.armies) delete army.surprise;
+  // the surprise is spent with the first round (or was never needed); a crossing nobody contested costs nothing
+  for (const army of state.armies) {
+    delete army.surprise;
+    if (!army.inBattle) delete army.riverRounds;
+  }
 }

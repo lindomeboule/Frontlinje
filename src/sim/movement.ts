@@ -1,4 +1,4 @@
-import { EVENTS_PER_NATION, MAX_EVENTS, RAILWAY_SPEED, RIVER_STEP_PERCENT, SPEED_M_PER_STEP } from './balance';
+import { EVENTS_PER_NATION, MAX_EVENTS, RAILWAY_SPEED, RIVER_ROUNDS, RIVER_STEP_PERCENT, SPEED_M_PER_STEP } from './balance';
 import { areAtWar, canEnter } from './relations';
 import { bridged, crossesRiver } from './rivers';
 import type { Route } from './tracks';
@@ -71,12 +71,14 @@ export function moveArmies(state: GameState): void {
       continue;
     }
     delete army.surprise; // it has moved on
+    delete army.riverRounds;
     const route = routeAt(army, 0);
     army.progressM += stepSpeed(state, army, route);
     if (army.progressM < stepM(state, army, army.at, army.path[0], route)) continue;
     // the way back ends with its one step; a later march is an ordinary march
     const wasReturning = army.returning === true;
     delete army.returning;
+    const crossed = crossesRiver(state, army.at, army.path[0]);
     army.at = army.path.shift()!;
     army.routes?.shift();
     army.progressM = 0;
@@ -88,6 +90,7 @@ export function moveArmies(state: GameState): void {
     if (army.path.length === 0) {
       army.routes = [];
       if (route === 'track' && !wasReturning) army.surprise = true;
+      if (crossed && !bridged(army)) army.riverRounds = RIVER_ROUNDS;
       pushEvent(state, { tick: state.tick, type: 'arrived', nation: army.owner, army: army.id, province: army.at });
     }
   }

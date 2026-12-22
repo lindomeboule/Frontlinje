@@ -113,6 +113,8 @@ export interface Army {
   routes?: Route[];
   /** arrived by track and stopped: +25 % attack in its first battle round; ends with that round or when it moves on */
   surprise?: true;
+  /** crossed a river unbridged and stopped: attack at 75 % for this many battle rounds (1–3); gone when it moves on or finds no battle */
+  riverRounds?: number;
   /** turned back on the march: never gets surprise */
   returning?: true;
 }

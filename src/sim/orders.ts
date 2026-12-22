@@ -131,6 +131,7 @@ export function applyOrder(state: GameState, order: Order): OrderResult {
       army.routes = [route];
       army.progressM = Math.max(0, length - army.progressM);
       delete army.surprise;
+      delete army.riverRounds;
       army.returning = true;
       return OK;
     }
@@ -146,6 +147,7 @@ export function applyOrder(state: GameState, order: Order): OrderResult {
       if (army.path.length || into.path.length || army.at !== into.at)
         return no(MSG.mergeApart);
       if (!army.surprise) delete into.surprise; // a surprise is kept only if both had it
+      delete into.riverRounds;
       for (const t of UNIT_TYPES) into.hp[t] += army.hp[t];
       state.armies.splice(state.armies.indexOf(army), 1);
       return OK;
