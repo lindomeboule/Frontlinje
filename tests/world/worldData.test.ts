@@ -92,7 +92,7 @@ test('the geometry is exactly what gen-world and thin-roads make (the file with 
   });
   const bare = { ...w, nations: w.nations.map(strip), provinces: w.provinces.map(stripProvince) };
   const hash = createHash('sha256').update(JSON.stringify(bare)).digest('hex');
-  expect(hash).toBe('f8eae5bc65ea27ced2b7e6b07992a4e605621f84ed8dfe3b33475fab92532f04');
+  expect(hash).toBe('12f18fb274aa67da24e985324b6c0dfec869b81ad13904b8ed4e17dcfa0093e1');
 });
 
 test('the map is wider than tall, like a world map', () => {

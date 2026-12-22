@@ -91,7 +91,7 @@ test('tracksAboutHalfOnNewMap: exactly half the land links carry a track, never 
       expect(!!provinces[l.to].links.find((b) => b.to === p.id)!.track).toBe(!!l.track);
     }
   expect(tracks).toBe(Math.round(land / 2));
-  expect([land, tracks]).toEqual([2563, 1282]);
+  expect([land, tracks]).toEqual([2559, 1280]);
 });
 
 test('noPlaceHasMoreRoadsThanCanBeDefended, and every place can still be reached', () => {

@@ -38,6 +38,18 @@ export const UNIT_HELP: Record<Recruit, string> = {
   mountain: 'Best in mountains and forests.',
   ship: 'Carries 10 units over the sea.',
 };
+/** one short line about a unit, for what its values do not say */
+export const UNIT_NOTE: Partial<Record<Recruit, string>> = {
+  cavalry: 'Twice as fast as infantry',
+  artillery: 'Slow',
+  armored: 'The fastest on roads',
+  engineer: 'Bridges rivers, digs in, builds roads',
+  mountain: 'Twice as strong in mountains and forests',
+  machinegun: 'Slow',
+  tank: 'Slow',
+  ship: 'Carries 10 units over the sea',
+  drone: `Damages an enemy building within ${DRONE_RANGE_KM} km. Flies once.`,
+};
 export const STOCK_NAME: Record<Resource | 'money', string> = { food: 'food', wood: 'timber', iron: 'iron', coal: 'coal', oil: 'oil', money: 'money' };
 export const STOCK_ICON: Record<Resource | 'money', string> = { food: '🌾', wood: '🪵', iron: '⛏', coal: '⚫', oil: '🛢', money: '💰' };
 

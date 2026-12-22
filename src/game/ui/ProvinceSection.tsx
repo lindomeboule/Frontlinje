@@ -9,6 +9,7 @@ import { TERRAIN_NAME } from '../text';
 import { buildingHelp, buildingName, STOCK_NAME, strengthText, UNIT_HELP, UNIT_NAME } from '../words';
 import { Section } from './parts';
 import { Bar, GoodsCost } from './panelArt';
+import { UnitCard } from './UnitCards';
 import { RegionRow, type RegionProgress } from './Regions';
 
 export interface ProvinceSectionProps {
@@ -59,8 +60,6 @@ interface Choice {
   /** the level an upgrade leads to */
   level?: number;
   help: string;
-  /** what it is good for, shown also while it cannot be had yet */
-  tip?: string;
   cost: Partial<Stock>;
   hours: number;
   /** what stands in the way: something to build first, or goods that are lacking */
@@ -150,7 +149,6 @@ function Choices({ list, verb, busy, done }: { list: Choice[]; verb: string; bus
                 <span className="opacity-50 grayscale"><Sprite name={c.sprite} size={32} /></span>
                 <span className="min-w-0 flex-1 text-[15px] leading-tight text-ink/80">
                   {c.name}
-                  {c.tip && <span className="copy block text-[13px] leading-snug text-ink/70">{c.tip}</span>}
                   <span className="block text-[13px] text-[#8e2a22]">{c.first ?? cap(missingText(c.lack))}</span>
                 </span>
                 <span className="text-[13px] text-ink/75"><GoodsCost cost={c.cost} lacking={c.lack.map((m) => m.good)} size={14} /></span>
@@ -159,6 +157,38 @@ function Choices({ list, verb, busy, done }: { list: Choice[]; verb: string; bus
           </ul>
         </details>
       )}
+    </div>
+  );
+}
+
+/** The units that can be recruited: a card each, those that can be had now first. */
+function Units({ list, busy }: { list: Choice[]; busy?: string }) {
+  const can = (c: Choice) => !c.first && (!c.lack.length || c.buy !== null);
+  const rank = (c: Choice) => (can(c) ? (c.lack.length ? 1 : 0) : c.first ? 3 : 2);
+  return (
+    <div className="space-y-2">
+      {busy && <p className="copy font-body text-[14px] italic text-ink/70">{busy}</p>}
+      <ul className="space-y-2">
+        {[...list].sort((a, b) => rank(a) - rank(b)).map((c) => (
+          <UnitCard
+            key={c.key}
+            unit={c.key as Recruit}
+            locked={can(c) ? undefined : (c.first ?? cap(missingText(c.lack)))}
+            action={can(c) && !busy && (
+              <button type="button" onClick={c.order} aria-label={`${c.lack.length ? 'Buy and recruit' : RECRUIT}: ${c.name}`} title={c.lack.length && c.buy ? purchaseText(c.buy) : undefined} className={`${c.lack.length ? 'seal-gold text-ink' : 'seal-green text-amber-50'} min-h-11 w-[78px] shrink-0 rounded-sm px-1 text-[14px] font-semibold leading-tight`}>
+                {c.lack.length ? 'Buy & recruit' : RECRUIT}
+              </button>
+            )}
+            foot={
+              <span className="ml-auto flex flex-wrap items-center gap-x-2 text-[14px]">
+                <GoodsCost cost={c.cost} lacking={c.lack.map((m) => m.good)} size={18} />
+                <span className="text-ink/60">{c.hours} h</span>
+                {can(c) && c.lack.length > 0 && c.buy && <span className="copy w-full text-[13px] font-semibold text-[#7a5a1d]">{purchaseText(c.buy)}</span>}
+              </span>
+            }
+          />
+        ))}
+      </ul>
     </div>
   );
 }
@@ -184,7 +214,7 @@ export function ProvinceSection({ province: p, ownerName, isCapital, stock, tick
   const buildings = !mine ? [] : BUILDINGS.filter((b) => (b !== 'harbour' || sails) && !p.buildings.includes(b)).map(work);
   const upgrades = !mine ? [] : p.buildings.filter((b) => levelOf(p, b) < MAX_LEVEL).map(work);
   const units = !mine ? [] : ([...UNIT_TYPES, 'drone'] as Recruit[]).filter((u) => u !== 'ship' || sails).map((u): Choice => ({
-    key: u, sprite: unitSprite(u), name: cap(UNIT_NAME[u]), help: `${UNIT_HELP[u]} ${strengthText(u)}.`, tip: `${strengthText(u)}.`, cost: recruitCost(u), hours: hoursFor(recruitSteps(p, u)),
+    key: u, sprite: unitSprite(u), name: cap(UNIT_NAME[u]), help: `${UNIT_HELP[u]} ${strengthText(u)}.`, cost: recruitCost(u), hours: hoursFor(recruitSteps(p, u)),
     first: canRecruit(p, u) ? undefined : unlockText(u), lack: missingFor(recruitCost(u), stock), buy: buyFor(recruitCost(u)), order: () => onRecruit(u, missingFor(recruitCost(u), stock).length > 0),
   }));
 
@@ -248,7 +278,7 @@ export function ProvinceSection({ province: p, ownerName, isCapital, stock, tick
             <Choices list={upgrades} verb={UPGRADE} busy={p.construction ? ALREADY_BUILDING : undefined} done={NO_UPGRADES} />
           </div>
           <div role="tabpanel" hidden={shown !== 'recruit'}>
-            <Choices list={units} verb={RECRUIT} busy={p.recruiting ? ALREADY_RECRUITING : undefined} done={NOTHING_YET} />
+            <Units list={units} busy={p.recruiting ? ALREADY_RECRUITING : undefined} />
           </div>
         </div>
       )}

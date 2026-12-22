@@ -64,6 +64,24 @@ function thin(most, strict, longest, sea = false) {
     P[gone.to].links = P[gone.to].links.filter((l) => l.to !== at);
   }
 }
+// ---- a road that runs past a third town, almost on top of the two roads by way of it, is not needed ----
+const PAST = 1.12;
+function dropDoubles() {
+  let n = 0;
+  for (const p of P)
+    for (const l of [...p.links]) {
+      if (l.sea || l.to < p.id) continue;
+      const past = p.links.some((m) => !m.sea && m.to !== l.to && P[m.to].links.some((k) => !k.sea && k.to === l.to && m.km + k.km < l.km * PAST));
+      if (!past || (abroad(p.id, l.to) && (pairOnly(p.id, l.to) || [p.nation, P[l.to].nation].some((c) => reach(c, [p.id, l.to]) < Math.min(NEIGHBOURS, reach(c)))))) continue;
+      // inside a country the way round stays inside it
+      if (!abroad(p.id, l.to) && !wayRound(p.id, l.to, true, ROUND)) continue;
+      p.links = p.links.filter((m) => m !== l);
+      P[l.to].links = P[l.to].links.filter((m) => m.to !== p.id);
+      n++;
+    }
+  return n;
+}
+console.log('roads on top of others taken away:', dropDoubles());
 thin(cap, true, ROUND);
 thin(cap, false, ROUND);
 thin(() => MOST, false, ROUND_LAST);

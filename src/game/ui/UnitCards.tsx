@@ -1,0 +1,73 @@
+// The kinds of units as cards: attack, defence and hp at a glance, and pictures of what each is strong against.
+import { Heart, Lock, Shield, Swords, type LucideIcon } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { ATTACK_PER_UNIT, DEFENSE_PER_UNIT, UNIT_HP } from '../../sim/balance';
+import { STRONG_AGAINST } from '../../sim/power';
+import { LAND_UNIT_TYPES, type Recruit, type UnitType } from '../../sim/types';
+import { Sprite, unitSprite } from '../art/sprites';
+import { UNIT_NAME, UNIT_NOTE } from '../words';
+
+const MOST = Math.max(...LAND_UNIT_TYPES.flatMap((t) => [ATTACK_PER_UNIT[t], DEFENSE_PER_UNIT[t]]));
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+function Value({ icon: Icon, label, value, of, color }: { icon: LucideIcon; label: string; value: number; of: number; color: string }) {
+  return (
+    <div className="min-w-0 flex-1" aria-label={`${label} ${value}`}>
+      <div className="flex items-center gap-1 leading-none">
+        <Icon className="h-4 w-4 shrink-0" style={{ color }} aria-hidden />
+        <span className="text-[19px] font-bold">{value}</span>
+      </div>
+      <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-ink/15"><div className="h-full rounded-full" style={{ width: `${(100 * value) / of}%`, background: color }} /></div>
+      <div className="mt-0.5 text-[12px] leading-tight text-ink/70">{label}</div>
+    </div>
+  );
+}
+
+/** attack, defence and hp; nothing for what does not fight on land */
+export function UnitValues({ unit }: { unit: Recruit }) {
+  if (unit === 'drone' || unit === 'ship') return null;
+  return (
+    <div className="flex gap-3">
+      <Value icon={Swords} label="Attack" value={ATTACK_PER_UNIT[unit]} of={MOST} color="#b23a2b" />
+      <Value icon={Shield} label="Defence" value={DEFENSE_PER_UNIT[unit]} of={MOST} color="#35688c" />
+      <Value icon={Heart} label="HP" value={UNIT_HP} of={UNIT_HP} color="#55752f" />
+    </div>
+  );
+}
+
+/** the units it does more damage to, as pictures */
+export function StrongAgainst({ unit }: { unit: Recruit }) {
+  const foes: readonly UnitType[] = unit === 'drone' ? [] : STRONG_AGAINST[unit];
+  if (!foes.length) return null;
+  return (
+    <div className="flex items-center gap-1 text-[13px] text-ink/75" role="img" aria-label={`Strong against ${foes.map((f) => UNIT_NAME[f]).join(', ')}`}>
+      <span className="mr-0.5">Strong against</span>
+      {foes.map((f) => <span key={f} title={cap(UNIT_NAME[f])} className="rounded-sm bg-ink/10 px-0.5"><Sprite name={unitSprite(f)} size={26} /></span>)}
+    </div>
+  );
+}
+
+export function UnitCard({ unit, locked, action, foot }: { unit: Recruit; /** what must be built first */ locked?: string; action?: ReactNode; foot?: ReactNode }) {
+  return (
+    <li className={`rounded-md border border-ink/20 bg-parchment-light/75 p-2.5 font-body ${locked ? 'opacity-80' : ''}`}>
+      <div className="flex gap-3">
+        <span className={`flex h-[76px] w-[68px] shrink-0 items-center justify-center rounded-sm bg-ink/[0.07] ${locked ? 'grayscale' : ''}`}><Sprite name={unitSprite(unit)} size={66} /></span>
+        <div className="min-w-0 flex-1 space-y-1.5">
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0 leading-tight">
+              <div className="text-[17px] font-bold">{cap(UNIT_NAME[unit])}</div>
+              {UNIT_NOTE[unit] && <div className="copy text-[13px] text-ink/70">{UNIT_NOTE[unit]}</div>}
+            </div>
+            {action}
+          </div>
+          <UnitValues unit={unit} />
+        </div>
+      </div>
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <StrongAgainst unit={unit} />
+        {foot}
+      </div>
+      {locked && <div className="mt-1.5 flex items-center gap-1.5 text-[14px] font-semibold text-[#8e2a22]"><Lock className="h-4 w-4" aria-hidden />{locked}</div>}
+    </li>
+  );
+}
