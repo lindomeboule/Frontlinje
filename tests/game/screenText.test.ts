@@ -103,8 +103,8 @@ test('buttons and lists give titled and "the" nations their article', () => {
   expect(playAs('USA')).toBe('Play as the USA');
   expect(savedGameText('USA', '2 May 1910')).toBe('Continue as the USA (2 May 1910)');
   expect(savedGameText('Sweden', '2 May 1910')).toBe('Continue as Sweden (2 May 1910)');
-  expect(CREATE.button('United Arab Emirates')).toBe('Create match as the United Arab Emirates');
-  expect(CREATE.button('Sweden')).toBe('Create match as Sweden');
+  expect(CREATE.button('United Arab Emirates')).toBe('Create game as the United Arab Emirates');
+  expect(CREATE.button('Sweden')).toBe('Create game as Sweden');
   expect(JOIN.button('United Kingdom')).toBe('Join as the United Kingdom');
   expect(JOIN.button('Sweden')).toBe('Join as Sweden');
   expect(JOIN.inMatch([{ name: 'Ann', nation: 'USA' }])).toBe('In the match: Ann (the USA)');
