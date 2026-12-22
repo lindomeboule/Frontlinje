@@ -24,7 +24,7 @@ Servern serverar `dist/` automatiskt om `dist/index.html` finns.
 | --- | --- | --- |
 | `PORT` | `8787` | Port servern lyssnar på (Railway sätter den själv) |
 | `FRONTLINJE_DB` | `./frontlinje.db` | Sökväg till SQLite-filen. På Railway: `/data/frontlinje.db` |
-| `FRONTLINJE_STEP_MS` | `75000` | Verklig tid per spelsteg i ms (75 s = ett spelsteg på 10 min; en speldag ≈ 3 h). Sätt lågt (t.ex. `500`) för att testa |
+| `FRONTLINJE_STEP_MS` | `75000` | Verklig tid per spelsteg i ms för matcher utan egen takt (skapade innan takten kunde väljas; en speldag ≈ 3 h). Nya matcher har takten sparad: 1, 4 eller 8 h per speldag. Sätt lågt (t.ex. `500`) för att testa |
 | `VAPID_PUBLIC_KEY` | (tom) | Publik nyckel för pushnotiser |
 | `VAPID_PRIVATE_KEY` | (tom) | Privat nyckel för pushnotiser |
 | `VAPID_SUBJECT` | (tom) | Kontakt för pushtjänsten, t.ex. `mailto:du@example.com` |

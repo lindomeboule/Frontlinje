@@ -179,12 +179,12 @@ describe('what stands on the map', () => {
   const sweden = WORLD.nations.find((n) => n.name === 'Sweden')!;
   const texts = (items: Item[]) => items.flatMap((i) => (i.pic.kind === 'text' ? [i.pic.text] : []));
 
-  test('onlyTheCapitalIsACityAndTheOthersAreDotsWithNames', () => {
+  test('onlyTheCapitalHasAFlagInItsHoldersColour', () => {
     expect(layoutTowns(towns, zoomBucket(20), null)).toEqual([]);
-    const near = layoutTowns(towns, zoomBucket(1), around(sweden.capital!));
+    const near = layoutTowns({ ...towns, colorOf: (p) => (p === sweden.capital ? '#123456' : '#999999') }, zoomBucket(1), around(sweden.capital!));
     const here = near.filter((i) => WORLD.provinces.some((p) => sweden.provinces.includes(p.id) && p.center[0] === i.x && p.center[1] === i.y));
-    expect(sprites(here)).toEqual(['capital']);
-    expect(texts(near)).toContain('★ Stockholm');
+    expect(here.flatMap((i) => (i.pic.kind === 'flag' ? [i.pic.color] : []))).toEqual(['#123456']);
+    expect(texts(near)).toContain('Stockholm');
     expect(texts(near)).toContain('Gotaland');
     expect(near.filter((i) => i.pic.kind === 'place').length).toBeGreaterThan(2);
   });
@@ -192,8 +192,8 @@ describe('what stands on the map', () => {
   test('aGovernmentThatHasMovedSitsInAProvinceWithItsOwnName', () => {
     const moved = sweden.provinces.find((p) => p !== sweden.capital)!;
     const near = texts(layoutTowns({ ...towns, capitals: new Set([moved]) }, zoomBucket(1), around(moved)));
-    expect(near).toContain(`★ ${WORLD.provinces[moved].name}`);
-    expect(near).not.toContain('★ Stockholm');
+    expect(near).toContain(WORLD.provinces[moved].name);
+    expect(near).not.toContain('Stockholm');
   });
 
   test('aHarbourShowsWhereItIsBuilt', () => {

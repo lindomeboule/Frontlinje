@@ -1,10 +1,12 @@
 // The words of the lobby screens: create, join and the waiting room. No React.
+import { dayLength, type OpenMatch, type Pace } from '../../match/settings';
 import { joinNames, theNation } from '../../sim/names';
 import { COUNTRIES_LABEL, SEARCH_COUNTRIES, SEARCH_LABEL } from '../screenText';
 
 export { SOMETHING_WRONG as SENDING_ERROR, SOMETHING_WRONG_SHORT as LOAD_ERROR, TO_START, UNKNOWN_NATION as UNKNOWN_COUNTRY } from '../screenText';
 
 export const CLOSED_TEXT = 'The match is not taking more players.';
+export const FULL_TEXT = 'The match is full.';
 export const playPath = (code: string): string => `/m/${code}/play`;
 
 export const ALREADY_TAKEN = 'Already taken';
@@ -15,18 +17,29 @@ export const BACK = 'Back';
 export const YOUR_NAME = 'Your name';
 
 export const CREATE = {
-  label: 'New match',
-  title: 'New match',
-  lead: 'Create a match and invite your friends. Every country without a player is led by the computer.',
-  matchName: "The match's name",
+  label: 'New game',
+  title: 'New game',
+  lead: 'Every country without a player is led by the computer.',
+  matchName: "The game's name",
   placeholder: 'E.g. The Friday League',
-  button: (nation: string): string => `Create match as ${theNation(nation)}`,
+  button: (nation: string): string => `Create game as ${theNation(nation)}`,
+  country: (name: string): string => `Your country: ${name}`,
+  pace: 'Pace',
+  paceName: { fast: 'Fast', normal: 'Normal', calm: 'Calm' } as Record<Pace, string>,
+  dayIs: (length: string): string => `a day is ${length}`,
+  paceNote: (days: number): string => `Runs day and night and cannot be changed later. A whole game takes at most about ${days} days.`,
+  size: 'Size',
+  sizeName: ['Small', 'Medium', 'Large'],
+  upTo: (n: number): string => `up to ${n} players`,
+  who: 'Who can join',
+  openGame: { name: 'Anyone', detail: 'listed on the home page' },
+  privateGame: { name: 'Invited only', detail: 'needs your link' },
 };
 
 export const JOIN = {
   label: 'Join a match',
   title: 'Join',
-  lead: (name: string, code: string): string => `You are invited to the match ${name} (${code}).`,
+  lead: (code: string, players: number, max: number, day: string): string => `Match ${code} · ${players} of ${max} players · a game day is ${day}`,
   fetching: 'Fetching the match…',
   already: "You're already in – keep playing",
   inMatch: (players: { name: string; nation: string }[]): string =>
@@ -53,6 +66,8 @@ export const WAITING = {
   players: 'Players',
   fetching: 'Fetching…',
   start: 'Start the match',
+  openNote: 'Others can find the game on the home page and join until day 20, also after it has started.',
+  about: (open: boolean, players: number, max: number, day: string): string => `${open ? 'Open to anyone' : 'Invited only'} · ${players} of ${max} players · a game day is ${day}`,
   waitForCreator: 'Waiting for whoever created the match to start it.',
   copy: 'Copy',
   copyLabel: (label: string): string => `Copy ${label.toLowerCase()}`,
@@ -63,3 +78,30 @@ export const takenText = (names: string[]): string => `Countries taken: ${joinNa
 
 /** shown while fewer than two players are in */
 export const NEED_TWO = 'At least two players are needed. Send the invitation link to a friend.';
+
+export const SITE = { nav: 'Pages', games: 'Games', create: 'New game', solo: 'Practise', help: 'Guide' };
+
+export const HOME = {
+  mine: 'My games',
+  noneMine: 'You are not in any game yet. Join one below, or create your own. New here? Practise against the computer first.',
+  open: 'Open games',
+  noneOpen: 'No open games right now. Create one and others can join.',
+  create: 'Create a game',
+  search: 'Search by name or code',
+  noneFound: 'No open game matches that.',
+  join: 'Join',
+  play: 'Play',
+  ended: 'Ended',
+  notNow: 'Could not be fetched right now',
+  fetching: 'Fetching…',
+};
+
+export const paceTag = (dayMs: number): string => `A day is ${dayLength(dayMs)}`;
+export const openLine = (m: Pick<OpenMatch, 'status' | 'day' | 'players' | 'maxPlayers'>): string =>
+  `${m.players} of ${m.maxPlayers} players · ${m.status === 'waiting' ? 'not started' : `day ${m.day + 1}`}`;
+/** why an open game cannot be joined */
+export const cannotJoin = (m: Pick<OpenMatch, 'players' | 'maxPlayers'>): string => (m.players >= m.maxPlayers ? 'Full' : 'Under way');
+export function myLine(m: { status: 'waiting' | 'running' | 'over'; day: number; you?: { points: number; alive: boolean } }, nation: string): string {
+  const when = m.status === 'waiting' ? 'waiting to start' : m.status === 'over' ? HOME.ended.toLowerCase() : `day ${m.day + 1}`;
+  return `${nation} · ${when}${m.status !== 'waiting' && m.you ? ` · ${m.you.alive ? `${m.you.points} points` : 'eliminated'}` : ''}`;
+}

@@ -10,11 +10,11 @@ import { eventFilterFor, viewFor } from '../src/sim/view';
 import { createWorldGame } from '../src/sim/worldSetup';
 import { OLD_MAP_TEXT, WORLD } from '../src/world/world';
 import { JOIN_LAST_DAY, joinOpen } from '../src/match/joinWindow';
+import { DEFAULT_SETTINGS, MAX_PLAYERS, type MatchSettings } from '../src/match/settings';
 import { newCode } from './keys';
 
 /** the last displayed game day a player may join (day 20 yes, day 21 no) */
-export { JOIN_LAST_DAY };
-export const MAX_PLAYERS = 100;
+export { JOIN_LAST_DAY, MAX_PLAYERS };
 /** a player unseen this long is played by the computer */
 export const AWAY_MS = 24 * 3600 * 1000;
 export const NAME_MAX = 24;
@@ -44,6 +44,7 @@ export interface StepResult {
 export type JoinResult = { ok: true; player: Player } | { ok: false; reason: string };
 
 const CLOSED = 'The match is not taking more players.';
+const FULL = 'The match is full.';
 const refuse = (reason: string): { ok: false; reason: string } => ({ ok: false, reason });
 
 /**
@@ -58,6 +59,7 @@ export class Match {
   /** id of the player who made the match */
   creator: number;
   status: MatchStatus;
+  readonly settings: MatchSettings;
   /** a match from an older map: ended, shown with a notice, never stepped or played */
   oldMap = false;
   private nextPlayerId: number;
@@ -66,7 +68,7 @@ export class Match {
   /** the events of the game day in progress, for the newspaper */
   private dayEvents: GameEvent[] = [];
 
-  constructor(init: { code: string; name: string; state: GameState; players: PlayerInit[]; creator: number; status?: MatchStatus }) {
+  constructor(init: { code: string; name: string; state: GameState; players: PlayerInit[]; creator: number; status?: MatchStatus; settings?: MatchSettings }) {
     this.code = init.code;
     this.name = init.name;
     this.state = init.state;
@@ -74,6 +76,7 @@ export class Match {
     this.creator = init.creator;
     this.nextPlayerId = this.players.reduce((max, p) => Math.max(max, p.id), 0) + 1;
     this.status = init.status ?? 'waiting';
+    this.settings = init.settings ?? DEFAULT_SETTINGS;
     if (this.state.winner !== null) this.status = 'over';
     this.lastEvent = this.state.events.at(-1);
   }
@@ -81,6 +84,15 @@ export class Match {
   /** the game day, counted from 0 */
   get day(): number {
     return Math.floor(this.state.tick / STEPS_PER_DAY);
+  }
+
+  get full(): boolean {
+    return this.players.length >= this.settings.maxPlayers;
+  }
+
+  /** whether someone new can come in now */
+  get joinable(): boolean {
+    return !this.closed() && !this.full;
   }
 
   player(id: number): Player | undefined {
@@ -92,7 +104,8 @@ export class Match {
   }
 
   join(name: string, nation: NationId, now: number): JoinResult {
-    if (this.closed() || this.players.length >= MAX_PLAYERS) return refuse(CLOSED);
+    if (this.closed()) return refuse(CLOSED);
+    if (this.full) return refuse(FULL);
     const clean = this.cleanName(name);
     if (clean === null) return refuse('Enter a name.');
     const why = this.cannotTake(nation);
@@ -199,6 +212,8 @@ export class Match {
       creator: viewer !== null && viewer === this.creator,
       players: this.players.map((p) => ({ name: p.name, nation: p.nation })),
       joinUntilDay: JOIN_LAST_DAY,
+      maxPlayers: this.settings.maxPlayers,
+      open: this.settings.open,
       ...(this.oldMap ? { note: OLD_MAP_TEXT } : {}),
     };
   }
@@ -238,12 +253,13 @@ export function createMatch(
   nation: NationId,
   seed: number,
   now: number,
+  settings: MatchSettings = DEFAULT_SETTINGS,
 ): { ok: true; match: Match; player: Player } | { ok: false; reason: string } {
   const clean = typeof name === 'string' ? name.trim() : '';
   if (clean.length === 0) return refuse('Enter a name for the match.');
   if (clean.length > MATCH_NAME_MAX) return refuse('The match name is too long.');
   const state = createWorldGame(WORLD, { seed, human: null, rules: SCORE_RULES });
-  const match = new Match({ code: newCode(), name: clean, state, players: [], creator: 0 });
+  const match = new Match({ code: newCode(), name: clean, state, players: [], creator: 0, settings });
   const joined = match.join(creatorName, nation, now);
   if (!joined.ok) return joined;
   match.creator = joined.player.id;

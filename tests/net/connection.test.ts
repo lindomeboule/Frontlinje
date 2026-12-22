@@ -65,7 +65,7 @@ function setup() {
 
 const welcome: ServerMessage = {
   t: 'welcome',
-  match: { code: 'K7Q2ZP', name: 'Test', status: 'running', creator: false, players: [], joinUntilDay: 20 },
+  match: { code: 'K7Q2ZP', name: 'Test', status: 'running', creator: false, players: [], joinUntilDay: 20, maxPlayers: 100, open: false },
   nation: 3,
   away: null,
 };

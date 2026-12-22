@@ -1,6 +1,7 @@
 import { DatabaseSync } from 'node:sqlite';
 import { deserializeStored, serialize } from '../src/app/save';
 import type { Newspaper } from '../src/match/newspaper';
+import { DEFAULT_SETTINGS, type MatchSettings } from '../src/match/settings';
 import type { GameEvent, GameState } from '../src/sim/types';
 
 export type MatchStatus = 'waiting' | 'running' | 'finished';
@@ -16,9 +17,10 @@ export interface StoredMatch {
   ended: number | null;
   /** first game day that has a newspaper */
   papersFrom: number;
+  settings: MatchSettings;
 }
 
-export type NewMatch = Omit<StoredMatch, 'ended'>;
+export type NewMatch = Omit<StoredMatch, 'ended' | 'settings'> & { settings?: MatchSettings };
 
 export interface StoredPlayer {
   id: number;
@@ -85,7 +87,10 @@ CREATE TABLE IF NOT EXISTS matches (
   state TEXT NOT NULL,
   created INTEGER NOT NULL,
   ended INTEGER,
-  papers_from INTEGER NOT NULL
+  papers_from INTEGER NOT NULL,
+  step_ms INTEGER,
+  max_players INTEGER,
+  open INTEGER
 );
 CREATE TABLE IF NOT EXISTS players (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -119,7 +124,7 @@ CREATE TABLE IF NOT EXISTS papers (
 /** how long the key hashes of a deleted match's players are kept */
 const GONE_KEYS_MS = 365 * 24 * 3600 * 1000;
 
-interface MatchRow { code: string; name: string; creator: number; status: MatchStatus; state: string; created: number; ended: number | null; papers_from: number }
+interface MatchRow { code: string; name: string; creator: number; status: MatchStatus; state: string; created: number; ended: number | null; papers_from: number; step_ms: number | null; max_players: number | null; open: number | null }
 interface PlayerRow { id: number; code: string; nation: number; name: string; key_hash: string; last_seen: number; push: string | null; last_seen_tick: number | null }
 
 const toPlayer = (r: PlayerRow): StoredPlayer => ({
@@ -128,8 +133,11 @@ const toPlayer = (r: PlayerRow): StoredPlayer => ({
 
 /** columns added after the first version; added to an older file on open */
 function migrate(raw: DatabaseSync): void {
-  const cols = (raw.prepare('PRAGMA table_info(players)').all() as unknown as { name: string }[]).map((c) => c.name);
-  if (!cols.includes('last_seen_tick')) raw.exec('ALTER TABLE players ADD COLUMN last_seen_tick INTEGER');
+  const columns = (table: string) => (raw.prepare(`PRAGMA table_info(${table})`).all() as unknown as { name: string }[]).map((c) => c.name);
+  if (!columns('players').includes('last_seen_tick')) raw.exec('ALTER TABLE players ADD COLUMN last_seen_tick INTEGER');
+  // null in all three: a match from before the settings, private and at the server's own pace
+  const has = columns('matches');
+  for (const c of ['step_ms', 'max_players', 'open']) if (!has.includes(c)) raw.exec(`ALTER TABLE matches ADD COLUMN ${c} INTEGER`);
 }
 
 export function openDb(path: string): Db {
@@ -139,7 +147,7 @@ export function openDb(path: string): Db {
   migrate(raw);
 
   const q = {
-    createMatch: raw.prepare('INSERT INTO matches (code, name, creator, status, state, created, ended, papers_from) VALUES (?, ?, ?, ?, ?, ?, NULL, ?)'),
+    createMatch: raw.prepare('INSERT INTO matches (code, name, creator, status, state, created, ended, papers_from, step_ms, max_players, open) VALUES (?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?)'),
     saveState: raw.prepare('UPDATE matches SET state = ? WHERE code = ?'),
     byStatus: raw.prepare('SELECT * FROM matches WHERE status = ? ORDER BY created, code'),
     setStatus: raw.prepare('UPDATE matches SET status = ?, ended = ? WHERE code = ?'),
@@ -189,7 +197,8 @@ export function openDb(path: string): Db {
   return {
     raw,
     createMatch(m) {
-      q.createMatch.run(m.code, m.name, m.creator, m.status, serialize(m.state), m.created, m.papersFrom);
+      const s = m.settings ?? DEFAULT_SETTINGS;
+      q.createMatch.run(m.code, m.name, m.creator, m.status, serialize(m.state), m.created, m.papersFrom, s.stepMs, s.maxPlayers, s.open ? 1 : 0);
     },
     saveState(code, state) {
       q.saveState.run(serialize(state), code);
@@ -212,6 +221,7 @@ export function openDb(path: string): Db {
           matches.push({
             code: r.code, name: r.name, creator: r.creator, status: r.status, state: deserializeStored(r.state),
             created: r.created, ended: r.ended, papersFrom: r.papers_from,
+            settings: { stepMs: r.step_ms, maxPlayers: r.max_players ?? DEFAULT_SETTINGS.maxPlayers, open: r.open === 1 },
           });
         } catch {
           skipped.push(r.code);

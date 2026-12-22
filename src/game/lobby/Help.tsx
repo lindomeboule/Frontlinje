@@ -1,0 +1,103 @@
+// "How to play": a short walk through the game. The numbers come from the rules, so they cannot fall behind.
+import {
+  BUILDINGS, FORTRESS_PERCENT, MAX_LEVEL, RESOURCES, SHORTAGE_MORALE_LOSS, SOLO_WIN, ALLIANCE_WIN, UNIT_TYPES, USED_BY, regionPercent,
+} from '../../sim';
+import { CONQUERED_MORALE, DESERTING_PERCENT, FIELDWORKS_DEFENSE, MORALE_CAP, MORALE_PER_DAY, SCORE_RULES, TERRAIN_DEFENSE, UPRISING_BELOW_MORALE } from '../../sim/balance';
+import { AUTO_FOOD_BELOW_DAYS } from '../../sim/market';
+import { JOIN_LAST_DAY } from '../../match/joinWindow';
+import { dayLength, PACE_NAMES, PACES } from '../../match/settings';
+import { buildingSprite, goodsSprite, Sprite, unitSprite, type SpriteName } from '../art/sprites';
+import { BUILDING_NAME, buildingHelp, STOCK_NAME, UNIT_HELP, UNIT_NAME } from '../words';
+import { Sheet, SitePage } from './SitePage';
+import { CREATE } from './text';
+
+const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
+
+function Pictured({ items }: { items: { sprite: SpriteName; name: string; text: string }[] }) {
+  return (
+    <ul className="grid gap-x-6 gap-y-2 sm:grid-cols-2">
+      {items.map((i) => (
+        <li key={i.name} className="flex items-center gap-3">
+          <span className="shrink-0"><Sprite name={i.sprite} size={40} /></span>
+          <span className="leading-snug"><b>{i.name}.</b> {i.text}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+const STEPS = [
+  ['Join or create a game', 'Pick a country. The computer leads every country without a player.'],
+  ['Build in your capital', 'Click one of your provinces to build, upgrade and recruit. A farm or mine is a good first building.'],
+  ['Move your army', 'Click your army, then a province. It keeps marching while you are away.'],
+  ['Look in now and then', 'The game goes on day and night. A few visits a day are enough.'],
+];
+
+const QUESTIONS: [string, string][] = [
+  ['Do I have to be online all the time?', 'No. Orders are carried out while you are away. If you are away for a whole day and night, the computer looks after your country until you come back.'],
+  ['How fast does a game go?', `Whoever creates it chooses, and it never changes: ${PACE_NAMES.map((p) => `${CREATE.paceName[p].toLowerCase()} (a game day is ${dayLength(PACES[p])})`).join(', ')}.`],
+  ['Can I join a game that has started?', `Yes, until day ${JOIN_LAST_DAY}, if it is not full.`],
+  ['What if my country is conquered?', `Until day ${JOIN_LAST_DAY} you can take over another country that the computer leads. After that you can follow the game to its end.`],
+  ['How do I get back to my game?', 'It is listed under "My games" in the same browser. On another device, use your personal link: it is your key, so do not share it.'],
+  ['Can I practise?', 'Yes. Against the computer you can pause and choose the speed yourself.'],
+];
+
+export function Help() {
+  return (
+    <SitePage here="help">
+      <Sheet title="Get started">
+        <ol className="grid gap-3 font-body text-[16px] sm:grid-cols-2">
+          {STEPS.map(([name, text], i) => (
+            <li key={name} className="flex gap-3">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-wood font-display text-[16px] font-bold text-amber-100" aria-hidden>{i + 1}</span>
+              <span className="leading-snug"><b>{name}.</b> {text}</span>
+            </li>
+          ))}
+        </ol>
+      </Sheet>
+      <Sheet title="How you win">
+        <div className="space-y-2 font-body text-[16px] leading-snug">
+          <p>Every day your country gets points for its land, buildings, army, morale, rule and economy. Reach <b>{SOLO_WIN} points</b> alone, or <b>{ALLIANCE_WIN}</b> together with your allies, and you win.</p>
+          <p>If nobody has done it by day {SCORE_RULES.lastDay}, whoever has come closest wins.</p>
+        </div>
+      </Sheet>
+      <Sheet title="Goods and morale">
+        <div className="space-y-3 font-body text-[16px] leading-snug">
+          <p>Each province makes one kind of goods, and your country uses goods every day:</p>
+          <Pictured items={RESOURCES.map((g) => ({ sprite: goodsSprite(g), name: cap(STOCK_NAME[g]), text: `${cap(USED_BY[g])}.` }))} />
+          <p>For every good that runs out, morale falls by {SHORTAGE_MORALE_LOSS} a day in the whole country. Without food, {DESERTING_PERCENT}% of the units you cannot feed desert each day. You can buy what you lack on the world market, or let it be bought by itself when it lasts less than {AUTO_FOOD_BELOW_DAYS} days.</p>
+          <p>Morale changes at the end of every game day. It rises by {MORALE_PER_DAY} a day up to {MORALE_CAP}%. High morale means more goods and money and stronger defenders. Below {UPRISING_BELOW_MORALE}% there may be uprisings. A province you have just taken starts at {CONQUERED_MORALE}%.</p>
+        </div>
+      </Sheet>
+      <Sheet title="Buildings">
+        <div className="space-y-3 font-body text-[16px] leading-snug">
+          <Pictured items={BUILDINGS.map((b) => ({ sprite: buildingSprite(b, false), name: cap(BUILDING_NAME[b]), text: buildingHelp(b, 1) }))} />
+          <p>Every building can be upgraded to level {MAX_LEVEL}. Each level costs more and gives more.</p>
+        </div>
+      </Sheet>
+      <Sheet title="Armies and battles">
+        <div className="space-y-3 font-body text-[16px] leading-snug">
+          <Pictured items={UNIT_TYPES.map((u) => ({ sprite: unitSprite(u), name: cap(UNIT_NAME[u]), text: UNIT_HELP[u] }))} />
+          <p>To enter another country you must be at war with it, or have an alliance or right of passage. The defender is helped by the land: {TERRAIN_DEFENSE.forest}% less damage in forest and {TERRAIN_DEFENSE.mountain}% in mountains. Field works dug by engineers give {FIELDWORKS_DEFENSE}% and a fortress {FORTRESS_PERCENT[0]}–{FORTRESS_PERCENT[MAX_LEVEL - 1]}%.</p>
+          <p>You see your own provinces and those next to them. What lies further off is hidden.</p>
+        </div>
+      </Sheet>
+      <Sheet title="Regions and diplomacy">
+        <div className="space-y-2 font-body text-[16px] leading-snug">
+          <p>Two or three neighbouring countries form a region. Own every province of one and all of them give {regionPercent(16)}–{regionPercent(24)}% more goods and money, for as long as you hold them all.</p>
+          <p>Click a country to propose peace, right of passage, an alliance or a trade. Breaking a treaty makes others trust you less.</p>
+        </div>
+      </Sheet>
+      <Sheet title="Questions and answers">
+        <div className="divide-y divide-ink/15 font-body text-[16px]">
+          {QUESTIONS.map(([q, a]) => (
+            <details key={q}>
+              <summary className="flex min-h-11 cursor-pointer items-center font-semibold hover:bg-ink/5">{q}</summary>
+              <p className="pb-3 leading-snug text-ink/85">{a}</p>
+            </details>
+          ))}
+        </div>
+      </Sheet>
+    </SitePage>
+  );
+}

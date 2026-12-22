@@ -13,7 +13,7 @@ export function buildingHelp(b: Building, level: number): string {
     case 'barracks': return faster ? `Infantry, cavalry, engineers and mountain troops are recruited ${faster}.` : 'Lets you recruit infantry, cavalry, engineers and mountain troops here.';
     case 'factory': return `${FACTORY_PERCENT[i]}% more goods${faster ? `; artillery and armoured cars ${faster}` : ', and lets you recruit artillery and armoured cars here'}.`;
     case 'fortress': return `Your armies here take ${FORTRESS_PERCENT[i]}% less damage.`;
-    case 'railway': return `Your armies leave the province ${RAILWAY_PERCENT[i] / 100} times as fast.`;
+    case 'railway': return `Your armies leave the province ${level === 1 ? 'twice' : `${RAILWAY_PERCENT[i] / 100} times`} as fast.`;
     case 'harbour': return faster ? `Transport ships are built ${faster}.` : 'Lets you build transport ships here.';
     case 'works': return `${WORKS_PERCENT[i]}% more goods from the land.`;
     case 'trade': return `${TRADE_PERCENT[i]}% more money from the province.`;

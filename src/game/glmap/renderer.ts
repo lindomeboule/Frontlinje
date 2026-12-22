@@ -327,7 +327,7 @@ export class MapRenderer {
     if (changed('terrain', 'mode')) this.dirty.decor = true;
     if (!old || key(old.paved) !== key(next.paved)) this.layRoads(next.paved);
     if (changed('labels', 'names')) this.dirty.names = true;
-    if (changed('capitals', 'harbours', 'mode')) this.dirty.towns = true;
+    if (changed('capitals', 'harbours', 'mode', 'owners', 'colors')) this.dirty.towns = true;
     if (changed('marks', 'mode', 'armies')) this.dirty.marks = true;
     if (changed('mode')) this.dirty.armies = true;
     if (changed('armies', 'selectedArmy', 'touch')) {
@@ -645,7 +645,7 @@ export class MapRenderer {
       if (d.decor) this.fill(this.meshes.decor, this.layDecor(s));
       if (d.towns) {
         const data: number[] = [];
-        this.pack(data, layoutTowns({ world: this.world, capitals: s.capitals, harbours: s.harbours, quiet: s.mode === 'regions' }, bucket, this.cull));
+        this.pack(data, layoutTowns({ world: this.world, capitals: s.capitals, harbours: s.harbours, colorOf: (p) => s.colors[s.owners[p]], quiet: s.mode === 'regions' }, bucket, this.cull));
         this.fill(this.meshes.towns, data);
       }
       if (d.marks) {

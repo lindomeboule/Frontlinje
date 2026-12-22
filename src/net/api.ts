@@ -1,5 +1,6 @@
 // The lobby's HTTP calls to the game server. A key is only ever sent in the x-player-key header.
 import type { MatchInfo } from '../match/protocol';
+import type { OpenMatch, Pace } from '../match/settings';
 import type { NationId } from '../sim/types';
 
 /** what GET /api/matches/:code answers */
@@ -8,6 +9,17 @@ export interface LobbyInfo extends MatchInfo {
   taken: NationId[];
   /** game day, counted from 0 */
   day: number;
+  /** real ms a game day takes */
+  dayMs: number;
+  /** how the asking player stands, when a key was sent */
+  you?: { nation: NationId; points: number; alive: boolean };
+}
+
+/** what the creator chooses for a match */
+export interface MatchChoices {
+  pace: Pace;
+  maxPlayers: number;
+  open: boolean;
 }
 
 const NO_SERVER = "Can't reach the server. Try again.";
@@ -47,8 +59,13 @@ async function call<T>(path: string, init: { method?: string; key?: string | nul
 
 const at = (code: string): string => `/api/matches/${encodeURIComponent(code)}`;
 
-export function createMatch(name: string, playerName: string, nation: NationId): Promise<{ code: string; key: string }> {
-  return call('/api/matches', { method: 'POST', body: { name, playerName, nation } });
+export function createMatch(name: string, playerName: string, nation: NationId, choices: MatchChoices): Promise<{ code: string; key: string }> {
+  return call('/api/matches', { method: 'POST', body: { name, playerName, nation, ...choices } });
+}
+
+/** the matches anyone can find */
+export async function listMatches(): Promise<OpenMatch[]> {
+  return (await call<{ matches: OpenMatch[] }>('/api/matches')).matches;
 }
 
 /** with a key, `creator` tells whether this player made the match */

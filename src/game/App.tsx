@@ -58,7 +58,7 @@ function readSave(): GameState | null {
   return s && isWorldGame(s) && s.winner === null ? s : null;
 }
 
-export function App({ onPlayWithFriends }: { onPlayWithFriends?(): void } = {}) {
+export function App() {
   const [phase, setPhase] = useState<'start' | 'play'>('start');
   const [saved, setSaved] = useState<GameState | null>(readSave);
   const [choice, setChoice] = useState(SWEDEN);
@@ -332,7 +332,6 @@ export function App({ onPlayWithFriends }: { onPlayWithFriends?(): void } = {}) 
               } else start(saved);
             }}
             message={message}
-            onFriends={onPlayWithFriends}
           />
         </main>
       </div>

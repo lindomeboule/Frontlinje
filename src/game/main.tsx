@@ -3,6 +3,8 @@ import { createRoot } from 'react-dom/client';
 import { loadKey, parseRoute, storeKey } from '../net/routes';
 import { App } from './App';
 import { CreateMatch } from './lobby/CreateMatch';
+import { Help } from './lobby/Help';
+import { Home } from './lobby/Home';
 import { JoinMatch } from './lobby/JoinMatch';
 import { ErrorText, LobbyMap, LobbyPanel, secondaryButton } from './lobby/LobbyParts';
 import { WaitingRoom } from './lobby/WaitingRoom';
@@ -40,10 +42,12 @@ function PlayRoute({ code, hashKey }: { code: string; hashKey: string | null }) 
 
 function Root() {
   const route = useMemo(() => parseRoute(window.location.pathname, window.location.hash), []);
-  const [friends, setFriends] = useState(false);
   if (route.kind === 'invite') return <JoinMatch code={route.code} />;
   if (route.kind === 'play') return <PlayRoute code={route.code} hashKey={route.key} />;
-  return friends ? <CreateMatch onBack={() => setFriends(false)} /> : <App onPlayWithFriends={() => setFriends(true)} />;
+  if (route.kind === 'create') return <CreateMatch />;
+  if (route.kind === 'single') return <App />;
+  if (route.kind === 'help') return <Help />;
+  return <Home />;
 }
 
 createRoot(document.getElementById('root')!).render(

@@ -1,0 +1,171 @@
+// The home page: the games this browser is in, the open games anyone can join, and the ways to begin one.
+import { Plus, Search } from 'lucide-react';
+import { useEffect, useState, type ReactNode } from 'react';
+import type { OpenMatch } from '../../match/settings';
+import { ApiError, getMatch, listMatches, type LobbyInfo } from '../../net/api';
+import { CREATE_PATH, myMatches } from '../../net/routes';
+import { ErrorText, nationName } from './LobbyParts';
+import { Sheet, SitePage } from './SitePage';
+import { cannotJoin, HOME, LOAD_ERROR, myLine, openLine, paceTag, playPath } from './text';
+import { worldPicture } from './worldPicture';
+
+/** how often the lists are fetched again while the page is looked at */
+const REFRESH_MS = 20_000;
+
+/** a match this browser has a key to; `info` is missing when the server could not tell about it */
+interface Mine {
+  code: string;
+  info: LobbyInfo | null;
+  gone: boolean;
+}
+
+const RANK = { running: 0, waiting: 1, over: 2 } as const;
+const rank = (m: Mine): number => (m.info ? RANK[m.info.status] : 3);
+
+async function fetchMine(): Promise<Mine[]> {
+  const all = await Promise.all(
+    myMatches().map(async ({ code, key }): Promise<Mine> => {
+      try {
+        const info = await getMatch(code, key);
+        // a key the server does not know (any more) shows as a match without "you"
+        return { code, info: info.you ? info : null, gone: !info.you };
+      } catch (e) {
+        return { code, info: null, gone: e instanceof ApiError && e.status === 404 };
+      }
+    }),
+  );
+  return all.filter((m) => !m.gone).sort((a, b) => rank(a) - rank(b) || a.code.localeCompare(b.code));
+}
+
+/** One game: a picture of its map, its name and how it stands, and the way in. */
+function Card({ name, tag, line, nation, action }: { name: string; tag?: string; line: string; nation?: number; action: ReactNode }) {
+  return (
+    <li className="flex flex-col overflow-hidden rounded-sm border border-ink/35 bg-parchment-light shadow-[0_2px_6px_rgba(42,29,18,0.25)]">
+      <div className="relative">
+        <img src={worldPicture(640, 260, nation)} alt="" className="block h-[118px] w-full object-cover" />
+        {tag && <span className="absolute right-2 top-2 rounded-sm bg-wood px-2 py-0.5 font-body text-[13px] font-semibold text-amber-100">{tag}</span>}
+      </div>
+      <div className="flex items-center gap-3 border-t border-ink/35 px-3 py-2">
+        <div className="min-w-0 flex-1 leading-snug">
+          <h3 className="truncate font-display text-[16px] font-bold">{name}</h3>
+          <p className="font-body text-[14px] text-ink/75">{line}</p>
+        </div>
+        {action}
+      </div>
+    </li>
+  );
+}
+
+const gridClass = 'grid gap-3 sm:grid-cols-2 lg:grid-cols-3';
+const quiet = 'font-body text-[16px] italic text-ink/75';
+const rowButton = 'flex min-h-11 w-[72px] shrink-0 items-center justify-center rounded-sm px-2 font-display text-[14px] font-semibold tracking-wide text-amber-50';
+/** a search field is there once the list is longer than one look */
+const SEARCH_FROM = 6;
+
+export function Home() {
+  const [mine, setMine] = useState<Mine[] | null>(null);
+  const [open, setOpen] = useState<OpenMatch[] | null>(null);
+  const [query, setQuery] = useState('');
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let live = true, asking = false;
+    const load = () => {
+      if (asking || document.hidden) return;
+      asking = true;
+      Promise.all([
+        fetchMine().then((m) => live && setMine(m)),
+        listMatches().then(
+          (l) => {
+            if (!live) return;
+            setOpen(l);
+            setError(null);
+          },
+          (e) => live && setError(e instanceof ApiError ? e.message : LOAD_ERROR),
+        ),
+      ]).finally(() => {
+        asking = false;
+      });
+    };
+    load();
+    const timer = window.setInterval(load, REFRESH_MS);
+    document.addEventListener('visibilitychange', load);
+    return () => {
+      live = false;
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', load);
+    };
+  }, []);
+
+  const inThem = new Set(mine?.map((m) => m.code));
+  const others = open?.filter((m) => !inThem.has(m.code));
+  const q = query.trim().toLowerCase();
+  const shown = others?.filter((m) => !q || m.name.toLowerCase().includes(q) || m.code.toLowerCase().includes(q));
+  return (
+    <SitePage here="games">
+      <Sheet
+        title={HOME.mine}
+        aside={
+          <a href={CREATE_PATH} className="seal flex min-h-11 items-center gap-2 rounded-sm px-4 font-display text-[15px] font-semibold tracking-wide text-amber-50">
+            <Plus className="h-5 w-5" aria-hidden /> {HOME.create}
+          </a>
+        }
+      >
+        {!mine ? (
+          <p className={quiet}>{HOME.fetching}</p>
+        ) : mine.length ? (
+          <ul className={gridClass}>
+            {mine.map((m) => (
+              <Card
+                key={m.code}
+                name={m.info?.name ?? `Match ${m.code}`}
+                tag={m.info ? paceTag(m.info.dayMs) : undefined}
+                line={m.info?.you ? myLine(m.info, nationName(m.info.you.nation)) : HOME.notNow}
+                nation={m.info?.you?.nation}
+                action={<a href={playPath(m.code)} aria-label={`${HOME.play}: ${m.info?.name ?? m.code}`} className={`${rowButton} seal-green`}>{HOME.play}</a>}
+              />
+            ))}
+          </ul>
+        ) : (
+          <p className={quiet}>{HOME.noneMine}</p>
+        )}
+      </Sheet>
+      <Sheet
+        title={HOME.open}
+        aside={
+          (others?.length ?? 0) > SEARCH_FROM && (
+            <label className="flex h-11 w-full items-center gap-2 rounded-sm border border-ink/30 bg-parchment-light px-2 sm:w-[260px]">
+              <Search className="h-4 w-4 text-ink/60" aria-hidden />
+              <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={HOME.search} aria-label={HOME.search} className="min-w-0 flex-1 bg-transparent font-body text-[16px] outline-none" />
+            </label>
+          )
+        }
+      >
+        {error && <ErrorText>{error}</ErrorText>}
+        {!shown ? (
+          !error && <p className={quiet}>{HOME.fetching}</p>
+        ) : shown.length ? (
+          <ul className={gridClass}>
+            {shown.map((m) => (
+              <Card
+                key={m.code}
+                name={m.name}
+                tag={paceTag(m.dayMs)}
+                line={openLine(m)}
+                action={
+                  m.joinable ? (
+                    <a href={`/m/${m.code}`} aria-label={`${HOME.join}: ${m.name}`} className={`${rowButton} seal`}>{HOME.join}</a>
+                  ) : (
+                    <span className="shrink-0 font-body text-[14px] italic text-ink/65">{cannotJoin(m)}</span>
+                  )
+                }
+              />
+            ))}
+          </ul>
+        ) : (
+          <p className={quiet}>{q ? HOME.noneFound : HOME.noneOpen}</p>
+        )}
+      </Sheet>
+    </SitePage>
+  );
+}

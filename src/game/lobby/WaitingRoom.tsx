@@ -2,14 +2,13 @@
 import { Check, Copy, Play } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { ApiError, getMatch, startMatch, type LobbyInfo } from '../../net/api';
+import { dayLength, playersToStart } from '../../match/settings';
 import { inviteLink, personalLink } from '../../net/routes';
 import { NEED_TWO, SENDING_ERROR, LOAD_ERROR, TO_START, takenText, WAITING } from './text';
 import { ErrorText, LobbyMap, LobbyPanel, nationName, primaryButton } from './LobbyParts';
 
 /** how often the room asks the server who is in */
 const POLL_MS = 5000;
-/** the server starts no match with fewer players */
-const MIN_PLAYERS = 2;
 
 function LinkRow({ label, link, note }: { label: string; link: string; note?: string }) {
   const [copied, setCopied] = useState(false);
@@ -117,6 +116,7 @@ export function WaitingRoom({ code, playerKey, onStarted }: { code: string; play
         <LobbyMap choice={null} taken={new Set(info?.taken ?? [])} />
         <LobbyPanel label={WAITING.label} title={info?.name ?? WAITING.title} lead={WAITING.lead(code)}>
           {error && <ErrorText>{error}</ErrorText>}
+          {info && <p className="font-body text-[14px] text-ink/75">{WAITING.about(info.open, info.players.length, info.maxPlayers, dayLength(info.dayMs))}</p>}
           <LinkRow label={WAITING.inviteLink} link={inviteLink(origin, code)} note={WAITING.inviteNote} />
           <LinkRow label={WAITING.personalLink} link={personalLink(origin, code, playerKey)} note={WAITING.personalNote} />
           <div>
@@ -141,10 +141,11 @@ export function WaitingRoom({ code, playerKey, onStarted }: { code: string; play
           </div>
           {info?.creator ? (
             <>
-              <button type="button" onClick={start} disabled={busy || info.players.length < MIN_PLAYERS} className={primaryButton}>
+              <button type="button" onClick={start} disabled={busy || info.players.length < playersToStart(info.open)} className={primaryButton}>
                 <Play className="h-5 w-5" aria-hidden /> {WAITING.start}
               </button>
-              {info.players.length < MIN_PLAYERS && <p className="font-body text-[14px] italic text-ink/75">{NEED_TWO}</p>}
+              {info.players.length < playersToStart(info.open) && <p className="font-body text-[14px] italic text-ink/75">{NEED_TWO}</p>}
+              {info.open && <p className="font-body text-[14px] italic text-ink/75">{WAITING.openNote}</p>}
             </>
           ) : (
             info && <p className="font-body text-[14px] italic text-ink/75">{WAITING.waitForCreator}</p>

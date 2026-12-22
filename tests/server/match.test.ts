@@ -88,7 +88,7 @@ describe('join', () => {
     const m = fresh(0);
     for (let i = 1; i < MAX_PLAYERS; i++) expect(m.join(`P${i}`, i, T0).ok).toBe(true);
     expect(m.players).toHaveLength(MAX_PLAYERS);
-    expect(m.join('Too much', MAX_PLAYERS, T0)).toEqual({ ok: false, reason: 'The match is not taking more players.' });
+    expect(m.join('Too much', MAX_PLAYERS, T0)).toEqual({ ok: false, reason: 'The match is full.' });
   });
 
   test('refuses everybody once the match is over', () => {
@@ -362,6 +362,7 @@ describe('info', () => {
     expect(mine).toEqual({
       code: m.code, name: 'Testworld', status: 'running', creator: true,
       players: [{ name: 'Anna', nation: 0 }, { name: 'Bo', nation: 1 }], joinUntilDay: JOIN_LAST_DAY,
+      maxPlayers: 100, open: false,
     });
     expect(m.info(bo.player.id).creator).toBe(false);
     expect(m.info(null).creator).toBe(false);

@@ -5,6 +5,8 @@ import type { AddressInfo } from 'node:net';
 import { extname, resolve, sep } from 'node:path';
 import { WebSocket, WebSocketServer } from 'ws';
 import { compactView } from '../src/match/compact';
+import { playersToStart, readSettings, type OpenMatch } from '../src/match/settings';
+import { STEPS_PER_DAY } from '../src/sim/balance';
 import { endedNotice, nearWinKeys, noticesFor, Throttle, type Notice } from '../src/match/notices';
 import { parseClientMessage, type ClientMessage, type ServerMessage } from '../src/match/protocol';
 import type { NationId } from '../src/sim/types';
@@ -20,7 +22,7 @@ export type PushSender = (subscription: string, payload: { text: string; url: st
 export interface ServerOptions {
   db: Db;
   port: number;
-  /** real time per game step */
+  /** real time per game step of a match that has no pace of its own */
   stepMs: number;
   /** epoch ms; injectable for tests */
   now?: () => number;
@@ -56,6 +58,8 @@ const KEEP_WAITING_MS = 3 * 24 * 3600 * 1000;
 const MAX_WAITING = 200;
 const TOO_MANY_WAITING = 'The server has too many waiting matches right now. Try again later.';
 const MAX_LIVE = 60;
+/** most open matches sent to the home page */
+const LISTED_MAX = 60;
 const SERVER_FULL = 'The server is full right now. Try again later.';
 /** per sender address and hour */
 const CREATES_PER_HOUR = 5;
@@ -238,7 +242,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
       const players = db.playersOf(m.code).map((p) => ({
         id: p.id, nation: p.nation, name: p.name, lastSeen: p.lastSeen, lastSeenTick: p.lastSeenTick ?? undefined,
       }));
-      const match = new Match({ code: m.code, name: m.name, state: m.state, players, creator: m.creator, status: fromDbStatus(m.status) });
+      const match = new Match({ code: m.code, name: m.name, state: m.state, players, creator: m.creator, status: fromDbStatus(m.status), settings: m.settings });
       // a match from an older map is ended: it stays visible as ended, with the reason, and is never stepped
       if (old) match.closeAsOldMap();
       const live = addLive(match);
@@ -251,9 +255,15 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
 
   // ---- the clock ----
 
+  /** real ms per step; a function, since the matches from the database start their clocks above */
+  function pace(live: Live): number {
+    return live.match.settings.stepMs ?? stepMs;
+  }
+
   function schedule(live: Live): void {
-    live.nextStepAt = now() + stepMs;
-    live.timer = setTimeout(() => runStep(live), stepMs);
+    const ms = pace(live);
+    live.nextStepAt = now() + ms;
+    live.timer = setTimeout(() => runStep(live), ms);
   }
 
   function runStep(live: Live): void {
@@ -393,7 +403,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
     send(conn.ws, {
       t: 'view',
       view: compactView(viewFor(state, p.nation)),
-      clock: { tick: state.tick, nextStepAt: live.nextStepAt, stepMs, lastDay: state.rules.lastDay ?? 0 },
+      clock: { tick: state.tick, nextStepAt: live.nextStepAt, stepMs: pace(live), lastDay: state.rules.lastDay ?? 0 },
     });
   }
 
@@ -608,7 +618,22 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
 
   function matchInfo(live: Live, viewer: number | null): unknown {
     const m = live.match;
-    return { ...m.info(viewer), taken: m.players.map((p) => p.nation), day: m.day };
+    const you = viewer === null ? undefined : m.player(viewer);
+    return {
+      ...m.info(viewer), taken: m.players.map((p) => p.nation), day: m.day, dayMs: pace(live) * STEPS_PER_DAY,
+      ...(you ? { you: { nation: you.nation, points: m.state.scores[you.nation]?.total ?? 0, alive: m.state.nations[you.nation]?.alive ?? false } } : {}),
+    };
+  }
+
+  /** the matches anyone may see: those one can still join first, the newest first among them */
+  function openMatches(): OpenMatch[] {
+    const out: OpenMatch[] = [];
+    for (const live of lives.values()) {
+      const m = live.match;
+      if (!m.settings.open || m.oldMap || m.status === 'over') continue;
+      out.push({ code: m.code, name: m.name, status: m.status, players: m.players.length, maxPlayers: m.settings.maxPlayers, day: m.day, dayMs: pace(live) * STEPS_PER_DAY, joinable: m.joinable });
+    }
+    return out.reverse().sort((a, b) => Number(b.joinable) - Number(a.joinable)).slice(0, LISTED_MAX);
   }
 
   /** stores a player that just joined in memory; on failure the join is undone */
@@ -633,6 +658,8 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
     if (!allowRequest(req, 'creates')) return json(res, 429, { error: TOO_MANY_TRIES });
     const body = await readJson(req, res);
     if (body === FAILED) return;
+    const chosen = readSettings(body);
+    if (!chosen.ok) return json(res, 400, { error: chosen.reason });
     let waiting = 0;
     let running = 0;
     for (const l of lives.values()) {
@@ -643,7 +670,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
     if (waiting >= maxWaiting) return json(res, 429, { error: TOO_MANY_WAITING });
     for (let attempt = 0; attempt < 5; attempt++) {
       const t = now();
-      const r = createMatch(body.name as string, body.playerName as string, body.nation as NationId, randomInt(2 ** 31), t);
+      const r = createMatch(body.name as string, body.playerName as string, body.nation as NationId, randomInt(2 ** 31), t, chosen.settings);
       if (!r.ok) return json(res, 400, { error: r.reason });
       const m = r.match;
       if (lives.has(m.code)) continue; // the code is taken: try another
@@ -651,7 +678,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
       try {
         storeNewPlayer(m, r.player, key, t, () => {
           m.creator = r.player.id;
-          db.createMatch({ code: m.code, name: m.name, creator: m.creator, status: 'waiting', state: m.state, created: t, papersFrom: 0 });
+          db.createMatch({ code: m.code, name: m.name, creator: m.creator, status: 'waiting', state: m.state, created: t, papersFrom: 0, settings: m.settings });
         });
       } catch (e) {
         if (e instanceof Error && /UNIQUE|PRIMARY KEY/i.test(e.message)) continue;
@@ -695,7 +722,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
     if (action === 'start') {
       if (m.creator !== who.player.id) return json(res, 403, { error: 'Only the one who created the match can start it.' });
       if (m.status !== 'waiting') return json(res, 400, { error: 'The match has already started.' });
-      if (m.players.length < 2) return json(res, 400, { error: TOO_FEW_PLAYERS });
+      if (m.players.length < playersToStart(m.settings.open)) return json(res, 400, { error: TOO_FEW_PLAYERS });
       m.start();
       db.setStatus(m.code, 'running');
       schedule(live);
@@ -767,6 +794,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
     const url = new URL(req.url ?? '/', 'http://localhost');
     const path = url.pathname;
     if (path === '/api/matches' && req.method === 'POST') return createRoute(req, res);
+    if (path === '/api/matches' && req.method === 'GET') return json(res, 200, { matches: openMatches() });
     const mm = /^\/api\/matches\/([A-Za-z0-9]{1,16})(?:\/(join|start|rejoin))?$/.exec(path);
     if (mm) return matchRoute(req, res, mm[1].toUpperCase(), mm[2]);
     if (path === '/api/push-key' && req.method === 'GET') {

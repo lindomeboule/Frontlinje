@@ -1,13 +1,19 @@
-import { inviteLink, keyName, loadKey, parseRoute, personalLink, storeKey } from '../../src/net/routes';
+import { inviteLink, keyName, loadKey, myMatches, parseRoute, personalLink, storeKey } from '../../src/net/routes';
 
 const KEY = 'AbCdEfGhIjKlMnOpQrSt_-';
 
-test('an unknown path is the single-player game', () => {
-  expect(parseRoute('/', '')).toEqual({ kind: 'single' });
-  expect(parseRoute('/index.html', '')).toEqual({ kind: 'single' });
-  expect(parseRoute('/m/', '')).toEqual({ kind: 'single' });
-  expect(parseRoute('/m/K7Q2ZP/other', '')).toEqual({ kind: 'single' });
-  expect(parseRoute('/m/K7Q2ZP/play/more', '')).toEqual({ kind: 'single' });
+test('/solo is the game against the computer and /new makes a match', () => {
+  expect(parseRoute('/solo', '')).toEqual({ kind: 'single' });
+  expect(parseRoute('/new/', '')).toEqual({ kind: 'create' });
+  expect(parseRoute('/help', '')).toEqual({ kind: 'help' });
+});
+
+test('any other path is the home page', () => {
+  expect(parseRoute('/', '')).toEqual({ kind: 'home' });
+  expect(parseRoute('/index.html', '')).toEqual({ kind: 'home' });
+  expect(parseRoute('/m/', '')).toEqual({ kind: 'home' });
+  expect(parseRoute('/m/K7Q2ZP/other', '')).toEqual({ kind: 'home' });
+  expect(parseRoute('/m/K7Q2ZP/play/more', '')).toEqual({ kind: 'home' });
 });
 
 test('/m/CODE is an invite', () => {
@@ -79,4 +85,11 @@ test('a broken storage is no storage', () => {
   };
   expect(loadKey('K7Q2ZP', storage)).toBeNull();
   expect(() => storeKey('K7Q2ZP', KEY, storage)).not.toThrow();
+});
+
+test('myMatches finds the matches this browser has a sound key to', () => {
+  const kept = new Map([[keyName('AAAAAA'), KEY], ['frontlinje.save', 'x'], [keyName('BBBBBB'), 'not a key!'], [keyName('CC/../C'), KEY]]);
+  const storage = { get length() { return kept.size; }, key: (i: number) => [...kept.keys()][i] ?? null, getItem: (n: string) => kept.get(n) ?? null, setItem: () => {} };
+  expect(myMatches(storage)).toEqual([{ code: 'AAAAAA', key: KEY }]);
+  expect(myMatches(null)).toEqual([]);
 });

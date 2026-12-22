@@ -1,7 +1,7 @@
-import { Play, RotateCcw, Search, Users } from 'lucide-react';
+import { ArrowLeft, Play, RotateCcw, Search } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import {
-  COUNTRIES_LABEL, HOW_TO_WIN, NEW_GAME, NO_SUCH_COUNTRY, PLAY_WITH_FRIENDS, playAs, provincesShort, REPLACES_SAVE, SEARCH_COUNTRIES, SEARCH_LABEL, savedGameText, START_LEAD,
+  COUNTRIES_LABEL, HOW_TO_WIN, NEW_GAME, NO_SUCH_COUNTRY, playAs, provincesShort, REPLACES_SAVE, SEARCH_COUNTRIES, SEARCH_LABEL, savedGameText, START_LEAD, TO_START,
 } from './screenText';
 
 export interface StartScreenProps {
@@ -16,12 +16,10 @@ export interface StartScreenProps {
   onContinue(): void;
   /** shown above the choice, e.g. why a save could not be read */
   message?: string | null;
-  /** opens the lobby for a match with friends on the server */
-  onFriends?(): void;
 }
 
 /** Pick a country to lead. The map behind follows the choice, and clicking a country on it picks it too. */
-export function StartScreen({ names, provinces, choice, onChoose, onStart, saved, onContinue, message, onFriends }: StartScreenProps) {
+export function StartScreen({ names, provinces, choice, onChoose, onStart, saved, onContinue, message }: StartScreenProps) {
   const [query, setQuery] = useState('');
   const sorted = useMemo(() => names.map((name, id) => ({ name, id })).sort((a, b) => a.name.localeCompare(b.name, 'en')), [names]);
   const shown = sorted.filter((n) => n.name.toLowerCase().includes(query.trim().toLowerCase()));
@@ -70,11 +68,9 @@ export function StartScreen({ names, provinces, choice, onChoose, onStart, saved
           <button type="button" onClick={onStart} className="flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-sm seal px-3 py-2 text-center font-display text-[16px] font-semibold tracking-wide text-amber-50">
             <Play className="h-5 w-5" aria-hidden /> {playAs(names[choice])}
           </button>
-          {onFriends && (
-            <button type="button" onClick={onFriends} className="flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-sm border border-ink/40 px-3 py-2 font-display text-[14px] font-semibold tracking-wide hover:bg-ink/10">
-              <Users className="h-4 w-4" aria-hidden /> {PLAY_WITH_FRIENDS}
-            </button>
-          )}
+          <a href="/" className="flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-sm border border-ink/40 px-3 py-2 font-display text-[14px] font-semibold tracking-wide hover:bg-ink/10">
+            <ArrowLeft className="h-4 w-4" aria-hidden /> {TO_START}
+          </a>
           <p className="shrink-0 font-body text-[13px] italic text-ink/65">
             {saved ? REPLACES_SAVE : ''}{HOW_TO_WIN}
           </p>

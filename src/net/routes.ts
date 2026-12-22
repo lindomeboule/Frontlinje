@@ -1,11 +1,15 @@
 // Which screen an address means, and the links a match hands out.
 // A player key only ever travels after '#': the browser never sends that part to a server.
 
-export type Route = { kind: 'single' } | { kind: 'invite'; code: string } | { kind: 'play'; code: string; key: string | null };
+export type Route = { kind: 'home' } | { kind: 'single' } | { kind: 'create' } | { kind: 'help' } | { kind: 'invite'; code: string } | { kind: 'play'; code: string; key: string | null };
 
 /** keys are base64url, as made by the server */
 const KEY_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 const CODE = '([A-Za-z0-9]{1,16})';
+
+export const SOLO_PATH = '/solo';
+export const CREATE_PATH = '/new';
+export const HELP_PATH = '/help';
 
 /** The screen for an address. Only the hash can carry a key; a query string never counts. */
 export function parseRoute(pathname: string, hash: string): Route {
@@ -18,7 +22,10 @@ export function parseRoute(pathname: string, hash: string): Route {
   // the address a push notice opens: the key comes from this browser's storage
   m = new RegExp(`^/match/${CODE}$`).exec(path);
   if (m) return { kind: 'play', code: m[1].toUpperCase(), key: null };
-  return { kind: 'single' };
+  if (path === SOLO_PATH) return { kind: 'single' };
+  if (path === CREATE_PATH) return { kind: 'create' };
+  if (path === HELP_PATH) return { kind: 'help' };
+  return { kind: 'home' };
 }
 
 function keyFromHash(hash: string): string | null {
@@ -40,9 +47,15 @@ export interface KeyStorage {
   setItem(name: string, value: string): void;
 }
 
+/** a storage whose names can be gone through */
+export interface ListedStorage extends KeyStorage {
+  readonly length: number;
+  key(i: number): string | null;
+}
+
 export const keyName = (code: string): string => `frontlinje.key.${code}`;
 
-function browserStorage(): KeyStorage | null {
+function browserStorage(): Storage | null {
   try {
     return typeof localStorage === 'undefined' ? null : localStorage;
   } catch {
@@ -58,6 +71,23 @@ export function loadKey(code: string, storage: KeyStorage | null = browserStorag
   } catch {
     return null;
   }
+}
+
+/** The matches this browser has a key to. */
+export function myMatches(storage: ListedStorage | null = browserStorage()): { code: string; key: string }[] {
+  const out: { code: string; key: string }[] = [];
+  try {
+    const prefix = keyName('');
+    for (let i = 0; storage && i < storage.length; i++) {
+      const name = storage.key(i);
+      const code = name?.startsWith(prefix) ? name.slice(prefix.length) : '';
+      const key = new RegExp(`^${CODE}$`).test(code) ? loadKey(code, storage) : null;
+      if (key) out.push({ code, key });
+    }
+  } catch {
+    // no storage to read: no matches known
+  }
+  return out;
 }
 
 /** Keeps a match key in this browser; a blocked storage is let be. */

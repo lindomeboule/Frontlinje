@@ -15,6 +15,10 @@ export interface MatchInfo {
   creator: boolean;
   players: { name: string; nation: NationId }[];
   joinUntilDay: number;
+  /** the most players it takes */
+  maxPlayers: number;
+  /** listed for anyone to join */
+  open: boolean;
   /** why the match is closed, when it is (a match from an older map) */
   note?: string;
 }

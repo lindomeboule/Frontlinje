@@ -3,9 +3,10 @@ import { LogIn, Play } from 'lucide-react';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { joinOpen } from '../../match/joinWindow';
 import { ApiError, getMatch, joinMatch, type LobbyInfo } from '../../net/api';
+import { dayLength } from '../../match/settings';
 import { STEPS_PER_DAY } from '../../sim/balance';
 import { loadKey, personalLink, storeKey } from '../../net/routes';
-import { CLOSED_TEXT, JOIN, LOAD_ERROR, playPath, SENDING_ERROR, TO_START, YOUR_NAME } from './text';
+import { CLOSED_TEXT, FULL_TEXT, JOIN, LOAD_ERROR, playPath, SENDING_ERROR, TO_START, YOUR_NAME } from './text';
 import { ErrorText, Field, firstFree, inputClass, LobbyMap, LobbyPanel, NationPicker, nationName, primaryButton, secondaryButton } from './LobbyParts';
 
 export function JoinMatch({ code }: { code: string }) {
@@ -29,7 +30,8 @@ export function JoinMatch({ code }: { code: string }) {
 
   const taken = useMemo(() => new Set(info?.taken ?? []), [info]);
   const choice = nation !== null && !taken.has(nation) ? nation : firstFree(taken);
-  const closed = !!info && !joinOpen(info.status, info.day * STEPS_PER_DAY);
+  const full = !!info && info.players.length >= info.maxPlayers;
+  const closed = !!info && (full || !joinOpen(info.status, info.day * STEPS_PER_DAY));
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -52,7 +54,7 @@ export function JoinMatch({ code }: { code: string }) {
     <div className="flex h-full flex-col">
       <main className="relative min-h-0 flex-1">
         <LobbyMap choice={info ? choice : null} onChoose={closed ? undefined : setNation} taken={taken} />
-        <LobbyPanel label={JOIN.label} title={info ? info.name : JOIN.title} lead={info ? JOIN.lead(info.name, code) : `Match ${code}`}>
+        <LobbyPanel label={JOIN.label} title={info ? info.name : JOIN.title} lead={info ? JOIN.lead(code, info.players.length, info.maxPlayers, dayLength(info.dayMs)) : `Match ${code}`}>
           {loadError && <ErrorText>{loadError}</ErrorText>}
           {!info && !loadError && <p className="font-body italic text-ink/70">{JOIN.fetching}</p>}
           {mine && (
@@ -60,7 +62,7 @@ export function JoinMatch({ code }: { code: string }) {
               <Play className="h-4 w-4" aria-hidden /> {JOIN.already}
             </a>
           )}
-          {info && closed && <ErrorText>{CLOSED_TEXT}</ErrorText>}
+          {info && closed && <ErrorText>{full ? FULL_TEXT : CLOSED_TEXT}</ErrorText>}
           {info && !closed && (
             <form onSubmit={submit} className="flex shrink-0 flex-col gap-3">
               {info.players.length > 0 && (
