@@ -90,10 +90,10 @@ test('nation names are the English names the script produces, and no province na
   }
 });
 
-test('the geometry is exactly what gen-world makes (the file with every name, track and river removed)', () => {
+test('the geometry is exactly what gen-world makes (the file with every name, track, river and sea reach removed)', () => {
   const { rivers, ...w } = data as { rivers?: unknown; nations: Record<string, unknown>[]; provinces: Record<string, unknown>[] };
   const strip = ({ name, ...rest }: Record<string, unknown>) => rest;
-  const stripProvince = (p: Record<string, unknown>) => ({
+  const stripProvince = ({ sails, ...p }: Record<string, unknown>) => ({
     ...strip(p),
     links: (p.links as Record<string, unknown>[]).map(({ track, river, ...link }) => link),
   });

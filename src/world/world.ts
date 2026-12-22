@@ -27,6 +27,11 @@ export interface WorldProvince {
   links: WorldLink[];
   /** one or more polygons: the main land and any small islands that belong to it */
   shape: Polygon[];
+  /**
+   * Coastal provinces only: the other coastal provinces this one's ships can sail to (by water within 2,000 km of sailing,
+   * centres within 1,500 km), ascending, symmetric. Absent on inland provinces and where nothing can be reached.
+   */
+  sails?: number[];
 }
 
 export interface WorldNation {

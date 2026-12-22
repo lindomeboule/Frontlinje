@@ -95,3 +95,4 @@ The user wants battles to depend on more than numbers: terrain, roads, rivers an
 ## Revision note (2026-12-22)
 
 - Art direction changed after this spec was approved: figures, buildings and field works are rendered 3D sprites (see the map-table spec, "Art direction (revised after style samples)"). New sprites: engineer, mountain, harbour, harbour_build, fieldworks, pontoon; the transport ship and boats at sea use the existing ship sprite. River lines, the pontoon bridge and the paved road stay drawn in code as lines.
+- Same sea: the world data lists, for each coastal province, the coastal provinces reachable by water within 2,000 km of sailing and within 1,500 km centre to centre (`sails`), instead of named basins. Straits narrower than 10 km in the 1:110m outline count as closed.
