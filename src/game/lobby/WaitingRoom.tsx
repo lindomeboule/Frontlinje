@@ -6,6 +6,7 @@ import { dayLength, playersToStart } from '../../match/settings';
 import { inviteLink, personalLink } from '../../net/routes';
 import { NEED_TWO, SENDING_ERROR, LOAD_ERROR, TO_START, takenText, WAITING } from './text';
 import { Flag } from '../art/flags';
+import { layoutOf } from '../../world/scenarios';
 import { ErrorText, LobbyMap, LobbyPanel, nationName, primaryButton } from './LobbyParts';
 
 /** how often the room asks the server who is in */
@@ -114,10 +115,10 @@ export function WaitingRoom({ code, playerKey, onStarted }: { code: string; play
   return (
     <div className="flex h-full flex-col">
       <main className="relative min-h-0 flex-1">
-        <LobbyMap choice={null} taken={new Set(info?.taken ?? [])} />
+        <LobbyMap map={info?.map} choice={null} taken={new Set(info?.taken ?? [])} />
         <LobbyPanel label={WAITING.label} title={info?.name ?? WAITING.title} lead={WAITING.lead(code)}>
           {error && <ErrorText>{error}</ErrorText>}
-          {info && <p className="font-body text-[14px] text-ink/75">{WAITING.about(info.open, info.players.length, info.maxPlayers, dayLength(info.dayMs))}</p>}
+          {info && <p className="font-body text-[14px] text-ink/75">{WAITING.about(info.map, info.open, info.players.length, info.maxPlayers, dayLength(info.dayMs))}</p>}
           <LinkRow label={WAITING.inviteLink} link={inviteLink(origin, code)} note={WAITING.inviteNote} />
           <LinkRow label={WAITING.personalLink} link={personalLink(origin, code, playerKey)} note={WAITING.personalNote} />
           <div>
@@ -129,14 +130,14 @@ export function WaitingRoom({ code, playerKey, onStarted }: { code: string; play
                 {info.players.map((p) => (
                   <li key={p.nation} className="flex justify-between px-3 py-2 font-body text-[15px]">
                     <span>{p.name}</span>
-                    <span className="flex items-center gap-2 text-ink/70">{nationName(p.nation)} <Flag nation={p.nation} width={27} /></span>
+                    <span className="flex items-center gap-2 text-ink/70">{nationName(p.nation, info.map)} <Flag nation={layoutOf(info.map).flags[p.nation]} width={27} /></span>
                   </li>
                 ))}
               </ul>
             )}
             {info && (
               <p className="mt-1 font-body text-[13px] italic text-ink/65">
-                {takenText(info.taken.map(nationName))}
+                {takenText(info.taken.map((n) => nationName(n, info.map)))}
               </p>
             )}
           </div>

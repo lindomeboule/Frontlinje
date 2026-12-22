@@ -1,12 +1,16 @@
 // A new match on the server: its name, the creator's name and country. Then on to the waiting room.
-import { ArrowLeft, Flag } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Flag } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { ApiError, createMatch } from '../../net/api';
-import { matchDays, PACE_NAMES, PACES, SIZES, dayLength, type Pace } from '../../match/settings';
+import { matchDays, PACE_NAMES, PACES, dayLength, type Pace } from '../../match/settings';
 import { personalLink, storeKey } from '../../net/routes';
-import { CREATE, BACK, SENDING_ERROR, YOUR_NAME } from './text';
+import { layoutOf, type MapId } from '../../world/scenarios';
+import { Flag as NationFlag } from '../art/flags';
+import { MapPicker } from './MapPicker';
+import { mapTitle, CREATE, BACK, SENDING_ERROR, YOUR_NAME } from './text';
 import { ErrorText, Field, firstFree, inputClass, LobbyMap, LobbyPanel, NationPicker, nationName, primaryButton, secondaryButton } from './LobbyParts';
 
+const STEPS = ['Map', 'Country', 'Game'];
 const NOBODY: ReadonlySet<number> = new Set();
 
 /** a row of choices, one of them taken */
@@ -29,8 +33,9 @@ function Pick<T extends string | number>({ label, options, value, onChange, note
 }
 
 export function CreateMatch() {
+  const [step, setStep] = useState(0);
   const [pace, setPace] = useState<Pace>('normal');
-  const [maxPlayers, setMaxPlayers] = useState<number>(30);
+  const [map, setMap] = useState<MapId>('world');
   const [open, setOpen] = useState<'open' | 'private'>('open');
   const [name, setName] = useState('');
   const [playerName, setPlayerName] = useState('');
@@ -44,7 +49,7 @@ export function CreateMatch() {
     setBusy(true);
     setError(null);
     try {
-      const r = await createMatch(name, playerName, nation, { pace, maxPlayers, open: open === 'open' });
+      const r = await createMatch(name, playerName, nation, { pace, map, open: open === 'open' });
       storeKey(r.code, r.key);
       window.location.assign(personalLink(window.location.origin, r.code, r.key));
     } catch (err) {
@@ -56,27 +61,61 @@ export function CreateMatch() {
   return (
     <div className="flex h-full flex-col">
       <main className="relative min-h-0 flex-1">
-        <LobbyMap choice={nation} onChoose={setNation} taken={NOBODY} />
+        <LobbyMap map={map} choice={nation} onChoose={setNation} taken={NOBODY} />
         <LobbyPanel label={CREATE.label} title={CREATE.title} lead={CREATE.lead}>
+          <ol className="flex shrink-0 overflow-hidden rounded-sm border border-ink/35">
+            {STEPS.map((s, i) => (
+              <li key={s} className="flex-1 border-l border-ink/20 first:border-l-0">
+                <button type="button" aria-current={i === step ? 'step' : undefined} onClick={() => setStep(i)} className={`flex h-11 w-full items-center justify-center gap-1.5 font-display text-[14px] font-semibold ${i === step ? 'bg-wood text-amber-50' : 'hover:bg-ink/10'}`}>
+                  <span className={`flex h-5 w-5 items-center justify-center rounded-full text-[12px] ${i === step ? 'bg-amber-500 text-wood-dark' : 'bg-ink/15'}`}>{i + 1}</span>
+                  {s}
+                </button>
+              </li>
+            ))}
+          </ol>
           <form onSubmit={submit} className="flex shrink-0 flex-col gap-3">
-            <Field label={CREATE.matchName}>
-              <input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} required className={inputClass} placeholder={CREATE.placeholder} />
-            </Field>
-            <Field label={YOUR_NAME}>
-              <input value={playerName} onChange={(e) => setPlayerName(e.target.value)} maxLength={24} required className={inputClass} autoComplete="nickname" />
-            </Field>
-            <Pick<Pace> label={CREATE.pace} value={pace} onChange={setPace} options={PACE_NAMES.map((p) => ({ value: p, name: CREATE.paceName[p], detail: CREATE.dayIs(dayLength(PACES[p])) }))} note={CREATE.paceNote(matchDays(PACES[pace]))} />
-            <Pick<number> label={CREATE.size} value={maxPlayers} onChange={setMaxPlayers} options={SIZES.map((n, i) => ({ value: n, name: CREATE.sizeName[i], detail: CREATE.upTo(n) }))} />
-            <Pick<'open' | 'private'> label={CREATE.who} value={open} onChange={setOpen} options={[{ value: 'open', ...CREATE.openGame }, { value: 'private', ...CREATE.privateGame }]} />
-            <p className="-mb-1 font-display text-[13px] font-semibold tracking-wide text-ink/80">{CREATE.country(nationName(nation))}</p>
-            <NationPicker choice={nation} onChoose={setNation} taken={NOBODY} />
+            {step === 0 && (
+              <MapPicker
+                value={map}
+                onChange={(m) => {
+                  setMap(m);
+                  setNation(firstFree(NOBODY, m));
+                }}
+              />
+            )}
+            {step === 1 && <NationPicker map={map} choice={nation} onChoose={setNation} taken={NOBODY} />}
+            {step === 2 && (
+              <>
+                <p className="flex items-center gap-3 rounded-sm bg-ink/[0.07] px-3 py-2 font-body text-[16px]">
+                  <NationFlag nation={layoutOf(map).flags[nation]} width={36} />
+                  <span><b>{nationName(nation, map)}</b><span className="block text-[14px] text-ink/70">{mapTitle(map)}</span></span>
+                </p>
+                <Field label={CREATE.matchName}>
+                  <input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} required className={inputClass} placeholder={CREATE.placeholder} />
+                </Field>
+                <Field label={YOUR_NAME}>
+                  <input value={playerName} onChange={(e) => setPlayerName(e.target.value)} maxLength={24} required className={inputClass} autoComplete="nickname" />
+                </Field>
+                <Pick<Pace> label={CREATE.pace} value={pace} onChange={setPace} options={PACE_NAMES.map((p) => ({ value: p, name: CREATE.paceName[p], detail: CREATE.dayIs(dayLength(PACES[p])) }))} note={CREATE.paceNote(matchDays(PACES[pace]))} />
+                <Pick<'open' | 'private'> label={CREATE.who} value={open} onChange={setOpen} options={[{ value: 'open', ...CREATE.openGame }, { value: 'private', ...CREATE.privateGame }]} />
+              </>
+            )}
             {error && <ErrorText>{error}</ErrorText>}
-            <button type="submit" disabled={busy} className={primaryButton}>
-              <Flag className="h-5 w-5" aria-hidden /> {CREATE.button(nationName(nation))}
-            </button>
-            <a href="/" className={secondaryButton}>
-              <ArrowLeft className="h-4 w-4" aria-hidden /> {BACK}
-            </a>
+            {/* two buttons with keys of their own: "Next" must not turn into "Create" under the same click */}
+            {step < 2 ? (
+              <button key="next" type="button" onClick={() => setStep(step + 1)} className={primaryButton}>
+                {step === 0 ? CREATE.next : CREATE.nextAs(nationName(nation, map))} <ArrowRight className="h-5 w-5" aria-hidden />
+              </button>
+            ) : (
+              <button key="create" type="submit" disabled={busy} className={primaryButton}>
+                <Flag className="h-5 w-5" aria-hidden /> {CREATE.button(nationName(nation, map))}
+              </button>
+            )}
+            {step === 0 ? (
+              <a href="/" className={secondaryButton}><ArrowLeft className="h-4 w-4" aria-hidden /> {BACK}</a>
+            ) : (
+              <button type="button" onClick={() => setStep(step - 1)} className={secondaryButton}><ArrowLeft className="h-4 w-4" aria-hidden /> {BACK}</button>
+            )}
           </form>
         </LobbyPanel>
       </main>

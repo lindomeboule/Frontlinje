@@ -1,6 +1,7 @@
 // The lobby's HTTP calls to the game server. A key is only ever sent in the x-player-key header.
 import type { MatchInfo } from '../match/protocol';
 import type { OpenMatch, Pace } from '../match/settings';
+import type { MapId } from '../world/scenarios';
 import type { NationId } from '../sim/types';
 
 /** what GET /api/matches/:code answers */
@@ -18,7 +19,7 @@ export interface LobbyInfo extends MatchInfo {
 /** what the creator chooses for a match */
 export interface MatchChoices {
   pace: Pace;
-  maxPlayers: number;
+  map: MapId;
   open: boolean;
 }
 

@@ -7,7 +7,7 @@ import { loadSprites, SPRITE_NAMES, type SpriteName } from '../art/sprites';
 import { mix } from '../art/palette';
 import { visibleLabels, type ArmyMarker } from '../mapModel';
 import { regionStandings } from '../../sim/regions';
-import { REGION_OF_PROVINCE } from '../../world/regions';
+import { layoutOf, type MapId } from '../../world/scenarios';
 import { legPoint, type LegKind } from '../map/roads';
 import { zoomBucket } from '../map/lod';
 import { LAND_BASE, landColor, SEA_COLOR, staticLayerSpec } from '../map/staticLayer';
@@ -48,6 +48,7 @@ export interface Scene {
   /** the tracks that can be clicked: from a province to each of these */
   tracks: { from: number; to: readonly number[] } | null;
   touch: boolean;
+  map?: MapId;
   /** an army is being dragged, or may be: the roads show */
   ordering?: boolean;
 }
@@ -106,7 +107,10 @@ export class MapRenderer {
   private readonly atlas: Atlas;
   private readonly boxes: Float64Array;
   /** the lines with a region on one side only: where one region ends */
-  private readonly regionEdges: Edge[];
+  /** what of the world the present map shows */
+  private layout = layoutOf('world');
+  private readonly borders: Edge[];
+  private regionEdges: Edge[] = [];
   private readonly programs;
   private readonly meshes;
   private readonly tex;
@@ -189,8 +193,8 @@ export class MapRenderer {
       if (id !== undefined) for (const i of triangulate(ring)) land.push(ring[i][0], ring[i][1], id);
     }
     for (const r of world.rivers ?? []) pushLine(rivers, r);
-    const edges = borderEdges(world, this.boxes), regionOf = (p: number) => (p < 0 || world.provinces.length !== REGION_OF_PROVINCE.length ? -1 : REGION_OF_PROVINCE[p]);
-    this.regionEdges = edges.filter((e) => regionOf(e.province) !== regionOf(e.other));
+    const edges = (this.borders = borderEdges(world, this.boxes));
+    this.findRegionEdges();
     for (const e of edges) pushLine(borders, [e.a, e.b], e.province, e.other);
     const lines = (data: readonly number[] = NONE) => this.mesh(data, [4, 1, 2], 1);
     const quads = () => this.mesh(NONE, [2, 4, 4, 3], 1);
@@ -328,15 +332,16 @@ export class MapRenderer {
   update(next: Scene): void {
     const old = this.scene;
     this.scene = next;
+    this.showMap(next.map);
     const changed = (...keys: (keyof Scene)[]) => !old || keys.some((k) => old[k] !== next[k]);
-    if (changed('owners', 'colors', 'sides', 'mode', 'fogged', 'candidates', 'player')) this.writeState(next, old !== null && old.player === next.player);
-    if (changed('owners', 'player')) this.layRegions(next);
-    if (changed('selectedProvince')) this.fill(this.meshes.regionHere, this.regionLine((r) => next.selectedProvince !== null && r === REGION_OF_PROVINCE[next.selectedProvince]));
+    if (changed('owners', 'colors', 'sides', 'mode', 'fogged', 'candidates', 'player', 'map')) this.writeState(next, old !== null && old.player === next.player);
+    if (changed('owners', 'player', 'map')) this.layRegions(next);
+    if (changed('selectedProvince')) this.fill(this.meshes.regionHere, this.regionLine((r) => next.selectedProvince !== null && r >= 0 && r === this.layout.regions[next.selectedProvince]));
     if (changed('terrain')) this.shapeLand(next.terrain);
     if (changed('terrain', 'mode')) this.dirty.decor = true;
     if (!old || key(old.paved) !== key(next.paved)) this.layRoads(next.paved);
     if (changed('labels', 'names')) this.dirty.names = true;
-    if (changed('capitals', 'harbours', 'mode', 'owners', 'colors')) this.dirty.towns = true;
+    if (changed('capitals', 'harbours', 'mode', 'owners', 'colors', 'map')) this.dirty.towns = true;
     if (changed('marks', 'mode', 'armies')) this.dirty.marks = true;
     if (changed('capitals', 'armies')) {
       const here = new Set(next.armies.flatMap((a) => (a.anchor !== undefined && next.capitals.has(a.anchor) ? [a.anchor] : [])));
@@ -382,7 +387,7 @@ export class MapRenderer {
         d[n * 2 + i * 4 + 3] = 0;
         this.waves.set(i, 0);
       }
-    const fills = provinceFills(s.mode, s.owners as number[], s.colors as string[], (s.sides ?? NONE) as Side[]), strength = nationFillOpacity(s.mode);
+    const fills = provinceFills(s.mode, s.owners as number[], s.colors as string[], (s.sides ?? NONE) as Side[], this.layout.regions, this.layout.nowhere), strength = nationFillOpacity(s.mode);
     const cache = new Map<string, [number, number, number]>();
     const landOf = (color: string, side: Side | undefined): [number, number, number] => {
       const k = color + (side ?? '');
@@ -464,17 +469,33 @@ export class MapRenderer {
     gl.deleteTexture(map);
   }
 
+  private findRegionEdges(): void {
+    const { regions } = this.layout, regionOf = (p: number) => (p < 0 || this.world.provinces.length !== regions.length ? -1 : regions[p]);
+    this.regionEdges = this.borders.filter((e) => regionOf(e.province) !== regionOf(e.other));
+  }
+
+  /** another map: the view moves to its part of the world, and its regions are drawn */
+  private showMap(map: MapId | undefined): void {
+    const layout = layoutOf(map);
+    if (layout === this.layout) return;
+    this.layout = layout;
+    const { x0, y0, x1, y1 } = layout.box, room = map && map !== 'world' ? 0.04 * Math.max(x1 - x0, y1 - y0) : 0;
+    this.camera.setBounds(map && map !== 'world' ? { x0: x0 - room, y0: y0 - room, width: x1 - x0 + 2 * room, height: y1 - y0 + 2 * room } : { x0: 0, y0: 0, width: this.world.width, height: this.world.height });
+    this.findRegionEdges();
+    this.fill(this.meshes.regions, []);
+  }
+
   /** the outlines of the regions that `which` picks */
   private regionLine(which: (region: number) => boolean): number[] {
     const out: number[] = [];
-    for (const e of this.regionEdges) if (which(REGION_OF_PROVINCE[e.province]) || (e.other >= 0 && which(REGION_OF_PROVINCE[e.other]))) pushLine(out, [e.a, e.b]);
+    for (const e of this.regionEdges) if (which(this.layout.regions[e.province]) || (e.other >= 0 && which(this.layout.regions[e.other]))) pushLine(out, [e.a, e.b]);
     return out;
   }
 
   /** regions one nation holds whole: the player's own in gold, anyone else's in white */
   private layRegions(s: Scene): void {
     if (!this.regionEdges.length) return;
-    const standings = regionStandings(s.owners.map((owner, p) => ({ owner, region: REGION_OF_PROVINCE[p] })));
+    const standings = regionStandings(s.owners.map((owner, p) => ({ owner, region: this.layout.regions[p] < 0 ? undefined : this.layout.regions[p] })));
     const won = (mine: boolean) => (r: number) => {
       const holder = standings.get(r)?.holder ?? null;
       return holder !== null && (holder === s.player) === mine;
@@ -670,7 +691,7 @@ export class MapRenderer {
       if (d.decor) this.fill(this.meshes.decor, this.layDecor(s));
       if (d.towns) {
         const data: number[] = [];
-        this.pack(data, layoutTowns({ world: this.world, capitals: s.capitals, harbours: s.harbours, holderOf: (p) => ({ nation: s.owners[p], color: s.colors[s.owners[p]] }), occupied: this.occupied, quiet: s.mode === 'regions' }, bucket, this.cull));
+        this.pack(data, layoutTowns({ world: this.world, capitals: s.capitals, harbours: s.harbours, holderOf: (p) => ({ nation: this.layout.flags[s.owners[p]], color: s.colors[s.owners[p]] }), occupied: this.occupied, quiet: s.mode === 'regions' }, bucket, this.cull));
         this.fill(this.meshes.towns, data);
       }
       if (d.marks) {

@@ -11,6 +11,7 @@ import { SEA_COLOR } from '../map/staticLayer';
 import { nationCapitals as worldCapitals } from '../map/towns';
 import type { WorldMapProps } from '../map/worldMapProps';
 import { MAP_LABEL, TRACK_TITLE } from '../screenText';
+import { layoutOf } from '../../world/scenarios';
 import { REGION_OF_PROVINCE, REGIONS } from '../../world/regions';
 import type { World } from '../../world/world';
 import { MapRenderer, type Hit, type Scene } from './renderer';
@@ -98,7 +99,7 @@ function DragLine({ plan, toPx }: { plan: DragPlan; toPx(p: [number, number]): [
 }
 
 export function GlWorldMap(props: WorldMapProps & { onFail(): void }) {
-  const { world, owners, colors, player } = props;
+  const { world, owners, colors, player } = props, layout = layoutOf(props.map);
   const touch = props.touch === true;
   const host = useRef<HTMLDivElement>(null);
   const latest = useRef(props);
@@ -154,24 +155,24 @@ export function GlWorldMap(props: WorldMapProps & { onFail(): void }) {
   }, [world, touch, round]);
 
   // ---- the scene ----
-  const nameKey = (props.nationNames ?? world.nations.map((n) => n.name)).join('|');
+  const nameKey = (props.nationNames ?? layout.names).join('|');
   const names = useMemo(() => nameKey.split('|'), [nameKey]);
   const ownerKey = owners.join(',');
   const heldOwners = useMemo(() => owners, [ownerKey]); // eslint-disable-line react-hooks/exhaustive-deps
-  const nationNames = useMemo(() => nationLabels(world, heldOwners, names), [world, heldOwners, names]);
+  const nationNames = useMemo(() => nationLabels(world, layout.nowhere < 0 ? heldOwners : heldOwners.map((o) => (o === layout.nowhere ? -1 : o)), names), [world, layout, heldOwners, names]);
   // the regions map names the regions instead
   const regions = mode === 'regions' && world.provinces.length === REGION_OF_PROVINCE.length;
-  const regionNames = useMemo(() => (regions ? { labels: regionLabels(world, REGION_OF_PROVINCE, REGION_NAMES), names: REGION_NAMES } : null), [world, regions]);
+  const regionNames = useMemo(() => (regions ? { labels: regionLabels(world, layout.regions as number[], REGION_NAMES), names: REGION_NAMES } : null), [world, layout, regions]);
   const labels = regionNames?.labels ?? nationNames;
   const capKey = props.nationCapitals?.join(',');
-  const capitals = useMemo(() => new Set(props.nationCapitals ?? worldCapitals(world)), [world, capKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const capitals = useMemo(() => new Set((props.nationCapitals ?? (props.map ? layout.capitals.map((c) => c ?? -1) : worldCapitals(world))).filter((_, n) => props.map === undefined || layout.sizes[n] > 0)), [world, props.map, capKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const orderFrom = props.armies?.find((a) => a.id === props.selectedArmy)?.orderFrom;
   const tracks = useMemo(() => (orderFrom === undefined || touch ? null : { from: orderFrom, to: trackNeighbours(world, orderFrom) }), [world, orderFrom, touch]);
   const scene: Scene = {
     owners: heldOwners, colors, player, sides: props.sides, mode, terrain: props.terrain, fogged: props.fogged, candidates: props.candidates, paved: props.paved,
     harbours: props.harbours, capitals, labels, names: regionNames?.names ?? names, marks: props.marks, flights: props.flights, armies: props.armies ?? NO_ARMIES, selectedArmy: props.selectedArmy ?? null,
     selectedNation: props.selectedNation, selectedProvince: props.selectedProvince, tracks, touch,
-    ordering: drag !== null || orderFrom !== undefined,
+    map: props.map, ordering: drag !== null || orderFrom !== undefined,
   };
   // every render: the renderer compares part by part and does only what is needed
   useEffect(() => map?.update(scene));
@@ -232,6 +233,7 @@ export function GlWorldMap(props: WorldMapProps & { onFail(): void }) {
       const p = latest.current, hit = map.look(x, y);
       if (hit.army) return p.onArmyClick?.(hit.army.id);
       if (hit.track !== null) return p.onTrackClick?.(hit.track);
+      if (hit.province !== null && latest.current.owners[hit.province] === layoutOf(p.map).nowhere) hit.province = null; // land outside the map is as good as sea
       if (hit.province === null && touch && p.onTapEmpty) return p.onTapEmpty();
       p.onSelect(hit.province);
     };

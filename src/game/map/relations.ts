@@ -50,9 +50,9 @@ export const REGION_COLORS: string[] = (() => {
 })();
 
 /** the fill of each province: its nation's colour, or in friends & foes mode one of the four washes */
-export function provinceFills(mode: MapMode, owners: number[], colors: string[], sides: Side[]): string[] {
-  if (mode === 'regions') return owners.map((o, p) => (REGION_OF_PROVINCE[p] >= 0 && owners.length === REGION_OF_PROVINCE.length ? REGION_COLORS[REGION_OF_PROVINCE[p]] : colors[o]));
-  return owners.map((o) => (mode === 'relations' ? SIDE_COLOR[sides[o] ?? 'neutral'] : colors[o]));
+export function provinceFills(mode: MapMode, owners: number[], colors: string[], sides: Side[], regions: readonly number[] = REGION_OF_PROVINCE, outside = -1): string[] {
+  if (mode === 'regions') return owners.map((o, p) => (regions[p] >= 0 && owners.length === regions.length ? REGION_COLORS[regions[p]] : colors[o]));
+  return owners.map((o) => (mode === 'relations' && o !== outside ? SIDE_COLOR[sides[o] ?? 'neutral'] : colors[o]));
 }
 
 /** how strongly the land colours show: in goods mode they fade so the icons stand out */

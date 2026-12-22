@@ -29,7 +29,7 @@ export function JoinMatch({ code }: { code: string }) {
   }, [code]);
 
   const taken = useMemo(() => new Set(info?.taken ?? []), [info]);
-  const choice = nation !== null && !taken.has(nation) ? nation : firstFree(taken);
+  const choice = nation !== null && !taken.has(nation) ? nation : firstFree(taken, info?.map);
   const full = !!info && info.players.length >= info.maxPlayers;
   const closed = !!info && (full || !joinOpen(info.status, info.day * STEPS_PER_DAY));
 
@@ -53,8 +53,8 @@ export function JoinMatch({ code }: { code: string }) {
   return (
     <div className="flex h-full flex-col">
       <main className="relative min-h-0 flex-1">
-        <LobbyMap choice={info ? choice : null} onChoose={closed ? undefined : setNation} taken={taken} />
-        <LobbyPanel label={JOIN.label} title={info ? info.name : JOIN.title} lead={info ? JOIN.lead(code, info.players.length, info.maxPlayers, dayLength(info.dayMs)) : `Match ${code}`}>
+        <LobbyMap map={info?.map} choice={info ? choice : null} onChoose={closed ? undefined : setNation} taken={taken} />
+        <LobbyPanel label={JOIN.label} title={info ? info.name : JOIN.title} lead={info ? JOIN.lead(code, info.map, info.players.length, info.maxPlayers, dayLength(info.dayMs)) : `Match ${code}`}>
           {loadError && <ErrorText>{loadError}</ErrorText>}
           {!info && !loadError && <p className="font-body italic text-ink/70">{JOIN.fetching}</p>}
           {mine && (
@@ -67,16 +67,16 @@ export function JoinMatch({ code }: { code: string }) {
             <form onSubmit={submit} className="flex shrink-0 flex-col gap-3">
               {info.players.length > 0 && (
                 <p className="font-body text-[14px] text-ink/75">
-                  {JOIN.inMatch(info.players.map((p) => ({ name: p.name, nation: nationName(p.nation) })))}
+                  {JOIN.inMatch(info.players.map((p) => ({ name: p.name, nation: nationName(p.nation, info.map) })))}
                 </p>
               )}
               <Field label={YOUR_NAME}>
                 <input value={playerName} onChange={(e) => setPlayerName(e.target.value)} maxLength={24} required className={inputClass} autoComplete="nickname" />
               </Field>
-              <NationPicker choice={choice} onChoose={setNation} taken={taken} />
+              <NationPicker map={info.map} choice={choice} onChoose={setNation} taken={taken} />
               {error && <ErrorText>{error}</ErrorText>}
               <button type="submit" disabled={busy} className={primaryButton}>
-                <LogIn className="h-5 w-5" aria-hidden /> {JOIN.button(nationName(choice))}
+                <LogIn className="h-5 w-5" aria-hidden /> {JOIN.button(nationName(choice, info.map))}
               </button>
             </form>
           )}

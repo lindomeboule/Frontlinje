@@ -36,7 +36,7 @@ export function diplomacyOrders(view: NationView, budget: Stock): Order[] {
   const me = view.me;
   const self = view.nations[me];
   const orders: Order[] = [];
-  const total = view.provinces.length;
+  const total = view.provinces.reduce((n, p) => n + (p.out ? 0 : 1), 0);
   const others = view.nations.filter((n) => n.alive && n.id !== me);
   const enemies = others.filter((n) => n.relation === 'war');
   const friendly = new Set<number>();

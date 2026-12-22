@@ -1,4 +1,5 @@
 import { UNIT_HP } from './balance';
+import type { MapId } from '../world/scenarios';
 import type { MarchStop } from './march';
 import type { Statecraft } from './statecraft';
 import type { Route } from './tracks';
@@ -72,6 +73,8 @@ export interface Province {
   neighbors: Edge[];
   terrain: Terrain;
   owner: NationId;
+  /** land outside this game's map: nobody enters, sees or owns it */
+  out?: true;
   /** 0–100 */
   morale: number;
   /** what the province yields every day */
@@ -202,6 +205,8 @@ export interface GameState {
   version: 7;
   /** the world map this game was made on (WORLD_MAP_VERSION); missing in games from before it was stored */
   mapVersion?: number;
+  /** which map it is played on; missing: the whole world */
+  map?: MapId;
   seed: number;
   rng: number;
   tick: number;

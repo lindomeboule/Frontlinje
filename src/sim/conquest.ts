@@ -23,10 +23,11 @@ function afterLoss(state: GameState, loser: Nation): void {
 
 function checkVictory(state: GameState): void {
   if (state.rules.victory === 'score') return;
-  const needed = Math.ceil((state.provinces.length * VICTORY_PERCENT) / 100);
+  const inPlay = state.provinces.reduce((n, p) => n + (p.out ? 0 : 1), 0);
+  const needed = Math.ceil((inPlay * VICTORY_PERCENT) / 100);
   const owned = new Map<number, number>();
   for (const p of state.provinces) owned.set(p.owner, (owned.get(p.owner) ?? 0) + 1);
-  const ownNeeded = Math.ceil((state.provinces.length * VICTORY_OWN_PERCENT) / 100);
+  const ownNeeded = Math.ceil((inPlay * VICTORY_OWN_PERCENT) / 100);
   // a nation wins together with its allies, when it holds a good part itself
   for (const nation of state.nations) {
     if (!nation.alive || (owned.get(nation.id) ?? 0) < ownNeeded) continue;

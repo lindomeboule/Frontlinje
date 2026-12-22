@@ -1,3 +1,4 @@
+import { isMapId } from '../world/scenarios';
 import { refreshFromWorld } from '../sim/worldSetup';
 import { checkPolicy, MARKET_DAYS, MARKET_HIGHEST, MARKET_LOWEST, SOLO_RULES, STEPS_PER_DAY, type GameState } from '../sim';
 
@@ -57,6 +58,7 @@ function read(json: string, versions: number[]): GameState {
   for (const a of s.armies as unknown[])
     if (isObj(a) && isObj(a.hp)) for (const u of NEW_UNITS) if (!(u in a.hp)) a.hp[u] = 0;
   check(s.mapVersion === undefined || isNat(s.mapVersion), 'map version');
+  check(s.map === undefined || isMapId(s.map), 'map');
   const provinceCount = Array.isArray(s.provinces) ? s.provinces.length : 0;
   check(
     s.paved === undefined ||
@@ -92,6 +94,7 @@ function read(json: string, versions: number[]): GameState {
     check(isPoint(p.center) && Array.isArray(p.polygon) && p.polygon.length >= 3 && p.polygon.every(isPoint), 'province shape');
     check(Array.isArray(p.neighbors) && p.neighbors.every((e: unknown) => isObj(e) && isProvince(e.to) && isInt(e.km) && e.km > 0 && (e.track === undefined || e.track === true) && (e.river === undefined || e.river === true) && (e.sea === undefined || e.sea === true)), 'roads');
     check(p.sails === undefined || (Array.isArray(p.sails) && p.sails.every(isProvince)), 'sailing reach');
+    check(p.out === undefined || p.out === true, 'land outside');
     check(p.fieldworks === undefined || p.fieldworks === true, 'field works');
     check(p.region === undefined || isNat(p.region), 'region');
     check(p.rich === undefined || (isNat(p.rich) && p.rich <= 200), 'richness');

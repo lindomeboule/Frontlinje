@@ -1,4 +1,5 @@
 import { SAIL_SIGHT_KM, UNIT_HP } from './balance';
+import type { MapId } from '../world/scenarios';
 import { marketStep, pricesOf, type Prices } from './market';
 import { dailyYield } from './economy';
 import { regionBonuses } from './regions';
@@ -102,6 +103,8 @@ export interface ScoreTotal {
 
 export interface NationView {
   tick: number;
+  /** the map it is played on; missing: the whole world */
+  map?: MapId;
   me: NationId;
   width: number;
   height: number;
@@ -166,6 +169,7 @@ function visibleProvinces(state: GameState, nation: NationId, seers = seersOf(st
       visible[a.at] = true;
       if (a.path.length) visible[a.path[0]] = true;
     }
+  for (const p of state.provinces) if (p.out) visible[p.id] = false;
   return visible;
 }
 
@@ -290,6 +294,7 @@ export function viewFor(state: GameState, nation: NationId, readOnly = false): N
     marketStep: marketStep(state.nations.filter((n) => n.alive).length),
     marketDays: state.marketDays ? structuredClone(state.marketDays) : null,
     autoFood: self?.autoFood === true,
+    ...(state.map ? { map: state.map } : {}),
     me: nation,
     width: state.width,
     height: state.height,

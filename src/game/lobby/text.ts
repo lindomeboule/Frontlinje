@@ -1,9 +1,13 @@
 // The words of the lobby screens: create, join and the waiting room. No React.
 import { dayLength, type OpenMatch, type Pace } from '../../match/settings';
+import { mapInfo, type MapId } from '../../world/scenarios';
 import { joinNames, theNation } from '../../sim/names';
 import { COUNTRIES_LABEL, SEARCH_COUNTRIES, SEARCH_LABEL } from '../screenText';
 
 export { SOMETHING_WRONG as SENDING_ERROR, SOMETHING_WRONG_SHORT as LOAD_ERROR, TO_START, UNKNOWN_NATION as UNKNOWN_COUNTRY } from '../screenText';
+
+/** "The Great War, 1914" */
+export const mapTitle = (map: MapId | undefined): string => `${mapInfo(map).name}, ${mapInfo(map).start[0]}`;
 
 export const CLOSED_TEXT = 'The match is not taking more players.';
 export const FULL_TEXT = 'The match is full.';
@@ -23,14 +27,12 @@ export const CREATE = {
   matchName: "The game's name",
   placeholder: 'E.g. The Friday League',
   button: (nation: string): string => `Create game as ${theNation(nation)}`,
-  country: (name: string): string => `Your country: ${name}`,
+  next: 'Choose country',
+  nextAs: (nation: string): string => `Lead ${theNation(nation)}`,
   pace: 'Pace',
   paceName: { fast: 'Fast', normal: 'Normal', calm: 'Calm' } as Record<Pace, string>,
   dayIs: (length: string): string => `a day is ${length}`,
   paceNote: (days: number): string => `Runs day and night and cannot be changed later. A whole game takes at most about ${days} days.`,
-  size: 'Size',
-  sizeName: ['Small', 'Medium', 'Large'],
-  upTo: (n: number): string => `up to ${n} players`,
   who: 'Who can join',
   openGame: { name: 'Anyone', detail: 'listed on the home page' },
   privateGame: { name: 'Invited only', detail: 'needs your link' },
@@ -39,7 +41,7 @@ export const CREATE = {
 export const JOIN = {
   label: 'Join a match',
   title: 'Join',
-  lead: (code: string, players: number, max: number, day: string): string => `Match ${code} · ${players} of ${max} players · a game day is ${day}`,
+  lead: (code: string, map: MapId, players: number, max: number, day: string): string => `${mapTitle(map)} · match ${code} · ${players} of ${max} players · a game day is ${day}`,
   fetching: 'Fetching the match…',
   already: "You're already in – keep playing",
   inMatch: (players: { name: string; nation: string }[]): string =>
@@ -67,7 +69,7 @@ export const WAITING = {
   fetching: 'Fetching…',
   start: 'Start the match',
   openNote: 'Others can find the game on the home page and join until day 20, also after it has started.',
-  about: (open: boolean, players: number, max: number, day: string): string => `${open ? 'Open to anyone' : 'Invited only'} · ${players} of ${max} players · a game day is ${day}`,
+  about: (map: MapId, open: boolean, players: number, max: number, day: string): string => `${mapTitle(map)} · ${open ? 'Open to anyone' : 'Invited only'} · ${players} of ${max} players · a game day is ${day}`,
   waitForCreator: 'Waiting for whoever created the match to start it.',
   copy: 'Copy',
   copyLabel: (label: string): string => `Copy ${label.toLowerCase()}`,

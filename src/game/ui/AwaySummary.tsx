@@ -18,7 +18,7 @@ export function AwaySummaryBody({ view, away }: { view: NationView; away: Away }
     const e = away.events[i];
     const text = describeEvent(view, e);
     if (!text) continue;
-    if (lines.length < MAX_LINES) lines.push({ key: `${i}-${e.tick}`, when: calendarDate(e.tick), text });
+    if (lines.length < MAX_LINES) lines.push({ key: `${i}-${e.tick}`, when: calendarDate(e.tick, view.map), text });
     else more++;
   }
   return (
@@ -26,7 +26,7 @@ export function AwaySummaryBody({ view, away }: { view: NationView; away: Away }
       <h2 className="flex items-center gap-2 font-display text-[24px] font-bold">
         <Hourglass className="h-6 w-6 text-[#7a5a1d]" aria-hidden /> {TITLE}
       </h2>
-      <p className="font-body text-[15px] italic text-ink/75">{since(calendarDate(away.since))}</p>
+      <p className="font-body text-[15px] italic text-ink/75">{since(calendarDate(away.since, view.map))}</p>
       {lines.length === 0 ? (
         <p className="mt-3 font-body text-[16px]">{NOTHING}</p>
       ) : (

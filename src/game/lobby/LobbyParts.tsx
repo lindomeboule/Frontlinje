@@ -1,28 +1,31 @@
 // Shared pieces of the lobby screens: the parchment panel over the map, a nation picker and inputs.
 import { Search } from 'lucide-react';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { colorNations } from '../../sim';
 import { seatOf } from '../../world/seats';
+import { layoutOf, leadOf, OUTSIDE_COLOR, startOwners, type MapId } from '../../world/scenarios';
 import { WORLD } from '../../world/world';
+import { Flag } from '../art/flags';
+import { CountryShape } from './CountryShape';
 import { useIsPhone } from '../mobile/useIsPhone';
-import { COMPUTER_ONLY, KEPT_FOR_COMPUTER, provincesShort, provincesToChoose } from '../screenText';
+import { COMPUTER_ONLY, KEPT_FOR_COMPUTER, provincesToChoose } from '../screenText';
 import { WorldMap } from '../WorldMap';
 import { ALREADY_TAKEN, NO_FREE_COUNTRY, PICKER, UNKNOWN_COUNTRY } from './text';
 
-const NAMES = WORLD.nations.map((n) => n.name);
-const PROVINCES = WORLD.nations.map((n) => n.provinces.length);
-const OWNERS = WORLD.provinces.map((p) => p.nation);
 const NOBODY: ReadonlySet<number> = new Set();
-const SWEDEN = Math.max(0, NAMES.indexOf('Sweden'));
 
-export const nationName = (id: number): string => NAMES[id] ?? UNKNOWN_COUNTRY;
+export const nationName = (id: number, map?: MapId): string => layoutOf(map).names[id] ?? UNKNOWN_COUNTRY;
 
-/** Sweden if it is free, else the first free nation by name */
-export function firstFree(taken: ReadonlySet<number>): number {
-  if (!taken.has(SWEDEN)) return SWEDEN;
-  const free = NAMES.map((name, id) => ({ name, id })).filter((n) => seatOf(n.id, taken) === 'free');
-  free.sort((a, b) => a.name.localeCompare(b.name, 'en'));
-  return free[0]?.id ?? SWEDEN;
+/** the countries a person can take now, by name */
+const freeOn = (taken: ReadonlySet<number>, map?: MapId): { name: string; id: number }[] =>
+  layoutOf(map).nations.map((id) => ({ name: nationName(id, map), id })).filter((n) => seatOf(n.id, taken, map) === 'free').sort((a, b) => a.name.localeCompare(b.name, 'en'));
+
+/** the map's own first country if it is free, else the first free nation by name */
+export function firstFree(taken: ReadonlySet<number>, map?: MapId): number {
+  const lead = leadOf(map);
+  if (seatOf(lead, taken, map) === 'free') return lead;
+  const free = freeOn(taken, map);
+  return free[0]?.id ?? lead;
 }
 
 export const inputClass = 'h-11 w-full rounded-sm border border-ink/30 bg-parchment-light px-2 font-body text-[16px] outline-none focus-visible:border-ink/70';
@@ -32,32 +35,35 @@ export const secondaryButton =
   'flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-sm border border-ink/40 px-3 py-2 font-display text-[14px] font-semibold tracking-wide hover:bg-ink/10 disabled:opacity-60';
 
 /** The world map behind a lobby screen; clicking a free country picks it. */
-export function LobbyMap({ choice, onChoose, taken }: { choice: number | null; onChoose?(nation: number): void; taken?: ReadonlySet<number> }) {
-  const colors = useMemo(() => colorNations(WORLD), []);
+export function LobbyMap({ choice, onChoose, taken, map }: { choice: number | null; onChoose?(nation: number): void; taken?: ReadonlySet<number>; map?: MapId }) {
+  const layout = layoutOf(map), owners = useMemo(() => startOwners(map), [map]);
+  const colors = useMemo(() => colorNations(WORLD, layout.owners).map((c, n) => (layout.sizes[n] ? c : OUTSIDE_COLOR)), [layout]);
   const [focus, setFocus] = useState(0);
   const phone = useIsPhone();
   return (
     <WorldMap
       touch={phone}
+      map={map}
       world={WORLD}
-      owners={OWNERS}
+      owners={owners}
       colors={colors}
       player={choice}
       selectedNation={choice}
       selectedProvince={null}
       onSelect={(p) => {
         if (p === null || !onChoose) return;
-        const n = OWNERS[p];
-        if (seatOf(n, taken ?? NOBODY) !== 'free') return;
+        const n = owners[p];
+        if (seatOf(n, taken ?? NOBODY, map) !== 'free') return;
         onChoose(n);
         setFocus((f) => f + 1);
       }}
       focusPlayer={focus}
       describe={(p) => {
-        const seat = seatOf(OWNERS[p], taken ?? NOBODY);
+        if (owners[p] === layout.nowhere) return undefined;
+        const seat = seatOf(owners[p], taken ?? NOBODY, map);
         if (seat === 'taken') return ALREADY_TAKEN;
         if (!onChoose) return undefined;
-        return seat === 'computer' ? COMPUTER_ONLY : seat === 'kept' ? KEPT_FOR_COMPUTER : provincesToChoose(PROVINCES[OWNERS[p]]);
+        return seat === 'computer' ? COMPUTER_ONLY : seat === 'kept' ? KEPT_FOR_COMPUTER : provincesToChoose(layout.sizes[owners[p]]);
       }}
     />
   );
@@ -97,14 +103,18 @@ export function Field({ label, children }: { label: string; children: ReactNode 
   );
 }
 
-/** A searchable list of the countries that are still free. */
-export function NationPicker({ choice, onChoose, taken }: { choice: number; onChoose(nation: number): void; taken: ReadonlySet<number> }) {
+/** A searchable list of the countries that are still free, each with its outline and flag. */
+export function NationPicker({ choice, onChoose, taken, map }: { choice: number; onChoose(nation: number): void; taken: ReadonlySet<number>; map?: MapId }) {
   const phone = useIsPhone();
+  const list = useRef<HTMLUListElement>(null);
+  // the country already chosen is in view when the list opens
+  useEffect(() => {
+    const ul = list.current, on = ul?.querySelector<HTMLElement>('[aria-selected=true]');
+    if (ul && on) ul.scrollTop = on.offsetTop - ul.offsetTop - ul.clientHeight / 2 + on.clientHeight / 2;
+  }, [map]);
   const [query, setQuery] = useState('');
-  const sorted = useMemo(
-    () => NAMES.map((name, id) => ({ name, id })).filter((n) => seatOf(n.id, taken) === 'free').sort((a, b) => a.name.localeCompare(b.name, 'en')),
-    [taken],
-  );
+  const sorted = useMemo(() => freeOn(taken, map), [taken, map]);
+  const { flags, sizes } = layoutOf(map), colors = useMemo(() => colorNations(WORLD, layoutOf(map).owners), [map]);
   const shown = sorted.filter((n) => n.name.toLowerCase().includes(query.trim().toLowerCase()));
   return (
     <div className="flex shrink-0 flex-col gap-2">
@@ -119,21 +129,28 @@ export function NationPicker({ choice, onChoose, taken }: { choice: number; onCh
           className="h-11 min-w-0 flex-1 bg-transparent font-body text-[16px] outline-none"
         />
       </label>
-      <ul role="listbox" aria-label={PICKER.list} className="overflow-y-auto rounded-sm border border-ink/15 bg-parchment-light/50" style={{ maxHeight: phone ? 'max(22vh, 132px)' : '30vh' }}>
-        {shown.map((n) => (
-          <li key={n.id}>
-            <button
-              type="button"
-              role="option"
-              aria-selected={n.id === choice}
-              onClick={() => onChoose(n.id)}
-              className={`flex h-11 w-full items-center justify-between px-3 text-left font-body text-[15px] ${n.id === choice ? 'bg-[#7a231d] text-amber-50' : 'hover:bg-ink/10'}`}
-            >
-              <span>{n.name}</span>
-              <span className={`text-[13px] ${n.id === choice ? 'text-amber-50/80' : 'text-ink/55'}`}>{provincesShort(PROVINCES[n.id])}</span>
-            </button>
-          </li>
-        ))}
+      <ul ref={list} role="listbox" aria-label={PICKER.list} className="space-y-1.5 overflow-y-auto pr-1" style={{ maxHeight: phone ? 'max(34vh, 200px)' : '44vh' }}>
+        {shown.map((n) => {
+          const on = n.id === choice;
+          return (
+            <li key={n.id}>
+              <button
+                type="button"
+                role="option"
+                aria-selected={on}
+                onClick={() => onChoose(n.id)}
+                className={`flex w-full items-center gap-3 rounded-sm border-2 p-1.5 text-left font-body ${on ? 'border-[#c98f2b] bg-wood text-amber-50' : 'border-ink/15 bg-parchment-light/70 hover:border-ink/45'}`}
+              >
+                <CountryShape nation={n.id} map={map} color={colors[n.id]} />
+                <span className="min-w-0 flex-1 leading-tight">
+                  <span className="block truncate text-[17px] font-semibold">{n.name}</span>
+                  <span className={`text-[14px] ${on ? 'text-amber-50/80' : 'text-ink/65'}`}>{sizes[n.id]} provinces</span>
+                </span>
+                <Flag nation={flags[n.id]} width={36} className="mr-1" />
+              </button>
+            </li>
+          );
+        })}
         {!shown.length && <li className="px-3 py-2 font-body italic text-ink/60">{NO_FREE_COUNTRY}</li>}
       </ul>
     </div>

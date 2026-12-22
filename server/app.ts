@@ -631,7 +631,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
     for (const live of lives.values()) {
       const m = live.match;
       if (!m.settings.open || m.oldMap || m.status === 'over') continue;
-      out.push({ code: m.code, name: m.name, status: m.status, players: m.players.length, maxPlayers: m.settings.maxPlayers, day: m.day, dayMs: pace(live) * STEPS_PER_DAY, joinable: m.joinable });
+      out.push({ code: m.code, name: m.name, status: m.status, players: m.players.length, maxPlayers: m.settings.maxPlayers, map: m.state.map ?? 'world', day: m.day, dayMs: pace(live) * STEPS_PER_DAY, joinable: m.joinable });
     }
     return out.reverse().sort((a, b) => Number(b.joinable) - Number(a.joinable)).slice(0, LISTED_MAX);
   }

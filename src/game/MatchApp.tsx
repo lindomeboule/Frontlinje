@@ -462,7 +462,7 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
         onAutoFood={(on) => void order({ type: 'autoFood', nation: view.me, on })}
         onPolicy={(p) => void order({ type: 'setPolicy', nation: view.me, ...p })}
         topBar={{
-          date: calendarDate(view.tick),
+          date: calendarDate(view.tick, view.map),
           dayProgress: (view.tick % STEPS_PER_DAY) / STEPS_PER_DAY,
           gold: view.stock.money,
           clock: clock ? <MatchClock clock={clock} /> : CONNECTING,
@@ -503,7 +503,7 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
               <div className="pointer-events-auto group-data-[sheet=full]:hidden">
                 <EliminatedBanner
                   text={out.text}
-                  choices={out.canChoose ? rejoinChoices(view.nations, (match?.players ?? []).map((p) => p.nation)) : null}
+                  choices={out.canChoose ? rejoinChoices(view.nations, (match?.players ?? []).map((p) => p.nation), view.map) : null}
                   onChoose={chooseNation}
                 />
               </div>
@@ -531,7 +531,7 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
   return (
     <div className="flex h-full flex-col">
       <TopBar
-        date={view ? calendarDate(view.tick) : (match?.name ?? `Match ${code}`)}
+        date={view ? calendarDate(view.tick, view.map) : (match?.name ?? `Match ${code}`)}
         dayProgress={view ? (view.tick % STEPS_PER_DAY) / STEPS_PER_DAY : 0}
         nationName={me?.name ?? null}
         gold={view?.stock.money ?? 0}
@@ -628,6 +628,7 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
                 ? rejoinChoices(
                     view.nations,
                     (match?.players ?? []).map((p) => p.nation),
+                    view.map,
                   )
                 : null
             }

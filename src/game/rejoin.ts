@@ -2,6 +2,7 @@
 import { joinOpen } from '../match/joinWindow';
 import type { MatchInfo } from '../match/protocol';
 import type { NationId } from '../sim/types';
+import type { MapId } from '../world/scenarios';
 import { seatOf } from '../world/seats';
 
 const CAN_CHOOSE = 'Your nation has been eliminated. Pick a new nation, run by the computer.';
@@ -17,10 +18,11 @@ export function eliminatedText(status: MatchInfo['status'], tick: number): { tex
 export function rejoinChoices(
   nations: { id: NationId; name: string; alive: boolean; isHuman: boolean }[],
   taken: NationId[],
+  map?: MapId,
 ): { id: NationId; name: string }[] {
   const has = new Set(taken);
   return nations
-    .filter((n) => n.alive && !n.isHuman && seatOf(n.id, has) === 'free')
+    .filter((n) => n.alive && !n.isHuman && seatOf(n.id, has, map) === 'free')
     .map((n) => ({ id: n.id, name: n.name }))
     .sort((a, b) => a.name.localeCompare(b.name, 'en'));
 }

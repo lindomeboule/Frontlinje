@@ -8,7 +8,8 @@ import {
   createWorldGame, colorNations, project, SOLO_RULES, STEPS_PER_DAY, viewFor,
   type GameState, type NationView, type Order, type Policy, type Trade,
 } from '../sim';
-import { isPlayable, OLD_MAP_TEXT, WORLD } from '../world/world';
+import { layoutOf, leadOf, OUTSIDE_COLOR, playableOn, startOwners, type MapId } from '../world/scenarios';
+import { OLD_MAP_TEXT, WORLD } from '../world/world';
 import { countryInfo, diplomacyOrder } from './countryInfo';
 import { type DiplomacyAction } from './diplomacy';
 import { armyClicked, type Selection } from './input';
@@ -62,6 +63,7 @@ export function App() {
   const [phase, setPhase] = useState<'start' | 'play'>('start');
   const [saved, setSaved] = useState<GameState | null>(readSave);
   const [choice, setChoice] = useState(SWEDEN);
+  const [mapId, setMapId] = useState<MapId>('world');
   const [startFocus, setStartFocus] = useState(0);
   const [message, setMessage] = useState<string | null>(() => (readOldMapNotice() ? OLD_MAP_TEXT : null));
   // the notice about a closed game is shown once: gone from the store as soon as the screen has it
@@ -194,7 +196,8 @@ export function App() {
   // ---- what the map shows ----
   const ownerKey = view ? view.provinces.map((p) => p.owner).join(',') : '';
   const owners = useMemo(() => (view ? view.provinces.map((p) => p.owner) : WORLD.provinces.map((p) => p.nation)), [ownerKey]); // eslint-disable-line react-hooks/exhaustive-deps
-  const worldColors = useMemo(() => colorNations(WORLD), []);
+  const startLand = useMemo(() => startOwners(mapId), [mapId]);
+  const worldColors = useMemo(() => colorNations(WORLD, layoutOf(mapId).owners).map((c, n) => (layoutOf(mapId).sizes[n] ? c : OUTSIDE_COLOR)), [mapId]);
   const colors = useMemo(() => (view ? view.nations.map((n) => n.color) : worldColors), [view?.nations.length, worldColors]); // eslint-disable-line react-hooks/exhaustive-deps
   const sideKey = view ? view.nations.map((n) => n.relation ?? '-').join(',') + '/' + view.me : '';
   const sides = useMemo(() => (view ? nationSides(view) : undefined), [sideKey]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -300,24 +303,28 @@ export function App() {
       <div className="flex h-full flex-col">
         <main className="relative min-h-0 flex-1 overflow-hidden">
           <WorldMap
+            map={mapId}
             world={WORLD}
-            owners={WORLD.provinces.map((p) => p.nation)}
+            owners={startLand}
             colors={worldColors}
             player={choice}
             selectedNation={choice}
             selectedProvince={null}
             onSelect={(p) => {
-              if (p === null || !isPlayable(WORLD.provinces[p].nation)) return;
-              setChoice(WORLD.provinces[p].nation);
+              if (p === null || !playableOn(startLand[p], mapId)) return;
+              setChoice(startLand[p]);
               setStartFocus((f) => f + 1);
             }}
             focusPlayer={startFocus}
             touch={phone}
-            describe={(p) => !isPlayable(WORLD.provinces[p].nation) ? COMPUTER_ONLY : provincesToChoose(WORLD.nations[WORLD.provinces[p].nation].provinces.length)}
+            describe={(p) => (startLand[p] === layoutOf(mapId).nowhere ? undefined : !playableOn(startLand[p], mapId) ? COMPUTER_ONLY : provincesToChoose(layoutOf(mapId).sizes[startLand[p]]))}
           />
           <StartScreen
-            names={WORLD.nations.map((n) => n.name)}
-            provinces={WORLD.nations.map((n) => n.provinces.length)}
+            map={mapId}
+            onMap={(m) => {
+              setMapId(m);
+              setChoice(leadOf(m));
+            }}
             choice={choice}
             onChoose={(n) => {
               setChoice(n);
@@ -325,9 +332,9 @@ export function App() {
             }}
             onStart={() => {
               setMessage(null);
-              start(createWorldGame(WORLD, { seed: Date.now() >>> 0, human: choice, rules: SOLO_RULES }));
+              start(createWorldGame(WORLD, { seed: Date.now() >>> 0, human: choice, rules: SOLO_RULES, map: mapId }));
             }}
-            saved={savedNation && saved ? { nation: savedNation.name, date: calendarDate(saved.tick) } : null}
+            saved={savedNation && saved ? { nation: savedNation.name, date: calendarDate(saved.tick, saved.map) } : null}
             onContinue={() => {
               if (!saved) return;
               setMessage(null);
@@ -420,7 +427,7 @@ export function App() {
         onMarket={onMarket}
         onAutoFood={onAutoFood}
         topBar={{
-          date: calendarDate(view.tick),
+          date: calendarDate(view.tick, view.map),
           dayProgress,
           gold: view.stock.money,
           speed: gear,
@@ -461,7 +468,7 @@ export function App() {
   return (
     <div className="flex h-full flex-col">
       <TopBar
-        date={calendarDate(view.tick)}
+        date={calendarDate(view.tick, view.map)}
         dayProgress={dayProgress}
         nationName={me?.name ?? null}
         gold={view.stock.money}

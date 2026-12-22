@@ -33,6 +33,7 @@ export interface GameMapParts {
 /** `view` is null before the match has a first view: the map then shows the land alone */
 export function gameMapProps(view: NationView | null, p: GameMapParts): WorldMapProps {
   return {
+    map: view?.map,
     world: p.world,
     owners: p.owners,
     colors: p.colors,

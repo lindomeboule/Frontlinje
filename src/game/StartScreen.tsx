@@ -1,14 +1,16 @@
-import { ArrowLeft, Play, RotateCcw, Search } from 'lucide-react';
-import { useMemo, useState } from 'react';
-import { isPlayable } from '../world/world';
+import { ArrowLeft, Play, RotateCcw } from 'lucide-react';
+import { layoutOf, type MapId } from '../world/scenarios';
+import { NationPicker } from './lobby/LobbyParts';
+import { MapPicker } from './lobby/MapPicker';
 import {
-  COUNTRIES_LABEL, HOW_TO_WIN, NEW_GAME, NO_SUCH_COUNTRY, playAs, provincesShort, REPLACES_SAVE, SEARCH_COUNTRIES, SEARCH_LABEL, savedGameText, START_LEAD, TO_START,
+  HOW_TO_WIN, NEW_GAME, playAs, REPLACES_SAVE, savedGameText, START_LEAD, TO_START,
 } from './screenText';
 
+const NOBODY: ReadonlySet<number> = new Set();
+
 export interface StartScreenProps {
-  /** every country, by id */
-  names: string[];
-  provinces: number[];
+  map: MapId;
+  onMap(map: MapId): void;
   choice: number;
   onChoose(nation: number): void;
   onStart(): void;
@@ -20,13 +22,11 @@ export interface StartScreenProps {
 }
 
 /** Pick a country to lead. The map behind follows the choice, and clicking a country on it picks it too. */
-export function StartScreen({ names, provinces, choice, onChoose, onStart, saved, onContinue, message }: StartScreenProps) {
-  const [query, setQuery] = useState('');
-  const sorted = useMemo(() => names.map((name, id) => ({ name, id })).filter((n) => isPlayable(n.id)).sort((a, b) => a.name.localeCompare(b.name, 'en')), [names]);
-  const shown = sorted.filter((n) => n.name.toLowerCase().includes(query.trim().toLowerCase()));
+export function StartScreen({ map, onMap, choice, onChoose, onStart, saved, onContinue, message }: StartScreenProps) {
+  const { names } = layoutOf(map);
   return (
     <div className="pointer-events-none absolute inset-0 z-20 flex items-center p-3 sm:p-6">
-      <section aria-label={NEW_GAME} className="wood-frame pointer-events-auto flex max-h-full w-[min(94vw,420px)] flex-col rounded-sm border border-amber-500/50 p-1.5 shadow-[0_10px_40px_rgba(0,0,0,0.6)]">
+      <section aria-label={NEW_GAME} className="wood-frame pointer-events-auto flex max-h-full w-[min(94vw,440px)] flex-col rounded-sm border border-amber-500/50 p-1.5 shadow-[0_10px_40px_rgba(0,0,0,0.6)]">
         <div className="parchment flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto rounded-[2px] border border-amber-600/40 p-4 text-ink">
           <header className="shrink-0">
             <h1 className="font-display text-[34px] font-bold leading-none tracking-wide">Frontlinje</h1>
@@ -38,34 +38,8 @@ export function StartScreen({ names, provinces, choice, onChoose, onStart, saved
               <RotateCcw className="h-4 w-4" aria-hidden /> {savedGameText(saved.nation, saved.date)}
             </button>
           )}
-          <label className="flex shrink-0 items-center gap-2 rounded-sm border border-ink/30 bg-parchment-light px-2">
-            <Search className="h-4 w-4 text-ink/60" aria-hidden />
-            <input
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder={SEARCH_COUNTRIES}
-              aria-label={SEARCH_LABEL}
-              className="h-11 min-w-0 flex-1 bg-transparent font-body text-[16px] outline-none"
-            />
-          </label>
-          <ul role="listbox" aria-label={COUNTRIES_LABEL} className="min-h-[132px] flex-1 overflow-y-auto rounded-sm border border-ink/15 bg-parchment-light/50" style={{ maxHeight: '40vh' }}>
-            {shown.map((n) => (
-              <li key={n.id}>
-                <button
-                  type="button"
-                  role="option"
-                  aria-selected={n.id === choice}
-                  onClick={() => onChoose(n.id)}
-                  className={`flex h-11 w-full shrink-0 items-center justify-between px-3 text-left font-body text-[15px] ${n.id === choice ? 'bg-[#7a231d] text-amber-50' : 'hover:bg-ink/10'}`}
-                >
-                  <span>{n.name}</span>
-                  <span className={`text-[13px] ${n.id === choice ? 'text-amber-50/80' : 'text-ink/55'}`}>{provincesShort(provinces[n.id])}</span>
-                </button>
-              </li>
-            ))}
-            {!shown.length && <li className="px-3 py-2 font-body italic text-ink/60">{NO_SUCH_COUNTRY}</li>}
-          </ul>
+          <MapPicker solo value={map} onChange={onMap} />
+          <NationPicker map={map} choice={choice} onChoose={onChoose} taken={NOBODY} />
           <button type="button" onClick={onStart} className="flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-sm seal px-3 py-2 text-center font-display text-[16px] font-semibold tracking-wide text-amber-50">
             <Play className="h-5 w-5" aria-hidden /> {playAs(names[choice])}
           </button>

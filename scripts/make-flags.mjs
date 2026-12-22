@@ -67,6 +67,28 @@ function draw(items, COLS, W, H) {
     Kasavia: (c) => { stripes(c, true, '#2f6b4f', '#e8b23a', '#7a2f2a'); starAt(c, '#23262b', 0.5, 0.5, 0.2); },
     Lapponia: (c) => { stripes(c, false, '#27508c'); c.fillStyle = '#e8b23a'; c.fillRect(W * 0.32, 0, H * 0.2, H); c.fillStyle = '#b5402f'; c.fillRect(0, H * 0.4, W, H * 0.2); disc(c, '#fff', 0.4, 0.5, 0.17); },
   });
+  // the flags of other times, much simplified, for the maps of another year (OLD_FLAGS in src/world/scenarios.ts, in that order)
+  const moon = (c, k, bg, x, y, r) => { disc(c, k, x, y, r); disc(c, bg, x + r * 0.22, y, r * 0.8); };
+  Object.assign(own, {
+    'German Empire': (c) => stripes(c, false, '#1d1a18', '#fff', '#c8322b'),
+    'Austria-Hungary': (c) => { stripes(c, false, '#c8322b', '#fff', '#c8322b'); c.fillStyle = '#2f7a45'; c.fillRect(W / 2, (H * 2) / 3, W / 2, H / 3); for (const [x, a] of [[0.33, '#c8322b'], [0.67, '#2f7a45']]) { disc(c, '#e0b040', x, 0.5, 0.2); disc(c, a, x, 0.5, 0.15); } },
+    'Ottoman Empire': (c) => { stripes(c, false, '#d02a2a'); moon(c, '#fff', '#d02a2a', 0.42, 0.5, 0.28); starAt(c, '#fff', 0.64, 0.5, 0.13); },
+    'Russian Empire': (c) => stripes(c, false, '#fff', '#2b4f9e', '#c8322b'),
+    'Kingdom of Italy': (c) => { stripes(c, true, '#2f8a4a', '#fff', '#c8322b'); poly(c, '#2b4f9e', [0.38, 0.24], [0.62, 0.24], [0.62, 0.58], [0.5, 0.8], [0.38, 0.58]); poly(c, '#c8322b', [0.41, 0.29], [0.59, 0.29], [0.59, 0.57], [0.5, 0.73], [0.41, 0.57]); c.fillStyle = '#fff'; c.fillRect(W * 0.475, H * 0.29, W * 0.05, H * 0.42); c.fillRect(W * 0.41, H * 0.42, W * 0.18, H * 0.08); },
+    'Kingdom of Serbia': (c) => stripes(c, false, '#c8322b', '#2b4f9e', '#fff'),
+    'Soviet Russia': (c) => { stripes(c, false, '#c4261d'); starAt(c, '#f3c93f', 0.2, 0.32, 0.2); },
+    'Volunteer Army': (c) => { stripes(c, false, '#fff', '#2b4f9e', '#c8322b'); poly(c, '#fff', [0, 0], [0.4, 0.5], [0, 1]); poly(c, '#2b4f9e', [0, 0.14], [0.29, 0.5], [0, 0.86]); },
+    'Siberian Government': (c) => stripes(c, false, '#fff', '#2f7a45'),
+    'Far Eastern Host': (c) => { stripes(c, false, '#e8b23a', '#1d1a18'); disc(c, '#fff', 0.5, 0.5, 0.24); starAt(c, '#c8322b', 0.5, 0.5, 0.19); },
+    Alash: (c) => { stripes(c, false, '#2f7a45', '#fff', '#c8322b'); moon(c, '#2f7a45', '#fff', 0.5, 0.5, 0.14); },
+    Turkestan: (c) => { stripes(c, false, '#c8322b', '#4fa3c7'); moon(c, '#fff', '#c8322b', 0.22, 0.26, 0.16); starAt(c, '#fff', 0.36, 0.26, 0.09); },
+    Yugoslavia: (c) => stripes(c, false, '#2b4f9e', '#fff', '#c8322b'),
+    'Kingdom of Romania': (c) => stripes(c, true, '#2b4f9e', '#f3c93f', '#c8322b'),
+    'Kingdom of Bulgaria': (c) => stripes(c, false, '#fff', '#2f8a4a', '#c8322b'),
+    'Kingdom of Greece': (c) => { stripes(c, false, '#3b78b5'); c.fillStyle = '#fff'; c.fillRect(0, H * 0.4, W, H * 0.2); c.fillRect(W / 2 - H * 0.1, 0, H * 0.2, H); },
+    'Kingdom of Egypt': (c) => { stripes(c, false, '#2f7a45'); moon(c, '#fff', '#2f7a45', 0.42, 0.5, 0.32); for (const y of [0.36, 0.5, 0.64]) starAt(c, '#fff', y === 0.5 ? 0.58 : 0.52, y, 0.065); },
+    'Kingdom of Hungary': (c) => stripes(c, false, '#c8322b', '#fff', '#2f8a4a'),
+  });
   const cv = document.createElement('canvas');
   cv.width = COLS * W; cv.height = Math.ceil(items.length / COLS) * H;
   const c = cv.getContext('2d');
@@ -92,6 +114,8 @@ function draw(items, COLS, W, H) {
 
 if (process.argv[2]) {
   const { nations } = JSON.parse(fs.readFileSync(new URL('../src/world/worldData.json', import.meta.url), 'utf8'));
-  const items = codes(nations).map((code, i) => ({ name: nations[i].name, png: code && `data:image/png;base64,${fs.readFileSync(path.join(process.argv[2], `${code}.png`)).toString('base64')}` }));
+  const src = fs.readFileSync(new URL('../src/world/scenarios.ts', import.meta.url), 'utf8');
+  const old = [...src.match(/OLD_FLAGS = \[([^\]]*)\]/)[1].matchAll(/'([^']+)'/g)].map((m) => ({ name: m[1], png: null }));
+  const items = codes(nations).map((code, i) => ({ name: nations[i].name, png: code && `data:image/png;base64,${fs.readFileSync(path.join(process.argv[2], `${code}.png`)).toString('base64')}` })).concat(old);
   process.stdout.write(`(${draw})(${JSON.stringify(items)},${COLS},${W},${H})`);
 }

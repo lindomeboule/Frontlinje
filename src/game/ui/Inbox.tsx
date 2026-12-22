@@ -21,7 +21,7 @@ export function InboxList({ view, onRespond }: { view: NationView; onRespond(pro
   for (let i = view.events.length - 1; i >= 0 && lines.length < LOG_LINES; i--) {
     if (!concernsMe(view, view.events[i], near)) continue;
     const text = describeEvent(view, view.events[i]);
-    if (text) lines.push({ key: `${i}-${view.events[i].tick}`, when: calendarDate(view.events[i].tick), text });
+    if (text) lines.push({ key: `${i}-${view.events[i].tick}`, when: calendarDate(view.events[i].tick, view.map), text });
   }
   return (
     <>

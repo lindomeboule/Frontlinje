@@ -187,7 +187,7 @@ export function MobileShell(p: MobileShellProps) {
       {info && (
         // the desktop panel's header line: flag and relation (the name is the sheet title)
         <div className="flex items-center gap-2 px-3 pb-1">
-          <Flag nation={info.id} width={36} />
+          <Flag nation={info.flag} width={36} />
           <span className="h-5 w-1.5 shrink-0 rounded-full border border-ink/50" style={{ background: info.color }} aria-hidden />
           <p className="min-w-0 font-body text-[15px] italic text-ink/75">{countrySubtitle(info)}</p>
         </div>

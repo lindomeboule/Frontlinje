@@ -1,4 +1,5 @@
 // What whoever creates a match decides once and for all: its pace, how many can play, and whether anyone may find it.
+import { isMapId, mapInfo, type MapId } from '../world/scenarios';
 import { SCORE_RULES, STEPS_PER_DAY } from '../sim/balance';
 
 const HOUR = 3600 * 1000;
@@ -9,11 +10,12 @@ export type Pace = keyof typeof PACES;
 export const PACE_NAMES = Object.keys(PACES) as Pace[];
 export const paceStepMs = (pace: Pace): number => PACES[pace] / STEPS_PER_DAY;
 
-/** the most players a match takes; the computer leads every other country */
-export const SIZES = [10, 30, 60] as const;
+/** the most players on the whole world; each map has its own number. The computer leads every other country */
 export const MAX_PLAYERS = 60; // with two neighbours of each kept for the computer, at least 66 find room
 
 export interface MatchSettings {
+  /** the map; the whole world when it is not said. It is kept with the game itself, not with the settings */
+  map?: MapId;
   /** real ms per game step; null: the server's own pace (matches from before the pace could be chosen) */
   stepMs: number | null;
   maxPlayers: number;
@@ -24,14 +26,14 @@ export interface MatchSettings {
 export const DEFAULT_SETTINGS: MatchSettings = { stepMs: null, maxPlayers: MAX_PLAYERS, open: false };
 
 /** The settings in a request; whatever is left out is as it was before there were any. A reason when something is wrong. */
-export function readSettings(body: { pace?: unknown; maxPlayers?: unknown; open?: unknown }): { ok: true; settings: MatchSettings } | { ok: false; reason: string } {
-  const { pace, maxPlayers, open } = body;
+export function readSettings(body: { pace?: unknown; map?: unknown; open?: unknown }): { ok: true; settings: MatchSettings } | { ok: false; reason: string } {
+  const { pace, map, open } = body;
   if (pace !== undefined && !PACE_NAMES.includes(pace as Pace)) return { ok: false, reason: 'No such pace.' };
-  if (maxPlayers !== undefined && !(SIZES as readonly unknown[]).includes(maxPlayers)) return { ok: false, reason: 'No such size.' };
+  if (map !== undefined && !isMapId(map)) return { ok: false, reason: 'No such map.' };
   if (open !== undefined && typeof open !== 'boolean') return { ok: false, reason: 'Invalid request.' };
   return {
     ok: true,
-    settings: { stepMs: pace === undefined ? null : paceStepMs(pace as Pace), maxPlayers: (maxPlayers as number | undefined) ?? MAX_PLAYERS, open: open ?? false },
+    settings: { stepMs: pace === undefined ? null : paceStepMs(pace as Pace), maxPlayers: mapInfo(map as MapId | undefined).maxPlayers, map: (map as MapId | undefined) ?? 'world', open: open ?? false },
   };
 }
 
@@ -45,6 +47,7 @@ export interface OpenMatch {
   status: 'waiting' | 'running';
   players: number;
   maxPlayers: number;
+  map: MapId;
   /** game day, counted from 0 */
   day: number;
   dayMs: number;

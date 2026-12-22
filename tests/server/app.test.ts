@@ -1,4 +1,5 @@
 import { mkdtempSync, rmSync } from 'node:fs';
+import { layoutOf } from '../../src/world/scenarios';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { WebSocket } from 'ws';
@@ -648,16 +649,18 @@ test('a match that runs out of days without a victory event still tells absent p
   expect(db.loadMatches('finished').matches.map((m) => m.code)).toEqual([code]);
 });
 
+const AM = layoutOf('america').nations, ASIA = layoutOf('asia').nations[0];
+
 describe('the settings of a match and the list of open ones', () => {
   const make = (base: string, more: object = {}) => api(base, 'POST', '/api/matches', { name: 'World', playerName: 'Anna', nation: 0, ...more });
 
   test('onlyOpenMatchesAreListedWithoutPlayersOrKeys', async () => {
     const { base } = await serve({ stepMs: 5000 });
     const priv = await make(base);
-    const open = await make(base, { name: 'For all', pace: 'normal', maxPlayers: 10, open: true });
+    const open = await make(base, { name: 'For all', pace: 'normal', map: 'america', nation: AM[0], open: true });
     expect([priv.status, open.status]).toEqual([200, 200]);
     const list = await api(base, 'GET', '/api/matches');
-    expect(list.json).toEqual({ matches: [{ code: open.json.code, name: 'For all', status: 'waiting', players: 1, maxPlayers: 10, day: 0, dayMs: 4 * 3600 * 1000, joinable: true }] });
+    expect(list.json).toEqual({ matches: [{ code: open.json.code, name: 'For all', status: 'waiting', players: 1, maxPlayers: 8, map: 'america', day: 0, dayMs: 4 * 3600 * 1000, joinable: true }] });
     const mine = await api(base, 'GET', `/api/matches/${priv.json.code}`, undefined, priv.json.key);
     expect(mine.json).toMatchObject({ open: false, maxPlayers: 60, dayMs: 5000 * STEPS_PER_DAY, you: { nation: 0, points: 0, alive: true } });
     expect((await api(base, 'GET', `/api/matches/${priv.json.code}`)).json.you).toBeUndefined();
@@ -665,7 +668,7 @@ describe('the settings of a match and the list of open ones', () => {
 
   test('aMatchKeepsItsPaceAndSettingsThroughARestart', async () => {
     const { server, db, base } = await serve({ stepMs: 5000 });
-    const { code, key } = (await make(base, { pace: 'fast', maxPlayers: 30, open: true })).json;
+    const { code, key } = (await make(base, { pace: 'fast', map: 'asia', nation: ASIA, open: true })).json;
     // an open match may start with its creator alone
     expect((await api(base, 'POST', `/api/matches/${code}/start`, {}, key)).status).toBe(200);
     servers.splice(servers.indexOf(server), 1);
@@ -673,7 +676,7 @@ describe('the settings of a match and the list of open ones', () => {
     const again = await serve({ db, stepMs: 5000 });
     const c = await Client.open(again.base);
     c.send({ t: 'hello', key });
-    expect((await c.next('welcome')).match).toMatchObject({ open: true, maxPlayers: 30 });
+    expect((await c.next('welcome')).match).toMatchObject({ open: true, maxPlayers: 20, map: 'asia' });
     expect((await c.next('view')).clock.stepMs).toBe(25000);
     expect((await api(again.base, 'GET', '/api/matches')).json.matches).toHaveLength(1);
   });
@@ -682,17 +685,18 @@ describe('the settings of a match and the list of open ones', () => {
     const { base } = await serve({ stepMs: 5000, trustProxy: true });
     const priv = (await make(base)).json;
     expect((await api(base, 'POST', `/api/matches/${priv.code}/start`, {}, priv.key)).status).toBe(400);
-    const { code } = (await make(base, { maxPlayers: 10, open: true })).json;
+    const { code } = (await make(base, { map: 'america', nation: AM[0], open: true })).json;
     const join = (nation: number) => api(base, 'POST', `/api/matches/${code}/join`, { playerName: 'P' + nation, nation });
-    for (let n = 1; n < 10; n++) expect((await join(n)).status).toBe(200);
-    expect((await join(10)).json).toEqual({ error: 'The match is full.' });
-    expect((await api(base, 'GET', '/api/matches')).json.matches[0]).toMatchObject({ players: 10, joinable: false });
+    expect((await join(0)).json.error).toBe('No such country.'); // Fiji is not in America
+    for (let n = 1; n < 8; n++) expect((await join(AM[n])).status).toBe(200);
+    expect((await join(AM[8])).json).toEqual({ error: 'The match is full.' });
+    expect((await api(base, 'GET', '/api/matches')).json.matches[0]).toMatchObject({ players: 8, joinable: false });
   });
 
   test('oddSettingsAreRefused', async () => {
     const { base } = await serve({ stepMs: 5000 });
     expect((await make(base, { pace: 'warp' })).json.error).toMatch(/pace/);
-    expect((await make(base, { maxPlayers: 11 })).json.error).toMatch(/size/);
+    expect((await make(base, { map: 'moon' })).json.error).toMatch(/map/);
     expect((await make(base, { open: 'yes' })).status).toBe(400);
     expect((await make(base, { pace: 'toString' })).status).toBe(400);
   });

@@ -1,5 +1,6 @@
 import type { GameEvent, NationId, Order, OrderResult } from '../sim/types';
 import type { CompactView } from './compact';
+import type { MapId } from '../world/scenarios';
 import type { Newspaper } from './newspaper';
 
 export type ClientMessage =
@@ -15,6 +16,7 @@ export interface MatchInfo {
   creator: boolean;
   players: { name: string; nation: NationId }[];
   joinUntilDay: number;
+  map: MapId;
   /** the most players it takes */
   maxPlayers: number;
   /** listed for anyone to join */

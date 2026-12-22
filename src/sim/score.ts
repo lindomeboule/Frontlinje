@@ -5,12 +5,27 @@ import { pushEvent } from './movement';
 import { regionBonuses } from './regions';
 import { areAtWar, relationOf } from './relations';
 import { project, type Projection } from './statecraft';
-import { unitCount, type GameState, type NationId, type ScoreCard } from './types';
+import { unitCount, type GameState, type NationId, type Province, type ScoreCard } from './types';
 
 /** provinces that give a full land score: 10 % of all, rounded up */
 export function fullLand(provinceCount: number): number {
   return Math.ceil((provinceCount * FULL_LAND_PERCENT) / 100);
 }
+
+/**
+ * What the parts of a score are measured against. On the whole world: 10 % of its provinces. On a smaller map a province
+ * counts by its richness, since a large country there has many poor ones, and a full score takes nearly half of the land.
+ */
+function measure(state: GameState): { full: number; worth(p: Province): number; share: number } {
+  const world = fullLand(state.provinces.length);
+  if (!state.map) return { full: world, worth: () => 1, share: 1 };
+  const worth = (p: Province) => (p.out ? 0 : (p.rich ?? 100) / 100);
+  const full = Math.max(1, Math.min(world, Math.ceil(state.provinces.reduce((n, p) => n + worth(p), 0) * MAP_LAND_SHARE)));
+  return { full, worth, share: full / world };
+}
+
+/** the share of a smaller map's land that gives a full score for land */
+const MAP_LAND_SHARE = 0.45;
 
 const part = (value: number, goal: number): number => Math.min(SCORE_PART_MAX, Math.floor((SCORE_PART_MAX * Math.max(0, value)) / goal));
 
@@ -31,31 +46,32 @@ export function dailyNet(state: GameState, nation: NationId): number {
   return dailyProjection(state, nation)?.net ?? 0;
 }
 
-export function scoreNation(state: GameState, nation: NationId): ScoreCard {
+export function scoreNation(state: GameState, nation: NationId, by = measure(state)): ScoreCard {
   const self = state.nations[nation];
   if (!self || !self.alive) return { land: 0, building: 0, army: 0, morale: 0, economy: 0, total: 0 };
-  const m = fullLand(state.provinces.length);
+  const m = by.full;
   let owned = 0;
   let buildings = 0;
   let morale = 0;
   for (const p of state.provinces)
     if (p.owner === nation) {
-      owned++;
+      owned += by.worth(p);
       for (const b of p.buildings) buildings += levelOf(p, b);
-      morale += p.morale;
+      morale += p.morale * by.worth(p);
     }
   let units = 0;
   for (const a of state.armies) if (a.owner === nation) units += unitCount(a);
   const land = part(owned, m);
   const building = part(buildings, SCORE_BUILDINGS_PER_PROVINCE * m);
-  const army = part(units, SCORE_ARMY_UNITS);
+  const army = part(units, SCORE_ARMY_UNITS * by.share);
   const moraleScore = part(morale, m * 80);
-  const economy = part(dailyNet(state, nation), SCORE_INCOME);
+  const economy = part(dailyNet(state, nation), SCORE_INCOME * by.share);
   return { land, building, army, morale: moraleScore, economy, total: land + building + army + moraleScore + economy };
 }
 
 export function scoreAll(state: GameState): ScoreCard[] {
-  return state.nations.map((n) => scoreNation(state, n.id));
+  const by = measure(state);
+  return state.nations.map((n) => scoreNation(state, n.id, by));
 }
 
 export interface ScoreGroup {

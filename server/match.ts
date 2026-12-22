@@ -8,6 +8,7 @@ import { step } from '../src/sim/step';
 import type { GameEvent, GameState, NationId, Order, OrderResult, ScoreCard } from '../src/sim/types';
 import { eventFilterFor, viewFor } from '../src/sim/view';
 import { createWorldGame } from '../src/sim/worldSetup';
+import { layoutOf } from '../src/world/scenarios';
 import { seatOf } from '../src/world/seats';
 import { OLD_MAP_TEXT, WORLD } from '../src/world/world';
 import { JOIN_LAST_DAY, joinOpen } from '../src/match/joinWindow';
@@ -213,6 +214,7 @@ export class Match {
       creator: viewer !== null && viewer === this.creator,
       players: this.players.map((p) => ({ name: p.name, nation: p.nation })),
       joinUntilDay: JOIN_LAST_DAY,
+      map: this.state.map ?? 'world',
       maxPlayers: this.settings.maxPlayers,
       open: this.settings.open,
       ...(this.oldMap ? { note: OLD_MAP_TEXT } : {}),
@@ -232,9 +234,9 @@ export class Match {
   /** why a nation cannot be taken, or null */
   private cannotTake(nation: NationId): string | null {
     const n = Number.isInteger(nation) ? this.state.nations[nation] : undefined;
-    if (!n) return 'No such country.';
+    if (!n || (this.state.map && !layoutOf(this.state.map).sizes[nation])) return 'No such country.';
     if (!n.alive) return 'That country has been eliminated.';
-    const seat = seatOf(nation, new Set(this.players.map((p) => p.nation)));
+    const seat = seatOf(nation, new Set(this.players.map((p) => p.nation)), this.state.map);
     if (seat === 'taken') return 'That country is already taken.';
     if (seat === 'computer') return 'That country is always led by the computer.';
     if (seat === 'kept') return 'That country is kept for the computer: every player has two such neighbours.';
@@ -262,7 +264,7 @@ export function createMatch(
   const clean = typeof name === 'string' ? name.trim() : '';
   if (clean.length === 0) return refuse('Enter a name for the match.');
   if (clean.length > MATCH_NAME_MAX) return refuse('The match name is too long.');
-  const state = createWorldGame(WORLD, { seed, human: null, rules: SCORE_RULES });
+  const state = createWorldGame(WORLD, { seed, human: null, rules: SCORE_RULES, map: settings.map });
   const match = new Match({ code: newCode(), name: clean, state, players: [], creator: 0, settings });
   const joined = match.join(creatorName, nation, now);
   if (!joined.ok) return joined;

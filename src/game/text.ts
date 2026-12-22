@@ -1,4 +1,5 @@
 // Pure helpers for the game screen: dates, words and where things are drawn. No React, no DOM.
+import { mapInfo, type MapId } from '../world/scenarios';
 import { regionName } from '../world/regions';
 import { dailyYield, regionBonuses, STEPS_PER_DAY, STOCK_KEYS, type ArmyView, type GameEvent, type NationView, type StateContext, type Stock, type Terrain } from '../sim';
 import { legPoint } from './map/roads';
@@ -9,11 +10,11 @@ export const TERRAIN_NAME: Record<Terrain, string> = { plain: 'Plain', forest: '
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const DAYS_IN = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
-export const START_YEAR = 1910;
 
-/** The game date for a tick: the game starts on 1 January 1910 (no leap years). */
-export function calendarDate(tick: number): string {
-  let d = Math.floor(tick / STEPS_PER_DAY), year = START_YEAR;
+/** The game date for a tick; every map has its own first day (no leap years). */
+export function calendarDate(tick: number, map?: MapId): string {
+  const [first, month, day] = mapInfo(map).start;
+  let d = Math.floor(tick / STEPS_PER_DAY) + day - 1 + DAYS_IN.slice(0, month - 1).reduce((a, b) => a + b, 0), year = first;
   while (d >= 365) (d -= 365), year++;
   let m = 0;
   while (d >= DAYS_IN[m]) (d -= DAYS_IN[m]), m++;

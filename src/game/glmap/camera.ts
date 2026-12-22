@@ -7,6 +7,9 @@ const GLIDE_RATE = 5; // how fast a thrown map slows down, per second
 const KEY_SPEED = 900; // px per second
 
 export interface CameraLimits {
+  /** the corner of the part of the world that is shown (0, 0 for all of it) */
+  x0?: number;
+  y0?: number;
   width: number;
   height: number;
   maxScale: number;
@@ -28,9 +31,19 @@ export class Camera {
   private vy = 0;
   private flight: { from: { x: number; y: number; s: number }; to: { x: number; y: number; s: number }; t: number; seconds: number } | null = null;
 
-  constructor(private readonly limits: CameraLimits) {
-    this.x = limits.width / 2;
-    this.y = limits.height / 2;
+  constructor(private limits: CameraLimits) {
+    this.x = (limits.x0 ?? 0) + limits.width / 2;
+    this.y = (limits.y0 ?? 0) + limits.height / 2;
+  }
+
+  /** another part of the world is shown: all of it comes into view */
+  setBounds(b: { x0: number; y0: number; width: number; height: number }): void {
+    this.stop();
+    this.limits = { ...this.limits, ...b };
+    this.x = b.x0 + b.width / 2;
+    this.y = b.y0 + b.height / 2;
+    this.goal = this.s = this.minScale;
+    this.clamp();
   }
 
   get minScale(): number {
@@ -50,11 +63,11 @@ export class Camera {
   }
 
   private clamp(): void {
-    const { width, height, maxScale } = this.limits;
+    const { width, height, maxScale, x0 = 0, y0 = 0 } = this.limits;
     this.s = Math.max(this.minScale, Math.min(maxScale, this.s));
     const keep = (c: number, half: number, size: number) => (half * 2 >= size * (1 + 2 * MARGIN) ? size / 2 : Math.max(half - size * MARGIN, Math.min(size * (1 + MARGIN) - half, c)));
-    this.x = keep(this.x, this.vw / 2 / this.s, width);
-    this.y = keep(this.y, this.vh / 2 / this.s, height);
+    this.x = x0 + keep(this.x - x0, this.vw / 2 / this.s, width);
+    this.y = y0 + keep(this.y - y0, this.vh / 2 / this.s, height);
   }
 
   toKm(px: number, py: number): P {
@@ -105,7 +118,7 @@ export class Camera {
   }
 
   showAll(seconds: number): void {
-    this.flyTo(this.limits.width / 2, this.limits.height / 2, this.minScale, seconds);
+    this.flyTo((this.limits.x0 ?? 0) + this.limits.width / 2, (this.limits.y0 ?? 0) + this.limits.height / 2, this.minScale, seconds);
   }
 
   private approach(share: number): void {

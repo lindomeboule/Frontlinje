@@ -3,11 +3,14 @@ import type { Terrain } from '../../sim/types';
 import type { World } from '../../world/world';
 import type { Order } from '../../sim';
 import type { DragPlan } from './dragMarch';
+import type { MapId } from '../../world/scenarios';
 import type { ArmyMarker } from '../mapModel';
 import type { FlightMark, ProvinceMark } from './marks';
 import type { MapMode, Side } from './relations';
 
 export interface WorldMapProps {
+  /** which map is played: what of the world it shows, the names, flags and regions on it */
+  map?: MapId;
   world: World;
   /** owner nation of each province */
   owners: number[];

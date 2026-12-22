@@ -1,10 +1,12 @@
 // A game on the real world map: every country is a nation and keeps its own provinces. The world data is
 // passed in (it is precomputed at build time, see scripts/gen-world.mjs), so this module stays pure.
-import { REGION_OF_PROVINCE } from '../world/regions';
+import { layoutOf, OUTSIDE_COLOR, type MapId } from '../world/scenarios';
 import { WORLD, WORLD_MAP_VERSION, type World } from '../world/world';
 
 /** percent of the usual yield by the number of provinces a nation starts with: 8 × 150 and 10 × 120 come to as much as 12 (a little over, for the rounding) */
 const RICH: Record<number, number> = { 8: 150, 10: 125 };
+/** on the other maps countries have anything from six to eighty provinces: what each yields is set so that all begin about equal */
+export const richOn = (provinces: number): number => (provinces < 8 ? 100 : Math.max(20, Math.min(150, Math.round(1200 / provinces))));
 import { CONQUEST_RULES, RESOURCE_ODDS, START_MORALE, START_STOCK, START_UNITS, UNIT_HP } from './balance';
 import { pairCount } from './relations';
 import { randInt } from './rng';
@@ -29,13 +31,13 @@ export const NATION_PALETTE = [
  * A colour per nation such that nations sharing a land border differ. Greedy, most-connected first,
  * starting each nation at a different place in the palette so the map does not run to one colour.
  */
-export function colorNations(world: World): string[] {
+export function colorNations(world: World, owners: readonly number[] = world.provinces.map((p) => p.nation)): string[] {
   const n = world.nations.length;
   const around: Set<number>[] = world.nations.map(() => new Set());
   for (const p of world.provinces)
     for (const l of p.links) {
-      const other = world.provinces[l.to].nation;
-      if (other !== p.nation && !l.sea) around[p.nation].add(other);
+      const own = owners[p.id], other = owners[l.to];
+      if (own >= 0 && other >= 0 && other !== own && !l.sea) around[own].add(other);
     }
   const order = [...Array(n).keys()].sort((a, b) => around[b].size - around[a].size || a - b);
   const color = new Array<number>(n).fill(-1);
@@ -58,6 +60,8 @@ export interface WorldGameOptions {
   /** the nation a person plays, or null for a game of computers only */
   human: NationId | null;
   rules?: MatchRules;
+  /** the map to play on; only with the world itself */
+  map?: MapId;
 }
 
 /** sea crossings take twice as long as the same distance over land */
@@ -81,10 +85,15 @@ function pickResource(state: { rng: number }, terrain: Terrain): Resource {
 export function createWorldGame(world: World, opts: WorldGameOptions): GameState {
   const seed = opts.seed >>> 0;
   const rng = { rng: seed };
+  const map = opts.map === 'world' ? undefined : opts.map, layout = world === WORLD ? layoutOf(map) : null;
   // coastline points: a province is on the coast when its outline runs along the land's outline
   const coastline = new Set<string>();
   for (const poly of world.land) for (const [x, y] of poly[0]) coastline.add(`${x},${y}`);
 
+  const rich = (size: number): { rich?: number } => {
+    const r = map ? richOn(size) : RICH[size];
+    return r && r !== 100 ? { rich: r } : {};
+  };
   const provinces: Province[] = world.provinces.map((wp) => {
     let onCoast = 0;
     for (const poly of wp.shape) for (const [x, y] of poly[0]) if (coastline.has(`${x},${y}`)) onCoast++;
@@ -108,40 +117,45 @@ export function createWorldGame(world: World, opts: WorldGameOptions): GameState
         ...(l.sea ? { sea: true as const } : {}),
       })),
       terrain,
-      owner: wp.nation,
+      owner: layout && layout.owners[wp.id] < 0 ? layout.nowhere : (layout?.owners[wp.id] ?? wp.nation),
       morale: START_MORALE,
       resource: pickResource(rng, terrain),
       buildings: [],
       construction: null,
       recruiting: null,
       ...(wp.sails ? { sails: [...wp.sails] } : {}),
-      ...(world === WORLD && RICH[world.nations[wp.nation].provinces.length] ? { rich: RICH[world.nations[wp.nation].provinces.length] } : {}),
-      ...(world === WORLD && REGION_OF_PROVINCE[wp.id] >= 0 ? { region: REGION_OF_PROVINCE[wp.id] } : {}),
+      ...(layout && layout.owners[wp.id] < 0 ? { out: true as const } : {}),
+      ...(layout && rich(layout.sizes[layout.owners[wp.id]] ?? 0)),
+      ...(layout && layout.regions[wp.id] >= 0 ? { region: layout.regions[wp.id] } : {}),
     };
   });
 
-  const colors = colorNations(world);
+  const colors = colorNations(world, layout?.owners);
+  const plays = (id: number) => !layout || layout.sizes[id] > 0;
   const nations: Nation[] = world.nations.map((wn, id) => {
     // the capital is where the world map has it; without that, the province nearest the middle of the nation's land, weighted by area
-    const own = wn.provinces.map((p) => world.provinces[p]);
+    const own = layout ? world.provinces.filter((p) => layout.owners[p.id] === id) : wn.provinces.map((p) => world.provinces[p]);
+    if (!own.length) own.push(world.provinces[wn.provinces[0]]);
     const area = own.reduce((s, p) => s + p.areaKm2, 0) || 1;
     const cx = own.reduce((s, p) => s + p.center[0] * p.areaKm2, 0) / area;
     const cy = own.reduce((s, p) => s + p.center[1] * p.areaKm2, 0) / area;
-    const capital = wn.capital ?? own.reduce((a, b) =>
+    const known = layout ? layout.capitals[id] : wn.capital;
+    const capital = known !== undefined && (!plays(id) || !layout || layout.owners[known] === id) ? known : own.reduce((a, b) =>
       Math.hypot(b.center[0] - cx, b.center[1] - cy) < Math.hypot(a.center[0] - cx, a.center[1] - cy) ? b : a,
     ).id;
     return {
       id,
-      name: wn.name,
-      color: colors[id],
+      name: layout?.names[id] ?? wn.name,
+      color: plays(id) ? colors[id] : OUTSIDE_COLOR,
       capital,
-      isHuman: id === opts.human,
-      alive: true,
+      isHuman: id === opts.human && plays(id),
+      alive: plays(id),
       stock: { ...START_STOCK },
       statecraft: { ...START_STATECRAFT },
     };
   });
   for (const n of nations) {
+    if (!n.alive) continue;
     provinces[n.capital].buildings = ['barracks'];
     // nobody starts unable to feed an army
     if (!provinces.some((p) => p.owner === n.id && p.resource === 'food')) provinces[n.capital].resource = 'food';
@@ -151,6 +165,7 @@ export function createWorldGame(world: World, opts: WorldGameOptions): GameState
   return {
     version: 7,
     mapVersion: WORLD_MAP_VERSION,
+    ...(map ? { map } : {}),
     seed,
     rng: rng.rng,
     tick: 0,
@@ -158,7 +173,7 @@ export function createWorldGame(world: World, opts: WorldGameOptions): GameState
     height: world.height,
     provinces,
     nations,
-    armies: nations.map((n) => ({
+    armies: nations.filter((n) => n.alive).map((n) => ({
       id: n.id,
       owner: n.id,
       hp: { ...noUnits(), infantry: START_UNITS * UNIT_HP },
@@ -196,6 +211,7 @@ export function isOldMap(state: GameState, world: World = WORLD): boolean {
  */
 export function refreshFromWorld(state: GameState, world: World = WORLD): void {
   if (state.provinces.length !== world.provinces.length || state.nations.length !== world.nations.length) return;
+  const layout = world === WORLD ? layoutOf(state.map) : null;
   state.provinces.forEach((p, i) => {
     p.name = world.provinces[i].name;
     // tracks, rivers and sea links are part of the world map: stored matches predate them
@@ -213,8 +229,8 @@ export function refreshFromWorld(state: GameState, world: World = WORLD): void {
     if (sails) p.sails = [...sails];
     else delete p.sails;
     // and the region it lies in
-    if (world === WORLD && REGION_OF_PROVINCE[i] >= 0) p.region = REGION_OF_PROVINCE[i];
+    if (layout && layout.regions[i] >= 0) p.region = layout.regions[i];
     else delete p.region;
   });
-  state.nations.forEach((n, i) => (n.name = world.nations[i].name));
+  state.nations.forEach((n, i) => (n.name = layout?.names[i] ?? world.nations[i].name));
 }
