@@ -6,7 +6,7 @@ import { pushEvent, routeAt, stepM } from './movement';
 import { areAtWar } from './relations';
 import { randInt } from './rng';
 import { project } from './statecraft';
-import { LAND_UNIT_TYPES, UNIT_TYPES, type Army, type GameState, type NationId, type ProvinceId } from './types';
+import { LAND_UNIT_TYPES, type Army, type GameState, type NationId, type ProvinceId } from './types';
 
 export interface Battle {
   /** the province, or for a road battle the lower province id of the road */
@@ -151,13 +151,14 @@ export function resolveCombat(state: GameState): void {
       });
     for (const army of battle.armies) fighting.add(army);
   }
-  for (const army of state.armies) army.inBattle = fighting.has(army);
+  for (const army of state.armies) {
+    army.inBattle = fighting.has(army);
+    // a crossing nobody contests costs nothing: the penalty goes the moment it is clear there is no battle
+    if (!army.inBattle) delete army.riverRounds;
+  }
 
   if (state.tick % STEPS_PER_HOUR !== 0) return;
   for (const battle of battles) fightRound(state, battle);
-  // the surprise is spent with the first round (or was never needed); a crossing nobody contested costs nothing
-  for (const army of state.armies) {
-    delete army.surprise;
-    if (!army.inBattle) delete army.riverRounds;
-  }
+  // the surprise is spent with the first round (or was never needed)
+  for (const army of state.armies) delete army.surprise;
 }

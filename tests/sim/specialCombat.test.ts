@@ -151,3 +151,53 @@ test('riverRounds is accepted by the save check', () => {
   g.armies[0].riverRounds = 4;
   expect(() => deserialize(JSON.stringify(g))).toThrow();
 });
+
+test('the penalty is dropped at once when nobody is there, not at the next hour', () => {
+  const g = tiny();
+  for (const p of g.provinces) p.owner = 0;
+  g.armies = [g.armies[0]];
+  g.armies[0].at = 1;
+  g.armies[0].riverRounds = 3;
+  g.tick = 2; // not an hour tick
+  resolveCombat(g);
+  expect(g.armies[0].riverRounds).toBeUndefined();
+  // an enemy arrives at tick 3 and meets full strength
+  g.armies.push({ id: 9, owner: 1, hp: { ...noUnits(), infantry: hp(10) }, at: 1, path: [], progressM: 0, inBattle: false });
+  g.tick = 3;
+  resolveCombat(g);
+  const battle: Battle = { province: 1, inProvince: true, armies: [g.armies[0], g.armies[1]] };
+  expect(armyStrength(g, battle, g.armies[0], true)).toBe(Math.ceil(g.armies[0].hp.infantry / 10) * 2);
+});
+
+test('surprise and the river penalty stack, each floored', () => {
+  const { g, battle, army } = field();
+  set(army, { infantry: hp(10) });
+  army.surprise = true;
+  army.riverRounds = 2;
+  expect(armyStrength(g, battle, army, false)).toBe(18); // 20 -> 25 -> 18
+});
+
+test('an army crossing into a defended province fights at 75 % for three rounds, then in full', () => {
+  const g = tiny();
+  for (const [x, y] of [[1, 2], [2, 1]]) g.provinces[x].neighbors.find((n) => n.to === y)!.river = true;
+  const [att, def] = g.armies;
+  set(att, { infantry: hp(500) });
+  set(def, { infantry: hp(500) });
+  att.at = 1;
+  att.path = [2];
+  def.at = 2;
+  for (let i = 0; i < 400 && att.path.length; i++) moveArmies(g);
+  expect(att.at).toBe(2);
+  expect(att.riverRounds).toBe(3);
+  const seen: (number | undefined)[] = [];
+  const strengths: number[] = [];
+  const battle: Battle = { province: 2, inProvince: true, armies: [att, def] };
+  for (let hour = 0; hour < 4; hour++) {
+    g.tick = hour * 6;
+    seen.push(att.riverRounds);
+    strengths.push(armyStrength(g, battle, att, false) / Math.ceil(att.hp.infantry / 10));
+    resolveCombat(g);
+  }
+  expect(seen).toEqual([3, 2, 1, undefined]);
+  expect(strengths.map((s) => Math.round(s * 100) / 100)).toEqual([1.5, 1.5, 1.5, 2]);
+});
