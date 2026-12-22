@@ -13,6 +13,8 @@ export interface WorldLink {
   sea?: true;
   /** a track runs beside the main road (land links only, set on both sides) */
   track?: true;
+  /** the line between the two centres crosses a major river (land links only, set on both sides) */
+  river?: true;
 }
 
 export interface WorldProvince {
@@ -45,6 +47,8 @@ export interface World {
   provinces: WorldProvince[];
   /** the coastline of all land */
   land: Polygon[];
+  /** major rivers, simplified, for drawing (projected km, integers, same frame as province centres) */
+  rivers?: Point[][];
 }
 
 /** The fixed world map, built by scripts/gen-world.mjs from data/countries-110m.json. */

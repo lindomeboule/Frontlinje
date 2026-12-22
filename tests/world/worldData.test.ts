@@ -41,7 +41,7 @@ test('links go both ways with the same length, and sea links are marked on both 
     for (const l of p.links) {
       expect(Number.isInteger(l.km) && l.km > 0).toBe(true);
       const back = provinces[l.to].links.find((b) => b.to === p.id);
-      expect(back).toEqual({ to: p.id, km: l.km, ...(l.sea ? { sea: true } : {}), ...(l.track ? { track: true } : {}) });
+      expect(back).toEqual({ to: p.id, km: l.km, ...(l.sea ? { sea: true } : {}), ...(l.track ? { track: true } : {}), ...(l.river ? { river: true } : {}) });
       expect(!(l.sea && l.track)).toBe(true);
     }
 });
@@ -90,12 +90,12 @@ test('nation names are the English names the script produces, and no province na
   }
 });
 
-test('the geometry is exactly what gen-world makes (the file with every name and track removed)', () => {
-  const w = data as { nations: Record<string, unknown>[]; provinces: Record<string, unknown>[] };
+test('the geometry is exactly what gen-world makes (the file with every name, track and river removed)', () => {
+  const { rivers, ...w } = data as { rivers?: unknown; nations: Record<string, unknown>[]; provinces: Record<string, unknown>[] };
   const strip = ({ name, ...rest }: Record<string, unknown>) => rest;
   const stripProvince = (p: Record<string, unknown>) => ({
     ...strip(p),
-    links: (p.links as Record<string, unknown>[]).map(({ track, ...link }) => link),
+    links: (p.links as Record<string, unknown>[]).map(({ track, river, ...link }) => link),
   });
   const bare = { ...w, nations: w.nations.map(strip), provinces: w.provinces.map(stripProvince) };
   const hash = createHash('sha256').update(JSON.stringify(bare)).digest('hex');
