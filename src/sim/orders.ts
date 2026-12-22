@@ -9,7 +9,7 @@ import { routeAt, stepM } from './movement';
 import { findPath } from './path';
 import { areAtWar, canEnter } from './relations';
 import { bombardReason, canCarry } from './sea';
-import { checkPolicy, checkReform, reform } from './statecraft';
+import { checkPolicy } from './statecraft';
 import { hasTrack, isPaved, type Route } from './tracks';
 import { isFriendlyLand } from './works';
 import { BUILDINGS, landUnits, noUnits, RESOURCES, UNIT_TYPES, unitCount, type Army, type GameState, type Nation, type Order, type OrderResult, type Stock } from './types';
@@ -46,13 +46,6 @@ export function applyOrder(state: GameState, order: Order): OrderResult {
     const why = checkPolicy({ tax: order.tax });
     if (why) return no(why);
     nation.statecraft.tax = order.tax;
-    return OK;
-  }
-  if (order.type === 'reform') {
-    const day = Math.floor(state.tick / STEPS_PER_DAY);
-    const why = checkReform(nation.statecraft, order.government, day);
-    if (why) return no(why);
-    reform(nation.statecraft, order.government, day);
     return OK;
   }
   if (order.type === 'market') {

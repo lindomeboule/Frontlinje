@@ -337,8 +337,6 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
   };
 
   const me = view ? view.nations[view.me] : undefined;
-  const sc = view?.statecraft;
-  const proj = view && sc ? project(sc, stateContext(view)) : null;
   const winner = over ? over.winner : (view?.winner ?? null);
   const ended = !!over || (view !== null && view.winner !== null);
   const outOfGame = !!view && !ended && view.nations[view.me]?.alive === false;
@@ -458,13 +456,10 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
         onMarket={(good, amount) => void order({ type: 'market', nation: view.me, good, amount })}
         onAutoFood={(on) => void order({ type: 'autoFood', nation: view.me, on })}
         onPolicy={(p) => void order({ type: 'setPolicy', nation: view.me, ...p })}
-        onReform={(government) => void order({ type: 'reform', nation: view.me, government })}
         topBar={{
           date: calendarDate(view.tick),
           dayProgress: (view.tick % STEPS_PER_DAY) / STEPS_PER_DAY,
           gold: view.stock.money,
-          stability: sc?.stability ?? 0,
-          influence: sc?.influence ?? 0,
           clock: clock ? <MatchClock clock={clock} /> : CONNECTING,
           onMenu: () => window.location.assign('/'),
           onFocusHome,
@@ -537,10 +532,6 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
         gold={view?.stock.money ?? 0}
         goldPerDay={view?.income.money ?? 0}
         goods={view ? goodsStatus(view) : undefined}
-        stability={sc?.stability ?? 0}
-        stabilityTrend={proj && sc ? Math.sign(proj.stabilityTarget - sc.stability) : 0}
-        influence={sc?.influence ?? 0}
-        influencePerDay={proj?.influence ?? 0}
         clock={clock ? <MatchClock clock={clock} /> : CONNECTING}
         onFocusHome={goHome}
         onStores={() => {
@@ -594,7 +585,6 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
           onAutoFood={(on) => view && void order({ type: 'autoFood', nation: view.me, on })}
           showEconomy={economy}
           onPolicy={(p) => view && void order({ type: 'setPolicy', nation: view.me, ...p })}
-          onReform={(government) => view && void order({ type: 'reform', nation: view.me, government })}
           onDiplomacy={onDiplomacy}
         />
         {view && scoreOpen && selection.province === null && <ScorePanel view={view} onClose={() => setScoreOpen(false)} />}

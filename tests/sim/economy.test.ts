@@ -55,6 +55,7 @@ test('a factory raises the yield of its province by half', () => {
 
 test('a nation that cannot feed its units starves: food stays at zero and morale falls everywhere', () => {
   const g = tiny();
+  g.relations = ['peace'];
   g.nations[0].stock = poor();
   g.provinces[0].resource = 'wood';
   g.provinces[1].resource = 'wood';

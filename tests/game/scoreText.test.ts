@@ -6,7 +6,7 @@ import type { GameState, ScoreCard } from '../../src/sim/types';
 import { viewFor } from '../../src/sim/view';
 import { tiny } from '../sim/helpers';
 
-const card = (total: number): ScoreCard => ({ land: 0, building: 0, army: 0, morale: 0, rule: 0, economy: 0, total });
+const card = (total: number): ScoreCard => ({ land: 0, building: 0, army: 0, morale: 0, economy: 0, total });
 
 test('how far a total is from its line', () => {
   expect(toGoal(612, 800)).toBe('612 of 800 – 188 to go');
@@ -16,8 +16,8 @@ test('how far a total is from its line', () => {
 });
 
 test('the six parts have English names, in a fixed order', () => {
-  expect(PART_NAMES).toEqual({ land: 'Land', building: 'Buildings', army: 'Army', morale: 'Morale', rule: 'Government', economy: 'Economy' });
-  expect(PARTS).toEqual(['land', 'building', 'army', 'morale', 'rule', 'economy']);
+  expect(PART_NAMES).toEqual({ land: 'Land', building: 'Buildings', army: 'Army', morale: 'Morale', economy: 'Economy' });
+  expect(PARTS).toEqual(['land', 'building', 'army', 'morale', 'economy']);
 });
 
 const nation = (id: number, alliedWith: number[] = [], isHuman = false, alive = true) => ({ id, alive, isHuman, alliedWith });

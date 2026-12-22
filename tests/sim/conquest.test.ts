@@ -76,6 +76,7 @@ test('owning 60 percent wins and freezes the game', () => {
 
 test('morale recovers every day up to the cap', () => {
   const g = tiny();
+  g.relations = ['peace'];
   g.provinces[1].morale = 25;
   g.provinces[2].morale = 78;
   for (let i = 0; i < STEPS_PER_DAY; i++) step(g);

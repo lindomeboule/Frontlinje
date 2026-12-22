@@ -26,7 +26,7 @@ for (const seed of seeds.length ? seeds : [1, 2, 3]) {
       .map((n) => ({ id: n.id, c: scores[n.id] }))
       .sort((a, b) => b.c.total - a.c.total)
       .slice(0, 5)
-      .map(({ id, c }) => `#${id}=${c.total}[L${c.land} B${c.building} A${c.army} M${c.morale} R${c.rule} E${c.economy}]`);
+      .map(({ id, c }) => `#${id}=${c.total}[L${c.land} B${c.building} A${c.army} M${c.morale} E${c.economy}]`);
     const groups = candidateGroups(state, scores, { requirePlayer: false })
       .filter((g) => g.members.length > 1)
       .sort((a, b) => b.total - a.total)

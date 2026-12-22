@@ -101,7 +101,7 @@ test('a save with aiCanWin round-trips and a bad aiCanWin is refused', () => {
 
 test('howToWinText', () => {
   expect(HOW_TO_WIN).toBe(`Win by reaching ${SOLO_WIN} points alone, or ${ALLIANCE_WIN} together with allies.`);
-  expect(HOW_TO_WIN).toBe('Win by reaching 800 points alone, or 1500 together with allies.');
+  expect(HOW_TO_WIN).toBe('Win by reaching 650 points alone, or 1250 together with allies.');
 });
 
 test('the end screen text names a computer winner', () => {

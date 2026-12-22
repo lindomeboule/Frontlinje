@@ -6,7 +6,7 @@ import { step } from '../../src/sim/step';
 import type { GameState, ScoreCard } from '../../src/sim/types';
 import { tiny } from './helpers';
 
-const card = (total: number): ScoreCard => ({ land: 0, building: 0, army: 0, morale: 0, rule: 0, economy: 0, total });
+const card = (total: number): ScoreCard => ({ land: 0, building: 0, army: 0, morale: 0, economy: 0, total });
 
 /** n nations in a score game, all at peace, ids 0..n-1; `humans` are players */
 function game(n: number, humans: number[]): GameState {
@@ -23,9 +23,9 @@ const ally = (g: GameState, a: number, b: number) => setRelation(g, a, b, 'allia
 const scoresOf = (...totals: number[]) => totals.map(card);
 const key = (gs: ScoreGroup[]) => gs.map((x) => x.members.join('+')).sort();
 
-test('a player at 800 wins alone', () => {
+test('a player at 650 wins alone', () => {
   const g = game(3, [0]);
-  const group = pickWinner(candidateGroups(g, scoresOf(800, 0, 0)), () => 1);
+  const group = pickWinner(candidateGroups(g, scoresOf(650, 0, 0)), () => 1);
   expect(group?.members).toEqual([0]);
   expect(group?.share).toBe(1000);
 });
@@ -35,17 +35,17 @@ test('a computer nation at 900 does not win', () => {
   expect(pickWinner(candidateGroups(g, scoresOf(100, 900, 0)), () => 1)).toBeNull();
 });
 
-test('two allied nations with 1500 together win, even if one is a computer', () => {
+test('two allied nations with 1250 together win, even if one is a computer', () => {
   const g = game(3, [0]);
   ally(g, 0, 1);
-  const group = pickWinner(candidateGroups(g, scoresOf(700, 800, 0)), () => 1);
+  const group = pickWinner(candidateGroups(g, scoresOf(600, 650, 0)), () => 1);
   expect(group?.members).toEqual([0, 1]);
 });
 
-test('two allies with 1499 do not', () => {
+test('two allies with 1249 do not', () => {
   const g = game(3, [0]);
   ally(g, 0, 1);
-  expect(pickWinner(candidateGroups(g, scoresOf(700, 799, 0)), () => 1)).toBeNull();
+  expect(pickWinner(candidateGroups(g, scoresOf(600, 649, 0)), () => 1)).toBeNull();
 });
 
 test('a chain A-B, B-C without A-C is two groups, not one', () => {
@@ -112,7 +112,7 @@ test('scoreDay names the highest-scoring player of the winning group and records
   g.nations[1].alive = false;
   scoreDay(g);
   expect(g.scores).toHaveLength(2);
-  expect(g.scores[0].total).toBeGreaterThanOrEqual(800);
+  expect(g.scores[0].total).toBeGreaterThanOrEqual(650);
   expect(g.winner).toBe(0);
   expect(g.events.at(-1)).toMatchObject({ type: 'victory', nation: 0, allies: [] });
 });

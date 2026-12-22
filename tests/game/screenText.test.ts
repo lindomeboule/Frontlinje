@@ -93,8 +93,6 @@ test('the phone shell copy is exactly the agreed words', () => {
 
 test('the top bar names its values like the desktop bar', () => {
   expect(SHEET.money).toBe('Money');
-  expect(SHEET.stability).toBe('Stability');
-  expect(SHEET.influence).toBe('Influence');
 });
 
 test('buttons and lists give titled and "the" nations their article', () => {

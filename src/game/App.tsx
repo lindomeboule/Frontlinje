@@ -6,7 +6,7 @@ import { GameLoop, UI_SPEEDS } from '../app/loop';
 import { clearOldMapNotice, clearSave, loadFromBrowser, readOldMapNotice, saveToBrowser } from '../app/save';
 import {
   createWorldGame, colorNations, project, SOLO_RULES, STEPS_PER_DAY, viewFor,
-  type GameState, type Government, type NationView, type Order, type Policy, type Trade,
+  type GameState, type NationView, type Order, type Policy, type Trade,
 } from '../sim';
 import { isPlayable, OLD_MAP_TEXT, WORLD } from '../world/world';
 import { countryInfo, diplomacyOrder } from './countryInfo';
@@ -340,8 +340,6 @@ export function App() {
 
   // ---- the game ----
   const me = view.nations[view.me];
-  const sc = view.statecraft;
-  const proj = sc ? project(sc, stateContext(view)) : null;
   const over = view.winner !== null || !me?.alive;
   const onSpeed = (g: GameSpeed) => {
     if (g !== 0) lastGear.current = g;
@@ -359,7 +357,6 @@ export function App() {
     onFocusHome();
     setEconomy((n) => n + 1);
   };
-  const onReform = (government: Government) => order({ type: 'reform', nation: view.me, government });
   const mapProps: WorldMapProps = gameMapProps(view, {
     world: WORLD, owners, colors, sides, marks: provMarks, harbours, terrain, fogged, selection, focus, markers, describe, candidates: pick.candidates,
     onSelect: onProvince, onArmyClick: onArmy, onTrackClick: onTrack,
@@ -417,13 +414,10 @@ export function App() {
         onPolicy={onPolicy}
         onMarket={onMarket}
         onAutoFood={onAutoFood}
-        onReform={onReform}
         topBar={{
           date: calendarDate(view.tick),
           dayProgress,
           gold: view.stock.money,
-          stability: sc?.stability ?? 0,
-          influence: sc?.influence ?? 0,
           speed: gear,
           onSpeed,
           onMenu: toMenu,
@@ -468,10 +462,6 @@ export function App() {
         gold={view.stock.money}
         goldPerDay={view.income.money}
         goods={goodsStatus(view)}
-        stability={sc?.stability ?? 0}
-        stabilityTrend={proj ? Math.sign(proj.stabilityTarget - (sc?.stability ?? 0)) : 0}
-        influence={sc?.influence ?? 0}
-        influencePerDay={proj?.influence ?? 0}
         speed={gear}
         onSpeed={onSpeed}
         onFocusHome={onFocusHome}
@@ -507,7 +497,6 @@ export function App() {
           onMarket={onMarket}
           onAutoFood={onAutoFood}
           showEconomy={economy}
-          onReform={onReform}
           onDiplomacy={onDiplomacy}
         />
         {scoreOpen && selection.province === null && <ScorePanel view={view} onClose={() => setScoreOpen(false)} />}

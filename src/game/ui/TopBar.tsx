@@ -1,4 +1,4 @@
-import { Crown, Feather, Pause, Play, Scale } from 'lucide-react';
+import { Crown, Pause, Play } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Sprite } from '../art/sprites';
 import type { GoodStatus, Tone } from '../goods';
@@ -6,10 +6,6 @@ import { STOCK_NAME } from '../words';
 import { TONE_BAR } from './Goods';
 
 const SHOW_HOME = 'Show my nation on the map';
-const STABILITY = 'Stability';
-const INFLUENCE = 'Influence';
-const STABILITY_HELP = 'Stability 0–100: how firmly the state stands.';
-const INFLUENCE_HELP = 'Influence is spent on diplomacy and reforms.';
 const CLOCK_LABEL = 'Match clock';
 const SPEED_LABEL = 'Game speed';
 const START_TIME = 'Start the clock (space)';
@@ -32,10 +28,6 @@ export interface TopBarProps {
   goods?: GoodStatus[];
   /** a click on the stores */
   onStores?(): void;
-  stability: number;
-  stabilityTrend: number;
-  influence: number;
-  influencePerDay: number;
   /** single player: the speed buttons */
   speed?: GameSpeed;
   onSpeed?(s: GameSpeed): void;
@@ -95,10 +87,6 @@ export function TopBar(p: TopBarProps) {
         <Store icon={<Sprite name="money" size={26} />} value={p.gold} delta={p.goldPerDay} title={moneyHelp(p.goldPerDay)} />
         {p.goods?.map((g) => <Store key={g.good} icon={<Sprite name={g.good} size={26} />} value={g.stock} delta={g.net} tone={g.tone} title={goodHelp(g)} />)}
       </button>
-      <div className="flex min-h-11 items-center rounded-sm border border-amber-500/30 bg-black/20 px-1 py-0.5">
-        <Store icon={<Scale className="h-5 w-5 text-amber-300/90" aria-hidden />} value={p.stability} delta={p.stabilityTrend} title={`${STABILITY}. ${STABILITY_HELP}`} />
-        <Store icon={<Feather className="h-5 w-5 text-amber-300/90" aria-hidden />} value={p.influence} delta={p.influencePerDay} title={`${INFLUENCE}. ${INFLUENCE_HELP}`} />
-      </div>
 
       <div className="ml-auto flex items-center gap-3">
         <div className="text-right leading-tight">

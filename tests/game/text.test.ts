@@ -27,7 +27,7 @@ test('an army standing still is drawn on its province; a marching one part of th
 
 test('what the treasury is fed by: the provinces money before tax, and the wars being fought', () => {
   const g = tiny(); // two provinces at morale 80, at war with nation 1
-  expect(stateContext(viewFor(g, 0))).toEqual({ baseMoney: 16, wars: 1, starving: false });
+  expect(stateContext(viewFor(g, 0))).toEqual({ baseMoney: 16, wars: 1 });
   g.relations = ['peace'];
   expect(stateContext(viewFor(g, 0)).wars).toBe(0);
 });

@@ -1,11 +1,11 @@
 // What the country panel shows for a clicked province, and the order a diplomacy button gives.
 // Shared by the single-player game and a match on the server.
-import { flightKm, flightSteps, inDroneRange, regionStandings, STEPS_PER_DAY, STEPS_PER_HOUR, type NationView, type Order, type Trade } from '../sim';
+import { flightKm, flightSteps, inDroneRange, regionStandings, STEPS_PER_HOUR, type NationView, type Order, type Trade } from '../sim';
 import { WORLD } from '../world/world';
 import { actionsFor, type DiplomacyAction } from './diplomacy';
 import { goodsMade, goodsStatus } from './goods';
 import { sizesText } from './screenText';
-import { stateContext } from './text';
+import { averageMorale, stateContext } from './text';
 import type { CountryInfo, DiplomacyRow, Relation } from './ui/CountryPanel';
 import { ProvinceSection } from './ui/ProvinceSection';
 import type { RegionProgress } from './ui/Regions';
@@ -50,19 +50,15 @@ export function countryInfo(view: NationView, province: number, canOrder: boolea
     isPlayer,
     alive: n.alive,
     provinces: n.provinces,
-    government: n.government,
-    stability: n.stability,
-    discontent: n.discontent,
     own:
       isPlayer && view.statecraft
-        ? { statecraft: view.statecraft, context: stateContext(view), stock: view.stock, income: view.income, upkeep: view.upkeep, stores: goodsStatus(view), prices: view.market, marketStep: view.marketStep, marketDays: view.marketDays, autoFood: view.autoFood }
+        ? { statecraft: view.statecraft, context: stateContext(view), morale: averageMorale(view), stock: view.stock, income: view.income, upkeep: view.upkeep, stores: goodsStatus(view), prices: view.market, marketStep: view.marketStep, marketDays: view.marketDays, autoFood: view.autoFood }
         : null,
     goods: goodsMade(view, n.id),
     regions,
     armies: theirs.length,
     units: theirs.every((a) => a.units !== undefined) ? theirs.reduce((s, a) => s + (a.units ?? 0), 0) : null,
     sizes: sizesText(theirs.map((a) => a.units), theirs.map((a) => a.size)),
-    day: Math.floor(view.tick / STEPS_PER_DAY),
     relationToPlayer: isPlayer ? null : n.relation,
     opinionOfMe: isPlayer ? undefined : n.opinionOfMe,
     actions: canOrder ? actionsFor(view, n.id) : [],

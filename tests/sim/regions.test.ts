@@ -70,7 +70,6 @@ describe('holding a region', () => {
     const v = viewFor(g, SWEDEN);
     expect(v.income.money).toBeGreaterThan(before.income.money * 3);
     g.nations[SWEDEN].stock = { food: 1000, wood: 100, iron: 100, coal: 100, oil: 100, money: 0 };
-    g.nations[SWEDEN].statecraft.discontent = 0;
     for (const p of g.provinces) p.morale = 80;
     const { income, needs } = viewFor(g, SWEDEN);
     while (g.tick < STEPS_PER_DAY) step(g);

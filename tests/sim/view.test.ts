@@ -142,13 +142,13 @@ test('no other nation\'s score parts reach a view, not even in its compact form'
   scoreDay(g);
   // every card distinct, so a leaked one could be told from the viewer's own
   g.scores = g.scores.map((_, i) => {
-    const c = { land: i % 97, building: (i * 7) % 89, army: (i * 3) % 83, morale: (i * 5) % 79, rule: (i * 11) % 73, economy: (i * 13) % 71 };
-    return { ...c, total: c.land + c.building + c.army + c.morale + c.rule + c.economy };
+    const c = { land: i % 97, building: (i * 7) % 89, army: (i * 3) % 83, morale: (i * 5) % 79, economy: (i * 13) % 71 };
+    return { ...c, total: c.land + c.building + c.army + c.morale + c.economy };
   });
   const me = 3;
   const v = viewFor(g, me);
   // every object in the serialized view that carries score parts: only the viewer's own card
-  const parts = ['land', 'building', 'army', 'morale', 'rule', 'economy'];
+  const parts = ['land', 'building', 'army', 'morale', 'economy'];
   const cards: string[] = [];
   const walk = (x: unknown, path: string): void => {
     if (typeof x !== 'object' || x === null) return;

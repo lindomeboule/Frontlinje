@@ -47,7 +47,6 @@ export interface MobileShellProps {
   onPolicy: CountryPanelProps['onPolicy'];
   onMarket?: CountryPanelProps['onMarket'];
   onAutoFood?: CountryPanelProps['onAutoFood'];
-  onReform: CountryPanelProps['onReform'];
   topBar: MobileTopBarProps;
   tabs: MobileTab[];
   /** what a match adds: the newspaper tab, and extra content under Rike and Post */
@@ -186,14 +185,14 @@ export function MobileShell(p: MobileShellProps) {
   const panel = (info: CountryInfo | null) => (
     <div className="-mx-3 flex flex-col font-body">
       {info && (
-        // the desktop panel's header line: flag, government and relation (the name is the sheet title)
+        // the desktop panel's header line: flag and relation (the name is the sheet title)
         <div className="flex items-center gap-2 px-3 pb-1">
           <Flag nation={info.id} width={36} />
           <span className="h-5 w-1.5 shrink-0 rounded-full border border-ink/50" style={{ background: info.color }} aria-hidden />
           <p className="min-w-0 font-body text-[15px] italic text-ink/75">{countrySubtitle(info)}</p>
         </div>
       )}
-      <CountryPanelBody info={info} onPolicy={p.onPolicy} onMarket={p.onMarket} onAutoFood={p.onAutoFood} onReform={p.onReform} onDiplomacy={p.onDiplomacy} />
+      <CountryPanelBody info={info} onPolicy={p.onPolicy} onMarket={p.onMarket} onAutoFood={p.onAutoFood} onDiplomacy={p.onDiplomacy} />
     </div>
   );
 

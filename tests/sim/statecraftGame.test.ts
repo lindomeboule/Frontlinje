@@ -1,6 +1,7 @@
-import { applyOrder, dailyUpdate, step, STEPS_PER_DAY, viewFor } from '../../src/sim';
-import { REFORM_INFLUENCE, START_STATECRAFT } from '../../src/sim/statecraft';
-import { place, tiny } from './helpers';
+import { applyOrder, dailyUpdate, viewFor } from '../../src/sim';
+import { MORALE_CAP } from '../../src/sim/balance';
+import { START_STATECRAFT } from '../../src/sim/statecraft';
+import { tiny } from './helpers';
 
 const policy = { tax: 30 };
 
@@ -24,22 +25,6 @@ test.each([
   expect(JSON.stringify(g)).toBe(before);
 });
 
-test('a reform needs influence, costs it and some stability, and must wait before the next', () => {
-  const g = tiny();
-  const r0 = applyOrder(g, { type: 'reform', nation: 0, government: 'republic' });
-  expect(!r0.ok && r0.reason).toMatch(/influence/i);
-  g.nations[0].statecraft.influence = REFORM_INFLUENCE + 50;
-  const stability = g.nations[0].statecraft.stability;
-  expect(applyOrder(g, { type: 'reform', nation: 0, government: 'republic' })).toEqual({ ok: true });
-  expect(g.nations[0].statecraft).toMatchObject({ government: 'republic', influence: 50, lastReformDay: 0 });
-  expect(g.nations[0].statecraft.stability).toBeLessThan(stability);
-  g.nations[0].statecraft.influence = 500;
-  const r1 = applyOrder(g, { type: 'reform', nation: 0, government: 'merchant' });
-  expect(!r1.ok && r1.reason).toMatch(/day/i);
-  const r2 = applyOrder(g, { type: 'reform', nation: 0, government: 'nonsense' as never });
-  expect(!r2.ok && r2.reason).toMatch(/unknown/i);
-});
-
 test('at the start settings a day brings the same money as before; a higher tax brings more', () => {
   const a = tiny();
   a.relations = ['peace'];
@@ -54,35 +39,56 @@ test('at the start settings a day brings the same money as before; a higher tax 
   expect(b.nations[0].stock.money - money0).toBeGreaterThan(16);
 });
 
-test('statecraft moves once a day; a war raises discontent', () => {
-  const g = tiny(); // nations 0 and 1 are at war
-  g.armies = [];
-  const start = g.nations[0].statecraft.discontent;
-  for (let i = 0; i < STEPS_PER_DAY * 10; i++) step(g);
-  expect(g.nations[0].statecraft.discontent).toBeGreaterThan(start);
-  expect(g.nations[0].statecraft.influence).toBeGreaterThan(START_STATECRAFT.influence);
-});
-
-test('very high discontent brings uprisings', () => {
+const days = (g: ReturnType<typeof tiny>, n: number) => {
+  let uprisings = 0;
+  for (let d = 0; d < n; d++) {
+    for (const nation of g.nations) nation.stock = { food: 500, wood: 500, iron: 500, coal: 500, oil: 500, money: 500 };
+    g.events = [];
+    dailyUpdate(g);
+    uprisings += g.events.filter((e) => e.type === 'uprising' && e.nation === 0).length;
+  }
+  return uprisings;
+};
+const peaceful = () => {
   const g = tiny();
   g.relations = ['peace'];
   g.armies = [];
-  g.nations[0].statecraft.discontent = 100;
-  g.nations[0].statecraft.tax = 60;
-  let uprisings = 0;
-  for (let d = 0; d < 60; d++) {
-    dailyUpdate(g);
-    uprisings += g.events.filter((e) => e.type === 'uprising' && e.tick === g.tick).length;
-    g.tick += STEPS_PER_DAY;
-  }
-  expect(uprisings).toBeGreaterThan(0);
+  return g;
+};
+
+test('a tax above the free rate brings morale down a step a day to its limit, and a lower one lets it rise again', () => {
+  const g = peaceful();
+  g.nations[0].statecraft.tax = 30;
+  days(g, 1);
+  expect(g.provinces[0].morale).toBe(75);
+  days(g, 10);
+  expect(g.provinces[0].morale).toBe(MORALE_CAP - 15);
+  expect(g.provinces[3].morale).toBe(MORALE_CAP); // the other nation is untouched
+  g.nations[0].statecraft.tax = 20;
+  days(g, 10);
+  expect(g.provinces[0].morale).toBe(MORALE_CAP);
 });
 
-test('a nation sees its own statecraft and what it would bring; of others only the public part', () => {
+test('a war lowers the highest morale a little in both countries', () => {
+  const g = peaceful();
+  g.relations = ['war'];
+  days(g, 5);
+  expect([g.provinces[0].morale, g.provinces[3].morale]).toEqual([MORALE_CAP - 3, MORALE_CAP - 3]);
+});
+
+test('the highest tax in a war brings uprisings; the free rate never does', () => {
+  const g = peaceful(), calm = peaceful();
+  g.relations = calm.relations = ['war'];
+  g.nations[0].statecraft.tax = 60;
+  expect(days(g, 100)).toBeGreaterThan(0);
+  expect(days(calm, 100)).toBe(0);
+});
+
+test('a nation sees its own statecraft and what it would bring; of others nothing', () => {
   const g = tiny();
   const v = viewFor(g, 0);
   expect(v.statecraft).toEqual(g.nations[0].statecraft);
   expect(v.projection?.net).toBe(16);
-  expect(v.nations[1]).toMatchObject({ government: 'monarchy', stability: START_STATECRAFT.stability, discontent: START_STATECRAFT.discontent });
+  expect(v.nations[1]).not.toHaveProperty('statecraft');
   expect(v.statecraft).not.toBe(g.nations[0].statecraft);
 });

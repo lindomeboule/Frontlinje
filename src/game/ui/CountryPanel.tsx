@@ -1,9 +1,9 @@
-import { Coins, Handshake, MapPin, Shield, Swords, Users, X } from 'lucide-react';
+import { Coins, Handshake, MapPin, Shield, Swords, X } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import {
-  GOVERNMENTS, REFORM_INFLUENCE, REFORM_STABILITY_COST, SHORTAGE_MORALE_LOSS, STOCK_KEYS, TAX_MAX, USED_BY, RESOURCES,
-  checkReform, project,
-  type Government, type Policy, type Prices, type Resource, type StateContext, type Statecraft, type Stock, type Trade,
+  SHORTAGE_MORALE_LOSS, STOCK_KEYS, TAX_FREE, TAX_MAX, UPRISING_BELOW_MORALE, USED_BY, RESOURCES,
+  project,
+  type Policy, type Prices, type Resource, type StateContext, type Statecraft, type Stock, type Trade,
 } from '../../sim';
 import { attitude, type ActionChoice, type DiplomacyAction } from '../diplomacy';
 import { theNation } from '../../sim/names';
@@ -37,6 +37,8 @@ export interface DiplomacyRow {
 export interface OwnBooks {
   statecraft: Statecraft;
   context: StateContext;
+  /** the average of its provinces */
+  morale: number;
   stock: Stock;
   /** per day after tax and production effects; money is what reaches the treasury */
   income: Stock;
@@ -58,10 +60,6 @@ export interface CountryInfo {
   isPlayer: boolean;
   alive: boolean;
   provinces: number;
-  /** public: how the nation is run and its mood */
-  government: Government;
-  stability: number;
-  discontent: number;
   /** the player's own books; null for other nations */
   own: OwnBooks | null;
   /** what its land makes */
@@ -74,8 +72,6 @@ export interface CountryInfo {
   units: number | null;
   /** "2 small, 1 large": the visible armies by size, used when `units` is null */
   sizes: string;
-  /** today's day number, for reform waiting time */
-  day: number;
   /** the player's relation with this nation; null for the player's own */
   relationToPlayer: Relation | null;
   opinionOfMe?: number;
@@ -90,7 +86,6 @@ export interface CountryPanelProps {
   info: CountryInfo | null;
   onClose(): void;
   onPolicy(p: Policy): void;
-  onReform(g: Government): void;
   onDiplomacy(action: DiplomacyAction, nation: number, trade?: Trade): void;
   /** buy (above 0) or sell on the world market */
   onMarket?: OnMarket;
@@ -99,26 +94,30 @@ export interface CountryPanelProps {
   showEconomy?: number;
 }
 
-export type Tab = 'overview' | 'economy' | 'politics' | 'diplomacy';
+export type Tab = 'overview' | 'economy' | 'diplomacy';
 const TABS: { id: Tab; label: string; sprite: SpriteName }[] = [
   { id: 'overview', label: 'Overview', sprite: TAB_SPRITE.overview },
   { id: 'economy', label: 'Economy', sprite: TAB_SPRITE.economy },
-  { id: 'politics', label: 'Politics', sprite: TAB_SPRITE.politics },
   { id: 'diplomacy', label: 'Diplomacy', sprite: TAB_SPRITE.diplomacy },
 ];
+
+/** what the tax and the wars leave of morale, in plain words */
+function moraleNote(p: ReturnType<typeof project>): string {
+  const why = [p.taxMorale && `−${p.taxMorale} tax`, p.warMorale && `−${p.warMorale} war`].filter(Boolean).join(', ');
+  return `Morale can rise to ${p.moraleLimit}% at most${why ? ` (${why})` : ''}.${p.moraleLimit < UPRISING_BELOW_MORALE + 10 ? ` Below ${UPRISING_BELOW_MORALE}% there are uprisings.` : ''}`;
+}
 
 /** the nearest to whole are what the player can do something about */
 const REGIONS_SHOWN = 3;
 const TAB_LABEL = 'Tabs';
 const PROVINCES = 'Provinces';
-const REFORM_WARNING = `A reform shakes the realm: stability drops by ${REFORM_STABILITY_COST}.`;
 const secretBooks = (name: string): string => `The accounts of ${theNation(name)} are secret. You can only see the economy of your own nation.`;
-const baseNote = (base: number, efficiency: number): string => `Per day. The provinces bring in ${base} money as a base; tax efficiency ${efficiency}%.`;
+const TAX_NOTE = `Up to ${TAX_FREE}% the tax costs nothing. Above that, and with every war, morale cannot rise as high.`;
 const CLOSE = 'Close';
 const ELIMINATED = 'Eliminated';
-const YOUR_NATION = ' · your nation';
+const YOUR_NATION = 'Your nation';
 const countryFile = (name: string): string => `Country file: ${name}`;
-const withYou = (relation: string): string => ` · ${relation.toLowerCase()} with you`;
+const withYou = (relation: string): string => `${relation} with you`;
 
 const RELATION_STYLE: Record<Relation, string> = {
   war: 'bg-[#7a231d] text-amber-50',
@@ -135,8 +134,8 @@ const ACTION_ICON: Record<DiplomacyAction, ReactNode> = {
   cancelTreaty: <X className="h-4 w-4" aria-hidden />,
 };
 
-/** The panel's content without a frame: the four tabs and what each shows. */
-export function CountryPanelBody({ info, onPolicy, onReform, onDiplomacy, onMarket, onAutoFood, tab: controlled, onTab }: Omit<CountryPanelProps, 'onClose'> & {
+/** The panel's content without a frame: the three tabs and what each shows. */
+export function CountryPanelBody({ info, onPolicy, onDiplomacy, onMarket, onAutoFood, tab: controlled, onTab }: Omit<CountryPanelProps, 'onClose'> & {
   /** Pass both to keep the chosen tab outside the body (the desktop frame does); otherwise the body keeps it. */
   tab?: Tab;
   onTab?(tab: Tab): void;
@@ -169,20 +168,19 @@ export function CountryPanelBody({ info, onPolicy, onReform, onDiplomacy, onMark
       <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 py-4">
         {tab === 'overview' && <Overview info={info} />}
         {tab === 'economy' && <Economy info={info} onPolicy={onPolicy} onMarket={onMarket} onAutoFood={onAutoFood} />}
-        {tab === 'politics' && <Politics info={info} onReform={onReform} />}
         {tab === 'diplomacy' && <Diplomacy info={info} onDiplomacy={onDiplomacy} />}
       </div>
     </>
   );
 }
 
-/** The line under the country's name: its government, and what it is to the player. */
+/** The line under the country's name: what it is to the player. */
 export function countrySubtitle(info: CountryInfo): string {
-  const gov = info.alive ? GOVERNMENTS[info.government].name : ELIMINATED;
-  return gov + (info.isPlayer ? YOUR_NATION : info.relationToPlayer ? withYou(RELATION_NAME[info.relationToPlayer]) : '');
+  if (!info.alive) return ELIMINATED;
+  return info.isPlayer ? YOUR_NATION : info.relationToPlayer ? withYou(RELATION_NAME[info.relationToPlayer]) : '';
 }
 
-export function CountryPanel({ info, onClose, onPolicy, onReform, onDiplomacy, onMarket, onAutoFood, showEconomy }: CountryPanelProps) {
+export function CountryPanel({ info, onClose, onPolicy, onDiplomacy, onMarket, onAutoFood, showEconomy }: CountryPanelProps) {
   const [tab, setTab] = useState<Tab>('overview');
   useEffect(() => {
     if (showEconomy) setTab('economy');
@@ -218,7 +216,7 @@ export function CountryPanel({ info, onClose, onPolicy, onReform, onDiplomacy, o
               </button>
             </header>
 
-            <CountryPanelBody info={info} onPolicy={onPolicy} onReform={onReform} onDiplomacy={onDiplomacy} onMarket={onMarket} onAutoFood={onAutoFood} tab={tab} onTab={setTab} />
+            <CountryPanelBody info={info} onPolicy={onPolicy} onDiplomacy={onDiplomacy} onMarket={onMarket} onAutoFood={onAutoFood} tab={tab} onTab={setTab} />
           </div>
         </div>
       )}
@@ -249,10 +247,9 @@ function Overview({ info }: { info: CountryInfo }) {
           {info.units === null ? `${info.armies} (sizes: ${info.sizes})` : `${info.armies} (${unitsText(info.units)})`}
         </Stat>
       </div>
-      <Section title="State of the realm">
-        <Meter label="Stability" value={info.stability} target={p?.stabilityTarget} tone="good" />
-        <Meter label="Discontent" value={info.discontent} target={p?.discontentTarget} tone="bad" hint={info.discontent > 75 ? 'Above 75: risk of uprisings in the provinces.' : undefined} />
-      </Section>
+      {info.own && p && <Section title="State of the realm">
+        <Meter label="Morale" value={info.own.morale} target={p.moraleLimit} tone="good" hint={moraleNote(p)} />
+      </Section>}
     </>
   );
 }
@@ -278,7 +275,7 @@ function Economy({ info, onPolicy, onMarket, onAutoFood }: { info: CountryInfo; 
     <>
       <Section title="Taxes">
         <Slider id="tax" label="Tax rate" value={sc.tax} min={0} max={TAX_MAX} onChange={(tax) => onPolicy({ tax })} effect={<Effect now={now} />} />
-        <p className="copy font-body text-[13px] italic text-ink/70">{baseNote(context.baseMoney, now.efficiency)}</p>
+        <p className="copy font-body text-[13px] italic text-ink/70">{TAX_NOTE}</p>
       </Section>
 
       <Section title="Stores">
@@ -306,61 +303,8 @@ function Economy({ info, onPolicy, onMarket, onAutoFood }: { info: CountryInfo; 
 function Effect({ now }: { now: ReturnType<typeof project> }) {
   return (
     <span>
-      Brings in <Delta value={now.net} suffix=" money/day" /> · discontent heading for <span className="font-semibold">{now.discontentTarget}</span>
+      Brings in <Delta value={now.net} suffix=" money/day" /> · {moraleNote(now)}
     </span>
-  );
-}
-
-function Politics({ info, onReform }: { info: CountryInfo; onReform(g: Government): void }) {
-  const sc = info.own?.statecraft ?? null;
-  const p = info.own ? project(info.own.statecraft, info.own.context) : null;
-  const [choice, setChoice] = useState<Government>(info.government);
-  useEffect(() => setChoice(info.government), [info.government]);
-  const refusal = sc ? checkReform(sc, choice, info.day) : null;
-  return (
-    <>
-      <Section title="The people and the state">
-        <Meter label="Stability" value={info.stability} target={p?.stabilityTarget} tone="good" hint="Raised by the right form of government; lowered by discontent, war and shortages." />
-        <Meter label="Discontent" value={info.discontent} target={p?.discontentTarget} tone="bad" hint="Raised by high taxes, war and shortages." />
-        {sc && p && (
-          <div className="flex items-center gap-2 font-body text-[15px]">
-            <Users className="h-4 w-4" aria-hidden /> Influence: <span className="font-semibold">{sc.influence}</span> <Delta value={p.influence} suffix="/day" />
-          </div>
-        )}
-      </Section>
-      <Section title="Form of government">
-        <div className="space-y-2" role="radiogroup" aria-label="Form of government">
-          {(Object.keys(GOVERNMENTS) as Government[]).map((g) => (
-            <label
-              key={g}
-              className={`flex gap-3 rounded-sm border px-3 py-2 font-body ${choice === g ? 'border-[#7a231d] bg-parchment-light' : 'border-ink/15 hover:bg-parchment-light/60'} ${sc ? 'cursor-pointer' : 'cursor-default'}`}
-            >
-              <input type="radio" name="government" className="mt-1 accent-[#7a231d]" checked={choice === g} disabled={!sc} onChange={() => setChoice(g)} />
-              <span>
-                <span className="block text-[15px] font-semibold">
-                  {GOVERNMENTS[g].name}
-                  {g === info.government && <span className="ml-2 text-[13px] font-normal italic text-ink/65">current</span>}
-                </span>
-                <span className="copy block text-[13px] leading-snug text-ink/75">{GOVERNMENTS[g].help}</span>
-              </span>
-            </label>
-          ))}
-        </div>
-        {sc && choice !== info.government && (
-          <div className="space-y-2">
-            <button
-              type="button"
-              disabled={refusal !== null}
-              onClick={() => onReform(choice)}
-              className="h-11 w-full rounded-sm seal font-display text-[14px] font-semibold tracking-wide text-amber-50 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              Carry out reform ({REFORM_INFLUENCE} influence)
-            </button>
-            <p className="copy font-body text-[13px] italic text-ink/70">{refusal ?? REFORM_WARNING}</p>
-          </div>
-        )}
-      </Section>
-    </>
   );
 }
 

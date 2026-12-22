@@ -26,4 +26,4 @@ export function Bar({ value, tone = 'ink' }: { value: number; tone?: 'ink' | 're
 }
 
 /** The four tabs' pictures; the nation's colour is a band behind them. */
-export const TAB_SPRITE = { overview: 'capital', economy: 'factory', politics: 'barracks', diplomacy: 'quay' } as const satisfies Record<string, SpriteName>;
+export const TAB_SPRITE = { overview: 'capital', economy: 'factory', diplomacy: 'quay' } as const satisfies Record<string, SpriteName>;

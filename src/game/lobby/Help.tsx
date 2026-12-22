@@ -1,6 +1,6 @@
 // "How to play": a short walk through the game. The numbers come from the rules, so they cannot fall behind.
 import {
-  BUILDINGS, EDGE_PERCENT, FORTRESS_PERCENT, MAX_LEVEL, RESOURCES, SHORTAGE_MORALE_LOSS, SOLO_WIN, ALLIANCE_WIN, UNIT_TYPES, USED_BY, regionPercent,
+  BUILDINGS, EDGE_PERCENT, FORTRESS_PERCENT, MAX_LEVEL, RESOURCES, SHORTAGE_MORALE_LOSS, TAX_FREE, SOLO_WIN, ALLIANCE_WIN, UNIT_TYPES, USED_BY, regionPercent,
 } from '../../sim';
 import { CONQUERED_MORALE, DESERTING_PERCENT, FIELDWORKS_DEFENSE, MORALE_CAP, MORALE_PER_DAY, SCORE_RULES, TERRAIN_DEFENSE, UPRISING_BELOW_MORALE } from '../../sim/balance';
 import { AUTO_FOOD_BELOW_DAYS } from '../../sim/market';
@@ -58,7 +58,7 @@ export function Help() {
       </Sheet>
       <Sheet title="How you win">
         <div className="space-y-2 font-body text-[16px] leading-snug">
-          <p>Every day your country gets points for its land, buildings, army, morale, rule and economy. Reach <b>{SOLO_WIN} points</b> alone, or <b>{ALLIANCE_WIN}</b> together with your allies, and you win.</p>
+          <p>Every day your country gets points for its land, buildings, army, morale and economy. Reach <b>{SOLO_WIN} points</b> alone, or <b>{ALLIANCE_WIN}</b> together with your allies, and you win.</p>
           <p>If nobody has done it by day {SCORE_RULES.lastDay}, whoever has come closest wins.</p>
         </div>
       </Sheet>
@@ -67,7 +67,7 @@ export function Help() {
           <p>Each province makes one kind of goods, and your country uses goods every day:</p>
           <Pictured items={RESOURCES.map((g) => ({ sprite: goodsSprite(g), name: cap(STOCK_NAME[g]), text: `${cap(USED_BY[g])}.` }))} />
           <p>For every good that runs out, morale falls by {SHORTAGE_MORALE_LOSS} a day in the whole country. Without food, {DESERTING_PERCENT}% of the units you cannot feed desert each day. You can buy what you lack on the world market, or let it be bought by itself when it lasts less than {AUTO_FOOD_BELOW_DAYS} days.</p>
-          <p>Morale changes at the end of every game day. It rises by {MORALE_PER_DAY} a day up to {MORALE_CAP}%. High morale means more goods and money and stronger defenders. Below {UPRISING_BELOW_MORALE}% there may be uprisings. A province you have just taken starts at {CONQUERED_MORALE}%.</p>
+          <p>Morale changes at the end of every game day. It rises by {MORALE_PER_DAY} a day up to {MORALE_CAP}%. A tax above {TAX_FREE}% and every war you are in keep it from rising as high. High morale means more goods and money and stronger defenders. Below {UPRISING_BELOW_MORALE}% there may be uprisings. A province you have just taken starts at {CONQUERED_MORALE}%.</p>
         </div>
       </Sheet>
       <Sheet title="Buildings">

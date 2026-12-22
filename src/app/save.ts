@@ -1,5 +1,5 @@
 import { refreshFromWorld } from '../sim/worldSetup';
-import { checkPolicy, GOVERNMENTS, INFLUENCE_MAX, MARKET_DAYS, MARKET_HIGHEST, MARKET_LOWEST, SOLO_RULES, STEPS_PER_DAY, type GameState } from '../sim';
+import { checkPolicy, MARKET_DAYS, MARKET_HIGHEST, MARKET_LOWEST, SOLO_RULES, STEPS_PER_DAY, type GameState } from '../sim';
 
 export const SAVE_KEY = 'frontlinje.save.v7';
 /** keys of older versions, removed when a game is saved */
@@ -18,7 +18,7 @@ const KINDS = ['peace', 'passage', 'alliance', 'trade'];
 const RESOURCES = ['food', 'wood', 'iron', 'coal', 'oil'];
 const STOCK = [...RESOURCES, 'money'];
 const BUILDINGS = ['barracks', 'factory', 'fortress', 'railway', 'harbour', 'works', 'trade', 'hospital', 'airdefence'];
-const SCORE_PARTS = ['land', 'building', 'army', 'morale', 'rule', 'economy'] as const;
+const SCORE_PARTS = ['land', 'building', 'army', 'morale', 'economy'] as const;
 const UNITS = ['infantry', 'cavalry', 'artillery', 'armored', 'engineer', 'mountain', 'machinegun', 'tank', 'ship'];
 /** unit types added after the first saves: an army without them has none */
 const NEW_UNITS = ['engineer', 'mountain', 'machinegun', 'tank', 'ship'];
@@ -109,13 +109,8 @@ function read(json: string, versions: number[]): GameState {
     check(isObj(n.stock) && STOCK.every((k) => isNat(n.stock[k])), 'stock');
     const sc = n.statecraft;
     check(isObj(sc) && checkPolicy({ tax: sc.tax as number }) === null, 'policy');
-    // games from before the budget was dropped still carry it
-    delete sc.spending;
-    delete sc.budget;
-    check(Object.hasOwn(GOVERNMENTS, sc.government), 'government');
-    const pct = (v: unknown) => isNat(v) && v <= 100;
-    check(pct(sc.stability) && pct(sc.discontent) && isNat(sc.influence) && sc.influence <= INFLUENCE_MAX, 'mood');
-    check(sc.lastReformDay === null || (isNat(sc.lastReformDay) && sc.lastReformDay <= Math.floor(s.tick / STEPS_PER_DAY)), 'reform day');
+    // games from before politics was dropped still carry a budget, a government and a mood
+    n.statecraft = { tax: sc.tax };
   });
   const ids = new Set<number>();
   for (const a of s.armies as unknown[]) {
@@ -189,6 +184,11 @@ function read(json: string, versions: number[]): GameState {
   );
   check(Array.isArray(s.scores) && (s.scores.length === 0 || s.scores.length === nations), 'scores');
   for (const c of s.scores as unknown[]) {
+    // the same games had a score part for how the country was run
+    if (isObj(c) && isInt(c.rule) && isInt(c.total)) {
+      c.total -= c.rule;
+      delete c.rule;
+    }
     const parts = isObj(c) ? SCORE_PARTS.map((k) => c[k]) : [];
     check(isObj(c) && parts.every((v) => isInt(v) && v >= 0 && v <= 500) && c.total === parts.reduce((a, b) => a + b, 0), 'scores');
   }

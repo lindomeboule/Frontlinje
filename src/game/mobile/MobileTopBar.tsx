@@ -29,8 +29,6 @@ export interface MobileTopBarProps {
   /** 0-1: how far the current day has run */
   dayProgress: number;
   gold: number;
-  stability: number;
-  influence: number;
   /** single player: pause and speed */
   speed?: GameSpeed;
   onSpeed?(s: GameSpeed): void;
@@ -98,13 +96,6 @@ export function MobileTopBar(p: MobileTopBarProps & { height: number }) {
         <Stores stock={p.stock} low={p.low} goods={p.goods} onTap={p.onEconomy} />
       ) : (
         <Value icon={<Sprite name="money" size={ICON_PX} />} value={p.gold.toLocaleString('en-GB')} label={SHEET.money} />
-      )}
-      {/* stability and influence stay in the Realm tab; a phone on its side has room for them here too */}
-      {p.clock === undefined && (
-        <span className="hidden shrink-0 items-center gap-3 min-[600px]:flex">
-          <Value icon={<Scale className="h-4 w-4" aria-hidden />} value={String(p.stability)} label={SHEET.stability} />
-          <Value icon={<Feather className="h-4 w-4" aria-hidden />} value={String(p.influence)} label={SHEET.influence} />
-        </span>
       )}
       <div className="flex h-11 min-w-0 shrink-0 items-center gap-2 min-[600px]:contents">
         <div className="shrink-0 text-left leading-tight min-[600px]:text-right">

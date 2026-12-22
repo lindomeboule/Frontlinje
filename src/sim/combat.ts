@@ -8,7 +8,6 @@ import { areAtWar } from './relations';
 import { randInt } from './rng';
 import { seaBattles } from './sea';
 import { edgePercent } from './power';
-import { project } from './statecraft';
 import { LAND_UNIT_TYPES, noUnits, UNIT_TYPES, type Army, type GameState, type NationId, type ProvinceId } from './types';
 
 export interface Battle {
@@ -122,9 +121,6 @@ function fightRound(state: GameState, battle: Battle): void {
     for (const army of battle.armies) if (army.owner === nation) strength += armyStrength(state, battle, army, atHome);
     if (atHome)
       strength = Math.floor((strength * (100 + province.morale)) / 200);
-    // a nation that spends on its military fights harder
-    const sc = state.nations[nation]?.statecraft;
-    if (sc) strength = Math.floor((strength * project(sc, { baseMoney: 0, wars: 0, starving: false }).combat) / 100);
     const damage = Math.floor((strength * randInt(state, DAMAGE_ROLL_MIN, DAMAGE_ROLL_MAX)) / 100);
     const enemies = nations.filter((other) => areAtWar(state, nation, other));
     if (enemies.length === 0) continue;

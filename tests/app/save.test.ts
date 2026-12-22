@@ -91,11 +91,6 @@ describe('saves that parse but are damaged inside', () => {
     ['nation without statecraft', (s) => delete s.nations[0].statecraft],
     ['a tax above the highest', (s) => (s.nations[0].statecraft.tax = 61)],
     ['a tax over the limit', (s) => (s.nations[0].statecraft.tax = 90)],
-    ['an unknown government', (s) => (s.nations[0].statecraft.government = 'anarchy')],
-    ['stability above 100', (s) => (s.nations[0].statecraft.stability = 101)],
-    ['fractional discontent', (s) => (s.nations[0].statecraft.discontent = 2.5)],
-    ['negative influence', (s) => (s.nations[0].statecraft.influence = -1)],
-    ['a reform day in the future', (s) => (s.nations[0].statecraft.lastReformDay = 5)],
     ['relations missing', (s) => delete s.relations],
     ['one relation too few', (s) => s.relations.pop()],
     ['an unknown relation', (s) => (s.relations[0] = 'feud')],
@@ -174,7 +169,7 @@ describe('saves from the old map', () => {
 });
 
 describe('match rules and scores (save version 6)', () => {
-  const card = (n: number) => ({ land: n, building: 1, army: 2, morale: 3, rule: 4, economy: 5, total: n + 15 });
+  const card = (n: number) => ({ land: n, building: 1, army: 2, morale: 3, economy: 5, total: n + 11 });
   const scoreGame = () => {
     const g = createWorldGame(WORLD, { seed: 1, human: 0, rules: SCORE_RULES });
     g.scores = g.nations.map((_, i) => card(i % 400));
@@ -185,6 +180,11 @@ describe('match rules and scores (save version 6)', () => {
     edit(s);
     return JSON.stringify(s);
   };
+
+  test('a game with the old score part for government is read without it', () => {
+    const old = damaged((s) => s.scores.forEach((c: any) => { c.rule = 4; c.total += 4; }));
+    expect(deserialize(old).scores).toEqual(scoreGame().scores);
+  });
 
   test('round-trips rules and scores', () => {
     const g = scoreGame();

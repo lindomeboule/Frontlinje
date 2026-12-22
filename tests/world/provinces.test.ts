@@ -114,7 +114,7 @@ test('landScoreStillReachable: the same share of the world scores the same land 
     expect(Math.abs(scoreNation(g, 0).land - oldPoints(share))).toBeLessThanOrEqual(6);
   }
   expect(fullLand(provinces.length)).toBe(158);
-  expect([SOLO_WIN, ALLIANCE_WIN]).toEqual([800, 1500]);
+  expect([SOLO_WIN, ALLIANCE_WIN]).toEqual([650, 1250]);
 });
 
 describe('old games are closed', () => {

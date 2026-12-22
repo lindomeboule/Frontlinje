@@ -11,7 +11,7 @@ import { peaceMadeAt, relationOf } from './relations';
 import { dailyProjection } from './score';
 import { armyPosition, atSea, within } from './sea';
 import { type ArmyWork } from './types';
-import { type Government, type Projection, type Statecraft } from './statecraft';
+import { type Projection, type Statecraft } from './statecraft';
 import { noUnits, STOCK_KEYS, UNIT_TYPES, unitCount, type Stock, type UnitType, type ArmyId, type Flight, type GameEvent, type GameState, type MatchRules, type NationId, type Proposal, type Province, type ProvinceId, type Relation, type Resource, type ScoreCard } from './types';
 
 export interface ProvinceView extends Omit<Province, 'morale'> {
@@ -87,10 +87,6 @@ export interface NationSummary {
   alliedWith: NationId[];
   /** the tick this nation and the viewer last made peace, -1 if never */
   peaceMade: number;
-  /** public knowledge of how the nation is run */
-  government: Government;
-  stability: number;
-  discontent: number;
 }
 
 function zeroStock(): Stock {
@@ -310,9 +306,6 @@ export function viewFor(state: GameState, nation: NationId, readOnly = false): N
       atWarWith: atWarWith[n.id],
       alliedWith: alliedWith[n.id],
       peaceMade: peaceMadeAt(state, nation, n.id),
-      government: n.statecraft.government,
-      stability: n.statecraft.stability,
-      discontent: n.statecraft.discontent,
     })),
     provinces: state.provinces.map((p) => {
       const view: ProvinceView = {

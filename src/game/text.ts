@@ -33,7 +33,13 @@ export function stateContext(view: NationView): StateContext {
   const regions = regionBonuses(view.provinces);
   for (const p of view.provinces) if (p.owner === view.me && p.morale !== null) baseMoney += dailyYield({ morale: p.morale, buildings: p.buildings, levels: p.levels, rich: p.rich }, regions[p.id])[1];
   const wars = view.nations.filter((n) => n.alive && n.relation === 'war').length;
-  return { baseMoney, wars, starving: false };
+  return { baseMoney, wars };
+}
+
+/** The viewer's provinces' morale taken together, 0–100. */
+export function averageMorale(view: NationView): number {
+  const own = view.provinces.filter((p) => p.owner === view.me && p.morale !== null);
+  return own.length ? Math.round(own.reduce((s, p) => s + p.morale!, 0) / own.length) : 0;
 }
 
 /** Where to draw an army: on its province, or part of the way along the road it is marching. */

@@ -15,8 +15,6 @@ export const SHEET = {
   army: 'Army',
   noProposals: 'No proposals are waiting for an answer.',
   money: 'Money',
-  stability: 'Stability',
-  influence: 'Influence',
   menu: 'Menu',
   matchClock: "The match's clock",
   gameSpeed: 'Game speed',

@@ -11,7 +11,7 @@ export interface Newspaper {
   news: string[];
   /** pairs at war, a < b */
   wars: [NationId, NationId][];
-  /** top 5 nations by score, share = total * 1000 / 800 */
+  /** top 5 nations by score, share = total * 1000 / SOLO_WIN */
   leaders: { nation: NationId; total: number; share: number }[];
   /** top 3 groups of 2-4 mutually allied nations (players or not) */
   alliances: { members: NationId[]; total: number; share: number }[];

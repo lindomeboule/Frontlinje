@@ -7,7 +7,7 @@ import { pushEvent } from './movement';
 import { regionBonuses } from './regions';
 import { randInt } from './rng';
 import { areAtWar } from './relations';
-import { dailyStatecraft, UPRISING_DISCONTENT } from './statecraft';
+import { project } from './statecraft';
 import { dailyNeeds } from './upkeep';
 import { DRONES_MAX } from './drones';
 import { countryBonuses, goodsPercent, levelOf, MAX_LEVEL, moneyPercent, moraleCap, setLevel, type Built } from './buildings';
@@ -86,11 +86,7 @@ export function dailyUpdate(state: GameState): void {
   for (const p of state.provinces) {
     const owner = state.nations[p.owner];
     if (!owner || !owner.alive) continue;
-    const unrest = owner.statecraft.discontent - UPRISING_DISCONTENT;
-    const rising =
-      (p.morale < UPRISING_BELOW_MORALE && randInt(state, 1, 100) <= UPRISING_CHANCE) ||
-      (unrest > 0 && randInt(state, 1, 500) <= unrest);
-    if (rising) {
+    if (p.morale < UPRISING_BELOW_MORALE && randInt(state, 1, 100) <= UPRISING_CHANCE) {
       p.construction = null;
       p.recruiting = null;
       pushEvent(state, { tick: state.tick, type: 'uprising', nation: owner.id, province: p.id });
@@ -125,21 +121,25 @@ export function dailyUpdate(state: GameState): void {
     if (missing.length) pushEvent(state, { tick: state.tick, type: 'shortage', nation: nation.id, goods: missing });
   }
 
-  // taxes come in, and the nation's mood moves
+  // taxes come in; what the tax and the wars take from the highest morale
+  const burden = new Array<number>(state.nations.length).fill(0);
   for (const nation of state.nations) {
     if (!nation.alive) continue;
     let wars = 0;
     for (const other of state.nations) if (other.alive && other.id !== nation.id && areAtWar(state, nation.id, other.id)) wars++;
-    const p = dailyStatecraft(nation.statecraft, { baseMoney: baseMoney[nation.id], wars, starving: short[nation.id] > 0 });
+    const p = project(nation.statecraft, { baseMoney: baseMoney[nation.id], wars });
     nation.stock.money += p.net;
+    burden[nation.id] = p.taxMorale + p.warMorale;
   }
 
   for (const p of state.provinces) {
-    const lost = (short[p.owner] ?? 0) * SHORTAGE_MORALE_LOSS;
+    const lost = (short[p.owner] ?? 0) * SHORTAGE_MORALE_LOSS, before = p.morale, limit = Math.max(0, moraleCap(p) - (burden[p.owner] ?? 0));
     if (lost) {
       if (p.morale > SHORTAGE_MORALE_FLOOR) p.morale = Math.max(SHORTAGE_MORALE_FLOOR, p.morale - lost);
     }
-    else if (p.morale < moraleCap(p)) p.morale = Math.min(moraleCap(p), p.morale + MORALE_PER_DAY);
+    else if (p.morale < limit) p.morale = Math.min(limit, p.morale + MORALE_PER_DAY);
+    // above what the tax and the wars allow it sinks, a day at a time
+    if (p.morale > limit) p.morale = Math.max(limit, Math.min(p.morale, before - MORALE_PER_DAY));
   }
 
   // a hospital nurses the wounded of its owner's armies that rest there: every unit is whole again

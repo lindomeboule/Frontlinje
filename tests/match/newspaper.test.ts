@@ -5,7 +5,7 @@ import { makeNewspaper } from '../../src/match/newspaper';
 import { tiny } from '../sim/helpers';
 
 const NAMES = ['Kingdom of North Sweden', 'Republic of East Norway', 'Duchy of West Germany', 'Poland', 'Empire of France', 'Principality of Italy', 'Union of Spain'];
-const card = (total: number): ScoreCard => ({ land: 0, building: 0, army: 0, morale: 0, rule: 0, economy: 0, total });
+const card = (total: number): ScoreCard => ({ land: 0, building: 0, army: 0, morale: 0, economy: 0, total });
 
 /** n nations in a score game, all at peace; today's scores are `totals` (default all 100) */
 function game(n: number, totals?: number[]): GameState {
@@ -151,12 +151,12 @@ test('wars list matches relations, a < b, dead nations excluded', () => {
   expect(makeNewspaper(g, [], []).wars).toEqual([[0, 1]]);
 });
 
-test('leaders are the top five by total, ties by lowest id, share against 800', () => {
-  const g = game(7, [100, 400, 400, 800, 50, 300, 200]);
+test('leaders are the top five by total, ties by lowest id, share against the line', () => {
+  const g = game(7, [100, 325, 325, 650, 50, 300, 200]);
   const paper = makeNewspaper(g, [], []);
   expect(paper.leaders.map((l) => l.nation)).toEqual([3, 1, 2, 5, 6]);
-  expect(paper.leaders[0]).toEqual({ nation: 3, total: 800, share: 1000 });
-  expect(paper.leaders[1]).toEqual({ nation: 1, total: 400, share: 500 });
+  expect(paper.leaders[0]).toEqual({ nation: 3, total: 650, share: 1000 });
+  expect(paper.leaders[1]).toEqual({ nation: 1, total: 325, share: 500 });
   g.nations[3].alive = false;
   expect(makeNewspaper(g, [], []).leaders.map((l) => l.nation)).toEqual([1, 2, 5, 6, 0]);
 });
@@ -168,9 +168,9 @@ test('alliance groups of 2-4 are ranked by share, non-players included', () => {
   setRelation(g, 0, 4, 'alliance');
   const paper = makeNewspaper(g, [], []);
   expect(paper.alliances).toEqual([
-    { members: [0, 4], total: 900, share: 600 },
-    { members: [1, 2], total: 900, share: 600 },
-    { members: [3, 4], total: 500, share: 333 },
+    { members: [0, 4], total: 900, share: 720 },
+    { members: [1, 2], total: 900, share: 720 },
+    { members: [3, 4], total: 500, share: 400 },
   ]);
 });
 
@@ -211,8 +211,8 @@ test('an alliance of three is listed once, not with its sub-pairs', () => {
   setRelation(g, 3, 4, 'alliance');
   const paper = makeNewspaper(g, [], []);
   expect(paper.alliances).toEqual([
-    { members: [0, 1, 2], total: 900, share: 600 },
-    { members: [3, 4], total: 400, share: 266 },
+    { members: [0, 1, 2], total: 900, share: 720 },
+    { members: [3, 4], total: 400, share: 320 },
   ]);
 });
 

@@ -5,7 +5,7 @@ import { endedNotice, noticesFor, nearWinKey, Throttle } from '../../src/match/n
 import { tiny } from '../sim/helpers';
 
 const NAMES = ['Kingdom of North Sweden', 'Republic of East Norway', 'Duchy of West Germany', 'Poland'];
-const card = (total: number): ScoreCard => ({ land: 0, building: 0, army: 0, morale: 0, rule: 0, economy: 0, total });
+const card = (total: number): ScoreCard => ({ land: 0, building: 0, army: 0, morale: 0, economy: 0, total });
 
 /** four nations, province i owned by nation i, all at peace except where a test says otherwise; nations 0 and 1 are players */
 function game(totals = [100, 100, 100, 100]): GameState {
@@ -118,7 +118,7 @@ describe('noticesFor', () => {
   });
 
   test('near win: your own group, and a rival group, once per key', () => {
-    const g = game([700, 750, 100, 100]); // 750 / 800 = 937 per mille
+    const g = game([550, 600, 100, 100]); // 600 / 650 = 923 per mille
     expect(noticesFor(g, [], 0)).toEqual([{ kind: 'nearWin', text: 'The Republic of East Norway is close to victory' }]);
     expect(noticesFor(g, [], 1)).toEqual([{ kind: 'nearWin', text: 'You are close to victory!' }]);
     expect(nearWinKey([1])).toBe('1');
@@ -127,8 +127,8 @@ describe('noticesFor', () => {
   });
 
   test('near win: below 90 % gives nothing, an allied group is named together', () => {
-    expect(noticesFor(game([700, 719, 100, 100]), [], 0)).toEqual([]);
-    const g = game([100, 100, 700, 700]); // allied 2 + 3: 1400 / 1500 = 933
+    expect(noticesFor(game([550, 584, 100, 100]), [], 0)).toEqual([]);
+    const g = game([100, 100, 580, 580]); // allied 2 + 3: 1160 / 1250 = 928
     setRelation(g, 2, 3, 'alliance');
     g.nations[2].isHuman = true;
     expect(noticesFor(g, [], 0)).toEqual([{ kind: 'nearWin', text: 'The Duchy of West Germany and Poland are close to victory' }]);
@@ -136,7 +136,7 @@ describe('noticesFor', () => {
   });
 
   test('near win: two groups in one batch join with a space, alreadyNear skips one', () => {
-    const g = game([750, 750, 100, 100]);
+    const g = game([600, 600, 100, 100]);
     expect(noticesFor(g, [], 2)).toEqual([{ kind: 'nearWin', text: 'The Kingdom of North Sweden is close to victory. The Republic of East Norway is close to victory' }]);
     expect(noticesFor(g, [], 0)).toEqual([{ kind: 'nearWin', text: 'You are close to victory! The Republic of East Norway is close to victory' }]);
     expect(noticesFor(g, [], 2, new Set(['0']))).toEqual([{ kind: 'nearWin', text: 'The Republic of East Norway is close to victory' }]);

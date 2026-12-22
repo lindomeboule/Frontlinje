@@ -74,8 +74,4 @@ export const MSG = {
 
   // statecraft
   taxRange: (max: number) => `Tax must be a whole number from 0 to ${max}%.`,
-  unknownGovernment: 'Unknown form of government.',
-  sameGovernment: 'The country already has that government.',
-  reformWait: (n: number) => `The next reform can be made in ${days(n)}.`,
-  reformInfluence: (cost: number) => `Not enough influence (the reform costs ${cost}).`,
 } as const;

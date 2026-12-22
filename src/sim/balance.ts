@@ -141,5 +141,5 @@ export const SCORE_ARMY_UNITS = 400;
 /** net money a day that gives the full economy score */
 export const SCORE_INCOME = 500;
 /** points a nation needs to win alone, and a group of allies together */
-export const SOLO_WIN = 800;
-export const ALLIANCE_WIN = 1500;
+export const SOLO_WIN = 650;
+export const ALLIANCE_WIN = 1250;

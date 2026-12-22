@@ -7,9 +7,9 @@ type Total = { total: number };
 
 export type ScorePart = Exclude<keyof ScoreCard, 'total'>;
 
-export const PART_NAMES: Record<ScorePart, string> = { land: 'Land', building: 'Buildings', army: 'Army', morale: 'Morale', rule: 'Government', economy: 'Economy' };
+export const PART_NAMES: Record<ScorePart, string> = { land: 'Land', building: 'Buildings', army: 'Army', morale: 'Morale', economy: 'Economy' };
 /** the order the parts are shown in */
-export const PARTS: ScorePart[] = ['land', 'building', 'army', 'morale', 'rule', 'economy'];
+export const PARTS: ScorePart[] = ['land', 'building', 'army', 'morale', 'economy'];
 
 /** '612 of 800 – 188 to go', or '900 of 800 – done' once the line is reached */
 export function toGoal(total: number, line: number): string {

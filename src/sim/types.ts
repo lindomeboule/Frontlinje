@@ -1,5 +1,5 @@
 import { UNIT_HP } from './balance';
-import type { Government, Statecraft } from './statecraft';
+import type { Statecraft } from './statecraft';
 import type { Route } from './tracks';
 
 export type NationId = number;
@@ -103,7 +103,7 @@ export interface Nation {
   isHuman: boolean;
   alive: boolean;
   stock: Stock;
-  /** how the nation is run: tax, budget, government, stability, discontent, influence */
+  /** how the nation is run: the tax it takes */
   statecraft: Statecraft;
   /** what runs low is bought on the market (see `feedFromMarket`) */
   autoFood?: true;
@@ -179,7 +179,6 @@ export interface ScoreCard {
   building: number;
   army: number;
   morale: number;
-  rule: number;
   economy: number;
   total: number;
 }
@@ -251,7 +250,6 @@ export type Order =
   | { type: 'respond'; nation: NationId; proposal: number; accept: boolean }
   | { type: 'cancelTreaty'; nation: NationId; target: NationId }
   | { type: 'setPolicy'; nation: NationId; tax: number }
-  | { type: 'reform'; nation: NationId; government: Government }
   /** trade with the world market: units bought, or sold when below 0, in whole lots */
   | { type: 'market'; nation: NationId; good: Resource; amount: number }
   | { type: 'autoFood'; nation: NationId; on: boolean };
