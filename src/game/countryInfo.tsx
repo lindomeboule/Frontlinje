@@ -55,7 +55,7 @@ export function countryInfo(view: NationView, province: number, canOrder: boolea
     provinces: n.provinces,
     own:
       isPlayer && view.statecraft
-        ? { statecraft: view.statecraft, context: stateContext(view), morale: averageMorale(view), stock: view.stock, income: view.income, upkeep: view.upkeep, stores: goodsStatus(view), prices: view.market, marketStep: view.marketStep, marketDays: view.marketDays, autoFood: view.autoFood }
+        ? { statecraft: view.statecraft, context: stateContext(view), morale: averageMorale(view), stock: view.stock, income: view.income, pay: view.pay, upkeep: view.upkeep, stores: goodsStatus(view), prices: view.market, marketStep: view.marketStep, marketDays: view.marketDays, autoFood: view.autoFood }
         : null,
     goods: goodsMade(view, n.id),
     regions,

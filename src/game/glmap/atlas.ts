@@ -67,6 +67,13 @@ function unitGlyph(c: CanvasRenderingContext2D, unit: UnitType): void {
       line('M10 4H15.500', 1.8);
       c.fillStyle = PAPER;
       return fill('M5 10.500a1.300 1.300 0 1 1 -2.600 0a1.300 1.300 0 1 1 2.600 0M9.300 10.500a1.300 1.300 0 1 1 -2.600 0a1.300 1.300 0 1 1 2.600 0M13.600 10.500a1.300 1.300 0 1 1 -2.600 0a1.300 1.300 0 1 1 2.600 0');
+    case 'storm': // a shield with a bolt
+      line('M2 3L8 1.500L14 3V8C14 12 11 14 8 15C5 14 2 12 2 8Z', 1.7);
+      return fill('M9.500 3.500L5 9H7.700L6.500 13L11.200 7.200H8.400Z');
+    case 'train': // an engine on its rail
+      fill('M1 4H6V7H12V4.500H14V7H15V11H1Z');
+      line('M1 14.500H15', 1.5);
+      return fill('M5.500 12a1.700 1.700 0 1 1 -3.400 0a1.700 1.700 0 1 1 3.400 0M13.500 12a1.700 1.700 0 1 1 -3.400 0a1.700 1.700 0 1 1 3.400 0');
     default: // a new kind of unit without a sign of its own is caught when the game is built
       unit satisfies never;
   }

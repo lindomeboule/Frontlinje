@@ -42,6 +42,8 @@ export interface OwnBooks {
   stock: Stock;
   /** per day after tax and production effects; money is what reaches the treasury */
   income: Stock;
+  /** money the armies are paid per day */
+  pay: number;
   /** food the armies eat per day */
   upkeep: number;
   /** how the stores stand, good by good */
@@ -280,6 +282,15 @@ function Economy({ info, onPolicy, onMarket, onAutoFood }: { info: CountryInfo; 
         <p className="copy font-body text-[13px] italic text-ink/70">{TAX_NOTE}</p>
       </Section>
 
+      <Section title="Money every day">
+        <dl className="space-y-1 rounded-sm border border-ink/20 bg-parchment-light/60 px-3 py-2 font-body text-[16px]">
+          <div className="flex justify-between"><dt>Taxes</dt><dd className="font-semibold">+{now.net}</dd></div>
+          <div className="flex justify-between"><dt>Pay to the armies</dt><dd className="font-semibold">−{info.own.pay}</dd></div>
+          <div className="flex justify-between border-t border-ink/20 pt-1 font-bold"><dt>Left</dt><dd><Delta value={now.net - info.own.pay} suffix=" money" /></dd></div>
+        </dl>
+        {now.net < info.own.pay && <p className="copy font-body text-[14px] font-semibold text-[#8e2a22]">{stock.money > 0 ? `The treasury lasts ${Math.max(1, Math.floor(stock.money / (info.own.pay - now.net)))} more days.` : 'The armies cannot be paid.'} Unpaid armies cost morale.</p>}
+      </Section>
+
       <Section title="Stores">
         <StoresTable goods={info.own.stores} extra={(g) => <Rescue good={g} own={info.own!} onMarket={onMarket} />} />
         <details className="copy font-body text-[13px] text-ink/75">
@@ -287,7 +298,7 @@ function Economy({ info, onPolicy, onMarket, onAutoFood }: { info: CountryInfo; 
           <ul className="list-disc space-y-0.5 pl-5 pt-1">
             {RESOURCES.map((g) => <li key={g}><span className="font-semibold">{STOCK_NAME[g][0].toUpperCase() + STOCK_NAME[g].slice(1)}</span>: {USED_BY[g]}</li>)}
           </ul>
-          <p className="pt-1">For every good that runs out, morale falls by {SHORTAGE_MORALE_LOSS} a day in the whole country. Without food, units desert too.</p>
+          <p className="pt-1">For every good that runs out, and when the armies cannot be paid, morale falls by {SHORTAGE_MORALE_LOSS} a day in the whole country. Without food, units desert too.</p>
         </details>
       </Section>
 

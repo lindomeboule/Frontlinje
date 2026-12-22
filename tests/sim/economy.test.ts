@@ -27,8 +27,8 @@ test('each day a province yields its resource and money in proportion to morale;
   g.provinces[1].resource = 'food';
   g.provinces[1].morale = 50; // -> 5 food (morale is read before it recovers)
   day(g);
-  // 5 units ate 5 food; money 8 + 5
-  expect(g.nations[0].stock).toEqual({ food: 20 + 5 - 5, wood: 0, iron: 8, coal: 0, oil: 0, money: 13 });
+  // 5 units ate 5 food; money 8 + 5, and 5 to the soldiers
+  expect(g.nations[0].stock).toEqual({ food: 20 + 5 - 5, wood: 0, iron: 8, coal: 0, oil: 0, money: 8 });
   expect(g.provinces[1].morale).toBe(55);
 });
 

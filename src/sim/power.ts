@@ -12,6 +12,8 @@ export const STRONG_AGAINST: Record<UnitType, readonly UnitType[]> = {
   mountain: ['infantry'], // in mountains only
   machinegun: ['infantry', 'cavalry'],
   tank: ['infantry', 'machinegun'],
+  storm: [],
+  train: [],
   engineer: [],
   ship: [],
 };

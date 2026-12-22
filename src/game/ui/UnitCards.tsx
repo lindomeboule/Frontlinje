@@ -3,9 +3,10 @@ import { Heart, Lock, Shield, Swords, type LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { ATTACK_PER_UNIT, DEFENSE_PER_UNIT, UNIT_HP } from '../../sim/balance';
 import { STRONG_AGAINST } from '../../sim/power';
-import { LAND_UNIT_TYPES, type Recruit, type UnitType } from '../../sim/types';
-import { Sprite, unitSprite } from '../art/sprites';
-import { UNIT_NAME, UNIT_NOTE } from '../words';
+import { LAND_UNIT_TYPES, type Recruit, type Resource, type UnitType } from '../../sim/types';
+import { unitKeep } from '../../sim/upkeep';
+import { goodsSprite, Sprite, unitSprite } from '../art/sprites';
+import { STOCK_NAME, UNIT_NAME, UNIT_NOTE } from '../words';
 
 const MOST = Math.max(...LAND_UNIT_TYPES.flatMap((t) => [ATTACK_PER_UNIT[t], DEFENSE_PER_UNIT[t]]));
 const MOST_HP = Math.max(...LAND_UNIT_TYPES.map((t) => UNIT_HP[t]));
@@ -48,6 +49,18 @@ export function StrongAgainst({ unit }: { unit: Recruit }) {
   );
 }
 
+const KEEP: readonly (Resource | 'money')[] = ['money', 'food', 'iron', 'coal', 'oil'];
+/** what one unit takes of the stores every day */
+export function DailyKeep({ unit }: { unit: UnitType }) {
+  const keep = unitKeep(unit);
+  return (
+    <span className="flex items-center gap-1.5 text-[14px]" role="img" aria-label={`Every day: ${KEEP.filter((g) => keep[g]).map((g) => `${keep[g]} ${STOCK_NAME[g]}`).join(', ')}`}>
+      <span className="text-[13px] text-ink/75">Every day</span>
+      {KEEP.filter((g) => keep[g]).map((g) => <span key={g} className="flex items-center gap-0.5"><Sprite name={goodsSprite(g)} size={18} />{keep[g]}</span>)}
+    </span>
+  );
+}
+
 export function UnitCard({ unit, locked, action, foot }: { unit: Recruit; /** what must be built first */ locked?: string; action?: ReactNode; foot?: ReactNode }) {
   return (
     <li className={`rounded-md border border-ink/20 bg-parchment-light/75 p-2.5 font-body ${locked ? 'opacity-80' : ''}`}>
@@ -68,6 +81,7 @@ export function UnitCard({ unit, locked, action, foot }: { unit: Recruit; /** wh
         <StrongAgainst unit={unit} />
         {foot}
       </div>
+      {unit !== 'drone' && <div className="mt-1.5 border-t border-ink/10 pt-1.5"><DailyKeep unit={unit} /></div>}
       {locked && <div className="mt-1.5 flex items-center gap-1.5 text-[14px] font-semibold text-[#8e2a22]"><Lock className="h-4 w-4" aria-hidden />{locked}</div>}
     </li>
   );

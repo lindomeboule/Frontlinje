@@ -3,7 +3,7 @@ import { describeEvent } from '../../src/game/text';
 import { applyOrder, dailyNeeds, dailyUpdate, noUnits, SHORTAGE_MORALE_FLOOR, SHORTAGE_MORALE_LOSS, UNIT_HP, viewFor, type GameState } from '../../src/sim';
 import { tiny } from './helpers';
 
-const plenty = () => ({ food: 100, wood: 100, iron: 100, coal: 100, oil: 100, money: 0 });
+const plenty = () => ({ food: 100, wood: 100, iron: 100, coal: 100, oil: 100, money: 1000 });
 /** two provinces of nation 0 that make food only, a mixed army, and buildings */
 function game(): GameState {
   const g = tiny();
@@ -44,7 +44,7 @@ test('eachGoodThatRunsOutCostsMoraleInTheWholeCountryAndTheStoreStopsAtNothing',
   expect(deserialize(serialize(g)).events).toEqual(g.events);
   for (let i = 0; i < 30; i++) dailyUpdate(g);
   expect(g.provinces[0].morale).toBe(SHORTAGE_MORALE_FLOOR);
-  g.nations[0].stock = { ...plenty(), iron: 999, coal: 999 };
+  g.nations[0].stock = { ...plenty(), iron: 999, coal: 999, food: 999, wood: 999, oil: 999 };
   dailyUpdate(g);
   expect(g.provinces[0].morale).toBeGreaterThan(SHORTAGE_MORALE_FLOOR);
 });

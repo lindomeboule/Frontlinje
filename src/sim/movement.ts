@@ -1,6 +1,6 @@
 import { railPercent } from './buildings';
 import { EVENTS_PER_NATION, MAX_EVENTS, RIVER_ROUNDS, RIVER_STEP_PERCENT, SPEED_M_PER_STEP, FORCED_LOSS_PERCENT, FORCED_PACE_PERCENT, STEPS_PER_DAY } from './balance';
-import { areAtWar, canEnter } from './relations';
+import { areAtWar, canEnter, trainMayEnter } from './relations';
 import { isHolding } from './march';
 import { bridged, crossesRiver } from './rivers';
 import { sailKm } from './sea';
@@ -81,7 +81,7 @@ export function moveArmies(state: GameState): void {
     if (army.path.length === 0) delete army.stopM;
     if (army.inBattle || army.path.length === 0) continue;
     // the land ahead has closed (changed owner or relation) since the march began: stop on this side
-    if (!canEnter(state, army.owner, army.path[0])) {
+    if (!canEnter(state, army.owner, army.path[0]) || (army.hp.train > 0 && !trainMayEnter(state.provinces[army.path[0]], army.owner))) {
       army.path = [];
       army.routes = [];
       army.progressM = 0;
@@ -125,7 +125,7 @@ export function moveArmies(state: GameState): void {
     if (state.armies.some((o) => o.at === army.at && o.path.length === 0 && areAtWar(state, o.owner, army.owner)))
       army.path = [];
     // the border ahead has closed since the march began: stop here
-    if (army.path.length && !canEnter(state, army.owner, army.path[0])) army.path = [];
+    if (army.path.length && (!canEnter(state, army.owner, army.path[0]) || (army.hp.train > 0 && !trainMayEnter(state.provinces[army.path[0]], army.owner)))) army.path = [];
     if (army.path.length === 0) {
       army.routes = [];
       if (route === 'track' && !wasReturning && !paved) army.surprise = true;

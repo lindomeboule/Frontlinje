@@ -83,6 +83,8 @@ export function describeEvent(view: NationView, e: GameEvent): string | null {
       return e.nation === view.me ? `Food has run out! ${unitsText(e.deserted)} deserted, and morale is falling across the country.` : null;
     case 'shortage':
       return e.nation === view.me ? `Out of ${joinNames(e.goods.map((g) => STOCK_NAME[g]))}: morale is falling across the country.` : null;
+    case 'unpaid':
+      return e.nation === view.me ? 'The treasury is empty and the armies are unpaid: morale is falling across the country.' : null;
     case 'drone': {
       const at = province(e.province), what = e.building ? buildingName(e.building, view.provinces[e.province].resource) : '';
       if (e.nation === view.me) return e.result === 'shot' ? `Your drone was shot down over ${at}.` : what ? `Your drone damaged the ${what} in ${at}.` : `Your drone hit ${at}. Morale fell.`;

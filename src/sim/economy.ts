@@ -8,7 +8,7 @@ import { regionBonuses } from './regions';
 import { randInt } from './rng';
 import { areAtWar } from './relations';
 import { project } from './statecraft';
-import { dailyNeeds } from './upkeep';
+import { dailyNeeds, dailyPay } from './upkeep';
 import { mixIn } from './veterans';
 import { DRONES_MAX } from './drones';
 import { countryBonuses, goodsPercent, levelOf, MAX_LEVEL, moneyPercent, moraleCap, setLevel, type Built } from './buildings';
@@ -126,6 +126,7 @@ export function dailyUpdate(state: GameState): void {
   }
 
   // taxes come in; what the tax and the wars take from the highest morale
+  const pays = dailyPay(state);
   const burden = new Array<number>(state.nations.length).fill(0);
   for (const nation of state.nations) {
     if (!nation.alive) continue;
@@ -133,6 +134,13 @@ export function dailyUpdate(state: GameState): void {
     for (const other of state.nations) if (other.alive && other.id !== nation.id && areAtWar(state, nation.id, other.id)) wars++;
     const p = project(nation.statecraft, { baseMoney: baseMoney[nation.id], wars });
     nation.stock.money += p.net;
+    // the armies are paid out of it; unpaid ones stay, but the whole country hears of it
+    if (nation.stock.money >= pays[nation.id]) nation.stock.money -= pays[nation.id];
+    else {
+      nation.stock.money = 0;
+      short[nation.id]++;
+      pushEvent(state, { tick: state.tick, type: 'unpaid', nation: nation.id });
+    }
     burden[nation.id] = p.taxMorale + p.warMorale;
   }
 

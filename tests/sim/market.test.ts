@@ -204,8 +204,8 @@ describe('how the player stands with each good', () => {
 
   test('theOthersByWhatTheyAreEnoughFor', () => {
     const iron = (stock: number, perDay: number) => of('iron', { stock: { ...v.stock, iron: stock }, income: { ...v.income, iron: perDay } });
-    expect(iron(60, 0).tone).toBe('good');
-    expect(iron(20, 8)).toMatchObject({ tone: 'tight', note: 'Enough for some orders, everything in 5 days' });
+    expect(iron(70, 0).tone).toBe('good');
+    expect(iron(20, 8)).toMatchObject({ tone: 'tight', note: 'Enough for some orders, everything in 7 days' });
     expect(iron(5, 0)).toMatchObject({ tone: 'short', note: 'Too little to order with, you make none' });
   });
 

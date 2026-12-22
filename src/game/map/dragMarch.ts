@@ -3,6 +3,7 @@
 import { RIVER_STEP_PERCENT } from '../../sim/balance';
 import { MSG } from '../../sim/messages';
 import { isHolding, planMarch, type MarchRequest, type MarchWorld, type Marching } from '../../sim/march';
+import { trainMayEnter } from '../../sim/relations';
 import { sailKm } from '../../sim/sea';
 import type { ArmyView, NationView, Order, Province, ProvinceId } from '../../sim';
 import { sample } from '../glmap/geom';
@@ -43,11 +44,13 @@ function onRoad(a: P, b: P, kind: LegKind, at: P): { km: number; share: number }
 /** what a march of this army is planned on, as far as the view shows it */
 export function marchWorld(view: NationView, army: ArmyView): MarchWorld {
   const provinces = view.provinces;
-  const open = (p: ProvinceId) => provinces[p].owner === view.me || view.nations[provinces[p].owner]?.relation !== 'peace';
+  const train = (army.composition?.train ?? 0) > 0;
+  const open = (p: ProvinceId) => train ? trainMayEnter(provinces[p], view.me) : provinces[p].owner === view.me || view.nations[provinces[p].owner]?.relation !== 'peace';
   const edge = (a: ProvinceId, b: ProvinceId) => provinces[a].neighbors.find((e) => e.to === b);
   return {
     provinces: provinces as unknown as Province[],
     open,
+    rails: train,
     hasTrack: (a: ProvinceId, b: ProvinceId) => edge(a, b)?.track === true,
     length: (a: ProvinceId, b: ProvinceId, route: string) => {
       if (route === 'sail') return sailKm(provinces[a].center, provinces[b].center) * 1000;
@@ -59,7 +62,7 @@ export function marchWorld(view: NationView, army: ArmyView): MarchWorld {
 
 export function dragPlan(view: NationView, army: ArmyView, at: P, kmPerPx: number, province: ProvinceId | null, preferTracks: boolean): DragPlan {
   const provinces = view.provinces, refused = (label: string): DragPlan => ({ order: null, line: [], end: at, label });
-  const world = marchWorld(view, army);
+  const world = marchWorld(view, army), closed = world.rails ? MSG.trainNeedsRails.split('.')[0] : MSG.noAccess;
   const tracks = preferTracks ? { tracks: true } : {};
   const weigh = (req: MarchRequest) => {
     const plan = planMarch(world, army, req);
@@ -95,7 +98,7 @@ export function dragPlan(view: NationView, army: ArmyView, at: P, kmPerPx: numbe
       const w = weigh(req);
       if (typeof w !== 'string' && (!best || w.hours < best.hours)) best = w;
     }
-    if (!best) return refused(MSG.noAccess);
+    if (!best) return refused(closed);
   } else {
     const to = town ?? province;
     if (to === null) return refused('');
@@ -103,7 +106,7 @@ export function dragPlan(view: NationView, army: ArmyView, at: P, kmPerPx: numbe
     // called back before it has taken a step
     if (w === 'here' && army.path.length) return { order: { type: 'move', nation: view.me, army: army.id, to }, line: [], end: [...provinces[to].center], label: provinces[to].name };
     if (w === 'here') return refused('');
-    if (w === 'closed') return refused(MSG.noAccess);
+    if (w === 'closed') return refused(closed);
     best = w;
   }
 

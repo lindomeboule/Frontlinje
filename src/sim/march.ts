@@ -33,6 +33,8 @@ export interface MarchRequest {
 export interface MarchWorld {
   provinces: Province[];
   open(p: ProvinceId): boolean;
+  /** the army has an armoured train: `open` then only knows railway provinces of its own, and it takes no track or sea crossing */
+  rails?: boolean;
   hasTrack(a: ProvinceId, b: ProvinceId): boolean;
   /** metres of a step for this army */
   length(from: ProvinceId, to: ProvinceId, route: Route): number;
@@ -67,11 +69,13 @@ export function newSteps(w: MarchWorld, army: Marching, to: ProvinceId, ahead = 
 /** The march as asked for, or why there is none: 'here' = nothing to do, 'closed' = no way that may be used. */
 export function planMarch(w: MarchWorld, army: Marching, req: MarchRequest): Marching | 'here' | 'closed' {
   const { to, stop } = req;
-  const wayOf = (a: ProvinceId, b: ProvinceId): Route => (req.tracks === true && w.hasTrack(a, b) ? 'track' : 'road');
+  const wayOf = (a: ProvinceId, b: ProvinceId): Route => (req.tracks === true && !w.rails && w.hasTrack(a, b) ? 'track' : 'road');
   // not yet a step on the way: it can go anywhere from where it stands. A voyage goes on to its port.
   const current: Route = army.routes?.[0] ?? 'road';
   const marching = army.path.length > 0 && (army.progressM > 0 || current === 'sail');
   const link = stop && w.provinces[to].neighbors.find((e) => e.to === stop.towards);
+  // an armoured train does not cross the sea
+  const rails = w.rails === true;
   if (stop && (!link || link.sea || !w.open(stop.towards) || !w.open(to))) return 'closed';
 
   /** the same step walked the other way, from where it is now */
@@ -92,6 +96,13 @@ export function planMarch(w: MarchWorld, army: Marching, req: MarchRequest): Mar
   const start = marching ? army.path[0] : army.at;
   const route = newSteps(w, army, to, req.ahead === true);
   if (route === null) return 'closed';
+  if (rails) {
+    let from = route[0] === army.at && marching ? army.at : start;
+    for (const p of route[0] === from ? route.slice(1) : route) {
+      if (w.provinces[from].neighbors.find((e) => e.to === p)?.sea) return 'closed';
+      from = p;
+    }
+  }
   const back = marching && current !== 'sail' && route[0] === army.at;
   const plan: Marching = back ? turned() : marching ? onward() : { at: army.at, path: [], routes: [], progressM: 0 };
   let last = back ? army.at : start;

@@ -90,6 +90,7 @@ function reach(view: NationView, army: ArmyView): Set<ProvinceId> {
 export function sailTargets(view: NationView, army: ArmyView): ProvinceId[] {
   if (!owns(view, army) || army.inBattle || army.path.length) return [];
   const ships = count(army, 'ship');
+  if (count(army, 'train') > 0) return []; // a train goes nowhere by sea
   if (ships < 1 || ships * SHIP_CAPACITY < landUnits(army)) return [];
   const port = view.provinces[army.at];
   if (port.terrain !== 'coast') return [];

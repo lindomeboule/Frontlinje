@@ -115,7 +115,7 @@ test('armies show what they are made of, their speed and what the nation eats an
   const v = viewFor(g, 0);
   expect(v.armies.find((a) => a.id === 0)).toMatchObject({ units: 4, composition: { ...noUnits(), infantry: 3, cavalry: 0, artillery: 1, armored: 0 }, speedM: 500 });
   expect(v.upkeep).toBe(4);
-  expect(v.income).toEqual({ food: 16, wood: 0, iron: 0, coal: 0, oil: 0, money: 16 });
+  expect(v.income).toEqual({ food: 16, wood: 0, iron: 0, coal: 0, oil: 0, money: 16 - (3 + 3) }); // three infantry and a gun are paid
 });
 
 test('every nation sees every total, and only its own six parts', () => {

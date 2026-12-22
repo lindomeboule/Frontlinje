@@ -1,8 +1,9 @@
 import { joinNames } from '../sim/names';
 import { AIR_DEFENCE_PERCENT, DRONE_RANGE_KM, FACTORY_COUNTRY_PERCENT, FACTORY_PERCENT, FORTRESS_PERCENT, HOSPITAL_MORALE, RAILWAY_PERCENT, RECRUIT_PERCENT, STRONG_AGAINST, TRADE_PERCENT, WORKS_PERCENT, type Building, type Recruit, type Resource, type UnitType } from '../sim';
+import { STORM_PERCENT } from '../sim/balance';
 import { ATTACK_PER_UNIT, DEFENSE_PER_UNIT } from '../sim/balance';
 
-export const UNIT_NAME: Record<Recruit, string> = { machinegun: 'machine gun', tank: 'tank', drone: 'drone', infantry: 'infantry', cavalry: 'cavalry', artillery: 'artillery', armored: 'armoured car', engineer: 'engineer', mountain: 'mountain trooper', ship: 'transport ship' };
+export const UNIT_NAME: Record<Recruit, string> = { machinegun: 'machine gun', tank: 'tank', storm: 'stormtrooper', train: 'armoured train', drone: 'drone', infantry: 'infantry', cavalry: 'cavalry', artillery: 'artillery', armored: 'armoured car', engineer: 'engineer', mountain: 'mountain trooper', ship: 'transport ship' };
 export const BUILDING_NAME: Record<Building, string> = { barracks: 'barracks', factory: 'factory', fortress: 'fortress', railway: 'railway', harbour: 'harbour', works: 'farm or mine', trade: 'trading house', hospital: 'hospital', airdefence: 'air defence' };
 const WORKS_NAME: Record<Resource, string> = { food: 'farm', wood: 'sawmill', iron: 'iron mine', coal: 'coal mine', oil: 'oil well' };
 /** what a building is called where it stands: a farm on farmland, a mine where there is ore */
@@ -29,6 +30,8 @@ export function buildingHelp(b: Building, level: number): string {
 export const UNIT_HELP: Record<Recruit, string> = {
   machinegun: 'Slow, but holds its ground.',
   tank: 'The strongest there is. Slow, dear and thirsty.',
+  storm: 'Gets past half of a fortress or trench.',
+  train: 'Strong and quick, but only between your own provinces with a railway.',
   drone: `Flies once, up to ${DRONE_RANGE_KM} km, and damages a building in an enemy province.`,
   infantry: 'Cheap and steady. Good at holding land.',
   cavalry: 'Fast. Good for quick attacks.',
@@ -47,6 +50,8 @@ export const UNIT_NOTE: Partial<Record<Recruit, string>> = {
   mountain: 'Twice as strong in mountains and forests',
   machinegun: 'Slow',
   tank: 'Slow',
+  storm: `Gets past ${STORM_PERCENT}% of the cover of forts and trenches`,
+  train: 'Only between your own provinces with a railway',
   ship: 'Carries 10 units over the sea',
   drone: `Damages an enemy building within ${DRONE_RANGE_KM} km. Flies once.`,
 };
@@ -78,7 +83,7 @@ export function strengthText(u: Recruit): string {
 /** "1 unit", "3 units" */
 export const unitsText = (n: number): string => `${n} ${n === 1 ? 'unit' : 'units'}`;
 
-const UNIT_PLURAL: Record<UnitType, string> = { machinegun: 'machine guns', tank: 'tanks', infantry: 'infantry', cavalry: 'cavalry', artillery: 'artillery', armored: 'armoured cars', engineer: 'engineers', mountain: 'mountain troops', ship: 'transport ships' };
+const UNIT_PLURAL: Record<UnitType, string> = { machinegun: 'machine guns', tank: 'tanks', storm: 'stormtroopers', train: 'armoured trains', infantry: 'infantry', cavalry: 'cavalry', artillery: 'artillery', armored: 'armoured cars', engineer: 'engineers', mountain: 'mountain troops', ship: 'transport ships' };
 
 /** "1 armoured car", "3 armoured cars", "40 infantry" */
 export const unitNamed = (type: UnitType, n: number): string => `${n} ${n === 1 ? UNIT_NAME[type] : UNIT_PLURAL[type]}`;

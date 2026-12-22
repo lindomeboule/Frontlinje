@@ -30,13 +30,13 @@ test('at the start settings a day brings the same money as before; a higher tax 
   a.relations = ['peace'];
   const money0 = a.nations[0].stock.money;
   dailyUpdate(a);
-  // two provinces at morale 80 yield 8 money each in stage 2
-  expect(a.nations[0].stock.money - money0).toBe(16);
+  // two provinces at morale 80 yield 8 money each, and five infantry are paid 1 each
+  expect(a.nations[0].stock.money - money0).toBe(11);
   const b = tiny();
   b.relations = ['peace'];
   applyOrder(b, { type: 'setPolicy', nation: 0, ...policy });
   dailyUpdate(b);
-  expect(b.nations[0].stock.money - money0).toBeGreaterThan(16);
+  expect(b.nations[0].stock.money - money0).toBeGreaterThan(11);
 });
 
 const days = (g: ReturnType<typeof tiny>, n: number) => {

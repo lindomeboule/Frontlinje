@@ -4,7 +4,7 @@ import { marketStep, pricesOf, type Prices } from './market';
 import { dailyYield } from './economy';
 import { regionBonuses } from './regions';
 import { countryBonuses } from './buildings';
-import { dailyNeeds, type Needs } from './upkeep';
+import { dailyNeeds, dailyPay, type Needs } from './upkeep';
 import { armySpeed, routeAt, stepM, trackSpeed } from './movement';
 import { bridged, crossesRiver } from './rivers';
 import { isPaved, type Route } from './tracks';
@@ -118,6 +118,8 @@ export interface NationView {
   stock: Stock;
   /** what its provinces yield per day at their present morale, before the units have eaten */
   income: Stock;
+  /** money its armies are paid per day; `income.money` is what is left after it */
+  pay: number;
   /** food its units eat per day */
   upkeep: number;
   /** what it uses of each good per day (food: `upkeep`) */
@@ -201,7 +203,7 @@ function eventSeer(nation: NationId, visible: boolean[]): (e: GameEvent) => bool
     if (e.type === 'proposed' || e.type === 'rejected') return e.nation === nation || e.target === nation;
     if (e.type === 'battle') return e.nations.includes(nation) || visible[e.province];
     if (e.type === 'drone') return e.nation === nation || e.target === nation;
-    if (e.type === 'starving' || e.type === 'shortage') return e.nation === nation;
+    if (e.type === 'starving' || e.type === 'shortage' || e.type === 'unpaid') return e.nation === nation;
     if (e.type === 'built' || e.type === 'recruited') return e.nation === nation;
     if (e.nation === nation || visible[e.province]) return true;
     return e.type === 'conquered' && e.from === nation;
@@ -275,10 +277,11 @@ export function viewFor(state: GameState, nation: NationId, readOnly = false): N
       income[p.resource] += amount;
       income.money += money;
     }
+  const armyPay = dailyPay(state, nation)[nation] ?? 0;
   let projection: Projection | null = null;
   if (self) {
     projection = dailyProjection(state, nation);
-    if (projection) income.money = projection.net;
+    if (projection) income.money = projection.net - armyPay;
   }
   const composition = (hp: Record<UnitType, number>) => {
     const c = noUnits();
@@ -290,6 +293,7 @@ export function viewFor(state: GameState, nation: NationId, readOnly = false): N
     tick: state.tick,
     stock,
     income,
+    pay: armyPay,
     upkeep,
     needs,
     factoryBonus,

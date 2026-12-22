@@ -5,7 +5,9 @@ import { RESOURCES, UNIT_TYPES, type Army, type Building, type NationId, type Pr
 export type Needs = Record<Resource, number>;
 
 /** a day's use of each unit, besides one food */
-export const UNIT_USE: Partial<Record<UnitType, Partial<Needs>>> = { artillery: { iron: 1 }, armored: { iron: 1, oil: 1 }, tank: { iron: 1, oil: 2 }, machinegun: { iron: 1 }, ship: { oil: 1 } };
+export const UNIT_USE: Partial<Record<UnitType, Partial<Needs>>> = { artillery: { iron: 1 }, armored: { iron: 1, oil: 1 }, tank: { iron: 1, oil: 2 }, machinegun: { iron: 1 }, storm: { iron: 1 }, train: { iron: 1, coal: 2 }, ship: { oil: 1 } };
+/** money a day for each unit */
+export const UNIT_PAY: Record<UnitType, number> = { infantry: 1, cavalry: 2, artillery: 3, armored: 4, engineer: 1, mountain: 1, machinegun: 2, tank: 8, storm: 3, train: 8, ship: 3 };
 /** a day's use of each building, besides one timber */
 export const BUILDING_USE: Partial<Record<Building, Partial<Needs>>> = { factory: { coal: 2 }, railway: { coal: 2 } };
 
@@ -13,10 +15,20 @@ export const BUILDING_USE: Partial<Record<Building, Partial<Needs>>> = { factory
 export const USED_BY: Record<Resource, string> = {
   food: 'every unit eats 1 a day',
   wood: 'every building needs 1 a day',
-  iron: 'artillery, machine guns, armoured cars and tanks need 1 a day each',
-  coal: 'factories and railways need 2 a day each',
+  iron: 'artillery, machine guns, stormtroopers, armoured cars, tanks and trains need 1 a day each',
+  coal: 'factories, railways and armoured trains need 2 a day each',
   oil: 'armoured cars and ships need 1 a day each, tanks 2',
 };
+
+/** what a unit takes a day in all */
+export const unitKeep = (t: UnitType): Partial<Needs> & { money: number } => ({ food: 1, ...UNIT_USE[t], money: UNIT_PAY[t] });
+
+/** what every nation pays its armies a day; with `only`, just that nation's */
+export function dailyPay(state: { nations: readonly unknown[]; armies: readonly Pick<Army, 'owner' | 'hp'>[] }, only?: NationId): number[] {
+  const out = state.nations.map(() => 0);
+  for (const a of state.armies) if (only === undefined || a.owner === only) for (const t of UNIT_TYPES) out[a.owner] += Math.ceil(a.hp[t] / UNIT_HP[t]) * UNIT_PAY[t];
+  return out;
+}
 
 const none = (): Needs => ({ food: 0, wood: 0, iron: 0, coal: 0, oil: 0 });
 const add = (to: Needs, use: Partial<Needs> | undefined, times: number): void => {

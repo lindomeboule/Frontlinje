@@ -10,9 +10,9 @@ const ROOT = join(__dirname, '..', '..', 'public', 'art');
 const names = new Set<string>(SPRITE_NAMES);
 
 describe('sprites', () => {
-  it('has 44 unique names', () => {
-    expect(SPRITE_NAMES.length).toBe(44);
-    expect(names.size).toBe(44);
+  it('has 46 unique names', () => {
+    expect(SPRITE_NAMES.length).toBe(46);
+    expect(names.size).toBe(46);
   });
 
   it('sprite set 2 is listed', () => {

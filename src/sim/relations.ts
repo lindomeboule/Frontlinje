@@ -1,5 +1,5 @@
 import { OPINION_MAX } from './balance';
-import type { GameState, NationId, ProvinceId, Relation } from './types';
+import type { GameState, NationId, Province, ProvinceId, Relation } from './types';
 
 /** Place of the pair a, b (a !== b) in GameState.relations. */
 export function pairIndex(count: number, a: NationId, b: NationId): number {
@@ -24,6 +24,9 @@ export function peaceMadeAt(state: GameState, a: NationId, b: NationId): number 
   if (a === b) return -1;
   return state.peaceMade[pairIndex(state.nations.length, a, b)] ?? -1;
 }
+
+/** An army with an armoured train only runs between provinces of its own that have a railway. */
+export const trainMayEnter = (p: Pick<Province, 'owner' | 'buildings'>, nation: NationId): boolean => p.owner === nation && p.buildings.includes('railway');
 
 /** Only nations at war fight, block each other's marches and take each other's provinces. */
 export function areAtWar(state: GameState, a: NationId, b: NationId): boolean {

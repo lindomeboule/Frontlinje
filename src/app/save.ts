@@ -18,16 +18,16 @@ export function serialize(state: GameState): string {
 }
 
 const TERRAINS = ['plain', 'forest', 'mountain', 'coast'];
-const EVENT_TYPES = ['arrived', 'battle', 'armyDestroyed', 'conquered', 'eliminated', 'region', 'victory', 'built', 'recruited', 'starving', 'shortage', 'drone', 'uprising', 'warDeclared', 'treatyBroken', 'proposed', 'rejected', 'treaty'];
+const EVENT_TYPES = ['arrived', 'battle', 'armyDestroyed', 'conquered', 'eliminated', 'region', 'victory', 'built', 'recruited', 'starving', 'shortage', 'unpaid', 'drone', 'uprising', 'warDeclared', 'treatyBroken', 'proposed', 'rejected', 'treaty'];
 const RELATIONS = ['war', 'peace', 'passage', 'alliance'];
 const KINDS = ['peace', 'passage', 'alliance', 'trade'];
 const RESOURCES = ['food', 'wood', 'iron', 'coal', 'oil'];
 const STOCK = [...RESOURCES, 'money'];
 const BUILDINGS = ['barracks', 'factory', 'fortress', 'railway', 'harbour', 'works', 'trade', 'hospital', 'airdefence'];
 const SCORE_PARTS = ['land', 'building', 'army', 'morale', 'economy'] as const;
-const UNITS = ['infantry', 'cavalry', 'artillery', 'armored', 'engineer', 'mountain', 'machinegun', 'tank', 'ship'];
+const UNITS = ['infantry', 'cavalry', 'artillery', 'armored', 'engineer', 'mountain', 'machinegun', 'tank', 'storm', 'train', 'ship'];
 /** unit types added after the first saves: an army without them has none */
-const NEW_UNITS = ['engineer', 'mountain', 'machinegun', 'tank', 'ship'];
+const NEW_UNITS = ['engineer', 'mountain', 'machinegun', 'tank', 'storm', 'train', 'ship'];
 
 function check(ok: boolean, what: string): asserts ok {
   if (!ok) throw new Error(`saved game is damaged: ${what}`);
@@ -153,6 +153,7 @@ function read(json: string, versions: number[]): GameState {
     if (e.type === 'region') check(isNation(e.nation) && isNat(e.region) && typeof e.held === 'boolean', 'region event');
     if (e.type === 'built') check(BUILDINGS.includes(e.building), 'built event');
     if (e.type === 'starving') check(isNat(e.deserted), 'starving event');
+    if (e.type === 'unpaid') check(isNation(e.nation), 'unpaid event');
     if (e.type === 'shortage') check(isNation(e.nation) && Array.isArray(e.goods) && e.goods.every((g: unknown) => RESOURCES.includes(g as string)), 'shortage event');
     if (e.type === 'recruited') check(e.unit === 'drone' || UNITS.includes(e.unit), 'recruited event');
     if (e.type === 'drone') check(isNation(e.nation) && isNation(e.target) && isProvince(e.province) && (e.result === 'shot' || e.result === 'hit') && (e.building === undefined || BUILDINGS.includes(e.building)), 'drone event');

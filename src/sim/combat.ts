@@ -1,7 +1,7 @@
 import { defensePercent } from './buildings';
 import {
   ATTACK_PER_UNIT, DAMAGE_ROLL_MAX, DAMAGE_ROLL_MIN, DEFENSE_PER_UNIT, MOUNTAIN_STRENGTH_PERCENT,
-  MOUNTAIN_TERRAIN_PERCENT, NO_SHIP_SEA_PERCENT, RIVER_ATTACK_PERCENT, SHIP_SEA_PERCENT, STEPS_PER_HOUR, TERRAIN_DEFENSE, UNIT_HP, ENTRENCH_PERCENT,
+  MOUNTAIN_TERRAIN_PERCENT, NO_SHIP_SEA_PERCENT, RIVER_ATTACK_PERCENT, SHIP_SEA_PERCENT, STEPS_PER_HOUR, TERRAIN_DEFENSE, UNIT_HP, ENTRENCH_PERCENT, STORM_PERCENT,
 } from './balance';
 import { isHolding } from './march';
 import { pushEvent, routeAt, stepM, stepSpeed } from './movement';
@@ -119,6 +119,20 @@ export function armyStrength(state: GameState, battle: Battle, army: Army, atHom
   return strength;
 }
 
+/** percent of its cover a nation loses here to the storm troops among its attackers, by their share of the attack */
+function stormed(state: GameState, battle: Battle, nation: NationId): number {
+  let all = 0, storm = 0;
+  for (const a of battle.armies) {
+    if (!areAtWar(state, a.owner, nation)) continue;
+    for (const t of LAND_UNIT_TYPES) {
+      const power = Math.ceil(a.hp[t] / UNIT_HP[t]) * ATTACK_PER_UNIT[t];
+      all += power;
+      if (t === 'storm') storm += power;
+    }
+  }
+  return all > 0 ? Math.floor((STORM_PERCENT * storm) / all) : 0;
+}
+
 function fightRound(state: GameState, battle: Battle): void {
   const province = state.provinces[battle.province];
   const sea = battle.atSea === true;
@@ -145,7 +159,7 @@ function fightRound(state: GameState, battle: Battle): void {
     let damage = incoming.get(nation)!;
     if (damage <= 0) continue;
     if (battle.inProvince && province.owner === nation) {
-      const fortress = 100 - defensePercent(province);
+      const fortress = 100 - Math.floor((defensePercent(province) * (100 - stormed(state, battle, nation))) / 100);
       damage = Math.max(1, Math.floor((damage * (100 - TERRAIN_DEFENSE[province.terrain]) * fortress) / 10000));
     }
     for (const army of battle.armies) {
@@ -153,7 +167,7 @@ function fightRound(state: GameState, battle: Battle): void {
       // on land ships are not hit, and go down with the army if its land units are gone; at sea every unit can be hit, the
       // land units first and the ships last (ships alone are an army still)
       // an army that has dug itself in takes less; field works by engineers are better cover, and the two do not add up
-      const cover = army.dugIn && battle.inProvince && !(province.owner === nation && province.fieldworks) ? 100 - ENTRENCH_PERCENT : 100;
+      const cover = army.dugIn && battle.inProvince && !(province.owner === nation && province.fieldworks) ? 100 - Math.floor((ENTRENCH_PERCENT * (100 - stormed(state, battle, nation))) / 100) : 100;
       let own = Math.max(1, Math.floor((damage * cover) / 100));
       for (const t of sea ? UNIT_TYPES : LAND_UNIT_TYPES) {
         const hit = Math.min(own, army.hp[t]);

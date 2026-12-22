@@ -8,7 +8,7 @@ export type NationId = number;
 export type ProvinceId = number;
 export type ArmyId = number;
 export type Terrain = 'plain' | 'forest' | 'mountain' | 'coast';
-export type UnitType = 'infantry' | 'cavalry' | 'artillery' | 'armored' | 'engineer' | 'mountain' | 'machinegun' | 'tank' | 'ship';
+export type UnitType = 'infantry' | 'cavalry' | 'artillery' | 'armored' | 'engineer' | 'mountain' | 'machinegun' | 'tank' | 'storm' | 'train' | 'ship';
 /** what a province can be told to make: a unit, or a drone, which joins no army (see drones.ts) */
 export type Recruit = UnitType | 'drone';
 export type Resource = 'food' | 'wood' | 'iron' | 'coal' | 'oil';
@@ -42,7 +42,7 @@ export interface Proposal {
   rejected: boolean;
 }
 
-export const UNIT_TYPES: UnitType[] = ['infantry', 'cavalry', 'artillery', 'armored', 'engineer', 'mountain', 'machinegun', 'tank', 'ship'];
+export const UNIT_TYPES: UnitType[] = ['infantry', 'cavalry', 'artillery', 'armored', 'engineer', 'mountain', 'machinegun', 'tank', 'storm', 'train', 'ship'];
 /** every unit type that can march: ships only sail */
 export const LAND_UNIT_TYPES: UnitType[] = UNIT_TYPES.filter((t) => t !== 'ship');
 export const RESOURCES: Resource[] = ['food', 'wood', 'iron', 'coal', 'oil'];
@@ -50,7 +50,7 @@ export const BUILDINGS: Building[] = ['barracks', 'factory', 'fortress', 'railwa
 export const STOCK_KEYS: (Resource | 'money')[] = [...RESOURCES, 'money'];
 
 export function noUnits(): Record<UnitType, number> {
-  return { infantry: 0, cavalry: 0, artillery: 0, armored: 0, engineer: 0, mountain: 0, machinegun: 0, tank: 0, ship: 0 };
+  return { infantry: 0, cavalry: 0, artillery: 0, armored: 0, engineer: 0, mountain: 0, machinegun: 0, tank: 0, storm: 0, train: 0, ship: 0 };
 }
 
 export interface Edge {
@@ -164,6 +164,8 @@ export type GameEvent =
   | { tick: number; type: 'starving'; nation: NationId; deserted: number }
   /** goods other than food that did not last the day: morale falls */
   | { tick: number; type: 'shortage'; nation: NationId; goods: Resource[] }
+  /** the treasury could not pay the armies */
+  | { tick: number; type: 'unpaid'; nation: NationId }
   /** a drone reached a province: shot down, or a hit on a building (without one: on morale) */
   | { tick: number; type: 'drone'; nation: NationId; target: NationId; province: ProvinceId; result: 'shot' | 'hit'; building?: Building }
   | { tick: number; type: 'uprising'; nation: NationId; province: ProvinceId }

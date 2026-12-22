@@ -63,6 +63,7 @@ export const MSG = {
   notCoastal: 'Only a coastal province can have a harbour.',
   shipsCannotMarch: 'Ships can only sail.',
   noShips: 'The army has no ships.',
+  trainNeedsRails: 'An armoured train only runs between your own provinces with a railway. Split it off to march elsewhere.',
   notEnoughShips: 'Not enough ships: one ship carries 10 units.',
   notInPort: 'The army must stand in a coastal province.',
   cantSailThere: "The ships can't sail there.",

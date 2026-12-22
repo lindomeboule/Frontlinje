@@ -67,7 +67,7 @@ export function Help() {
         <div className="space-y-3 font-body text-[16px] leading-snug">
           <p>Each province makes one kind of goods, and your country uses goods every day:</p>
           <Pictured items={RESOURCES.map((g) => ({ sprite: goodsSprite(g), name: cap(STOCK_NAME[g]), text: `${cap(USED_BY[g])}.` }))} />
-          <p>For every good that runs out, morale falls by {SHORTAGE_MORALE_LOSS} a day in the whole country. Without food, {DESERTING_PERCENT}% of the units you cannot feed desert each day. You can buy what you lack on the world market, or let it be bought by itself when it lasts less than {AUTO_FOOD_BELOW_DAYS} days.</p>
+          <p>For every good that runs out, morale falls by {SHORTAGE_MORALE_LOSS} a day in the whole country. Every unit is also paid each day, and when the treasury is empty morale falls as for a missing good. Without food, {DESERTING_PERCENT}% of the units you cannot feed desert each day. You can buy what you lack on the world market, or let it be bought by itself when it lasts less than {AUTO_FOOD_BELOW_DAYS} days.</p>
           <p>Morale changes at the end of every game day. It rises by {MORALE_PER_DAY} a day up to {MORALE_CAP}%. A tax above {TAX_FREE}% and every war you are in keep it from rising as high. High morale means more goods and money and stronger defenders. Below {UPRISING_BELOW_MORALE}% there may be uprisings. A province you have just taken starts at {CONQUERED_MORALE}%.</p>
         </div>
       </Sheet>

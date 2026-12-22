@@ -13,7 +13,7 @@ const PAUSE = 'Pause (space)';
 const STORES = 'Your stores: open the country file';
 const goodHelp = (g: GoodStatus): string => `${STOCK_NAME[g.good][0].toUpperCase()}${STOCK_NAME[g.good].slice(1)}: ${g.stock}, ${signed(g.net)} a day. ${g.note}.`;
 const signed = (n: number): string => (n > 0 ? '+' : n < 0 ? '−' : '±') + Math.abs(n).toLocaleString('en-GB');
-const moneyHelp = (perDay: number): string => `Money in the treasury. ${perDay >= 0 ? '+' : ''}${perDay} per day.`;
+const moneyHelp = (perDay: number): string => `Money in the treasury, after the armies are paid. ${perDay >= 0 ? '+' : ''}${perDay} per day.`;
 
 export type GameSpeed = 0 | 1 | 2 | 3;
 

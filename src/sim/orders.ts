@@ -7,7 +7,7 @@ import { carryOut, MARKET_LOT, MARKET_MAX, marketStep, nationsTrading, pricesOf,
 import { MSG } from './messages';
 import { routeAt, stepM } from './movement';
 import { findPath } from './path';
-import { areAtWar, canEnter } from './relations';
+import { areAtWar, canEnter, trainMayEnter } from './relations';
 import { bombardReason, canCarry } from './sea';
 import { planMarch } from './march';
 import { checkPolicy } from './statecraft';
@@ -141,10 +141,12 @@ export function applyOrder(state: GameState, order: Order): OrderResult {
       if (!isId(order.to) || !state.provinces[order.to]) return no(MSG.unknownProvince);
       const { stop } = order;
       if (stop !== undefined && (!stop || !isId(stop.towards) || !state.provinces[stop.towards] || !Number.isInteger(stop.percent) || stop.percent < 1 || stop.percent > 99)) return no(MSG.invalidOrder);
+      const train = army.hp.train > 0;
       const plan = planMarch(
         {
           provinces: state.provinces,
-          open: (p) => canEnter(state, nation.id, p),
+          open: (p) => canEnter(state, nation.id, p) && (!train || trainMayEnter(state.provinces[p], nation.id)),
+          rails: train,
           hasTrack: (a, b) => hasTrack(state, a, b),
           length: (a, b, r) => stepM(state, army, a, b, r),
         },
@@ -159,7 +161,7 @@ export function applyOrder(state: GameState, order: Order): OrderResult {
         delete army.stopM;
         return OK;
       }
-      if (plan === 'closed') return no(findPath(state.provinces, army.path[0] ?? army.at, order.to) === null ? MSG.noRoute : MSG.noAccess);
+      if (plan === 'closed') return no(train ? MSG.trainNeedsRails : findPath(state.provinces, army.path[0] ?? army.at, order.to) === null ? MSG.noRoute : MSG.noAccess);
       if (plan.at !== army.at) {
         // it has turned round on the road
         delete army.surprise;
@@ -182,6 +184,7 @@ export function applyOrder(state: GameState, order: Order): OrderResult {
       // a voyage is not a march: its way cannot be changed
       if (routeAt(army, order.step) === 'sail') return no(MSG.invalidOrder);
       const from = order.step === 0 ? army.at : army.path[order.step - 1];
+      if (order.route === 'track' && army.hp.train > 0) return no(MSG.trainNeedsRails);
       if (order.route === 'track' && !hasTrack(state, from, army.path[order.step])) return no(MSG.noTrack);
       const routes = army.path.map((_, i) => routeAt(army, i));
       // the step it is already walking cannot change its way
@@ -262,6 +265,7 @@ export function applyOrder(state: GameState, order: Order): OrderResult {
     case 'sail': {
       if (!isId(order.to) || !state.provinces[order.to]) return no(MSG.unknownProvince);
       if (army.path.length) return no(MSG.armyMustStand);
+      if (army.hp.train > 0) return no(MSG.trainNeedsRails);
       if (!canCarry(army)) return no(army.hp.ship > 0 ? MSG.notEnoughShips : MSG.noShips);
       const port = state.provinces[army.at];
       if (port.terrain !== 'coast') return no(MSG.notInPort);
