@@ -40,7 +40,7 @@ const QUESTIONS: [string, string][] = [
   ['How fast does a game go?', `Whoever creates it chooses, and it never changes: ${PACE_NAMES.map((p) => `${CREATE.paceName[p].toLowerCase()} (a game day is ${dayLength(PACES[p])})`).join(', ')}.`],
   ['Can I join a game that has started?', `Yes, until day ${JOIN_LAST_DAY}, if it is not full.`],
   ['What if my country is conquered?', `Until day ${JOIN_LAST_DAY} you can take over another country that the computer leads. After that you can follow the game to its end.`],
-  ['How do I get back to my game?', 'It is listed under "My games" in the same browser. On another device, use your personal link: it is your key, so do not share it.'],
+  ['How do I get back to my game?', 'Log in with your account, on any device. Your games are listed under "My games".'],
   ['Can I practise?', 'Yes. Against the computer you can pause and choose the speed yourself.'],
 ];
 

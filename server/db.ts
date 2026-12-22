@@ -113,6 +113,10 @@ CREATE TABLE IF NOT EXISTS gone_keys (
   key_hash TEXT PRIMARY KEY,
   deleted INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS extra_keys (
+  key_hash TEXT PRIMARY KEY,
+  player INTEGER NOT NULL
+);
 CREATE TABLE IF NOT EXISTS papers (
   code TEXT NOT NULL,
   day INTEGER NOT NULL,
@@ -154,7 +158,7 @@ export function openDb(path: string): Db {
     endedBefore: raw.prepare("SELECT code FROM matches WHERE status = 'finished' AND ended IS NOT NULL AND ended < ? ORDER BY ended, code"),
     waitingBefore: raw.prepare("SELECT code FROM matches WHERE status = 'waiting' AND created < ? ORDER BY created, code"),
     addPlayer: raw.prepare('INSERT INTO players (code, nation, name, key_hash, last_seen, push, last_seen_tick) VALUES (?, ?, ?, ?, ?, ?, ?)'),
-    byHash: raw.prepare('SELECT * FROM players WHERE key_hash = ?'),
+    byHash: raw.prepare('SELECT * FROM players WHERE key_hash = ? OR id = (SELECT player FROM extra_keys WHERE key_hash = ?)'),
     playersOf: raw.prepare('SELECT * FROM players WHERE code = ? ORDER BY id'),
     touch: raw.prepare('UPDATE players SET last_seen = ?, last_seen_tick = COALESCE(?, last_seen_tick) WHERE id = ?'),
     setPush: raw.prepare('UPDATE players SET push = ? WHERE id = ?'),
@@ -242,7 +246,7 @@ export function openDb(path: string): Db {
       return Number(q.addPlayer.run(p.code, p.nation, p.name, p.keyHash, p.lastSeen, p.push, p.lastSeenTick ?? null).lastInsertRowid);
     },
     playerByKeyHash(hash) {
-      const r = q.byHash.get(hash) as unknown as PlayerRow | undefined;
+      const r = q.byHash.get(hash, hash) as unknown as PlayerRow | undefined;
       return r ? toPlayer(r) : null;
     },
     playersOf(code) {
@@ -276,6 +280,8 @@ export function openDb(path: string): Db {
         raw.prepare('INSERT OR REPLACE INTO gone_keys (key_hash, deleted) SELECT key_hash, ? FROM players WHERE code = ?').run(at, code);
         raw.prepare('DELETE FROM events WHERE code = ?').run(code);
         raw.prepare('DELETE FROM papers WHERE code = ?').run(code);
+        raw.prepare('INSERT OR REPLACE INTO gone_keys (key_hash, deleted) SELECT key_hash, ? FROM extra_keys WHERE player IN (SELECT id FROM players WHERE code = ?)').run(at, code);
+        raw.prepare('DELETE FROM extra_keys WHERE player IN (SELECT id FROM players WHERE code = ?)').run(code);
         raw.prepare('DELETE FROM players WHERE code = ?').run(code);
         raw.prepare('DELETE FROM matches WHERE code = ?').run(code);
       });

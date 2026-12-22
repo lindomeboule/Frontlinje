@@ -1,7 +1,9 @@
-import { StrictMode, useCallback, useMemo, useState } from 'react';
+import { StrictMode, useCallback, useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { loadKey, parseRoute, storeKey } from '../net/routes';
 import { App } from './App';
+import { enterMatch } from '../net/account';
+import { AccountPage } from './lobby/AccountPage';
 import { CreateMatch } from './lobby/CreateMatch';
 import { Help } from './lobby/Help';
 import { Home } from './lobby/Home';
@@ -9,19 +11,32 @@ import { JoinMatch } from './lobby/JoinMatch';
 import { ErrorText, LobbyMap, LobbyPanel, secondaryButton } from './lobby/LobbyParts';
 import { WaitingRoom } from './lobby/WaitingRoom';
 import { MatchApp } from './MatchApp';
-import { NO_KEY } from './lobby/text';
+import { ACCOUNT, NO_KEY } from './lobby/text';
 import './styles.css';
 
 /** A match the player is in: the waiting room until the start, then the match itself. */
 function PlayRoute({ code, hashKey }: { code: string; hashKey: string | null }) {
   // a key from the link is kept in this browser; the link itself keeps its hash so it can be copied again
-  const key = useMemo(() => {
+  const kept = useMemo(() => {
     if (hashKey) storeKey(code, hashKey);
     return hashKey ?? loadKey(code);
   }, [code, hashKey]);
+  // no key in this browser: the account may play here from another one
+  const [entered, setEntered] = useState<string | null | undefined>(undefined), key = kept ?? entered;
+  useEffect(() => {
+    if (kept) return;
+    enterMatch(code).then(
+      (k) => {
+        storeKey(code, k);
+        setEntered(k);
+      },
+      () => setEntered(null),
+    );
+  }, [code, kept]);
   const [started, setStarted] = useState(false);
   const onStarted = useCallback(() => setStarted(true), []);
 
+  if (key === undefined) return null;
   if (!key) {
     return (
       <div className="flex h-full flex-col">
@@ -29,6 +44,7 @@ function PlayRoute({ code, hashKey }: { code: string; hashKey: string | null }) 
           <LobbyMap choice={null} />
           <LobbyPanel label={NO_KEY.label} title={`Match ${code}`}>
             <ErrorText>{NO_KEY.message}</ErrorText>
+            <a href="/account" className={secondaryButton}>{ACCOUNT.login}</a>
             <a href={`/m/${code}`} className={secondaryButton}>
               {NO_KEY.toInvite}
             </a>
@@ -47,6 +63,7 @@ function Root() {
   if (route.kind === 'create') return <CreateMatch />;
   if (route.kind === 'single') return <App />;
   if (route.kind === 'help') return <Help />;
+  if (route.kind === 'account') return <AccountPage resetToken={route.reset} />;
   return <Home />;
 }
 

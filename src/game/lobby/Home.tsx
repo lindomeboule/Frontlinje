@@ -4,6 +4,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import type { MapId } from '../../world/scenarios';
 import type { OpenMatch } from '../../match/settings';
 import { ApiError, getMatch, listMatches, type LobbyInfo } from '../../net/api';
+import { accountMatches } from '../../net/account';
 import { CREATE_PATH, myMatches } from '../../net/routes';
 import { ErrorText, nationName } from './LobbyParts';
 import { Sheet, SitePage } from './SitePage';
@@ -24,8 +25,10 @@ const RANK = { running: 0, waiting: 1, over: 2 } as const;
 const rank = (m: Mine): number => (m.info ? RANK[m.info.status] : 3);
 
 async function fetchMine(): Promise<Mine[]> {
+  // the account's games, wherever they were begun, and those this browser has a key to from before there were accounts
+  const own = await accountMatches().catch(() => []), known = new Set(own.map((m) => m.code));
   const all = await Promise.all(
-    myMatches().map(async ({ code, key }): Promise<Mine> => {
+    myMatches().filter((m) => !known.has(m.code)).map(async ({ code, key }): Promise<Mine> => {
       try {
         const info = await getMatch(code, key);
         // a key the server does not know (any more) shows as a match without "you"
@@ -35,7 +38,7 @@ async function fetchMine(): Promise<Mine[]> {
       }
     }),
   );
-  return all.filter((m) => !m.gone).sort((a, b) => rank(a) - rank(b) || a.code.localeCompare(b.code));
+  return [...own.map((info): Mine => ({ code: info.code, info, gone: false })), ...all].filter((m) => !m.gone).sort((a, b) => rank(a) - rank(b) || a.code.localeCompare(b.code));
 }
 
 /** One game: a picture of its map, its name and how it stands, and the way in. */

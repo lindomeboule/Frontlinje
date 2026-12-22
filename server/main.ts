@@ -1,5 +1,6 @@
 import { existsSync, readdirSync, rmSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
+import { resendMail } from './accounts';
 import { positiveIntOr, startServer } from './app';
 import { openDb } from './db';
 import { configurePush, sendPush } from './push';
@@ -28,6 +29,11 @@ const pushOn = configurePush(vapidSet ? vapid : null);
 if (!vapidSet) console.log('Push notices are off (VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY and VAPID_SUBJECT are not all set)');
 else if (!pushOn) console.log('Push notices are off (the VAPID keys cannot be used)');
 
+// emails about forgotten passwords: all three are needed
+const mailKey = process.env.RESEND_API_KEY ?? '', mailFrom = process.env.MAIL_FROM ?? '', siteUrl = (process.env.SITE_URL ?? '').replace(/\/+$/, '');
+const mailOn = mailKey !== '' && mailFrom !== '' && siteUrl.startsWith('http');
+if (!mailOn) console.log('New passwords by email are off (RESEND_API_KEY, MAIL_FROM and SITE_URL are not all set)');
+
 const db = openDb(dbPath);
 const dist = resolve('dist');
 const staticDir = existsSync(join(dist, 'index.html')) ? dist : undefined;
@@ -38,6 +44,9 @@ const server = await startServer({
   stepMs,
   staticDir,
   trustProxy,
+  needAccount: true,
+  mail: mailOn ? resendMail(mailKey, mailFrom) : null,
+  siteUrl,
   push: (subscription, payload) => sendPush(subscription, payload),
   pushKey: pushOn ? vapid.publicKey : null,
 });

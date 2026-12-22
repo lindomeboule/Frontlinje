@@ -32,7 +32,7 @@ export class ApiError extends Error {
   }
 }
 
-async function call<T>(path: string, init: { method?: string; key?: string | null; body?: unknown } = {}): Promise<T> {
+export async function call<T>(path: string, init: { method?: string; key?: string | null; body?: unknown } = {}): Promise<T> {
   const headers: Record<string, string> = {};
   if (init.body !== undefined) headers['content-type'] = 'application/json';
   if (init.key) headers['x-player-key'] = init.key;
@@ -60,8 +60,8 @@ async function call<T>(path: string, init: { method?: string; key?: string | nul
 
 const at = (code: string): string => `/api/matches/${encodeURIComponent(code)}`;
 
-export function createMatch(name: string, playerName: string, nation: NationId, choices: MatchChoices): Promise<{ code: string; key: string }> {
-  return call('/api/matches', { method: 'POST', body: { name, playerName, nation, ...choices } });
+export function createMatch(name: string, nation: NationId, choices: MatchChoices): Promise<{ code: string; key: string }> {
+  return call('/api/matches', { method: 'POST', body: { name, nation, ...choices } });
 }
 
 /** the matches anyone can find */
@@ -74,8 +74,8 @@ export function getMatch(code: string, key: string | null): Promise<LobbyInfo> {
   return call(at(code), { key });
 }
 
-export function joinMatch(code: string, playerName: string, nation: NationId): Promise<{ key: string }> {
-  return call(`${at(code)}/join`, { method: 'POST', body: { playerName, nation } });
+export function joinMatch(code: string, nation: NationId): Promise<{ key: string }> {
+  return call(`${at(code)}/join`, { method: 'POST', body: { nation } });
 }
 
 export function startMatch(code: string, key: string): Promise<{ ok: true }> {

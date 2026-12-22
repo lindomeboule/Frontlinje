@@ -16,6 +16,7 @@ import type { Db, MatchStatus as DbStatus, StoredPlayer } from './db';
 import { hashKey, newKey } from './keys';
 import { createMatch, Match, type MatchStatus, type Player } from './match';
 import { sendPush, type PushResult } from './push';
+import { Accounts, type Account, type MailSender } from './accounts';
 
 export type PushSender = (subscription: string, payload: { text: string; url: string }) => Promise<PushResult>;
 
@@ -40,6 +41,12 @@ export interface ServerOptions {
   maxLive?: number;
   /** take the sender's address from the first x-forwarded-for entry (behind a proxy such as Railway's) */
   trustProxy?: boolean;
+  /** whoever creates or joins a match must be signed in, and plays under the account's name (the real server says yes) */
+  needAccount?: boolean;
+  /** sends the emails about a forgotten password; without it that is switched off */
+  mail?: MailSender | null;
+  /** the site's own address, for the links in emails (never taken from a request) */
+  siteUrl?: string;
   /** how often silent connections are looked for, in real ms (default 15 s) */
   idleCheckMs?: number;
 }
@@ -64,6 +71,13 @@ const SERVER_FULL = 'The server is full right now. Try again later.';
 /** per sender address and hour */
 const CREATES_PER_HOUR = 5;
 const JOINS_PER_HOUR = 20;
+const LOGINS_PER_HOUR = 40;
+const ACCOUNTS_PER_HOUR = 5;
+const RESETS_PER_HOUR = 5;
+const LIMITS = { creates: CREATES_PER_HOUR, joins: JOINS_PER_HOUR, logins: LOGINS_PER_HOUR, accounts: ACCOUNTS_PER_HOUR, resets: RESETS_PER_HOUR } as const;
+type Kind = keyof typeof LIMITS;
+const SIGN_IN = 'Log in first.';
+const SESSION_COOKIE = 'frontlinje_session';
 const RATE_WINDOW_MS = 3600 * 1000;
 /** most addresses counted at once; the oldest go first */
 const MAX_ADDRESSES = 10_000;
@@ -172,10 +186,9 @@ interface OrderWindow {
 }
 
 /** what one sender address has asked for in its current hour */
-interface AddressCount {
+interface AddressCount extends Record<Kind, number> {
+  /** when the hour being counted began */
   start: number;
-  creates: number;
-  joins: number;
 }
 
 /** a match in memory with its clock and connections */
@@ -220,6 +233,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
   const push: PushSender = opts.push ?? ((sub, payload) => sendPush(sub, payload));
   const maxWaiting = opts.maxWaiting ?? MAX_WAITING;
   const maxLive = opts.maxLive ?? MAX_LIVE;
+  const accounts = new Accounts(db.raw, now);
   const lives = new Map<string, Live>();
   const throttle = new Throttle();
   const pending = new Set<Promise<void>>();
@@ -521,7 +535,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
   }
 
   /** counts one request of this kind for the sender; false when over the hourly limit */
-  function allowRequest(req: IncomingMessage, kind: 'creates' | 'joins'): boolean {
+  function allowRequest(req: IncomingMessage, kind: Kind): boolean {
     const t = now();
     const address = senderAddress(req);
     let c = addresses.get(address);
@@ -538,11 +552,37 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
           addresses.delete(a);
         }
       }
-      c = { start: t, creates: 0, joins: 0 };
+      c = { start: t, creates: 0, joins: 0, logins: 0, accounts: 0, resets: 0 };
       addresses.set(address, c);
     }
     c[kind]++;
-    return c[kind] <= (kind === 'creates' ? CREATES_PER_HOUR : JOINS_PER_HOUR);
+    return c[kind] <= LIMITS[kind];
+  }
+
+  const cookieName = opts.trustProxy ? `__Host-${SESSION_COOKIE}` : SESSION_COOKIE;
+
+  function sessionToken(req: IncomingMessage): string | null {
+    for (const part of (req.headers.cookie ?? '').split(';')) {
+      const at = part.indexOf('=');
+      if (at > 0 && part.slice(0, at).trim() === cookieName) return part.slice(at + 1).trim();
+    }
+    return null;
+  }
+
+  /** the session goes in a cookie no script can read, sent only from this site and, behind the proxy, only over https */
+  function setSession(res: ServerResponse, token: string | null): void {
+    res.setHeader('set-cookie', `${cookieName}=${token ?? ''}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${token ? 90 * 24 * 3600 : 0}${opts.trustProxy ? '; Secure' : ''}`);
+  }
+
+  /** a request that changes something must come from this site's own pages */
+  function ownPage(req: IncomingMessage): boolean {
+    const { origin, host } = req.headers;
+    if (origin === undefined) return true; // not a browser
+    try {
+      return new URL(origin).host === host;
+    } catch {
+      return false;
+    }
   }
 
   const FAILED = Symbol('failed');
@@ -616,6 +656,78 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
     return stored && live && player ? { stored, live, player } : null;
   }
 
+  /** who is playing: the account's name, or on a server without accounts the name in the request */
+  function playerName(req: IncomingMessage, body: Record<string, unknown>): { account: Account | null; name: string } | null {
+    if (!opts.needAccount) return { account: null, name: body.playerName as string };
+    const account = accounts.bySession(sessionToken(req));
+    return account && { account, name: account.name };
+  }
+
+  /** cuts the lines of players whose keys no longer count */
+  function hangUp(players: readonly number[]): void {
+    for (const live of lives.values())
+      for (const id of players) live.conns.get(id)?.ws.close(CLOSE_UNKNOWN, 'Unknown key.');
+  }
+
+  async function accountRoute(req: IncomingMessage, res: ServerResponse, action: string): Promise<void> {
+    const token = sessionToken(req);
+    if (req.method === 'GET') {
+      const a = accounts.bySession(token);
+      if (action === '') return json(res, 200, { account: a && { name: a.name, email: a.email }, mail: !!opts.mail });
+      if (action === 'matches') {
+        if (!a) return json(res, 401, { error: SIGN_IN });
+        const mine = accounts.playersOf(a.id).flatMap((p) => { const live = lives.get(p.code); return live ? [matchInfo(live, p.id)] : []; });
+        return json(res, 200, { matches: mine });
+      }
+      return json(res, 404, { error: 'Not found.' });
+    }
+    if (req.method !== 'POST') return json(res, 405, { error: 'Wrong method.' });
+    const kind: Kind | null = action === 'create' ? 'accounts' : action === 'login' || action === 'reset' || action === 'remove' ? 'logins' : action === 'forgot' ? 'resets' : null;
+    if (kind && !allowRequest(req, kind)) return json(res, 429, { error: TOO_MANY_TRIES });
+    const body = await readJson(req, res);
+    if (body === FAILED) return;
+    if (action === 'create' || action === 'login') {
+      const r = action === 'create' ? await accounts.create(body.name, body.email, body.password) : await accounts.logIn(body.email, body.password);
+      if (!r.ok) return json(res, r.status, { error: r.reason });
+      setSession(res, r.token);
+      return json(res, 200, { account: { name: r.account.name, email: r.account.email } });
+    }
+    if (action === 'logout') {
+      accounts.logOut(token);
+      setSession(res, null);
+      return json(res, 200, { ok: true });
+    }
+    if (action === 'forgot') {
+      if (!opts.mail || !opts.siteUrl) return json(res, 503, { error: 'New passwords cannot be sent by email yet.' });
+      const r = accounts.resetFor(body.email);
+      // the same answer whether or not the address is known, and without waiting for the mail
+      if (r) {
+        const text = `Someone asked for a new password for your Frontlinje account.\n\nChoose a new one here within an hour:\n${opts.siteUrl}/account#reset=${r.token}\n\nIf it was not you, do nothing: your password stays as it is.`;
+        const job = opts.mail(r.email, 'A new password for Frontlinje', text).then(() => undefined, () => undefined).finally(() => pending.delete(job));
+        pending.add(job);
+      }
+      return json(res, 200, { ok: true });
+    }
+    if (action === 'reset') {
+      const r = await accounts.reset(body.token, body.password);
+      if (!r.ok) return json(res, r.status, { error: r.reason });
+      hangUp(r.players);
+      setSession(res, r.token);
+      return json(res, 200, { account: { name: r.account.name, email: r.account.email } });
+    }
+    if (action === 'remove') {
+      const a = accounts.bySession(token);
+      if (!a) return json(res, 401, { error: SIGN_IN });
+      const r = await accounts.remove(a, body.password);
+      if (!r.ok) return json(res, r.status, { error: r.reason });
+      for (const live of lives.values()) for (const p of live.match.players) if (r.players.includes(p.id)) p.name = 'Former player';
+      hangUp(r.players);
+      setSession(res, null);
+      return json(res, 200, { ok: true });
+    }
+    json(res, 404, { error: 'Not found.' });
+  }
+
   function matchInfo(live: Live, viewer: number | null): unknown {
     const m = live.match;
     const you = viewer === null ? undefined : m.player(viewer);
@@ -658,6 +770,8 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
     if (!allowRequest(req, 'creates')) return json(res, 429, { error: TOO_MANY_TRIES });
     const body = await readJson(req, res);
     if (body === FAILED) return;
+    const who = playerName(req, body);
+    if (!who) return json(res, 401, { error: SIGN_IN });
     const chosen = readSettings(body);
     if (!chosen.ok) return json(res, 400, { error: chosen.reason });
     let waiting = 0;
@@ -670,7 +784,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
     if (waiting >= maxWaiting) return json(res, 429, { error: TOO_MANY_WAITING });
     for (let attempt = 0; attempt < 5; attempt++) {
       const t = now();
-      const r = createMatch(body.name as string, body.playerName as string, body.nation as NationId, randomInt(2 ** 31), t, chosen.settings);
+      const r = createMatch(body.name as string, who.name, body.nation as NationId, randomInt(2 ** 31), t, chosen.settings);
       if (!r.ok) return json(res, 400, { error: r.reason });
       const m = r.match;
       if (lives.has(m.code)) continue; // the code is taken: try another
@@ -678,6 +792,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
       try {
         storeNewPlayer(m, r.player, key, t, () => {
           m.creator = r.player.id;
+          if (who.account) accounts.setPlayer(r.player.id, who.account.id);
           db.createMatch({ code: m.code, name: m.name, creator: m.creator, status: 'waiting', state: m.state, created: t, papersFrom: 0, settings: m.settings });
         });
       } catch (e) {
@@ -708,10 +823,26 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
     const t = now();
 
     if (action === 'join') {
-      const r = m.join(body.playerName as string, body.nation as NationId, t);
+      const who = playerName(req, body);
+      if (!who) return json(res, 401, { error: SIGN_IN });
+      if (who.account && accounts.playerIn(who.account.id, code) !== null) return json(res, 400, { error: 'You are already in this match.' });
+      const r = m.join(who.name, body.nation as NationId, t);
       if (!r.ok) return json(res, 400, { error: r.reason });
       const key = newKey();
-      storeNewPlayer(m, r.player, key, t, () => db.saveState(m.code, m.state));
+      storeNewPlayer(m, r.player, key, t, () => {
+        if (who.account) accounts.setPlayer(r.player.id, who.account.id);
+        db.saveState(m.code, m.state);
+      });
+      return json(res, 200, { key });
+    }
+
+    // a key for one more browser of the account that plays here
+    if (action === 'enter') {
+      const a = accounts.bySession(sessionToken(req)), id = a && accounts.playerIn(a.id, code);
+      if (!a) return json(res, 401, { error: SIGN_IN });
+      if (id === null) return json(res, 403, { error: 'You are not in this match.' });
+      const key = newKey();
+      accounts.addKey(id, hashKey(key));
       return json(res, 200, { key });
     }
 
@@ -793,9 +924,12 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
   async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const url = new URL(req.url ?? '/', 'http://localhost');
     const path = url.pathname;
+    if (path.startsWith('/api/') && req.method !== 'GET' && !ownPage(req)) return json(res, 403, { error: 'Not from this page.' });
+    const am = /^\/api\/account(?:\/([a-z]+))?$/.exec(path);
+    if (am) return accountRoute(req, res, am[1] ?? '');
     if (path === '/api/matches' && req.method === 'POST') return createRoute(req, res);
     if (path === '/api/matches' && req.method === 'GET') return json(res, 200, { matches: openMatches() });
-    const mm = /^\/api\/matches\/([A-Za-z0-9]{1,16})(?:\/(join|start|rejoin))?$/.exec(path);
+    const mm = /^\/api\/matches\/([A-Za-z0-9]{1,16})(?:\/(join|start|rejoin|enter))?$/.exec(path);
     if (mm) return matchRoute(req, res, mm[1].toUpperCase(), mm[2]);
     if (path === '/api/push-key' && req.method === 'GET') {
       return opts.pushKey ? json(res, 200, { key: opts.pushKey }) : json(res, 404, { error: 'Notices are switched off.' });

@@ -28,8 +28,17 @@ Servern serverar `dist/` automatiskt om `dist/index.html` finns.
 | `VAPID_PUBLIC_KEY` | (tom) | Publik nyckel för pushnotiser |
 | `VAPID_PRIVATE_KEY` | (tom) | Privat nyckel för pushnotiser |
 | `VAPID_SUBJECT` | (tom) | Kontakt för pushtjänsten, t.ex. `mailto:du@example.com` |
+| `RESEND_API_KEY` | (tom) | Nyckel från Resend för mejl om glömt lösenord. Checkas aldrig in |
+| `MAIL_FROM` | (tom) | Avsändare på en domän som är godkänd hos Resend, t.ex. `Frontlinje <no-reply@example.com>` |
+| `SITE_URL` | (tom) | Sidans egen adress, t.ex. `https://spel.example.com`; används i länken i mejlet |
 
 Pushnotiser är avstängda om inte alla tre `VAPID_*` är satta. Spelet fungerar ändå.
+
+Mejl om glömt lösenord är avstängt om inte `RESEND_API_KEY`, `MAIL_FROM` och `SITE_URL` alla är satta. Konton och
+inloggning fungerar ändå, men den som glömt sitt lösenord kan då inte byta det själv.
+
+Databasen innehåller spelarnas mejladresser, och det gör säkerhetskopiorna också. Lösenord sparas bara som scrypt-hashar.
+Ett borttaget konto finns kvar i säkerhetskopiorna i upp till sju dagar.
 
 ## Skapa VAPID-nycklar
 

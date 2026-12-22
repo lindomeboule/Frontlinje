@@ -18,7 +18,29 @@ export const NO_FREE_COUNTRY = 'No free country goes by that name.';
 export const PICKER = { placeholder: SEARCH_COUNTRIES, label: SEARCH_LABEL, list: COUNTRIES_LABEL };
 
 export const BACK = 'Back';
-export const YOUR_NAME = 'Your name';
+
+export const ACCOUNT = {
+  title: 'Account',
+  create: 'Create account',
+  login: 'Log in',
+  logout: 'Log out',
+  name: 'Name, shown to other players',
+  email: 'Email',
+  password: 'Password',
+  createNote: 'Your email is only used to log in and to get a new password. Other players never see it.',
+  forgot: 'Forgotten your password?',
+  backToLogin: 'Back to log in',
+  send: 'Send me a link',
+  mailSent: 'If there is an account with that email, a link is on its way. It works for an hour.',
+  newPasswordTitle: 'New password',
+  newPassword: 'Choose a new password',
+  savePassword: 'Save password',
+  remove: 'Delete account',
+  removeNote: 'Your name, email and password are deleted. The computer takes over your countries.',
+  removeButton: 'Delete my account',
+  playingAs: 'You play as',
+  need: 'You need an account to play with others.',
+};
 
 export const CREATE = {
   label: 'New game',
@@ -51,20 +73,18 @@ export const JOIN = {
 
 export const NO_KEY = {
   label: 'No key',
-  message: "This browser has no key to the match. Open your personal link, or join through the invitation.",
+  message: 'You are not in this match here. Log in with the account you play with, or join through the invitation.',
   toInvite: 'To the invitation',
 };
 
 export const WAITING = {
   badKeyLabel: 'Unknown key',
-  badKey: "The key in the link doesn't belong to any player. Check your personal link.",
+  badKey: "The key in the link doesn't belong to any player. Log in with the account you play with.",
   label: 'Waiting room',
   title: 'Waiting room',
   lead: (code: string): string => `Match ${code} · waiting to start`,
   inviteLink: 'Invitation link',
   inviteNote: 'Send it to your friends.',
-  personalLink: 'Your personal link',
-  personalNote: 'Keep your personal link – it is your key to the match.',
   players: 'Players',
   fetching: 'Fetching…',
   start: 'Start the match',

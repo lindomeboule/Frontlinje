@@ -6,13 +6,15 @@ import { ApiError, getMatch, joinMatch, type LobbyInfo } from '../../net/api';
 import { dayLength } from '../../match/settings';
 import { STEPS_PER_DAY } from '../../sim/balance';
 import { loadKey, personalLink, storeKey } from '../../net/routes';
-import { CLOSED_TEXT, FULL_TEXT, JOIN, LOAD_ERROR, playPath, SENDING_ERROR, TO_START, YOUR_NAME } from './text';
-import { ErrorText, Field, firstFree, inputClass, LobbyMap, LobbyPanel, NationPicker, nationName, primaryButton, secondaryButton } from './LobbyParts';
+import { useSession } from '../../net/account';
+import { AccountForm } from './AccountForm';
+import { ACCOUNT, CLOSED_TEXT, FULL_TEXT, JOIN, LOAD_ERROR, playPath, SENDING_ERROR, TO_START } from './text';
+import { ErrorText, firstFree, LobbyMap, LobbyPanel, NationPicker, nationName, primaryButton, secondaryButton } from './LobbyParts';
 
 export function JoinMatch({ code }: { code: string }) {
   const [info, setInfo] = useState<LobbyInfo | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [playerName, setPlayerName] = useState('');
+  const session = useSession(), me = session?.account;
   const [nation, setNation] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -39,7 +41,7 @@ export function JoinMatch({ code }: { code: string }) {
     setBusy(true);
     setError(null);
     try {
-      const r = await joinMatch(code, playerName, choice);
+      const r = await joinMatch(code, choice);
       storeKey(code, r.key);
       window.location.assign(personalLink(window.location.origin, code, r.key));
     } catch (err) {
@@ -63,16 +65,20 @@ export function JoinMatch({ code }: { code: string }) {
             </a>
           )}
           {info && closed && <ErrorText>{full ? FULL_TEXT : CLOSED_TEXT}</ErrorText>}
-          {info && !closed && (
+          {info && !closed && session && !me && (
+            <div className="flex shrink-0 flex-col gap-2">
+              <p className="font-body text-[16px]">{ACCOUNT.need}</p>
+              <AccountForm mail={session.mail} />
+            </div>
+          )}
+          {info && !closed && me && (
             <form onSubmit={submit} className="flex shrink-0 flex-col gap-3">
               {info.players.length > 0 && (
                 <p className="font-body text-[14px] text-ink/75">
                   {JOIN.inMatch(info.players.map((p) => ({ name: p.name, nation: nationName(p.nation, info.map) })))}
                 </p>
               )}
-              <Field label={YOUR_NAME}>
-                <input value={playerName} onChange={(e) => setPlayerName(e.target.value)} maxLength={24} required className={inputClass} autoComplete="nickname" />
-              </Field>
+              <p className="font-body text-[15px]">{ACCOUNT.playingAs} <b>{me.name}</b></p>
               <NationPicker map={info.map} choice={choice} onChoose={setNation} taken={taken} />
               {error && <ErrorText>{error}</ErrorText>}
               <button type="submit" disabled={busy} className={primaryButton}>
