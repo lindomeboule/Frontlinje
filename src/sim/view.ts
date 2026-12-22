@@ -9,7 +9,7 @@ import { dailyProjection } from './score';
 import { armyPosition, atSea, within } from './sea';
 import { type ArmyWork } from './types';
 import { type Government, type Projection, type Statecraft } from './statecraft';
-import { noUnits, STOCK_KEYS, UNIT_TYPES, unitCount, type Stock, type UnitType, type ArmyId, type GameEvent, type GameState, type MatchRules, type NationId, type Proposal, type Province, type ProvinceId, type Relation, type ScoreCard } from './types';
+import { noUnits, STOCK_KEYS, UNIT_TYPES, unitCount, type Stock, type UnitType, type ArmyId, type GameEvent, type GameState, type MatchRules, type NationId, type Proposal, type Province, type ProvinceId, type Relation, type Resource, type ScoreCard } from './types';
 
 export interface ProvinceView extends Omit<Province, 'morale'> {
   /** null when the province is out of sight */
@@ -114,6 +114,10 @@ export interface NationView {
   /** the world market: every price level (public), and how much one lot moves it (see market.ts) */
   market: Prices;
   marketStep: number;
+  /** the prices of the last days, oldest first (none before anyone has traded) */
+  marketDays: Record<Resource, number[]> | null;
+  /** the viewer has asked for food to be bought when it runs low */
+  autoFood: boolean;
   nations: NationSummary[];
   provinces: ProvinceView[];
   armies: ArmyView[];
@@ -274,6 +278,8 @@ export function viewFor(state: GameState, nation: NationId): NationView {
     upkeep,
     market: { ...pricesOf(state) },
     marketStep: marketStep(state.nations.filter((n) => n.alive).length),
+    marketDays: state.marketDays ? structuredClone(state.marketDays) : null,
+    autoFood: self?.autoFood === true,
     me: nation,
     width: state.width,
     height: state.height,

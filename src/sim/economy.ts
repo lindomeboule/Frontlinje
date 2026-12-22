@@ -2,6 +2,7 @@ import {
   FACTORY_BONUS, FOOD_PER_UNIT_PER_DAY, MONEY_PER_DAY, MORALE_CAP, MORALE_PER_DAY, RESOURCE_PER_DAY,
   DESERTING_PERCENT, STARVING_MORALE_FLOOR, STARVING_MORALE_LOSS, UNIT_HP, UPRISING_BELOW_MORALE, UPRISING_CHANCE,
 } from './balance';
+import { feedFromMarket } from './market';
 import { pushEvent } from './movement';
 import { randInt } from './rng';
 import { areAtWar } from './relations';
@@ -71,7 +72,7 @@ export function dailyUpdate(state: GameState): void {
   // what the way each nation is run does to its provinces today
   const calm = { baseMoney: 0, wars: 0, starving: false };
   const production = state.nations.map((n) => project(n.statecraft, calm).production);
-  const baseMoney = new Array<number>(state.nations.length).fill(0);
+  const baseMoney = new Array<number>(state.nations.length).fill(0), food = new Array<number>(state.nations.length).fill(0);
   for (const p of state.provinces) {
     const owner = state.nations[p.owner];
     if (!owner || !owner.alive) continue;
@@ -86,7 +87,9 @@ export function dailyUpdate(state: GameState): void {
       continue;
     }
     const [amount, money] = dailyYield(p);
-    owner.stock[p.resource] += Math.floor((amount * production[owner.id]) / 100);
+    const made = Math.floor((amount * production[owner.id]) / 100);
+    owner.stock[p.resource] += made;
+    if (p.resource === 'food') food[owner.id] += made;
     baseMoney[owner.id] += money;
   }
 
@@ -95,6 +98,7 @@ export function dailyUpdate(state: GameState): void {
   const starving = new Array<boolean>(state.nations.length).fill(false);
   for (const nation of state.nations) {
     if (!nation.alive) continue;
+    feedFromMarket(state, nation, hungry[nation.id], food[nation.id]);
     if (nation.stock.food >= hungry[nation.id]) nation.stock.food -= hungry[nation.id];
     else {
       const unfed = Math.ceil((hungry[nation.id] - nation.stock.food) / FOOD_PER_UNIT_PER_DAY);

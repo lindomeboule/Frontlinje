@@ -1,7 +1,7 @@
 import { BUILDING_COST, BUILDING_STEPS, DIG_STEPS, PAVE_STEPS, STEPS_PER_DAY, UNIT_COST, UNIT_HP, UNIT_NEEDS, UNIT_STEPS } from './balance';
 import { applyDiplomacy } from './diplomacy';
 import { canAfford, pay } from './economy';
-import { MARKET_LOT, MARKET_MAX, marketStep, pricesOf, quote } from './market';
+import { carryOut, MARKET_LOT, MARKET_MAX, marketStep, nationsTrading, pricesOf, purchasesFor, quote } from './market';
 import { MSG } from './messages';
 import { routeAt, stepM } from './movement';
 import { findPath } from './path';
@@ -10,11 +10,22 @@ import { bombardReason, canCarry } from './sea';
 import { checkPolicy, checkReform, reform } from './statecraft';
 import { hasTrack, isPaved, type Route } from './tracks';
 import { isFriendlyLand } from './works';
-import { BUILDINGS, landUnits, noUnits, RESOURCES, UNIT_TYPES, unitCount, type Army, type GameState, type Order, type OrderResult } from './types';
+import { BUILDINGS, landUnits, noUnits, RESOURCES, UNIT_TYPES, unitCount, type Army, type GameState, type Nation, type Order, type OrderResult, type Stock } from './types';
 
 const OK: OrderResult = { ok: true };
 const no = (reason: string): OrderResult => ({ ok: false, reason });
 const isId = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0;
+
+/** Pays a price, with what is lacking bought first when that is asked for. False, and nothing changed, when it cannot be paid. */
+function settle(state: GameState, nation: Nation, cost: Partial<Stock>, buyMissing?: boolean): boolean {
+  if (!canAfford(nation.stock, cost)) {
+    const deals = buyMissing === true ? purchasesFor(cost, nation.stock, pricesOf(state), marketStep(nationsTrading(state))) : null;
+    if (!deals) return false;
+    carryOut(state, nation, deals);
+  }
+  pay(nation.stock, cost);
+  return true;
+}
 
 /**
  * The only way to change what a nation does. Checks that the order is allowed for that
@@ -50,11 +61,16 @@ export function applyOrder(state: GameState, order: Order): OrderResult {
     if (!RESOURCES.includes(good) || !Number.isInteger(amount) || amount === 0 || amount % MARKET_LOT !== 0 || Math.abs(amount) > MARKET_MAX) return no(MSG.badMarketOrder);
     if (-amount > nation.stock[good]) return no(MSG.cantSellThatMuch);
     const prices = pricesOf(state);
-    const deal = quote(good, amount, prices[good], marketStep(state.nations.filter((n) => n.alive).length));
+    const deal = quote(good, amount, prices[good], marketStep(nationsTrading(state)));
     if (amount > 0 && deal.money > nation.stock.money) return no(MSG.cantAfford);
     nation.stock.money += amount > 0 ? -deal.money : deal.money;
     nation.stock[good] += amount;
     state.market = { ...prices, [good]: deal.level };
+    return OK;
+  }
+  if (order.type === 'autoFood') {
+    if (order.on === true) nation.autoFood = true;
+    else delete nation.autoFood;
     return OK;
   }
   if (order.type === 'build' || order.type === 'recruit') {
@@ -67,16 +83,14 @@ export function applyOrder(state: GameState, order: Order): OrderResult {
       if (order.building === 'harbour' && province.terrain !== 'coast') return no(MSG.notCoastal);
       if (province.buildings.includes(order.building)) return no(MSG.alreadyBuilt);
       if (province.construction) return no(MSG.alreadyBuilding);
-      if (!canAfford(nation.stock, BUILDING_COST[order.building])) return no(MSG.cantAfford);
-      pay(nation.stock, BUILDING_COST[order.building]);
+      if (!settle(state, nation, BUILDING_COST[order.building], order.buyMissing)) return no(MSG.cantAfford);
       province.construction = { building: order.building, done: state.tick + BUILDING_STEPS[order.building] };
       return OK;
     }
     if (!UNIT_TYPES.includes(order.unit)) return no(MSG.unknownUnit);
     if (!province.buildings.includes(UNIT_NEEDS[order.unit])) return no(MSG.buildingMissing);
     if (province.recruiting) return no(MSG.alreadyRecruiting);
-    if (!canAfford(nation.stock, UNIT_COST[order.unit])) return no(MSG.cantAfford);
-    pay(nation.stock, UNIT_COST[order.unit]);
+    if (!settle(state, nation, UNIT_COST[order.unit], order.buyMissing)) return no(MSG.cantAfford);
     province.recruiting = { unit: order.unit, done: state.tick + UNIT_STEPS[order.unit] };
     return OK;
   }

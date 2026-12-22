@@ -1,5 +1,5 @@
 import { refreshFromWorld } from '../sim/worldSetup';
-import { checkPolicy, GOVERNMENTS, INFLUENCE_MAX, MARKET_HIGHEST, MARKET_LOWEST, SOLO_RULES, STEPS_PER_DAY, type Budget, type GameState } from '../sim';
+import { checkPolicy, GOVERNMENTS, INFLUENCE_MAX, MARKET_DAYS, MARKET_HIGHEST, MARKET_LOWEST, SOLO_RULES, STEPS_PER_DAY, type Budget, type GameState } from '../sim';
 
 export const SAVE_KEY = 'frontlinje.save.v7';
 /** keys of older versions, removed when a game is saved */
@@ -74,6 +74,11 @@ function read(json: string, versions: number[]): GameState {
     market === undefined || (isObj(market) && RESOURCES.every((g) => isNat(market[g]) && (market[g] as number) >= MARKET_LOWEST && (market[g] as number) <= MARKET_HIGHEST)),
     'market',
   );
+  const dayList = s.marketDays;
+  check(
+    dayList === undefined || (isObj(dayList) && RESOURCES.every((g) => Array.isArray(dayList[g]) && (dayList[g] as unknown[]).length <= MARKET_DAYS && (dayList[g] as unknown[]).every((v) => isNat(v) && v >= MARKET_LOWEST && v <= MARKET_HIGHEST))),
+    'market days',
+  );
   check(isNat(s.tick) && isNat(s.rng) && isNat(s.seed) && isNat(s.nextArmyId), 'counters');
   check(isNum(s.width) && isNum(s.height) && s.width > 0 && s.height > 0, 'map size');
   const provinces = s.provinces.length, nations = s.nations.length;
@@ -96,7 +101,7 @@ function read(json: string, versions: number[]): GameState {
   });
   s.nations.forEach((n: unknown, i: number) => {
     check(isObj(n) && n.id === i && typeof n.name === 'string' && typeof n.color === 'string', 'nation');
-    check(isProvince(n.capital) && typeof n.isHuman === 'boolean' && typeof n.alive === 'boolean', 'nation state');
+    check(isProvince(n.capital) && typeof n.isHuman === 'boolean' && typeof n.alive === 'boolean' && (n.autoFood === undefined || n.autoFood === true), 'nation state');
     check(isObj(n.stock) && STOCK.every((k) => isNat(n.stock[k])), 'stock');
     const sc = n.statecraft;
     check(isObj(sc) && isObj(sc.budget) && checkPolicy({ tax: sc.tax, spending: sc.spending, budget: sc.budget as Budget }) === null, 'policy');

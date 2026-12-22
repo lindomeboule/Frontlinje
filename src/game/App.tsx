@@ -355,6 +355,7 @@ export function App({ onPlayWithFriends }: { onPlayWithFriends?(): void } = {}) 
   };
   const onPolicy = (p: Policy) => order({ type: 'setPolicy', nation: view.me, ...p });
   const onMarket: OnMarket = (good, amount) => order({ type: 'market', nation: view.me, good, amount });
+  const onAutoFood = (on: boolean) => order({ type: 'autoFood', nation: view.me, on });
   const onStores = () => {
     onFocusHome();
     setEconomy((n) => n + 1);
@@ -416,6 +417,7 @@ export function App({ onPlayWithFriends }: { onPlayWithFriends?(): void } = {}) 
         onDiplomacy={onDiplomacy}
         onPolicy={onPolicy}
         onMarket={onMarket}
+        onAutoFood={onAutoFood}
         onReform={onReform}
         topBar={{
           date: calendarDate(view.tick),
@@ -504,6 +506,7 @@ export function App({ onPlayWithFriends }: { onPlayWithFriends?(): void } = {}) 
           onClose={() => setSelection(NONE)}
           onPolicy={onPolicy}
           onMarket={onMarket}
+          onAutoFood={onAutoFood}
           showEconomy={economy}
           onReform={onReform}
           onDiplomacy={onDiplomacy}

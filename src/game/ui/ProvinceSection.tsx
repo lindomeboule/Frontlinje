@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import {
   BUILDING_COST, BUILDING_STEPS, BUILDINGS, STEPS_PER_HOUR, UNIT_COST, UNIT_NEEDS, UNIT_STEPS, UNIT_TYPES, dailyYield,
-  type Building, type ProvinceView, type Stock, type UnitType,
+  normalPrices, purchasesFor, type Building, type Prices, type ProvinceView, type Purchase, type Stock, type UnitType,
 } from '../../sim';
 import { buildingSprite, goodsSprite, Sprite, unitSprite, type SpriteName } from '../art/sprites';
 import { missingFor, missingText, unlockText } from '../costText';
@@ -17,8 +17,11 @@ export interface ProvinceSectionProps {
   /** the player's stock when the province is the player's, otherwise null */
   stock: Stock | null;
   tick: number;
-  onBuild(b: Building): void;
-  onRecruit(u: UnitType): void;
+  /** the world market, for buying what is lacking along with the order */
+  prices?: Prices;
+  marketStep?: number;
+  onBuild(b: Building, buyMissing: boolean): void;
+  onRecruit(u: UnitType, buyMissing: boolean): void;
 }
 
 const BUILD = 'Build';
@@ -30,6 +33,8 @@ const NOTHING_YET = 'Nothing you can order right now.';
 const notYet = (n: number): string => `Not yet (${n})`;
 const doneIn = (hours: number): string => `done in ${hours} h`;
 
+/** "Buys 10 iron and 20 coal for 105 money" */
+const purchaseText = (deals: Purchase[]): string => `Buys ${deals.map((d) => `${d.amount} ${STOCK_NAME[d.good]}`).join(' and ')} for ${deals.reduce((s, d) => s + d.money, 0)} money`;
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const hoursFor = (steps: number): number => Math.ceil(steps / STEPS_PER_HOUR);
 
@@ -44,6 +49,8 @@ interface Choice {
   /** what stands in the way: something to build first, or goods that are lacking */
   first?: string;
   lack: ReturnType<typeof missingFor>;
+  /** what would be bought to make up for it, when the money is enough */
+  buy: Purchase[] | null;
   order(): void;
 }
 
@@ -80,7 +87,9 @@ function UnderWay({ sprite, name, hours, share }: { sprite: SpriteName; name: st
 function Choices({ list, verb, busy, done }: { list: Choice[]; verb: string; busy?: string; done: string }) {
   if (!list.length) return <p className="copy font-body text-[14px] italic text-ink/70">{done}</p>;
   if (busy) return <p className="copy font-body text-[14px] italic text-ink/70">{busy}</p>;
-  const ready = list.filter((c) => !c.first && !c.lack.length), waiting = list.filter((c) => c.first || c.lack.length);
+  const can = (c: Choice) => !c.first && (!c.lack.length || c.buy !== null);
+  // what the stores are enough for comes before what has to be bought for
+  const ready = list.filter(can).sort((a, b) => Number(a.lack.length > 0) - Number(b.lack.length > 0)), waiting = list.filter((c) => !can(c));
   return (
     <div className="space-y-2 font-body">
       {ready.length > 0 ? (
@@ -92,12 +101,13 @@ function Choices({ list, verb, busy, done }: { list: Choice[]; verb: string; bus
                 <div className="text-[16px] font-semibold leading-tight">{c.name}</div>
                 <div className="copy text-[13px] leading-snug text-ink/70">{c.help}</div>
                 <div className="flex flex-wrap items-center gap-x-3 text-[14px]">
-                  <GoodsCost cost={c.cost} size={18} />
+                  <GoodsCost cost={c.cost} lacking={c.lack.map((m) => m.good)} size={18} />
                   <span className="text-ink/60">{c.hours} h</span>
                 </div>
+                {c.lack.length > 0 && c.buy && <div className="copy text-[13px] font-semibold text-[#7a5a1d]">{purchaseText(c.buy)}</div>}
               </div>
-              <button type="button" onClick={c.order} aria-label={`${verb}: ${c.name}`} className="seal-green min-h-11 w-[74px] shrink-0 rounded-sm text-[14px] font-semibold text-amber-50">
-                {verb}
+              <button type="button" onClick={c.order} aria-label={`${c.lack.length ? `Buy and ${verb.toLowerCase()}` : verb}: ${c.name}`} className={`${c.lack.length ? 'seal-gold text-ink' : 'seal-green text-amber-50'} min-h-11 w-[78px] shrink-0 rounded-sm px-1 text-[14px] font-semibold leading-tight`}>
+                {c.lack.length ? `Buy & ${verb.toLowerCase()}` : verb}
               </button>
             </li>
           ))}
@@ -127,7 +137,8 @@ function Choices({ list, verb, busy, done }: { list: Choice[]; verb: string; bus
 }
 
 /** A province: what it gives and has, what is under way, and for the player's own one list at a time of what it can build or recruit. */
-export function ProvinceSection({ province: p, ownerName, isCapital, stock, tick, onBuild, onRecruit }: ProvinceSectionProps) {
+export function ProvinceSection({ province: p, ownerName, isCapital, stock, tick, prices = normalPrices(), marketStep = 5, onBuild, onRecruit }: ProvinceSectionProps) {
+  const buyFor = (cost: Partial<Stock>) => (stock ? purchasesFor(cost, stock, prices, marketStep) : null);
   const [shown, setShown] = useState<'build' | 'recruit'>('build');
   const mine = stock !== null;
   const hours = (done: number) => Math.max(1, Math.ceil((done - tick) / STEPS_PER_HOUR));
@@ -138,11 +149,11 @@ export function ProvinceSection({ province: p, ownerName, isCapital, stock, tick
 
   const buildings = !mine ? [] : BUILDINGS.filter((b) => (b !== 'harbour' || sails) && !p.buildings.includes(b)).map((b): Choice => ({
     key: b, sprite: buildingSprite(b, false), name: cap(BUILDING_NAME[b]), help: BUILDING_HELP[b], cost: BUILDING_COST[b], hours: hoursFor(BUILDING_STEPS[b]),
-    lack: missingFor(BUILDING_COST[b], stock), order: () => onBuild(b),
+    lack: missingFor(BUILDING_COST[b], stock), buy: buyFor(BUILDING_COST[b]), order: () => onBuild(b, missingFor(BUILDING_COST[b], stock).length > 0),
   }));
   const units = !mine ? [] : UNIT_TYPES.filter((u) => u !== 'ship' || sails).map((u): Choice => ({
     key: u, sprite: unitSprite(u), name: cap(UNIT_NAME[u]), help: UNIT_HELP[u], cost: UNIT_COST[u], hours: hoursFor(UNIT_STEPS[u]),
-    first: p.buildings.includes(UNIT_NEEDS[u]) ? undefined : unlockText(u), lack: missingFor(UNIT_COST[u], stock), order: () => onRecruit(u),
+    first: p.buildings.includes(UNIT_NEEDS[u]) ? undefined : unlockText(u), lack: missingFor(UNIT_COST[u], stock), buy: buyFor(UNIT_COST[u]), order: () => onRecruit(u, missingFor(UNIT_COST[u], stock).length > 0),
   }));
 
   return (

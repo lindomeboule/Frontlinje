@@ -1,6 +1,6 @@
 // The world market in the country file: every good with its price today, and a button to buy or sell the amount chosen.
 import { useState } from 'react';
-import { MARKET_LOT, MARKET_NORMAL, quote, type Prices, type Resource, type Stock } from '../../sim';
+import { AUTO_FOOD_BELOW_DAYS, MARKET_LOT, MARKET_NORMAL, quote, type Prices, type Resource, type Stock } from '../../sim';
 import { Sprite } from '../art/sprites';
 import type { GoodStatus } from '../goods';
 import { STOCK_NAME } from '../words';
@@ -18,7 +18,32 @@ export function levelText(level: number): string {
   return off === 0 ? 'normal price' : `${off > 0 ? '+' : '−'}${Math.abs(off)}% on normal`;
 }
 
-export function Market({ goods, stock, prices, step, onMarket }: { goods: GoodStatus[]; stock: Stock; prices: Prices; step: number; onMarket: OnMarket }) {
+/** The price of the last days as a small line, today's last; the dashed line is the normal price. Nothing until there are two days to draw. */
+export function PriceLine({ days, now }: { days: number[]; now: number }) {
+  const all = [...days, now];
+  if (all.length < 3) return null;
+  const w = 58, h = 22, low = Math.min(...all, MARKET_NORMAL * 0.9), high = Math.max(...all, MARKET_NORMAL * 1.1);
+  const y = (v: number) => Math.round((h - 2 - ((v - low) / (high - low)) * (h - 4)) * 10) / 10;
+  const x = (i: number) => Math.round((2 + (i / (all.length - 1)) * (w - 4)) * 10) / 10;
+  return (
+    <svg width={w} height={h} role="img" aria-label={`Price over ${days.length} days`} className="shrink-0">
+      <path d={`M0 ${y(MARKET_NORMAL)}H${w}`} stroke="#2a1d12" strokeOpacity={0.3} strokeDasharray="2 3" />
+      <path d={all.map((v, i) => `${i ? 'L' : 'M'}${x(i)} ${y(v)}`).join('')} fill="none" stroke="#1d3241" strokeWidth={1.8} strokeLinejoin="round" strokeLinecap="round" />
+      <circle cx={x(all.length - 1)} cy={y(now)} r={2.4} fill={now > MARKET_NORMAL * 1.1 ? '#a63c31' : now < MARKET_NORMAL * 0.9 ? '#55602f' : '#1d3241'} />
+    </svg>
+  );
+}
+
+export function Market({ goods, stock, prices, step, days, autoFood, onMarket, onAutoFood }: {
+  goods: GoodStatus[];
+  stock: Stock;
+  prices: Prices;
+  step: number;
+  days: Record<Resource, number[]> | null;
+  autoFood: boolean;
+  onMarket: OnMarket;
+  onAutoFood?(on: boolean): void;
+}) {
   const [amount, setAmount] = useState(50);
   const button = 'flex min-h-11 w-[86px] shrink-0 flex-col items-center justify-center rounded-sm px-2 text-[13px] font-semibold leading-tight text-amber-50 disabled:cursor-not-allowed disabled:opacity-40';
   return (
@@ -50,6 +75,7 @@ export function Market({ goods, stock, prices, step, onMarket }: { goods: GoodSt
                 <div className="text-[15px]">
                   <span className="font-semibold">{cap(STOCK_NAME[g.good])}</span> <span className="font-bold">{g.stock.toLocaleString('en-GB')}</span>
                 </div>
+                {days && <PriceLine days={days[g.good]} now={prices[g.good]} />}
                 <div className={`copy text-[13px] ${prices[g.good] > MARKET_NORMAL * 1.1 ? 'text-[#8e2a22]' : 'text-ink/65'}`}>{levelText(prices[g.good])}</div>
               </div>
               <button type="button" disabled={poor} title={poor ? `You need ${buy - stock.money} more money.` : undefined} onClick={() => onMarket(g.good, amount)} className={`seal-green ${button}`}>
@@ -64,6 +90,15 @@ export function Market({ goods, stock, prices, step, onMarket }: { goods: GoodSt
           );
         })}
       </ul>
+      {onAutoFood && (
+        <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-sm border border-ink/20 bg-parchment-light/60 px-3 py-2">
+          <input type="checkbox" className="h-5 w-5 shrink-0 accent-[#55602f]" checked={autoFood} onChange={(e) => onAutoFood(e.target.checked)} />
+          <span className="leading-tight">
+            <span className="block text-[15px] font-semibold">Buy food by itself</span>
+            <span className="copy block text-[13px] text-ink/70">Once a day, when it lasts less than {AUTO_FOOD_BELOW_DAYS} days. Also while you are away.</span>
+          </span>
+        </label>
+      )}
       <p className="copy text-[13px] italic text-ink/70">{HELP}</p>
     </div>
   );

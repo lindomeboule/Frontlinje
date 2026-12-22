@@ -456,6 +456,7 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
         countryInfo={countryInfo}
         onDiplomacy={onDiplomacy}
         onMarket={(good, amount) => void order({ type: 'market', nation: view.me, good, amount })}
+        onAutoFood={(on) => void order({ type: 'autoFood', nation: view.me, on })}
         onPolicy={(p) => void order({ type: 'setPolicy', nation: view.me, ...p })}
         onReform={(government) => void order({ type: 'reform', nation: view.me, government })}
         topBar={{
@@ -590,6 +591,7 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
           info={info}
           onClose={() => setSelection(NONE)}
           onMarket={(good, amount) => view && void order({ type: 'market', nation: view.me, good, amount })}
+          onAutoFood={(on) => view && void order({ type: 'autoFood', nation: view.me, on })}
           showEconomy={economy}
           onPolicy={(p) => view && void order({ type: 'setPolicy', nation: view.me, ...p })}
           onReform={(government) => view && void order({ type: 'reform', nation: view.me, government })}

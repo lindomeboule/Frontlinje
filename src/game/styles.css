@@ -30,7 +30,7 @@ body { background: #0f1c26; color: #2a1d12; overflow: hidden; font-variant-numer
 }
 
 /* the buttons that matter: sealing wax and field green, lit from the north-west like the land on the map */
-.seal, .seal-green {
+.seal, .seal-green, .seal-gold {
   border: 1px solid rgba(243, 219, 162, 0.55);
   box-shadow: 0 2px 5px rgba(20, 30, 36, 0.35), inset 0 1px 0 rgba(255, 240, 215, 0.28);
   text-shadow: 0 1px 1px rgba(0, 0, 0, 0.4);
@@ -38,7 +38,8 @@ body { background: #0f1c26; color: #2a1d12; overflow: hidden; font-variant-numer
 }
 .seal { background: linear-gradient(170deg, #a63c31, #7a231d 70%); }
 .seal-green { background: linear-gradient(170deg, #7d8c48, #55602f 70%); }
-.seal:hover:not(:disabled), .seal-green:hover:not(:disabled) { filter: brightness(1.13); }
+.seal-gold { background: linear-gradient(170deg, #f3d288, #d9a441 75%); border-color: rgba(107, 75, 28, 0.55); text-shadow: none; }
+.seal:hover:not(:disabled), .seal-green:hover:not(:disabled), .seal-gold:hover:not(:disabled) { filter: brightness(1.13); }
 .seal:active:not(:disabled), .seal-green:active:not(:disabled) { filter: brightness(0.94); }
 
 /* sliders that look like brass on a ledger */

@@ -3,7 +3,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import {
   BUDGET_AREAS, GOVERNMENTS, REFORM_INFLUENCE, REFORM_STABILITY_COST, SPENDING_MAX, SPENDING_MIN, STOCK_KEYS, TAX_MAX,
   checkReform, project, setBudgetShare,
-  type BudgetArea, type Government, type Policy, type Prices, type StateContext, type Statecraft, type Stock, type Trade,
+  type BudgetArea, type Government, type Policy, type Prices, type Resource, type StateContext, type Statecraft, type Stock, type Trade,
 } from '../../sim';
 import { attitude, type ActionChoice, type DiplomacyAction } from '../diplomacy';
 import { theNation } from '../../sim/names';
@@ -44,6 +44,9 @@ export interface OwnBooks {
   stores: GoodStatus[];
   prices: Prices;
   marketStep: number;
+  marketDays: Record<Resource, number[]> | null;
+  /** food is bought by itself when it runs low */
+  autoFood: boolean;
 }
 
 export interface CountryInfo {
@@ -87,6 +90,7 @@ export interface CountryPanelProps {
   onDiplomacy(action: DiplomacyAction, nation: number, trade?: Trade): void;
   /** buy (above 0) or sell on the world market */
   onMarket?: OnMarket;
+  onAutoFood?(on: boolean): void;
   /** a counter: when it changes the economy tab is brought up */
   showEconomy?: number;
 }
@@ -140,7 +144,7 @@ const ACTION_ICON: Record<DiplomacyAction, ReactNode> = {
 };
 
 /** The panel's content without a frame: the four tabs and what each shows. */
-export function CountryPanelBody({ info, onPolicy, onReform, onDiplomacy, onMarket, tab: controlled, onTab }: Omit<CountryPanelProps, 'onClose'> & {
+export function CountryPanelBody({ info, onPolicy, onReform, onDiplomacy, onMarket, onAutoFood, tab: controlled, onTab }: Omit<CountryPanelProps, 'onClose'> & {
   /** Pass both to keep the chosen tab outside the body (the desktop frame does); otherwise the body keeps it. */
   tab?: Tab;
   onTab?(tab: Tab): void;
@@ -172,7 +176,7 @@ export function CountryPanelBody({ info, onPolicy, onReform, onDiplomacy, onMark
 
       <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 py-4">
         {tab === 'overview' && <Overview info={info} onMarket={onMarket} />}
-        {tab === 'economy' && <Economy info={info} onPolicy={onPolicy} onMarket={onMarket} />}
+        {tab === 'economy' && <Economy info={info} onPolicy={onPolicy} onMarket={onMarket} onAutoFood={onAutoFood} />}
         {tab === 'politics' && <Politics info={info} onReform={onReform} />}
         {tab === 'diplomacy' && <Diplomacy info={info} onDiplomacy={onDiplomacy} />}
       </div>
@@ -191,7 +195,7 @@ export function CountryFlag({ color, className = '' }: { color: string; classNam
   return <span className={`shrink-0 rounded-b-full border-2 border-ink/60 shadow-inner ${className}`} style={{ background: color }} aria-hidden />;
 }
 
-export function CountryPanel({ info, onClose, onPolicy, onReform, onDiplomacy, onMarket, showEconomy }: CountryPanelProps) {
+export function CountryPanel({ info, onClose, onPolicy, onReform, onDiplomacy, onMarket, onAutoFood, showEconomy }: CountryPanelProps) {
   const [tab, setTab] = useState<Tab>('overview');
   useEffect(() => {
     if (showEconomy) setTab('economy');
@@ -223,7 +227,7 @@ export function CountryPanel({ info, onClose, onPolicy, onReform, onDiplomacy, o
               </button>
             </header>
 
-            <CountryPanelBody info={info} onPolicy={onPolicy} onReform={onReform} onDiplomacy={onDiplomacy} onMarket={onMarket} tab={tab} onTab={setTab} />
+            <CountryPanelBody info={info} onPolicy={onPolicy} onReform={onReform} onDiplomacy={onDiplomacy} onMarket={onMarket} onAutoFood={onAutoFood} tab={tab} onTab={setTab} />
           </div>
         </div>
       )}
@@ -279,7 +283,7 @@ function Rescue({ good, own, onMarket }: { good: GoodStatus; own: OwnBooks; onMa
   );
 }
 
-function Economy({ info, onPolicy, onMarket }: { info: CountryInfo; onPolicy(p: Policy): void; onMarket?: OnMarket }) {
+function Economy({ info, onPolicy, onMarket, onAutoFood }: { info: CountryInfo; onPolicy(p: Policy): void; onMarket?: OnMarket; onAutoFood?(on: boolean): void }) {
   if (!info.own) return <p className="rounded-sm bg-ink/10 px-3 py-2 font-body text-[15px]">{secretBooks(info.name)}</p>;
   const { statecraft: sc, context, stock, income, upkeep } = info.own;
   const now = project(sc, context);
@@ -307,7 +311,7 @@ function Economy({ info, onPolicy, onMarket }: { info: CountryInfo; onPolicy(p: 
 
       {onMarket && (
         <Section title="World market">
-          <Market goods={info.own.stores} stock={stock} prices={info.own.prices} step={info.own.marketStep} onMarket={onMarket} />
+          <Market goods={info.own.stores} stock={stock} prices={info.own.prices} step={info.own.marketStep} days={info.own.marketDays} autoFood={info.own.autoFood} onMarket={onMarket} onAutoFood={onAutoFood} />
         </Section>
       )}
 

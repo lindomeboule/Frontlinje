@@ -45,7 +45,7 @@ export function countryInfo(view: NationView, province: number, canOrder: boolea
     discontent: n.discontent,
     own:
       isPlayer && view.statecraft
-        ? { statecraft: view.statecraft, context: stateContext(view), stock: view.stock, income: view.income, upkeep: view.upkeep, stores: goodsStatus(view), prices: view.market, marketStep: view.marketStep }
+        ? { statecraft: view.statecraft, context: stateContext(view), stock: view.stock, income: view.income, upkeep: view.upkeep, stores: goodsStatus(view), prices: view.market, marketStep: view.marketStep, marketDays: view.marketDays, autoFood: view.autoFood }
         : null,
     goods: goodsMade(view, n.id),
     armies: theirs.length,
@@ -62,9 +62,11 @@ export function countryInfo(view: NationView, province: number, canOrder: boolea
         ownerName={n.name}
         isCapital={n.capital === pv.id}
         stock={isPlayer && canOrder ? view.stock : null}
+        prices={view.market}
+        marketStep={view.marketStep}
         tick={view.tick}
-        onBuild={(building) => void order({ type: 'build', nation: view.me, province: pv.id, building })}
-        onRecruit={(unit) => void order({ type: 'recruit', nation: view.me, province: pv.id, unit })}
+        onBuild={(building, buyMissing) => void order({ type: 'build', nation: view.me, province: pv.id, building, ...(buyMissing ? { buyMissing } : {}) })}
+        onRecruit={(unit, buyMissing) => void order({ type: 'recruit', nation: view.me, province: pv.id, unit, ...(buyMissing ? { buyMissing } : {}) })}
       />
     ),
   };

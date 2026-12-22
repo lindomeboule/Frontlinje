@@ -95,6 +95,8 @@ export interface Nation {
   stock: Stock;
   /** how the nation is run: tax, budget, government, stability, discontent, influence */
   statecraft: Statecraft;
+  /** food is bought on the market when the stores run low (see `feedFromMarket`) */
+  autoFood?: true;
 }
 
 /** a standing work order of engineers: dig in where they stand, or pave the track to a neighbour; `done` is the tick it is finished */
@@ -197,6 +199,8 @@ export interface GameState {
   paved?: [ProvinceId, ProvinceId][];
   /** price level of each good on the world market, in thousandths of normal; missing until someone trades (then every price is normal) */
   market?: Record<Resource, number>;
+  /** the price levels at the end of the last days, oldest first; missing as long as `market` is */
+  marketDays?: Record<Resource, number[]>;
 }
 
 export type Order =
@@ -210,8 +214,9 @@ export type Order =
   | { type: 'bombard'; nation: NationId; army: ArmyId; target: ProvinceId | null }
   | { type: 'dig'; nation: NationId; army: ArmyId }
   | { type: 'pave'; nation: NationId; army: ArmyId; to: ProvinceId }
-  | { type: 'build'; nation: NationId; province: ProvinceId; building: Building }
-  | { type: 'recruit'; nation: NationId; province: ProvinceId; unit: UnitType }
+  /** `buyMissing`: goods that are lacking are bought on the market in the same order */
+  | { type: 'build'; nation: NationId; province: ProvinceId; building: Building; buyMissing?: boolean }
+  | { type: 'recruit'; nation: NationId; province: ProvinceId; unit: UnitType; buyMissing?: boolean }
   | { type: 'declareWar'; nation: NationId; target: NationId }
   | { type: 'propose'; nation: NationId; target: NationId; kind: ProposalKind; trade?: Trade }
   | { type: 'respond'; nation: NationId; proposal: number; accept: boolean }
@@ -219,7 +224,8 @@ export type Order =
   | { type: 'setPolicy'; nation: NationId; tax: number; spending: number; budget: Budget }
   | { type: 'reform'; nation: NationId; government: Government }
   /** trade with the world market: units bought, or sold when below 0, in whole lots */
-  | { type: 'market'; nation: NationId; good: Resource; amount: number };
+  | { type: 'market'; nation: NationId; good: Resource; amount: number }
+  | { type: 'autoFood'; nation: NationId; on: boolean };
 
 export type OrderResult = { ok: true } | { ok: false; reason: string };
 

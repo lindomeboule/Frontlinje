@@ -3,7 +3,7 @@ import { deserialize, serialize } from '../../src/app/save';
 import { goodsMade, goodsStatus } from '../../src/game/goods';
 import { rescue } from '../../src/game/ui/Market';
 import {
-  applyOrder, createGame, MARKET_HIGHEST, MARKET_LOWEST, MARKET_NORMAL, marketStep, normalPrices, quote, RESOURCES, step, STEPS_PER_DAY, viewFor, type GameState, type Resource,
+  applyOrder, AUTO_FOOD_TO_DAYS, BUILDING_COST, createGame, MARKET_DAYS, MARKET_HIGHEST, MARKET_LOWEST, MARKET_NORMAL, marketStep, normalPrices, quote, RESOURCES, step, STEPS_PER_DAY, viewFor, type GameState, type Resource,
 } from '../../src/sim';
 
 const game = () => createGame({ seed: 3, nations: 4, provincesPerNation: 5, humanNation: 0 });
@@ -87,6 +87,86 @@ describe('the order', () => {
     broken.market.coal = -4;
     expect(() => deserialize(JSON.stringify(broken))).toThrow();
   });
+});
+
+describe('buying what is lacking along with an order', () => {
+  const build = (g: GameState, buyMissing?: boolean) => {
+    const p = g.provinces.find((q) => q.owner === 0 && !q.buildings.length)!;
+    return { p, result: applyOrder(g, { type: 'build', nation: 0, province: p.id, building: 'factory', ...(buyMissing === undefined ? {} : { buyMissing }) }) };
+  };
+  const short = (money: number) => ({ food: 0, wood: 40, iron: 41, coal: 30, oil: 0, money });
+
+  test('onlyTheLackingGoodIsBoughtAndTheBuildingStarts', () => {
+    const g = game(), n = g.nations[0], price = quote('iron', 10, MARKET_NORMAL, 30).money;
+    n.stock = short(BUILDING_COST.factory.money! + price);
+    const { p, result } = build(g, true);
+    expect(result.ok).toBe(true);
+    expect(p.construction?.building).toBe('factory');
+    expect(n.stock).toEqual({ food: 0, wood: 0, iron: 1, coal: 0, oil: 0, money: 0 });
+    expect(g.market!.iron).toBeGreaterThan(MARKET_NORMAL);
+    expect(g.market!.wood).toBe(MARKET_NORMAL);
+  });
+
+  test('withoutTheMoneyForBothNothingHappens', () => {
+    const g = game();
+    g.nations[0].stock = short(BUILDING_COST.factory.money! + quote('iron', 10, MARKET_NORMAL, 30).money - 1);
+    const before = JSON.stringify(g);
+    expect(build(g, true).result.ok).toBe(false);
+    expect(build(g).result.ok).toBe(false);
+    expect(JSON.stringify(g)).toBe(before);
+  });
+
+  test('nothingIsBoughtUnlessAskedFor', () => {
+    const g = game();
+    g.nations[0].stock = short(1000);
+    expect(build(g).result.ok).toBe(false);
+    expect(build(g, 'yes' as never).result.ok).toBe(false);
+  });
+});
+
+describe('food bought by itself', () => {
+  const hungry = (on: boolean, money = 500) => {
+    const g = game();
+    for (const p of g.provinces) if (p.owner === 0) p.resource = 'iron';
+    g.nations[0].stock = { food: 0, wood: 0, iron: 0, coal: 0, oil: 0, money };
+    g.armies.find((a) => a.owner === 0)!.hp.infantry *= 4;
+    if (on) expect(applyOrder(g, { type: 'autoFood', nation: 0, on: true }).ok).toBe(true);
+    while (g.tick < STEPS_PER_DAY) step(g);
+    return g;
+  };
+  const eaten = (g: GameState) => viewFor(g, 0).upkeep;
+
+  test('keepsTheArmyFedAndAReserve', () => {
+    const g = hungry(true);
+    expect(g.events.some((e) => e.type === 'starving' && e.nation === 0)).toBe(false);
+    expect(g.nations[0].stock.food).toBeGreaterThanOrEqual(eaten(g) * (AUTO_FOOD_TO_DAYS - 1));
+    expect(viewFor(g, 0).autoFood).toBe(true);
+    expect(deserialize(serialize(g)).nations[0].autoFood).toBe(true);
+  });
+
+  test('isOffUntilAskedForAndCanBeTurnedOff', () => {
+    expect(hungry(false).events.some((e) => e.type === 'starving' && e.nation === 0)).toBe(true);
+    const g = hungry(true);
+    applyOrder(g, { type: 'autoFood', nation: 0, on: false });
+    expect(viewFor(g, 0).autoFood).toBe(false);
+  });
+
+  test('neverSpendsMoneyItDoesNotHave', () => {
+    expect(hungry(true, 0).nations[0].stock.money).toBeGreaterThanOrEqual(0);
+  });
+});
+
+test('theLastDaysPricesAreKept', () => {
+  const g = game();
+  for (let i = 0; i < STEPS_PER_DAY; i++) step(g);
+  expect(viewFor(g, 0).marketDays).toBeNull();
+  g.nations[0].stock.money = 500;
+  trade(g, 'iron', 50);
+  const peak = g.market!.iron;
+  for (let i = 0; i < STEPS_PER_DAY * (MARKET_DAYS + 3); i++) step(g);
+  expect(g.marketDays!.iron.length).toBe(MARKET_DAYS);
+  expect(Math.max(...g.marketDays!.iron)).toBeLessThan(peak);
+  expect(deserialize(serialize(g)).marketDays).toEqual(g.marketDays);
 });
 
 describe('the computer', () => {

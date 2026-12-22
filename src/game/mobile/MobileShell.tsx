@@ -45,6 +45,7 @@ export interface MobileShellProps {
   onDiplomacy(action: DiplomacyAction, target: number, trade?: Trade): void;
   onPolicy: CountryPanelProps['onPolicy'];
   onMarket?: CountryPanelProps['onMarket'];
+  onAutoFood?: CountryPanelProps['onAutoFood'];
   onReform: CountryPanelProps['onReform'];
   topBar: MobileTopBarProps;
   tabs: MobileTab[];
@@ -190,7 +191,7 @@ export function MobileShell(p: MobileShellProps) {
           <p className="min-w-0 font-body text-[15px] italic text-ink/75">{countrySubtitle(info)}</p>
         </div>
       )}
-      <CountryPanelBody info={info} onPolicy={p.onPolicy} onMarket={p.onMarket} onReform={p.onReform} onDiplomacy={p.onDiplomacy} />
+      <CountryPanelBody info={info} onPolicy={p.onPolicy} onMarket={p.onMarket} onAutoFood={p.onAutoFood} onReform={p.onReform} onDiplomacy={p.onDiplomacy} />
     </div>
   );
 
