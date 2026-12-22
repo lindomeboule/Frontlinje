@@ -13,7 +13,7 @@ function game(): GameState {
   g.provinces[0].buildings = ['barracks', 'factory', 'railway'];
   g.armies = g.armies.filter((a) => a.owner !== 0);
   g.nextArmyId = 91;
-  g.armies.push({ id: 90, owner: 0, hp: { ...noUnits(), infantry: 3 * UNIT_HP, artillery: 2 * UNIT_HP, armored: UNIT_HP, ship: UNIT_HP }, at: 0, path: [], progressM: 0, inBattle: false });
+  g.armies.push({ id: 90, owner: 0, hp: { ...noUnits(), infantry: 3 * UNIT_HP.infantry, artillery: 2 * UNIT_HP.artillery, armored: UNIT_HP.armored, ship: UNIT_HP.ship }, at: 0, path: [], progressM: 0, inBattle: false });
   return g;
 }
 

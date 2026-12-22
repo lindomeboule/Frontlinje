@@ -176,7 +176,7 @@ export function createWorldGame(world: World, opts: WorldGameOptions): GameState
     armies: nations.filter((n) => n.alive).map((n) => ({
       id: n.id,
       owner: n.id,
-      hp: { ...noUnits(), infantry: START_UNITS * UNIT_HP },
+      hp: { ...noUnits(), infantry: START_UNITS * UNIT_HP.infantry },
       at: n.capital,
       path: [],
       progressM: 0,

@@ -173,7 +173,7 @@ test('a recruited unit joins the army standing in the province', () => {
   expect(g.nations[0].stock).toMatchObject({ food: 980, money: 960 });
   expect(recruit(g, 0, 'infantry').ok).toBe(false); // one at a time
   for (let i = 0; i < 216; i++) step(g);
-  expect(g.armies[0].hp).toEqual({ ...noUnits(), infantry: 50, cavalry: 10, artillery: 0, armored: 0 });
+  expect(g.armies[0].hp).toEqual({ ...noUnits(), infantry: 50, cavalry: 12, artillery: 0, armored: 0 });
   expect(g.provinces[0].recruiting).toBeNull();
   expect(g.events.some((e) => e.type === 'recruited' && e.unit === 'cavalry')).toBe(true);
 });
@@ -189,7 +189,7 @@ test('with no army at home the recruit becomes a new army; artillery needs a fac
   for (let i = 0; i < 432; i++) step(g);
   const fresh = g.armies.find((a) => a.at === 1)!;
   expect(fresh.owner).toBe(0);
-  expect(fresh.hp).toEqual({ ...noUnits(), infantry: 0, cavalry: 0, artillery: 0, armored: 10 });
+  expect(fresh.hp).toEqual({ ...noUnits(), infantry: 0, cavalry: 0, artillery: 0, armored: 16 });
 });
 
 test('a province taken by the enemy keeps its buildings but loses work in progress', () => {
@@ -226,14 +226,14 @@ test('units a starving nation cannot feed desert: half of the unfed ones each da
   g.nations[0].stock = { ...poor(), food: 0 };
   g.provinces[0].resource = 'wood';
   g.provinces[1].resource = 'wood';
-  g.armies[0].hp = { ...noUnits(), infantry: 30, cavalry: 0, artillery: 20, armored: 0 }; // 5 units, nothing to eat
+  g.armies[0].hp = { ...noUnits(), infantry: 30, cavalry: 0, artillery: 16, armored: 0 }; // 5 units, nothing to eat
   day(g);
   // 5 unfed -> 3 desert; the cheapest units go first
-  expect(g.armies[0].hp).toEqual({ ...noUnits(), infantry: 0, cavalry: 0, artillery: 20, armored: 0 });
+  expect(g.armies[0].hp).toEqual({ ...noUnits(), infantry: 0, cavalry: 0, artillery: 16, armored: 0 });
   const starving = g.events.find((e) => e.type === 'starving');
   expect(starving).toMatchObject({ nation: 0, deserted: 3 });
   day(g); // 2 unfed -> 1 deserts
-  expect(g.armies[0].hp).toEqual({ ...noUnits(), infantry: 0, cavalry: 0, artillery: 10, armored: 0 });
+  expect(g.armies[0].hp).toEqual({ ...noUnits(), infantry: 0, cavalry: 0, artillery: 8, armored: 0 });
   day(g); // 1 unfed -> 1 deserts, the army is gone
   expect(g.armies.filter((a) => a.owner === 0)).toEqual([]);
   day(g); // nobody left to feed: no longer starving, morale recovers

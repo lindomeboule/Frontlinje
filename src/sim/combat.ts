@@ -99,7 +99,7 @@ export function armyStrength(state: GameState, battle: Battle, army: Army, atHom
   if (battle.atSea) {
     // at sea only the numbers and the ships count: an army with a ship fights at +50 %, one without at a quarter
     let sum = 0;
-    for (const t of LAND_UNIT_TYPES) sum += Math.ceil(army.hp[t] / UNIT_HP) * ATTACK_PER_UNIT[t];
+    for (const t of LAND_UNIT_TYPES) sum += Math.ceil(army.hp[t] / UNIT_HP[t]) * ATTACK_PER_UNIT[t];
     return Math.floor((sum * (army.hp.ship > 0 ? SHIP_SEA_PERCENT : NO_SHIP_SEA_PERCENT)) / 100);
   }
   const power = atHome ? DEFENSE_PER_UNIT : ATTACK_PER_UNIT;
@@ -109,7 +109,7 @@ export function armyStrength(state: GameState, battle: Battle, army: Army, atHom
   for (const other of battle.armies) if (areAtWar(state, army.owner, other.owner)) for (const t of LAND_UNIT_TYPES) foes[t] += other.hp[t];
   let sum = 0; // in millionths
   for (const t of LAND_UNIT_TYPES) {
-    const base = Math.ceil(army.hp[t] / UNIT_HP) * power[t] * 10000 * edgePercent(t, foes, ground);
+    const base = Math.ceil(army.hp[t] / UNIT_HP[t]) * power[t] * 10000 * edgePercent(t, foes, ground);
     sum += t === 'mountain' ? Math.floor((base * MOUNTAIN_STRENGTH_PERCENT * terrain) / 10000) : base;
   }
   let strength = Math.floor(sum / 1000000);

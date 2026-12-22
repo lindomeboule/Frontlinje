@@ -277,7 +277,7 @@ export function viewFor(state: GameState, nation: NationId, readOnly = false): N
   }
   const composition = (hp: Record<UnitType, number>) => {
     const c = noUnits();
-    for (const t of UNIT_TYPES) c[t] = Math.ceil(hp[t] / UNIT_HP);
+    for (const t of UNIT_TYPES) c[t] = Math.ceil(hp[t] / UNIT_HP[t]);
     return c;
   };
 

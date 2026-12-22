@@ -59,7 +59,7 @@ test('lastQuarterIsSeenOnlyByWhoSeesTheDestination', () => {
 
 test('allySeesTrackArmyAllTheWay', () => {
   const g = withAlly(march());
-  g.armies[0].hp = { ...noUnits(), infantry: 25, cavalry: 0, artillery: 10, armored: 0 };
+  g.armies[0].hp = { ...noUnits(), infantry: 25, cavalry: 0, artillery: 8, armored: 0 };
   g.armies[0].progressM = 100;
   const a = seen(g, 2)!;
   expect(a).toBeDefined();
@@ -139,7 +139,7 @@ test('roadArmyStillSeenByNeighbour', () => {
 function enemyAt2(): GameState {
   const g = tiny();
   g.armies[1].at = 2;
-  g.armies[1].hp = { ...noUnits(), infantry: 25, cavalry: 0, artillery: 10, armored: 0 };
+  g.armies[1].hp = { ...noUnits(), infantry: 25, cavalry: 0, artillery: 8, armored: 0 };
   return g;
 }
 const enemy = (g: GameState) => viewFor(g, 0).armies.find((a) => a.id === 1)!;

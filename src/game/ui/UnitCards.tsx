@@ -8,6 +8,7 @@ import { Sprite, unitSprite } from '../art/sprites';
 import { UNIT_NAME, UNIT_NOTE } from '../words';
 
 const MOST = Math.max(...LAND_UNIT_TYPES.flatMap((t) => [ATTACK_PER_UNIT[t], DEFENSE_PER_UNIT[t]]));
+const MOST_HP = Math.max(...LAND_UNIT_TYPES.map((t) => UNIT_HP[t]));
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 function Value({ icon: Icon, label, value, of, color }: { icon: LucideIcon; label: string; value: number; of: number; color: string }) {
@@ -30,7 +31,7 @@ export function UnitValues({ unit }: { unit: Recruit }) {
     <div className="flex gap-3">
       <Value icon={Swords} label="Attack" value={ATTACK_PER_UNIT[unit]} of={MOST} color="#b23a2b" />
       <Value icon={Shield} label="Defence" value={DEFENSE_PER_UNIT[unit]} of={MOST} color="#35688c" />
-      <Value icon={Heart} label="HP" value={UNIT_HP} of={UNIT_HP} color="#55752f" />
+      <Value icon={Heart} label="HP" value={UNIT_HP[unit]} of={MOST_HP} color="#55752f" />
     </div>
   );
 }

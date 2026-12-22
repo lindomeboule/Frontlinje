@@ -1,3 +1,4 @@
+import { UNIT_HP } from '../../src/sim/balance';
 import { noUnits } from '../../src/sim';
 import { armyStrength, resolveCombat, type Battle } from '../../src/sim/combat';
 import { moveArmies } from '../../src/sim/movement';
@@ -17,7 +18,7 @@ function field(terrain: Terrain = 'plain'): { g: GameState; battle: Battle; army
   const battle: Battle = { province: 2, inProvince: true, armies: [army, g.armies[1]] };
   return { g, battle, army };
 }
-const hp = (units: number) => units * 10; // UNIT_HP is 10 per unit
+const hp = (units: number) => units * 10; // infantry, mountain troops and ships have 10 each
 
 test('a river crossing weakens the first three rounds', () => {
   const { g, battle, army } = field();
@@ -110,7 +111,7 @@ test('mountain troops get the terrain on defence too', () => {
 
 test('engineers are half infantry and ships do not fight on land', () => {
   const { g, battle, army } = field();
-  set(army, { engineer: hp(10) });
+  set(army, { engineer: 10 * UNIT_HP.engineer });
   expect(armyStrength(g, battle, army, false)).toBe(10);
   set(army, { ship: hp(10) });
   expect(armyStrength(g, battle, army, false)).toBe(0);

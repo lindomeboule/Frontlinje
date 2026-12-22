@@ -22,7 +22,7 @@ test('recruits an engineer and a mountain trooper in barracks', () => {
   wait(g, 215);
   expect(g.armies[0].hp.engineer).toBe(0);
   wait(g, 1);
-  expect(g.armies[0].hp.engineer).toBe(10);
+  expect(g.armies[0].hp.engineer).toBe(8);
   expect(g.provinces[0].recruiting).toBeNull();
   const before = { ...g.nations[0].stock };
   expect(recruit(g, 0, 'mountain')).toEqual({ ok: true });

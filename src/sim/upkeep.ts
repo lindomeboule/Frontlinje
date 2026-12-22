@@ -37,7 +37,7 @@ export function dailyNeeds(state: { nations: readonly unknown[]; provinces: read
     const n = of(a.owner);
     if (!n) continue;
     for (const t of UNIT_TYPES) {
-      const count = Math.ceil(a.hp[t] / UNIT_HP);
+      const count = Math.ceil(a.hp[t] / UNIT_HP[t]);
       n.food += count;
       add(n, UNIT_USE[t], count);
     }

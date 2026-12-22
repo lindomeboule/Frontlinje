@@ -111,7 +111,7 @@ test('buildings and work in progress are hidden where the nation cannot see', ()
 
 test('armies show what they are made of, their speed and what the nation eats and earns', () => {
   const g = tiny();
-  g.armies[0].hp = { ...noUnits(), infantry: 25, cavalry: 0, artillery: 10, armored: 0 };
+  g.armies[0].hp = { ...noUnits(), infantry: 25, cavalry: 0, artillery: 8, armored: 0 };
   const v = viewFor(g, 0);
   expect(v.armies.find((a) => a.id === 0)).toMatchObject({ units: 4, composition: { ...noUnits(), infantry: 3, cavalry: 0, artillery: 1, armored: 0 }, speedM: 500 });
   expect(v.upkeep).toBe(4);

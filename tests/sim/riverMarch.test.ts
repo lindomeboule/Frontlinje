@@ -43,12 +43,12 @@ test('a river step takes half as long again', () => {
 
 test('engineers bridge the river', () => {
   const ok = lone({ river: true });
-  set(ok.armies[0], { infantry: 90, engineer: 10 });
+  set(ok.armies[0], { infantry: 90, engineer: 8 });
   expect(bridged(ok.armies[0])).toBe(true);
   ok.armies[0].path = [1];
   expect(stepsToArrive(ok)).toBe(Math.ceil(30000 / 667));
   const big = lone({ river: true });
-  set(big.armies[0], { infantry: 100, engineer: 10 });
+  set(big.armies[0], { infantry: 100, engineer: 8 });
   expect(bridged(big.armies[0])).toBe(false);
   big.armies[0].path = [1];
   expect(stepsToArrive(big)).toBe(Math.ceil(45000 / 667));

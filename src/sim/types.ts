@@ -265,21 +265,21 @@ export type Order =
 
 export type OrderResult = { ok: true } | { ok: false; reason: string };
 
-/** Number of units in an army: each started block of UNIT_HP hit points is one unit. */
+/** Number of units in an army: each started block of its hit points is one unit. */
 export function unitCount(army: Pick<Army, 'hp'>): number {
   let n = 0;
-  for (const t of UNIT_TYPES) n += Math.ceil(army.hp[t] / UNIT_HP);
+  for (const t of UNIT_TYPES) n += Math.ceil(army.hp[t] / UNIT_HP[t]);
   return n;
 }
 
 /** Units that can march: every type but ships. */
 export function landUnits(army: Pick<Army, 'hp'>): number {
   let n = 0;
-  for (const t of LAND_UNIT_TYPES) n += Math.ceil(army.hp[t] / UNIT_HP);
+  for (const t of LAND_UNIT_TYPES) n += Math.ceil(army.hp[t] / UNIT_HP[t]);
   return n;
 }
 
 /** Ships in an army. */
 export function shipCount(army: Pick<Army, 'hp'>): number {
-  return Math.ceil(army.hp.ship / UNIT_HP);
+  return Math.ceil(army.hp.ship / UNIT_HP.ship);
 }

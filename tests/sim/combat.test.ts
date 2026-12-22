@@ -153,7 +153,7 @@ function duel(setup: (g: ReturnType<typeof tiny>) => void): [number, number] {
 
 test('artillery hits harder than infantry when attacking', () => {
   const [, infantry] = duel(() => {});
-  const [, artillery] = duel((g) => (g.armies[1].hp = { ...noUnits(), infantry: 0, cavalry: 0, artillery: 50, armored: 0 }));
+  const [, artillery] = duel((g) => (g.armies[1].hp = { ...noUnits(), infantry: 0, cavalry: 0, artillery: 40, armored: 0 }));
   expect(infantry).toBeGreaterThan(8);
   expect(infantry).toBeLessThan(12);
   // its strength is two and a half times theirs, and it is good against infantry

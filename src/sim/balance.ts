@@ -2,7 +2,8 @@ import type { Building, MatchRules, Resource, Stock, Terrain, UnitType } from '.
 
 export const STEPS_PER_HOUR = 6;
 export const STEPS_PER_DAY = 144;
-export const UNIT_HP = 10;
+/** hit points of one unit of each kind */
+export const UNIT_HP: Record<UnitType, number> = { infantry: 10, cavalry: 12, artillery: 8, armored: 16, engineer: 8, mountain: 10, machinegun: 8, tank: 25, ship: 10 };
 /** 4, 8, 3 and 12 km/h */
 export const SPEED_M_PER_STEP: Record<UnitType, number> = { infantry: 667, cavalry: 1333, artillery: 500, armored: 2000, engineer: 667, mountain: 667, machinegun: 500, tank: 500, ship: 1333 };
 /** hp damage per unit and combat round */

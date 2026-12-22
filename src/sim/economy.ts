@@ -42,12 +42,12 @@ export function finishWork(state: GameState): void {
         continue;
       }
       const home = state.armies.find((a) => a.owner === p.owner && a.at === p.id && a.path.length === 0 && !a.inBattle);
-      if (home) home.hp[unit] += UNIT_HP;
+      if (home) home.hp[unit] += UNIT_HP[unit];
       else
         state.armies.push({
           id: state.nextArmyId++,
           owner: p.owner,
-          hp: { ...noUnits(), [unit]: UNIT_HP },
+          hp: { ...noUnits(), [unit]: UNIT_HP[unit] },
           at: p.id,
           path: [],
           progressM: 0,
@@ -71,7 +71,7 @@ function desert(state: GameState, nation: NationId, units: number): number {
   for (const t of UNIT_TYPES)
     for (const a of armies)
       while (left > 0 && a.hp[t] > 0) {
-        a.hp[t] -= a.hp[t] % UNIT_HP || UNIT_HP;
+        a.hp[t] -= a.hp[t] % UNIT_HP[t] || UNIT_HP[t];
         left--;
       }
   state.armies = state.armies.filter((a) => UNIT_TYPES.some((t) => a.hp[t] > 0));
@@ -146,6 +146,6 @@ export function dailyUpdate(state: GameState): void {
   for (const a of state.armies) {
     const p = state.provinces[a.at];
     if (a.inBattle || a.path.length || p.owner !== a.owner || !p.buildings.includes('hospital')) continue;
-    for (const t of UNIT_TYPES) a.hp[t] = Math.ceil(a.hp[t] / UNIT_HP) * UNIT_HP;
+    for (const t of UNIT_TYPES) a.hp[t] = Math.ceil(a.hp[t] / UNIT_HP[t]) * UNIT_HP[t];
   }
 }

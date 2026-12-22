@@ -354,3 +354,13 @@ describe('work, field works and paved tracks', () => {
     expect(() => deserialize(JSON.stringify(s))).toThrow();
   });
 });
+
+test('a game from when every unit had 10 hit points keeps the same units', () => {
+  const g = createWorldGame(WORLD, { seed: 1, human: 0 });
+  Object.assign(g.armies[0].hp, { infantry: 25, cavalry: 20, artillery: 15, tank: 10 });
+  const old = JSON.parse(serialize(g));
+  delete old.unitHp;
+  const hp = deserialize(JSON.stringify(old)).armies[0].hp;
+  expect(hp).toMatchObject({ infantry: 25, cavalry: 24, artillery: 12, tank: 25 });
+  expect(deserialize(serialize(g)).armies[0].hp).toEqual(g.armies[0].hp);
+});

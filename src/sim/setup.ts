@@ -202,7 +202,7 @@ export function createGame(opts: NewGameOptions): GameState {
     armies: capitals.map((capital, id) => ({
       id,
       owner: id,
-      hp: { ...noUnits(), infantry: START_UNITS * UNIT_HP },
+      hp: { ...noUnits(), infantry: START_UNITS * UNIT_HP.infantry },
       at: capital,
       path: [],
       progressM: 0,

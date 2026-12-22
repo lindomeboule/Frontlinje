@@ -22,16 +22,20 @@ function splitUnits(army: Army, units: unknown): Record<UnitType, number> | null
   const out = noUnits();
   if (typeof units === 'number') {
     if (!Number.isInteger(units) || units < 1 || units >= unitCount(army)) return null;
-    let left = units * UNIT_HP;
-    for (const t of UNIT_TYPES) left -= out[t] = Math.min(left, army.hp[t]);
+    let left = units;
+    for (const t of UNIT_TYPES) {
+      const n = Math.min(left, Math.ceil(army.hp[t] / UNIT_HP[t]));
+      out[t] = Math.min(n * UNIT_HP[t], army.hp[t]);
+      left -= n;
+    }
     return out;
   }
   if (typeof units !== 'object' || units === null) return null;
   let total = 0;
   for (const [kind, n] of Object.entries(units)) {
     const t = kind as UnitType;
-    if (!UNIT_TYPES.includes(t) || !Number.isInteger(n) || n < 0 || n > Math.ceil(army.hp[t] / UNIT_HP)) return null;
-    out[t] = Math.min(n * UNIT_HP, army.hp[t]);
+    if (!UNIT_TYPES.includes(t) || !Number.isInteger(n) || n < 0 || n > Math.ceil(army.hp[t] / UNIT_HP[t])) return null;
+    out[t] = Math.min(n * UNIT_HP[t], army.hp[t]);
     total += n;
   }
   return total >= 1 && total < unitCount(army) ? out : null;

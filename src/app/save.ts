@@ -1,3 +1,5 @@
+import { UNIT_HP } from '../sim/balance';
+import type { UnitType } from '../sim/types';
 import { isMapId } from '../world/scenarios';
 import { refreshFromWorld } from '../sim/worldSetup';
 import { checkPolicy, MARKET_DAYS, MARKET_HIGHEST, MARKET_LOWEST, SOLO_RULES, STEPS_PER_DAY, type GameState } from '../sim';
@@ -8,8 +10,11 @@ const OLD_KEYS = ['frontlinje.save.v1', 'frontlinje.save.v2', 'frontlinje.save.v
 /** set while the start screen still has to tell the player that a game on an older map was closed */
 const OLD_MAP_NOTICE_KEY = 'frontlinje.notice.oldmap';
 
+/** 1 (or none): every unit had 10 hit points; 2: each kind has its own (UNIT_HP) */
+const UNIT_HP_VERSION = 2;
+
 export function serialize(state: GameState): string {
-  return JSON.stringify(state);
+  return JSON.stringify({ ...state, unitHp: UNIT_HP_VERSION });
 }
 
 const TERRAINS = ['plain', 'forest', 'mountain', 'coast'];
@@ -57,6 +62,10 @@ function read(json: string, versions: number[]): GameState {
   // older games know only the first four unit types: the rest are none (everything else stays a check below)
   for (const a of s.armies as unknown[])
     if (isObj(a) && isObj(a.hp)) for (const u of NEW_UNITS) if (!(u in a.hp)) a.hp[u] = 0;
+  // units had 10 hit points each before every kind got its own: the same units, as whole or as hurt as they were
+  if (s.unitHp === undefined) for (const a of s.armies as unknown[]) if (isObj(a) && isObj(a.hp)) for (const u of UNITS) if (isNat(a.hp[u])) a.hp[u] = Math.ceil((a.hp[u] * UNIT_HP[u as UnitType]) / 10);
+  check(s.unitHp === undefined || s.unitHp === UNIT_HP_VERSION, 'hit points');
+  delete s.unitHp;
   check(s.mapVersion === undefined || isNat(s.mapVersion), 'map version');
   check(s.map === undefined || isMapId(s.map), 'map');
   const provinceCount = Array.isArray(s.provinces) ? s.provinces.length : 0;
