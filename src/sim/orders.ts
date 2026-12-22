@@ -1,12 +1,13 @@
-import { buildCost, buildSteps, levelOf, MAX_LEVEL, recruitSteps } from './buildings';
-import { DIG_STEPS, PAVE_STEPS, STEPS_PER_DAY, UNIT_COST, UNIT_HP, UNIT_NEEDS } from './balance';
+import { buildCost, buildSteps, canRecruit, levelOf, MAX_LEVEL, recruitCost, recruitSteps } from './buildings';
+import { DRONE_RANGE_KM, DRONES_MAX, inDroneRange, launch } from './drones';
+import { DIG_STEPS, PAVE_STEPS, STEPS_PER_DAY, UNIT_HP } from './balance';
 import { applyDiplomacy } from './diplomacy';
 import { canAfford, pay } from './economy';
 import { carryOut, MARKET_LOT, MARKET_MAX, marketStep, nationsTrading, pricesOf, purchasesFor, quote } from './market';
 import { MSG } from './messages';
 import { routeAt, stepM } from './movement';
 import { findPath } from './path';
-import { canEnter } from './relations';
+import { areAtWar, canEnter } from './relations';
 import { bombardReason, canCarry } from './sea';
 import { checkPolicy, checkReform, reform } from './statecraft';
 import { hasTrack, isPaved, type Route } from './tracks';
@@ -86,11 +87,23 @@ export function applyOrder(state: GameState, order: Order): OrderResult {
       province.construction = { building: order.building, done: state.tick + buildSteps(order.building, level) };
       return OK;
     }
-    if (!UNIT_TYPES.includes(order.unit)) return no(MSG.unknownUnit);
-    if (!province.buildings.includes(UNIT_NEEDS[order.unit])) return no(MSG.buildingMissing);
+    if (order.unit !== 'drone' && !UNIT_TYPES.includes(order.unit)) return no(MSG.unknownUnit);
+    if (!canRecruit(province, order.unit)) return no(MSG.buildingMissing);
+    if (order.unit === 'drone' && (province.drones ?? 0) >= DRONES_MAX) return no(MSG.dronesFull(DRONES_MAX));
     if (province.recruiting) return no(MSG.alreadyRecruiting);
-    if (!settle(state, nation, UNIT_COST[order.unit], order.buyMissing)) return no(MSG.cantAfford);
+    if (!settle(state, nation, recruitCost(order.unit), order.buyMissing)) return no(MSG.cantAfford);
     province.recruiting = { unit: order.unit, done: state.tick + recruitSteps(province, order.unit) };
+    return OK;
+  }
+  if (order.type === 'launchDrone') {
+    if (!isId(order.province) || !isId(order.target)) return no(MSG.invalidOrder);
+    const base = state.provinces[order.province], target = state.provinces[order.target];
+    if (!base || !target) return no(MSG.unknownProvince);
+    if (base.owner !== nation.id) return no(MSG.notYourProvince);
+    if (!base.drones) return no(MSG.noDrones);
+    if (!areAtWar(state, nation.id, target.owner)) return no(MSG.dronesNeedWar);
+    if (!inDroneRange(base, target)) return no(MSG.droneTooFar(DRONE_RANGE_KM));
+    launch(state, nation.id, base.id, target.id);
     return OK;
   }
   if (!isId(order.army)) return no(MSG.invalidOrder);

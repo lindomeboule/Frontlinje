@@ -73,7 +73,7 @@ import { applyOrder, step, viewFor } from '../../src/sim';
 export function runWithAi(g: GameState, steps: number): void {
   for (let i = 0; i < steps && g.winner === null; i++) {
     for (const n of g.nations)
-      if (n.alive && (g.tick + n.id) % 36 === 0) for (const o of decideOrders(viewFor(g, n.id))) applyOrder(g, o);
+      if (n.alive && (g.tick + n.id) % 36 === 0) for (const o of decideOrders(viewFor(g, n.id, true))) applyOrder(g, o);
     step(g);
   }
 }

@@ -175,7 +175,7 @@ export class Match {
       if (!nation.alive || (state.tick + nation.id) % AI_INTERVAL_STEPS !== 0) continue;
       const player = playerOf.get(nation.id);
       if (nation.isHuman && player && !this.isAway(player, now)) continue;
-      for (const order of decideOrders(viewFor(state, nation.id))) applyOrder(state, order);
+      for (const order of decideOrders(viewFor(state, nation.id, true))) applyOrder(state, order);
     }
 
     const tickBefore = state.tick;

@@ -9,7 +9,8 @@ import { randInt } from './rng';
 import { areAtWar } from './relations';
 import { dailyStatecraft, UPRISING_DISCONTENT } from './statecraft';
 import { dailyNeeds } from './upkeep';
-import { goodsPercent, levelOf, MAX_LEVEL, moneyPercent, moraleCap, setLevel, type Built } from './buildings';
+import { DRONES_MAX } from './drones';
+import { countryBonuses, goodsPercent, levelOf, MAX_LEVEL, moneyPercent, moraleCap, setLevel, type Built } from './buildings';
 import { BUILDINGS, noUnits, RESOURCES, STOCK_KEYS, UNIT_TYPES, type GameState, type NationId, type Resource, type Stock } from './types';
 
 export function canAfford(stock: Stock, cost: Partial<Stock>): boolean {
@@ -35,6 +36,11 @@ export function finishWork(state: GameState): void {
     if (p.recruiting && p.recruiting.done <= state.tick) {
       const { unit } = p.recruiting;
       p.recruiting = null;
+      if (unit === 'drone') {
+        p.drones = Math.min(DRONES_MAX, (p.drones ?? 0) + 1);
+        pushEvent(state, { tick: state.tick, type: 'recruited', nation: p.owner, province: p.id, unit });
+        continue;
+      }
       const home = state.armies.find((a) => a.owner === p.owner && a.at === p.id && a.path.length === 0 && !a.inBattle);
       if (home) home.hp[unit] += UNIT_HP;
       else
@@ -52,9 +58,10 @@ export function finishWork(state: GameState): void {
   }
 }
 
-/** What a province yields in a day at its present morale: [of its resource, money]. `region`: percent more for a region held whole (see regions.ts); it is added to what the buildings give. */
-export function dailyYield(p: Built & { morale: number }, region = 0): [number, number] {
-  return [Math.floor((RESOURCE_PER_DAY * p.morale * (100 + goodsPercent(p) + region) * (p.rich ?? 100)) / 1000000), Math.floor((MONEY_PER_DAY * p.morale * (100 + moneyPercent(p) + region) * (p.rich ?? 100)) / 1000000)];
+/** What a province yields in a day at its present morale: [of its resource, money]. `region`: percent more for a region held whole (see regions.ts); it is added to what the buildings give.
+ * `country`: percent more goods for the country's factories (see countryBonuses). */
+export function dailyYield(p: Built & { morale: number }, region = 0, country = 0): [number, number] {
+  return [Math.floor((RESOURCE_PER_DAY * p.morale * (100 + goodsPercent(p) + region + country) * (p.rich ?? 100)) / 1000000), Math.floor((MONEY_PER_DAY * p.morale * (100 + moneyPercent(p) + region) * (p.rich ?? 100)) / 1000000)];
 }
 
 /** Units leave a nation that cannot feed them: the cheapest kinds first, oldest armies first. */
@@ -73,7 +80,7 @@ function desert(state: GameState, nation: NationId, units: number): number {
 
 /** Once per game day: provinces produce, the nation uses up goods, and morale moves. */
 export function dailyUpdate(state: GameState): void {
-  const regions = regionBonuses(state.provinces);
+  const regions = regionBonuses(state.provinces), factories = countryBonuses(state.provinces, state.nations.length);
   const baseMoney = new Array<number>(state.nations.length).fill(0);
   const made = state.nations.map(() => ({ food: 0, wood: 0, iron: 0, coal: 0, oil: 0 }));
   for (const p of state.provinces) {
@@ -89,7 +96,7 @@ export function dailyUpdate(state: GameState): void {
       pushEvent(state, { tick: state.tick, type: 'uprising', nation: owner.id, province: p.id });
       continue;
     }
-    const [amount, money] = dailyYield(p, regions[p.id]);
+    const [amount, money] = dailyYield(p, regions[p.id], factories[p.owner]);
     owner.stock[p.resource] += amount;
     made[owner.id][p.resource] += amount;
     baseMoney[owner.id] += money;

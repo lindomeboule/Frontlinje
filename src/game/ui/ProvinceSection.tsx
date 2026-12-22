@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import {
-  BUILDINGS, buildCost, buildSteps, levelOf, MAX_LEVEL, recruitSteps, STEPS_PER_HOUR, UNIT_COST, UNIT_NEEDS, UNIT_TYPES, dailyYield, workSteps,
-  normalPrices, purchasesFor, type Building, type Prices, type ProvinceView, type Purchase, type Stock, type UnitType,
+  BUILDINGS, buildCost, buildSteps, canRecruit, levelOf, MAX_LEVEL, recruitCost, recruitSteps, STEPS_PER_HOUR, UNIT_TYPES, dailyYield, workSteps,
+  normalPrices, purchasesFor, type Building, type Prices, type ProvinceView, type Purchase, type Recruit, type Stock,
 } from '../../sim';
 import { buildingSprite, goodsSprite, Sprite, unitSprite, type SpriteName } from '../art/sprites';
 import { missingFor, missingText, unlockText } from '../costText';
@@ -24,7 +24,12 @@ export interface ProvinceSectionProps {
   region?: RegionProgress;
   marketStep?: number;
   onBuild(b: Building, buyMissing: boolean): void;
-  onRecruit(u: UnitType, buyMissing: boolean): void;
+  onRecruit(u: Recruit, buyMissing: boolean): void;
+  /** percent more goods the country's factories give */
+  factoryBonus?: number;
+  /** drones that can be sent at this enemy province: how many are ready in reach, and the hours from the nearest */
+  drones?: { ready: number; hours: number } | null;
+  onDrone?(): void;
 }
 
 const BUILD = 'Build';
@@ -40,6 +45,9 @@ const doneIn = (hours: number): string => `done in ${hours} h`;
 
 /** "Buys 10 iron and 20 coal for 105 money" */
 const purchaseText = (deals: Purchase[]): string => `Buys ${deals.map((d) => `${d.amount} ${STOCK_NAME[d.good]}`).join(' and ')} for ${deals.reduce((s, d) => s + d.money, 0)} money`;
+const SEND_DRONE = 'Send a drone here';
+const dronesReady = (n: number): string => `${n} ${n === 1 ? 'drone' : 'drones'} ready. Click a province of a country you are at war with to send one.`;
+const droneNote = (ready: number, hours: number): string => `${ready} ready in reach · arrives in ${hours} h`;
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const hoursFor = (steps: number): number => Math.ceil(steps / STEPS_PER_HOUR);
 
@@ -153,14 +161,14 @@ function Choices({ list, verb, busy, done }: { list: Choice[]; verb: string; bus
 }
 
 /** A province: what it gives and has, what is under way, and for the player's own one list at a time of what it can build or recruit. */
-export function ProvinceSection({ province: p, ownerName, isCapital, stock, tick, region, prices = normalPrices(), marketStep = 5, onBuild, onRecruit }: ProvinceSectionProps) {
+export function ProvinceSection({ province: p, ownerName, isCapital, stock, tick, region, prices = normalPrices(), marketStep = 5, factoryBonus = 0, drones = null, onBuild, onRecruit, onDrone }: ProvinceSectionProps) {
   const buyFor = (cost: Partial<Stock>) => (stock ? purchasesFor(cost, stock, prices, marketStep) : null);
   const [shown, setShown] = useState<'build' | 'upgrade' | 'recruit'>('build');
   const mine = stock !== null;
   const hours = (done: number) => Math.max(1, Math.ceil((done - tick) / STEPS_PER_HOUR));
   // a harbour is for the coast, and ships (like the harbour) only where a fleet has water to sail: not inland, not on a closed coast
   const sails = p.terrain === 'coast' && (p.sails?.length ?? 0) > 0;
-  const yieldNow = p.morale === null ? null : dailyYield({ morale: p.morale, buildings: p.buildings, levels: p.levels, rich: p.rich }, region && region.owned === region.size ? region.percent : 0);
+  const yieldNow = p.morale === null ? null : dailyYield({ morale: p.morale, buildings: p.buildings, levels: p.levels, rich: p.rich }, region && region.owned === region.size ? region.percent : 0, mine ? factoryBonus : 0);
   const good = cap(STOCK_NAME[p.resource]);
 
   const work = (b: Building): Choice => {
@@ -172,9 +180,9 @@ export function ProvinceSection({ province: p, ownerName, isCapital, stock, tick
   };
   const buildings = !mine ? [] : BUILDINGS.filter((b) => (b !== 'harbour' || sails) && !p.buildings.includes(b)).map(work);
   const upgrades = !mine ? [] : p.buildings.filter((b) => levelOf(p, b) < MAX_LEVEL).map(work);
-  const units = !mine ? [] : UNIT_TYPES.filter((u) => u !== 'ship' || sails).map((u): Choice => ({
-    key: u, sprite: unitSprite(u), name: cap(UNIT_NAME[u]), help: `${UNIT_HELP[u]} ${strengthText(u)}.`, cost: UNIT_COST[u], hours: hoursFor(recruitSteps(p, u)),
-    first: p.buildings.includes(UNIT_NEEDS[u]) ? undefined : unlockText(u), lack: missingFor(UNIT_COST[u], stock), buy: buyFor(UNIT_COST[u]), order: () => onRecruit(u, missingFor(UNIT_COST[u], stock).length > 0),
+  const units = !mine ? [] : ([...UNIT_TYPES, 'drone'] as Recruit[]).filter((u) => u !== 'ship' || sails).map((u): Choice => ({
+    key: u, sprite: unitSprite(u), name: cap(UNIT_NAME[u]), help: `${UNIT_HELP[u]} ${strengthText(u)}.`, cost: recruitCost(u), hours: hoursFor(recruitSteps(p, u)),
+    first: canRecruit(p, u) ? undefined : unlockText(u), lack: missingFor(recruitCost(u), stock), buy: buyFor(recruitCost(u)), order: () => onRecruit(u, missingFor(recruitCost(u), stock).length > 0),
   }));
 
   return (
@@ -207,6 +215,18 @@ export function ProvinceSection({ province: p, ownerName, isCapital, stock, tick
       )}
       {mine && p.recruiting && (
         <UnderWay sprite={unitSprite(p.recruiting.unit)} name={UNIT_NAME[p.recruiting.unit]} hours={hours(p.recruiting.done)} share={1 - (p.recruiting.done - tick) / recruitSteps(p, p.recruiting.unit)} />
+      )}
+
+      {mine && (p.drones ?? 0) > 0 && (
+        <p className="copy flex items-center gap-2 rounded-sm border border-ink/20 bg-parchment-light/60 px-2 py-1.5 font-body text-[15px]">
+          <Sprite name="drone" size={36} /> {dronesReady(p.drones!)}
+        </p>
+      )}
+      {drones && (
+        <button type="button" onClick={onDrone} className="seal flex min-h-12 w-full items-center gap-3 rounded-sm px-3 py-1.5 text-left font-display text-[15px] font-semibold tracking-wide text-amber-50">
+          <Sprite name="drone" size={36} />
+          <span className="flex-1">{SEND_DRONE}<span className="block font-body text-[13px] font-normal opacity-90">{droneNote(drones.ready, drones.hours)}</span></span>
+        </button>
       )}
 
       {mine && (

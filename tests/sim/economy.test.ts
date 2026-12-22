@@ -177,9 +177,11 @@ test('a recruited unit joins the army standing in the province', () => {
   expect(g.events.some((e) => e.type === 'recruited' && e.unit === 'cavalry')).toBe(true);
 });
 
-test('with no army at home the recruit becomes a new army; artillery and tanks need a factory', () => {
+test('with no army at home the recruit becomes a new army; artillery needs a factory, armoured cars a better one', () => {
   const g = tiny();
   g.provinces[1].buildings = ['factory'];
+  expect(recruit(g, 1, 'armored').ok).toBe(false);
+  g.provinces[1].levels = { factory: 2 };
   expect(recruit(g, 1, 'infantry').ok).toBe(false);
   expect(recruit(g, 1, 'armored')).toEqual({ ok: true });
   expect(g.nations[0].stock).toMatchObject({ iron: 970, oil: 970, money: 910 });

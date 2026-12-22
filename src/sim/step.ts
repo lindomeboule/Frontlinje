@@ -1,5 +1,6 @@
 import { STEPS_PER_DAY } from './balance';
 import { resolveCombat } from './combat';
+import { resolveFlights } from './drones';
 import { resolveConquest } from './conquest';
 import { cleanProposals, dailyDiplomacy } from './diplomacy';
 import { dailyUpdate, finishWork } from './economy';
@@ -21,6 +22,7 @@ export function step(state: GameState): void {
   if (state.winner === null) {
     finishWork(state);
     finishArmyWork(state);
+    resolveFlights(state);
   }
   cleanProposals(state);
   if (state.winner === null && state.tick % STEPS_PER_DAY === 0) {

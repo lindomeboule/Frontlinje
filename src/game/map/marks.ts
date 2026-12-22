@@ -134,7 +134,7 @@ export function closeBoost(kmPerPx: number): number {
 }
 
 /** sprite sizes on screen, px */
-export const PIECE_PX = 36;
+export const PIECE_PX = 48;
 export const BUILDING_PX = 26;
 
 export interface SlotBox {
@@ -275,4 +275,21 @@ export function provinceMarksKey(view: NationView): string {
     k += `${p.owner === view.me ? 1 : 0}${p.fieldworks ? 'w' : ''}${p.buildings.join(',')}${p.owner === view.me ? goodsPercent(p) : ''}${c ? `+${c.building}${Math.floor((1 - (c.done - view.tick) / workSteps(p, c.building)) * 8)}` : ''}|`;
   }
   return k;
+}
+
+/** a drone in the air: where it is now and where it points */
+export interface FlightMark {
+  x: number;
+  y: number;
+  /** degrees clockwise from right */
+  angle: number;
+  mine: boolean;
+}
+
+export function flightMarks(view: NationView): FlightMark[] {
+  return view.flights.map((f) => {
+    const [ax, ay] = view.provinces[f.from].center, [bx, by] = view.provinces[f.target].center;
+    const t = Math.max(0, Math.min(1, (view.tick - f.left) / Math.max(1, f.done - f.left)));
+    return { x: ax + (bx - ax) * t, y: ay + (by - ay) * t, angle: (Math.atan2(by - ay, bx - ax) * 180) / Math.PI, mine: f.owner === view.me };
+  });
 }

@@ -1,6 +1,6 @@
 // What the country panel shows for a clicked province, and the order a diplomacy button gives.
 // Shared by the single-player game and a match on the server.
-import { regionStandings, STEPS_PER_DAY, type NationView, type Order, type Trade } from '../sim';
+import { flightKm, flightSteps, inDroneRange, regionStandings, STEPS_PER_DAY, STEPS_PER_HOUR, type NationView, type Order, type Trade } from '../sim';
 import { WORLD } from '../world/world';
 import { actionsFor, type DiplomacyAction } from './diplomacy';
 import { goodsMade, goodsStatus } from './goods';
@@ -41,6 +41,8 @@ export function countryInfo(view: NationView, province: number, canOrder: boolea
   // the regions it has land in, the nearest to whole first
   const regions = [...standings.keys()].map((k) => progress(k)!).filter((r) => r.owned > 0).sort((a, b) => b.owned / b.size - a.owned / a.size || b.size - a.size);
   const theirs = view.armies.filter((a) => a.owner === n.id);
+  // the drones that reach this province when it is an enemy's, the nearest first
+  const bases = n.relation === 'war' && !isPlayer ? view.provinces.filter((p) => p.owner === view.me && (p.drones ?? 0) > 0 && inDroneRange(p, pv)).sort((a, b) => flightKm(a, pv) - flightKm(b, pv)) : [], base = bases[0];
   return {
     id: n.id,
     name: n.name,
@@ -75,6 +77,9 @@ export function countryInfo(view: NationView, province: number, canOrder: boolea
         region={progress(pv.region)}
         marketStep={view.marketStep}
         tick={view.tick}
+        factoryBonus={view.factoryBonus}
+        drones={canOrder && base ? { ready: bases.reduce((n, p) => n + p.drones!, 0), hours: Math.ceil(flightSteps(base, pv) / STEPS_PER_HOUR) } : null}
+        onDrone={() => base && void order({ type: 'launchDrone', nation: view.me, province: base.id, target: pv.id })}
         onBuild={(building, buyMissing) => void order({ type: 'build', nation: view.me, province: pv.id, building, ...(buyMissing ? { buyMissing } : {}) })}
         onRecruit={(unit, buyMissing) => void order({ type: 'recruit', nation: view.me, province: pv.id, unit, ...(buyMissing ? { buyMissing } : {}) })}
       />

@@ -12,16 +12,16 @@ export function serialize(state: GameState): string {
 }
 
 const TERRAINS = ['plain', 'forest', 'mountain', 'coast'];
-const EVENT_TYPES = ['arrived', 'battle', 'armyDestroyed', 'conquered', 'eliminated', 'region', 'victory', 'built', 'recruited', 'starving', 'shortage', 'uprising', 'warDeclared', 'treatyBroken', 'proposed', 'rejected', 'treaty'];
+const EVENT_TYPES = ['arrived', 'battle', 'armyDestroyed', 'conquered', 'eliminated', 'region', 'victory', 'built', 'recruited', 'starving', 'shortage', 'drone', 'uprising', 'warDeclared', 'treatyBroken', 'proposed', 'rejected', 'treaty'];
 const RELATIONS = ['war', 'peace', 'passage', 'alliance'];
 const KINDS = ['peace', 'passage', 'alliance', 'trade'];
 const RESOURCES = ['food', 'wood', 'iron', 'coal', 'oil'];
 const STOCK = [...RESOURCES, 'money'];
-const BUILDINGS = ['barracks', 'factory', 'fortress', 'railway', 'harbour', 'works', 'trade', 'hospital'];
+const BUILDINGS = ['barracks', 'factory', 'fortress', 'railway', 'harbour', 'works', 'trade', 'hospital', 'airdefence'];
 const SCORE_PARTS = ['land', 'building', 'army', 'morale', 'rule', 'economy'] as const;
-const UNITS = ['infantry', 'cavalry', 'artillery', 'armored', 'engineer', 'mountain', 'ship'];
+const UNITS = ['infantry', 'cavalry', 'artillery', 'armored', 'engineer', 'mountain', 'machinegun', 'tank', 'ship'];
 /** unit types added after the first saves: an army without them has none */
-const NEW_UNITS = ['engineer', 'mountain', 'ship'];
+const NEW_UNITS = ['engineer', 'mountain', 'machinegun', 'tank', 'ship'];
 
 function check(ok: boolean, what: string): asserts ok {
   if (!ok) throw new Error(`saved game is damaged: ${what}`);
@@ -100,7 +100,8 @@ function read(json: string, versions: number[]): GameState {
     check(p.buildings.every((b: unknown) => BUILDINGS.includes(b as string)) && new Set(p.buildings).size === p.buildings.length, 'buildings');
     check(p.levels === undefined || (isObj(p.levels) && Object.entries(p.levels).every(([b, l]) => (p.buildings as string[]).includes(b) && isNat(l) && l >= 2 && l <= 4)), 'building levels');
     check(p.construction === null || (isObj(p.construction) && BUILDINGS.includes(p.construction.building) && isNat(p.construction.done)), 'construction');
-    check(p.recruiting === null || (isObj(p.recruiting) && UNITS.includes(p.recruiting.unit) && isNat(p.recruiting.done)), 'recruiting');
+    check(p.drones === undefined || (isNat(p.drones) && p.drones >= 1 && p.drones <= 5), 'drones');
+    check(p.recruiting === null || (isObj(p.recruiting) && (p.recruiting.unit === 'drone' || UNITS.includes(p.recruiting.unit)) && isNat(p.recruiting.done)), 'recruiting');
   });
   s.nations.forEach((n: unknown, i: number) => {
     check(isObj(n) && n.id === i && typeof n.name === 'string' && typeof n.color === 'string', 'nation');
@@ -135,6 +136,7 @@ function read(json: string, versions: number[]): GameState {
       'army work',
     );
   }
+  check(s.flights === undefined || (Array.isArray(s.flights) && s.flights.every((f: unknown) => isObj(f) && isNation(f.owner) && isProvince(f.from) && isProvince(f.target) && isNat(f.left) && isNat(f.done))), 'flights');
   for (const e of s.events as unknown[]) {
     check(isObj(e) && isNat(e.tick) && EVENT_TYPES.includes(e.type), 'event');
     if (e.type === 'battle') check(Array.isArray(e.nations) && e.nations.every(isNation), 'battle event');
@@ -142,7 +144,8 @@ function read(json: string, versions: number[]): GameState {
     if (e.type === 'built') check(BUILDINGS.includes(e.building), 'built event');
     if (e.type === 'starving') check(isNat(e.deserted), 'starving event');
     if (e.type === 'shortage') check(isNation(e.nation) && Array.isArray(e.goods) && e.goods.every((g: unknown) => RESOURCES.includes(g as string)), 'shortage event');
-    if (e.type === 'recruited') check(UNITS.includes(e.unit), 'recruited event');
+    if (e.type === 'recruited') check(e.unit === 'drone' || UNITS.includes(e.unit), 'recruited event');
+    if (e.type === 'drone') check(isNation(e.nation) && isNation(e.target) && isProvince(e.province) && (e.result === 'shot' || e.result === 'hit') && (e.building === undefined || BUILDINGS.includes(e.building)), 'drone event');
     if (e.type === 'victory') check(Array.isArray(e.allies) && e.allies.every(isNation), 'victory event');
     if (['warDeclared', 'treatyBroken', 'proposed', 'rejected', 'treaty'].includes(e.type))
       check(

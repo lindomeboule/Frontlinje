@@ -6,9 +6,11 @@ export type NationId = number;
 export type ProvinceId = number;
 export type ArmyId = number;
 export type Terrain = 'plain' | 'forest' | 'mountain' | 'coast';
-export type UnitType = 'infantry' | 'cavalry' | 'artillery' | 'armored' | 'engineer' | 'mountain' | 'ship';
+export type UnitType = 'infantry' | 'cavalry' | 'artillery' | 'armored' | 'engineer' | 'mountain' | 'machinegun' | 'tank' | 'ship';
+/** what a province can be told to make: a unit, or a drone, which joins no army (see drones.ts) */
+export type Recruit = UnitType | 'drone';
 export type Resource = 'food' | 'wood' | 'iron' | 'coal' | 'oil';
-export type Building = 'barracks' | 'factory' | 'fortress' | 'railway' | 'harbour' | 'works' | 'trade' | 'hospital';
+export type Building = 'barracks' | 'factory' | 'fortress' | 'railway' | 'harbour' | 'works' | 'trade' | 'hospital' | 'airdefence';
 /** what a nation keeps in store: the five resources and money */
 export type Stock = Record<Resource | 'money', number>;
 
@@ -38,15 +40,15 @@ export interface Proposal {
   rejected: boolean;
 }
 
-export const UNIT_TYPES: UnitType[] = ['infantry', 'cavalry', 'artillery', 'armored', 'engineer', 'mountain', 'ship'];
+export const UNIT_TYPES: UnitType[] = ['infantry', 'cavalry', 'artillery', 'armored', 'engineer', 'mountain', 'machinegun', 'tank', 'ship'];
 /** every unit type that can march: ships only sail */
 export const LAND_UNIT_TYPES: UnitType[] = UNIT_TYPES.filter((t) => t !== 'ship');
 export const RESOURCES: Resource[] = ['food', 'wood', 'iron', 'coal', 'oil'];
-export const BUILDINGS: Building[] = ['barracks', 'factory', 'fortress', 'railway', 'harbour', 'works', 'trade', 'hospital'];
+export const BUILDINGS: Building[] = ['barracks', 'factory', 'fortress', 'railway', 'harbour', 'works', 'trade', 'hospital', 'airdefence'];
 export const STOCK_KEYS: (Resource | 'money')[] = [...RESOURCES, 'money'];
 
 export function noUnits(): Record<UnitType, number> {
-  return { infantry: 0, cavalry: 0, artillery: 0, armored: 0, engineer: 0, mountain: 0, ship: 0 };
+  return { infantry: 0, cavalry: 0, artillery: 0, armored: 0, engineer: 0, mountain: 0, machinegun: 0, tank: 0, ship: 0 };
 }
 
 export interface Edge {
@@ -80,7 +82,9 @@ export interface Province {
   /** the building under construction and the tick it is finished */
   construction: { building: Building; done: number } | null;
   /** the unit being recruited and the tick it is ready */
-  recruiting: { unit: UnitType; done: number } | null;
+  recruiting: { unit: Recruit; done: number } | null;
+  /** drones ready to be sent from here (its owner sees them) */
+  drones?: number;
   /** coastal provinces only: the other coastal provinces a fleet from here can reach, ascending */
   sails?: ProvinceId[];
   /** the province has been dug in by engineers */
@@ -140,10 +144,12 @@ export type GameEvent =
   | { tick: number; type: 'armyDestroyed'; nation: NationId; province: ProvinceId }
   | { tick: number; type: 'conquered'; nation: NationId; from: NationId; province: ProvinceId }
   | { tick: number; type: 'built'; nation: NationId; province: ProvinceId; building: Building; level?: number }
-  | { tick: number; type: 'recruited'; nation: NationId; province: ProvinceId; unit: UnitType }
+  | { tick: number; type: 'recruited'; nation: NationId; province: ProvinceId; unit: Recruit }
   | { tick: number; type: 'starving'; nation: NationId; deserted: number }
   /** goods other than food that did not last the day: morale falls */
   | { tick: number; type: 'shortage'; nation: NationId; goods: Resource[] }
+  /** a drone reached a province: shot down, or a hit on a building (without one: on morale) */
+  | { tick: number; type: 'drone'; nation: NationId; target: NationId; province: ProvinceId; result: 'shot' | 'hit'; building?: Building }
   | { tick: number; type: 'uprising'; nation: NationId; province: ProvinceId }
   | { tick: number; type: 'eliminated'; nation: NationId }
   /** a nation now holds every province of a region, or no longer does */
@@ -178,7 +184,19 @@ export interface ScoreCard {
   total: number;
 }
 
+/** a drone in the air */
+export interface Flight {
+  owner: NationId;
+  from: ProvinceId;
+  target: ProvinceId;
+  /** the ticks it took off and arrives */
+  left: number;
+  done: number;
+}
+
 export interface GameState {
+  /** drones in the air; missing when there are none */
+  flights?: Flight[];
   version: 7;
   /** the world map this game was made on (WORLD_MAP_VERSION); missing in games from before it was stored */
   mapVersion?: number;
@@ -226,7 +244,8 @@ export type Order =
   | { type: 'pave'; nation: NationId; army: ArmyId; to: ProvinceId }
   /** `buyMissing`: goods that are lacking are bought on the market in the same order */
   | { type: 'build'; nation: NationId; province: ProvinceId; building: Building; buyMissing?: boolean }
-  | { type: 'recruit'; nation: NationId; province: ProvinceId; unit: UnitType; buyMissing?: boolean }
+  | { type: 'recruit'; nation: NationId; province: ProvinceId; unit: Recruit; buyMissing?: boolean }
+  | { type: 'launchDrone'; nation: NationId; province: ProvinceId; target: ProvinceId }
   | { type: 'declareWar'; nation: NationId; target: NationId }
   | { type: 'propose'; nation: NationId; target: NationId; kind: ProposalKind; trade?: Trade }
   | { type: 'respond'; nation: NationId; proposal: number; accept: boolean }

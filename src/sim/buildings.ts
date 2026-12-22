@@ -1,6 +1,6 @@
 // Buildings and their four levels: what a level costs, how long it takes and what it gives.
-import { BUILDING_COST, BUILDING_STEPS, FIELDWORKS_DEFENSE, MORALE_CAP, UNIT_NEEDS, UNIT_STEPS } from './balance';
-import { STOCK_KEYS, type Building, type Province, type Stock, type UnitType } from './types';
+import { BUILDING_COST, BUILDING_STEPS, DRONE_COST, DRONE_LEVEL, DRONE_STEPS, FIELDWORKS_DEFENSE, MORALE_CAP, UNIT_COST, UNIT_LEVEL, UNIT_NEEDS, UNIT_STEPS } from './balance';
+import { STOCK_KEYS, type Building, type Province, type Recruit, type Stock } from './types';
 
 export const MAX_LEVEL = 4;
 
@@ -52,7 +52,23 @@ export const buildSteps = (b: Building, level: number): number => Math.ceil((BUI
 /** the time the work now under way, or the next on this building, takes from the start */
 export const workSteps = (p: Built, b: Building): number => buildSteps(b, Math.min(MAX_LEVEL, levelOf(p, b) + 1));
 
-export const recruitSteps = (p: Built, u: UnitType): number => Math.ceil((UNIT_STEPS[u] * given(p, UNIT_NEEDS[u], RECRUIT_PERCENT, 100)) / 100);
+export const recruitSteps = (p: Built, u: Recruit): number =>
+  Math.ceil(((u === 'drone' ? DRONE_STEPS : UNIT_STEPS[u]) * given(p, neededFor(u).building, RECRUIT_PERCENT, 100)) / 100);
+/** the building, and its level, that a unit or a drone needs */
+export function neededFor(u: Recruit): { building: Building; level: number } {
+  return u === 'drone' ? { building: 'factory', level: DRONE_LEVEL } : { building: UNIT_NEEDS[u], level: UNIT_LEVEL[u] ?? 1 };
+}
+export const canRecruit = (p: Built, u: Recruit): boolean => levelOf(p, neededFor(u).building) >= neededFor(u).level;
+export const recruitCost = (u: Recruit): Partial<Stock> => (u === 'drone' ? DRONE_COST : UNIT_COST[u]);
+
+/** percent more goods in the whole country for each level of a factory anywhere in it, and the most of it */
+export const FACTORY_COUNTRY_PERCENT = 2, FACTORY_COUNTRY_MOST = 20;
+/** what the factories give each country */
+export function countryBonuses(provinces: readonly (Built & Pick<Province, 'owner'>)[], nations: number): number[] {
+  const out = new Array<number>(nations).fill(0);
+  for (const p of provinces) if (p.owner >= 0) out[p.owner] += levelOf(p, 'factory') * FACTORY_COUNTRY_PERCENT;
+  return out.map((v) => Math.min(FACTORY_COUNTRY_MOST, v));
+}
 export const goodsPercent = (p: Built): number => given(p, 'factory', FACTORY_PERCENT) + given(p, 'works', WORKS_PERCENT);
 export const moneyPercent = (p: Built): number => given(p, 'trade', TRADE_PERCENT);
 /** a fortress and field works do not add up: the larger cut applies */

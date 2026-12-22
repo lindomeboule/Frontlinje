@@ -1,5 +1,5 @@
 import {
-  buildCost, canAfford, levelOf, LAND_UNIT_TYPES, pay, SHIP_CAPACITY, UNIT_COST, UNIT_NEEDS, UNITS_PER_ENGINEER,
+  buildCost, canAfford, canRecruit, levelOf, LAND_UNIT_TYPES, pay, SHIP_CAPACITY, UNIT_COST, UNITS_PER_ENGINEER,
   unitsAtLeast, type ArmyView, type Building, type NationView, type Order, type ProvinceId, type ProvinceView, type Stock, type UnitType,
 } from '../sim';
 import { diplomacyOrders } from './diplomacyAi';
@@ -19,8 +19,10 @@ export const AI_BUILD_MONEY_FLOOR = 40;
 /** another building is put up only when the timber in store keeps those there are for this many days */
 export const AI_BUILD_WOOD_DAYS = 20;
 /** what a computer nation puts its spare money in, and to what level */
-const AI_GROWTH: [Building, number][] = [['works', 1], ['trade', 1], ['works', 2], ['trade', 2], ['hospital', 1]];
-const AI_UNIT_PREFERENCE: UnitType[] = ['armored', 'artillery', 'cavalry', 'infantry'];
+const AI_GROWTH: [Building, number][] = [['works', 1], ['trade', 1], ['factory', 2], ['works', 2], ['trade', 2], ['barracks', 2], ['factory', 3], ['airdefence', 1], ['hospital', 1]];
+/** these it raises in the capital only */
+const AI_CAPITAL_ONLY: Building[] = ['factory', 'barracks', 'airdefence'];
+const AI_UNIT_PREFERENCE: UnitType[] = ['tank', 'armored', 'artillery', 'cavalry', 'machinegun', 'infantry'];
 /** A nation with this many mountain or forest provinces recruits mountain troops before cavalry and infantry. */
 export const AI_MOUNTAIN_PROVINCES = 3;
 /** Most ships the AI keeps at its capital. */
@@ -74,7 +76,7 @@ function economyOrders(view: NationView, budget: Stock): Order[] {
   let engineer = wantsEngineer(view, mine);
   const mountainous = mine.filter((p) => p.terrain === 'mountain' || p.terrain === 'forest').length >= AI_MOUNTAIN_PROVINCES;
   const base: UnitType[] = mountainous
-    ? ['armored', 'artillery', 'mountain', 'cavalry', 'infantry']
+    ? ['tank', 'armored', 'artillery', 'mountain', 'cavalry', 'machinegun', 'infantry']
     : AI_UNIT_PREFERENCE;
 
   for (const p of mine) {
@@ -87,7 +89,7 @@ function economyOrders(view: NationView, budget: Stock): Order[] {
     }
     for (const unit of preference) {
       const cost = UNIT_COST[unit];
-      if (!p.buildings.includes(UNIT_NEEDS[unit]) || !canAfford(budget, cost)) continue;
+      if (!canRecruit(p, unit) || !canAfford(budget, cost)) continue;
       const left = budget.food - (cost.food ?? 0);
       const fed =
         left >= (mouths + 1) * AI_FOOD_RESERVE_DAYS &&
@@ -126,7 +128,7 @@ function economyOrders(view: NationView, budget: Stock): Order[] {
       orders.push({ type: 'build', nation: me, province: capital.id, building: 'fortress' });
     else if (view.income.wood > view.needs.wood || view.stock.wood > view.needs.wood * AI_BUILD_WOOD_DAYS) {
       // with money to spare: more goods and money from the land, a level at a time, the capital first
-      const next = AI_GROWTH.flatMap(([building, top]) => [capital, ...mine].map((p) => ({ p, building, top }))).find(({ p, building, top }) => wants(p, building, 3, top));
+      const next = AI_GROWTH.flatMap(([building, top]) => (AI_CAPITAL_ONLY.includes(building) ? [capital] : [capital, ...mine]).map((p) => ({ p, building, top }))).find(({ p, building, top }) => wants(p, building, 3, top));
       if (next) orders.push({ type: 'build', nation: me, province: next.p.id, building: next.building });
     }
   }

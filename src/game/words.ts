@@ -1,28 +1,34 @@
-import { FACTORY_PERCENT, FORTRESS_PERCENT, HOSPITAL_MORALE, RAILWAY_PERCENT, RECRUIT_PERCENT, STRONG_AGAINST, TRADE_PERCENT, WORKS_PERCENT, type Building, type Resource, type UnitType } from '../sim';
-import { ATTACK_PER_UNIT } from '../sim/balance';
+import { AIR_DEFENCE_PERCENT, DRONE_RANGE_KM, FACTORY_COUNTRY_PERCENT, FACTORY_PERCENT, FORTRESS_PERCENT, HOSPITAL_MORALE, RAILWAY_PERCENT, RECRUIT_PERCENT, STRONG_AGAINST, TRADE_PERCENT, WORKS_PERCENT, type Building, type Recruit, type Resource, type UnitType } from '../sim';
+import { ATTACK_PER_UNIT, DEFENSE_PER_UNIT } from '../sim/balance';
 
-export const UNIT_NAME: Record<UnitType, string> = { infantry: 'infantry', cavalry: 'cavalry', artillery: 'artillery', armored: 'armoured car', engineer: 'engineer', mountain: 'mountain trooper', ship: 'transport ship' };
-export const BUILDING_NAME: Record<Building, string> = { barracks: 'barracks', factory: 'factory', fortress: 'fortress', railway: 'railway', harbour: 'harbour', works: 'farm or mine', trade: 'trading house', hospital: 'hospital' };
+export const UNIT_NAME: Record<Recruit, string> = { machinegun: 'machine gun', tank: 'tank', drone: 'drone', infantry: 'infantry', cavalry: 'cavalry', artillery: 'artillery', armored: 'armoured car', engineer: 'engineer', mountain: 'mountain trooper', ship: 'transport ship' };
+export const BUILDING_NAME: Record<Building, string> = { barracks: 'barracks', factory: 'factory', fortress: 'fortress', railway: 'railway', harbour: 'harbour', works: 'farm or mine', trade: 'trading house', hospital: 'hospital', airdefence: 'air defence' };
 const WORKS_NAME: Record<Resource, string> = { food: 'farm', wood: 'sawmill', iron: 'iron mine', coal: 'coal mine', oil: 'oil well' };
 /** what a building is called where it stands: a farm on farmland, a mine where there is ore */
 export const buildingName = (b: Building, land: Resource): string => (b === 'works' ? WORKS_NAME[land] : BUILDING_NAME[b]);
-export const BUILDING_ICON: Record<Building, string> = { barracks: '⚑', factory: '⚙', fortress: '♜', railway: '≡', harbour: '⚓', works: '⚒', trade: '⚖', hospital: '✚' };
+export const BUILDING_ICON: Record<Building, string> = { barracks: '⚑', factory: '⚙', fortress: '♜', railway: '≡', harbour: '⚓', works: '⚒', trade: '⚖', hospital: '✚', airdefence: '⌃' };
+const UNLOCKS = { factory: ['', 'armoured cars', 'tanks', 'drones'], barracks: ['', 'machine guns', '', ''] };
 /** what a building gives at a level (1–4) */
+const unlocks = (b: 'factory' | 'barracks', i: number): string => (UNLOCKS[b][i] ? ` Unlocks ${UNLOCKS[b][i]}.` : '');
 export function buildingHelp(b: Building, level: number): string {
   const i = level - 1, faster = level > 1 ? `${100 - RECRUIT_PERCENT[i]}% faster` : '';
   switch (b) {
-    case 'barracks': return faster ? `Infantry, cavalry, engineers and mountain troops are recruited ${faster}.` : 'Lets you recruit infantry, cavalry, engineers and mountain troops here.';
-    case 'factory': return `${FACTORY_PERCENT[i]}% more goods${faster ? `; artillery and armoured cars ${faster}` : ', and lets you recruit artillery and armoured cars here'}.`;
+    case 'barracks': return level === 1 ? 'Lets you recruit infantry, cavalry, engineers and mountain troops here.' : `Its units are recruited ${faster}.${unlocks('barracks', i)}`;
+    case 'factory': return `${FACTORY_PERCENT[i]}% more goods here and ${FACTORY_COUNTRY_PERCENT * level}% in the whole country.${level === 1 ? ' Lets you recruit artillery here.' : ` Its units are made ${faster}.${unlocks('factory', i)}`}`;
     case 'fortress': return `Your armies here take ${FORTRESS_PERCENT[i]}% less damage.`;
     case 'railway': return `Your armies leave the province ${level === 1 ? 'twice' : `${RAILWAY_PERCENT[i] / 100} times`} as fast.`;
     case 'harbour': return faster ? `Transport ships are built ${faster}.` : 'Lets you build transport ships here.';
     case 'works': return `${WORKS_PERCENT[i]}% more goods from the land.`;
     case 'trade': return `${TRADE_PERCENT[i]}% more money from the province.`;
+    case 'airdefence': return `Shoots down ${AIR_DEFENCE_PERCENT[i]}% of the drones sent here.`;
     case 'hospital': return `Morale here can rise to ${HOSPITAL_MORALE[i]}%, and wounded units that rest here are healed.`;
   }
 }
 /** what each unit is for, in a few words */
-export const UNIT_HELP: Record<UnitType, string> = {
+export const UNIT_HELP: Record<Recruit, string> = {
+  machinegun: 'Slow, but holds its ground.',
+  tank: 'The strongest there is. Slow, dear and thirsty.',
+  drone: `Flies once, up to ${DRONE_RANGE_KM} km, and damages a building in an enemy province.`,
   infantry: 'Cheap and steady. Good at holding land.',
   cavalry: 'Fast. Good for quick attacks.',
   artillery: 'Hits hard, moves slowly.',
@@ -49,16 +55,17 @@ export const RELATION_NAME: Record<'war' | 'peace' | 'passage' | 'alliance', str
 };
 
 /** "Strength 5 · strong against infantry and armoured cars" */
-export function strengthText(u: UnitType): string {
+export function strengthText(u: Recruit): string {
+  if (u === 'drone') return 'Air defence can shoot it down';
   const good = STRONG_AGAINST[u].map((t) => UNIT_PLURAL[t]);
   const against = good.length ? ` · strong against ${good.join(' and ')}${u === 'mountain' ? ' in mountains' : ''}` : '';
-  return u === 'ship' ? 'Carries, does not fight on land' : `Strength ${ATTACK_PER_UNIT[u]}${u === 'mountain' ? ', twice that in mountains and forests' : ''}${against}`;
+  return u === 'ship' ? 'Carries, does not fight on land' : `Strength ${ATTACK_PER_UNIT[u]}${DEFENSE_PER_UNIT[u] > ATTACK_PER_UNIT[u] ? `, ${DEFENSE_PER_UNIT[u]} in defence` : ''}${u === 'mountain' ? ', twice that in mountains and forests' : ''}${against}`;
 }
 
 /** "1 unit", "3 units" */
 export const unitsText = (n: number): string => `${n} ${n === 1 ? 'unit' : 'units'}`;
 
-const UNIT_PLURAL: Record<UnitType, string> = { infantry: 'infantry', cavalry: 'cavalry', artillery: 'artillery', armored: 'armoured cars', engineer: 'engineers', mountain: 'mountain troops', ship: 'transport ships' };
+const UNIT_PLURAL: Record<UnitType, string> = { machinegun: 'machine guns', tank: 'tanks', infantry: 'infantry', cavalry: 'cavalry', artillery: 'artillery', armored: 'armoured cars', engineer: 'engineers', mountain: 'mountain troops', ship: 'transport ships' };
 
 /** "1 armoured car", "3 armoured cars", "40 infantry" */
 export const unitNamed = (type: UnitType, n: number): string => `${n} ${n === 1 ? UNIT_NAME[type] : UNIT_PLURAL[type]}`;

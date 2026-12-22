@@ -2,7 +2,7 @@
 import type { Terrain } from '../../sim/types';
 import type { World } from '../../world/world';
 import type { ArmyMarker } from '../mapModel';
-import type { ProvinceMark } from './marks';
+import type { FlightMark, ProvinceMark } from './marks';
 import type { MapMode, Side } from './relations';
 
 export interface WorldMapProps {
@@ -16,6 +16,8 @@ export interface WorldMapProps {
   sides?: Side[];
   /** what every province shows by its capital: goods, buildings, construction */
   marks?: ProvinceMark[];
+  /** drones in the air */
+  flights?: FlightMark[];
   /** the map mode, when the parent keeps it (otherwise the map does) */
   mapMode?: MapMode;
   onMapMode?(mode: MapMode): void;

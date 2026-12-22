@@ -7,9 +7,11 @@ export const EDGE_PERCENT = 50;
 export const STRONG_AGAINST: Record<UnitType, readonly UnitType[]> = {
   infantry: ['cavalry'],
   cavalry: ['artillery'],
-  artillery: ['infantry', 'armored'],
+  artillery: ['infantry', 'armored', 'tank'],
   armored: ['cavalry', 'infantry'],
   mountain: ['infantry'], // in mountains only
+  machinegun: ['infantry', 'cavalry'],
+  tank: ['infantry', 'machinegun'],
   engineer: [],
   ship: [],
 };

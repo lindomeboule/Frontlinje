@@ -58,6 +58,7 @@ export function resolveConquest(state: GameState): void {
     delete province.fieldworks;
     province.construction = null;
     province.recruiting = null;
+    delete province.drones;
     sendHomeFrom(state, province.id);
     pushEvent(state, { tick: state.tick, type: 'conquered', nation: army.owner, from, province: province.id });
     if (province.region !== undefined) {

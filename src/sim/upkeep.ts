@@ -5,7 +5,7 @@ import { RESOURCES, UNIT_TYPES, type Army, type Building, type NationId, type Pr
 export type Needs = Record<Resource, number>;
 
 /** a day's use of each unit, besides one food */
-export const UNIT_USE: Partial<Record<UnitType, Partial<Needs>>> = { artillery: { iron: 1 }, armored: { iron: 1, oil: 1 }, ship: { oil: 1 } };
+export const UNIT_USE: Partial<Record<UnitType, Partial<Needs>>> = { artillery: { iron: 1 }, armored: { iron: 1, oil: 1 }, tank: { iron: 1, oil: 2 }, machinegun: { iron: 1 }, ship: { oil: 1 } };
 /** a day's use of each building, besides one timber */
 export const BUILDING_USE: Partial<Record<Building, Partial<Needs>>> = { factory: { coal: 2 }, railway: { coal: 2 } };
 
@@ -13,9 +13,9 @@ export const BUILDING_USE: Partial<Record<Building, Partial<Needs>>> = { factory
 export const USED_BY: Record<Resource, string> = {
   food: 'every unit eats 1 a day',
   wood: 'every building needs 1 a day',
-  iron: 'artillery and armoured cars need 1 a day each',
+  iron: 'artillery, machine guns, armoured cars and tanks need 1 a day each',
   coal: 'factories and railways need 2 a day each',
-  oil: 'armoured cars and ships need 1 a day each',
+  oil: 'armoured cars and ships need 1 a day each, tanks 2',
 };
 
 const none = (): Needs => ({ food: 0, wood: 0, iron: 0, coal: 0, oil: 0 });

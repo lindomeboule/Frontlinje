@@ -62,7 +62,7 @@ export class GameLoop {
     const state = this.state;
     for (const nation of state.nations) {
       if (!nation.alive || nation.isHuman || (state.tick + nation.id) % AI_INTERVAL_STEPS !== 0) continue;
-      for (const order of decideOrders(viewFor(state, nation.id))) applyOrder(state, order);
+      for (const order of decideOrders(viewFor(state, nation.id, true))) applyOrder(state, order);
     }
     step(state);
     if (state.tick % STEPS_PER_DAY === 0) this.opts.onDay?.(state);

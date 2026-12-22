@@ -2,6 +2,7 @@ import { SAIL_SIGHT_KM, UNIT_HP } from './balance';
 import { marketStep, pricesOf, type Prices } from './market';
 import { dailyYield } from './economy';
 import { regionBonuses } from './regions';
+import { countryBonuses } from './buildings';
 import { dailyNeeds, type Needs } from './upkeep';
 import { armySpeed, routeAt, stepM, trackSpeed } from './movement';
 import { bridged, crossesRiver } from './rivers';
@@ -11,7 +12,7 @@ import { dailyProjection } from './score';
 import { armyPosition, atSea, within } from './sea';
 import { type ArmyWork } from './types';
 import { type Government, type Projection, type Statecraft } from './statecraft';
-import { noUnits, STOCK_KEYS, UNIT_TYPES, unitCount, type Stock, type UnitType, type ArmyId, type GameEvent, type GameState, type MatchRules, type NationId, type Proposal, type Province, type ProvinceId, type Relation, type Resource, type ScoreCard } from './types';
+import { noUnits, STOCK_KEYS, UNIT_TYPES, unitCount, type Stock, type UnitType, type ArmyId, type Flight, type GameEvent, type GameState, type MatchRules, type NationId, type Proposal, type Province, type ProvinceId, type Relation, type Resource, type ScoreCard } from './types';
 
 export interface ProvinceView extends Omit<Province, 'morale'> {
   /** null when the province is out of sight */
@@ -115,6 +116,10 @@ export interface NationView {
   upkeep: number;
   /** what it uses of each good per day (food: `upkeep`) */
   needs: Needs;
+  /** percent more goods its factories give the whole country */
+  factoryBonus: number;
+  /** its own drones in the air, and those on their way to its land */
+  flights: Flight[];
   /** the world market: every price level (public), and how much one lot moves it (see market.ts) */
   market: Prices;
   marketStep: number;
@@ -188,6 +193,7 @@ function eventSeer(nation: NationId, visible: boolean[]): (e: GameEvent) => bool
     if (e.type === 'treaty') return e.kind !== 'trade' || e.nation === nation || e.target === nation;
     if (e.type === 'proposed' || e.type === 'rejected') return e.nation === nation || e.target === nation;
     if (e.type === 'battle') return e.nations.includes(nation) || visible[e.province];
+    if (e.type === 'drone') return e.nation === nation || e.target === nation;
     if (e.type === 'starving' || e.type === 'shortage') return e.nation === nation;
     if (e.type === 'built' || e.type === 'recruited') return e.nation === nation;
     if (e.nation === nation || visible[e.province]) return true;
@@ -228,8 +234,9 @@ export function eventFilterFor(state: GameState, nation: NationId): (event: Game
 /**
  * What one nation is allowed to know. The interface and the AI read only this, never the
  * full state; on a server this is what gets sent to that player.
+ * `readOnly`: whoever asks reads it at once and changes nothing (the computer players), so the map's shapes and roads are not copied.
  */
-export function viewFor(state: GameState, nation: NationId): NationView {
+export function viewFor(state: GameState, nation: NationId, readOnly = false): NationView {
   const seers = seersOf(state, nation);
   const near = nearSets(state, seers);
   const visible = visibleProvinces(state, nation, seers);
@@ -254,10 +261,10 @@ export function viewFor(state: GameState, nation: NationId): NationView {
   if (self) for (const k of STOCK_KEYS) stock[k] = self.stock[k];
   const income = zeroStock();
   const needs = dailyNeeds(state, nation)[nation] ?? { food: 0, wood: 0, iron: 0, coal: 0, oil: 0 }, upkeep = needs.food;
-  const regions = regionBonuses(state.provinces);
+  const regions = regionBonuses(state.provinces), factoryBonus = countryBonuses(state.provinces, state.nations.length)[nation] ?? 0;
   for (const p of state.provinces)
     if (p.owner === nation) {
-      const [amount, money] = dailyYield(p, regions[p.id]);
+      const [amount, money] = dailyYield(p, regions[p.id], factoryBonus);
       income[p.resource] += amount;
       income.money += money;
     }
@@ -278,6 +285,9 @@ export function viewFor(state: GameState, nation: NationId): NationView {
     income,
     upkeep,
     needs,
+    factoryBonus,
+    // its own drones, and those on their way to its land
+    flights: (state.flights ?? []).filter((f) => f.owner === nation || state.provinces[f.target].owner === nation).map((f) => ({ ...f })),
     market: { ...pricesOf(state) },
     marketStep: marketStep(state.nations.filter((n) => n.alive).length),
     marketDays: state.marketDays ? structuredClone(state.marketDays) : null,
@@ -308,8 +318,8 @@ export function viewFor(state: GameState, nation: NationId): NationView {
       const view: ProvinceView = {
         ...p,
         center: [p.center[0], p.center[1]],
-        polygon: p.polygon.map(([x, y]) => [x, y] as [number, number]),
-        neighbors: p.neighbors.map((e) => ({ ...e })),
+        polygon: readOnly ? p.polygon : p.polygon.map(([x, y]) => [x, y] as [number, number]),
+        neighbors: readOnly ? p.neighbors : p.neighbors.map((e) => ({ ...e })),
         ...(p.sails ? { sails: [...p.sails] } : {}),
         morale: visible[p.id] ? p.morale : null,
         buildings: visible[p.id] ? [...p.buildings] : [],
@@ -322,6 +332,7 @@ export function viewFor(state: GameState, nation: NationId): NationView {
         delete view.fieldworks;
         delete view.levels;
       } else if (p.levels) view.levels = { ...p.levels };
+      if (p.owner !== nation) delete view.drones;
       return view;
     }),
     armies: state.armies.filter((a) => armySeen(state, a, seers, visible)).map((a) => {

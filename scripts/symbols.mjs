@@ -34,6 +34,9 @@ const TROOPS = {
   cannon: line('M22 46L4 57', WOOD, 4) + s('M29 13L39 10L46 43L36 45Z', KHAKI) + s('M19 40L53 18L57.500 25L23.500 47Z', '#7d8b95') + s('M50 15L55 12L62 23L57 26Z', '#7d8b95') + wheel(28, 46, 13),
   armored: s('M22 26C22 14 44 14 44 26Z', KHAKI) + rect(43, 18, 18, 5, STEEL, 1) + s('M4 48L8 34L18 26H48L60 36V48Z', KHAKI) + rect(22, 32, 9, 5, DARK) + rect(36, 32, 9, 5, DARK) + s('M4 44H60', 'none') + wheel(17, 50, 9) + wheel(47, 50, 9),
   ship: rect(23, 10, 7, 20, RED) + rect(35, 10, 7, 20, RED) + rect(16, 27, 32, 13, CREAM) + dot(24, 33, 2, SLATE) + dot(32, 33, 2, SLATE) + dot(40, 33, 2, SLATE) + s('M3 38H61L54 55H11Z', DARK) + s('M6 45H58', 'none') + line('M2 58q7.5 -6 15 0t15 0t15 0t15 0', SLATE, 2.5),
+  machinegun: line('M22 44L10 59M30 44L42 59M26 44V58', STEEL, 2.5) + rect(8, 32, 26, 13, KHAKI, 2) + rect(32, 34, 26, 9, STEEL, 4) + rect(44, 47, 15, 12, WOOD, 1),
+  tank: rect(44, 27, 18, 5, STEEL, 1) + s('M20 32V24C20 20 40 20 40 24V32Z', KHAKI) + s('M3 45L12 31H52L61 45L54 57H10Z', OLIVE) + s('M8 45H56', 'none') + [15, 27, 39, 50].map((x) => dot(x, 50, 3.6, SAND)).join(''),
+  drone: s('M13 14L30 12L34 29L22 30Z', CREAM) + s('M5 32L4 22L12 23L16 30Z', RED) + s('M6 30H46C54 30 58 33 58 35C58 37 54 40 46 40H16Z', '#c9582f') + s('M16 36L35 36L30 54L14 52Z', CREAM) + line('M59 25V45', WOOD, 2),
   unknown: man('#6f6a60', '#55514a', s('M22 16C22 5 41 5 41 16Z', '#55514a') + s('M21 16H45', 'none')) + dot(46, 44, 13, CREAM) + '<path d="M41.500 41C41.500 34 51 34.500 51 40C51 44 46 43.500 46 47.500" fill="none" stroke-width="3.600"/><circle cx="46" cy="51.800" r="1.200"/>',
   battle: s('M32 2L38 15L50 7L49 21L63 24L52 33L61 45L47 45L46 60L34 51L22 62L21 47L5 48L14 36L2 27L16 23L14 8L26 15Z', '#e88b2e') + line('M16 50L47 14', STEEL, 4) + line('M48 50L17 14', STEEL, 4) + line('M14 41L24 51M50 41L40 51', GOLD, 3),
   pontoon: [6, 24, 42].map((x) => s(`M${x} 40H${x + 16}L${x + 13} 54H${x + 3}Z`, SLATE)).join('') + rect(2, 32, 60, 9, WOOD, 1) + s('M12 32V41M22 32V41M32 32V41M42 32V41M52 32V41', 'none'),
@@ -46,6 +49,7 @@ const BUILDINGS = {
   railway: rect(12, 18, 8, 14, DARK) + rect(7, 29, 32, 18, SLATE, 6) + rect(35, 14, 20, 33, RED) + rect(40, 20, 10, 9, CREAM) + dot(16, 50, 7.5, GOLD) + dot(32, 50, 7.5, GOLD) + dot(48, 50, 7.5, GOLD) + s('M3 60H61', 'none'),
   harbour: line('M32 18V55M21 26H43M11 39C13 52 23 56 32 56C41 56 51 52 53 39', SLATE, 5) + dot(32, 12, 6.5, SLATE) + `<circle cx="32" cy="12" r="1.6" fill="${D}" stroke="none"/>`,
   works: line('M17 57L45 17', WOOD, 5) + line('M47 57L19 17', WOOD, 5) + s('M6 24C12 9 26 7 34 14L30 20C23 16 15 18 11 27Z', STEEL) + s('M41 8L56 19C57 28 50 31 44 27L38 22C35 16 36 11 41 8Z', STEEL),
+  airdefence: rect(12, 46, 40, 13, STONE) + s('M20 46L26 34H38L44 46Z', KHAKI) + line('M32 38L50 10M27 37L45 9', STEEL, 3.5) + dot(32, 40, 5, GOLD),
   trade: rect(10, 28, 44, 31, WOOD) + rect(16, 34, 32, 11, DARK) + rect(7, 45, 50, 8, CREAM) + [0, 1, 2, 3].map((i) => s(`M${8 + i * 12} 9h12v17a6 6 0 0 1 -12 0z`, i % 2 ? CREAM : RED)).join(''),
   hospital: rect(9, 27, 46, 32, CREAM) + s('M4 28L32 8L60 28Z', SLATE) + s('M28 33h8v6h6v8h-6v6h-8v-6h-6v-8h6z', RED),
 };

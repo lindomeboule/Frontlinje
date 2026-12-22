@@ -11,6 +11,7 @@ export * from './regions';
 export * from './upkeep';
 export * from './buildings';
 export * from './power';
+export * from './drones';
 export { areAtWar, canEnter, relationOf } from './relations';
 export { createWorldGame, colorNations, NATION_PALETTE, type WorldGameOptions } from './worldSetup';
 export * from './statecraft';

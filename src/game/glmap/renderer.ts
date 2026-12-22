@@ -13,14 +13,14 @@ import { zoomBucket } from '../map/lod';
 import { LAND_BASE, landColor, SEA_COLOR, staticLayerSpec } from '../map/staticLayer';
 import { nationFillOpacity, provinceFills, SIDE_COLOR, type MapMode, type Side } from '../map/relations';
 import type { NationLabel } from '../map/nationLabels';
-import { PIECE_PX, type ProvinceMark } from '../map/marks';
+import { PIECE_PX, type FlightMark, type ProvinceMark } from '../map/marks';
 import type { Leg } from '../map/routeOrders';
 import type { Box } from '../map/TownLayer';
 import { Atlas } from './atlas';
 import { Camera } from './camera';
 import { BorderField } from './field';
 import { borderEdges, boxesOf, distanceTo, provinceAt, pushLine, sample, shoresOf, triangulate, type Edge, type P } from './geom';
-import { layoutArmies, layoutMarks, layoutTowns, pieceScale, type ArmyLayout, type Item } from './layout';
+import { layoutArmies, layoutFlights, layoutMarks, layoutTowns, pieceScale, type ArmyLayout, type Item } from './layout';
 import * as S from './shaders';
 
 export interface Scene {
@@ -40,6 +40,8 @@ export interface Scene {
   names: readonly string[];
   marks?: readonly ProvinceMark[];
   armies: readonly ArmyMarker[];
+  /** drones in the air */
+  flights?: readonly FlightMark[];
   selectedArmy: number | null;
   selectedNation: number | null;
   selectedProvince: number | null;
@@ -341,7 +343,7 @@ export class MapRenderer {
         this.dirty.towns = true;
       }
     }
-    if (changed('mode')) this.dirty.armies = true;
+    if (changed('mode') || (old?.flights ?? []).map((f) => `${f.x},${f.y}`).join() !== (next.flights ?? []).map((f) => `${f.x},${f.y}`).join()) this.dirty.armies = true;
     if (changed('armies', 'selectedArmy', 'touch')) {
       this.dirty.armies = true;
       this.layRoutes(next);
@@ -679,6 +681,7 @@ export class MapRenderer {
         this.army = layoutArmies(s.armies, bucket, s.selectedArmy, s.touch, s.mode === 'regions');
         const data: number[] = [];
         this.pack(data, this.army.fixed);
+        if (s.flights?.length) this.pack(data, layoutFlights(s.flights, bucket));
         this.fill(this.meshes.fixed, data);
       }
       if (d.armies || glided) this.packArmies();

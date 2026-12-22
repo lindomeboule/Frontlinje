@@ -1,6 +1,7 @@
 // The map props of a running game, built in one place: the single-player app and the match app both use it,
 // so a prop added for one (terrain decoration, say) cannot be forgotten in the other.
 import type { NationView } from '../../sim';
+import { flightMarks } from './marks';
 import type { World } from '../../world/world';
 import type { Selection } from '../input';
 import type { ArmyMarker, WorldMapProps } from '../WorldMap';
@@ -35,6 +36,7 @@ export function gameMapProps(view: NationView | null, p: GameMapParts): WorldMap
     player: view?.me ?? null,
     sides: p.sides,
     marks: p.marks,
+    flights: view ? flightMarks(view) : undefined,
     terrain: p.terrain,
     fogged: p.fogged,
     paved: view?.paved,

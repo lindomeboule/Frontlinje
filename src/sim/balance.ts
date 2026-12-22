@@ -4,11 +4,11 @@ export const STEPS_PER_HOUR = 6;
 export const STEPS_PER_DAY = 144;
 export const UNIT_HP = 10;
 /** 4, 8, 3 and 12 km/h */
-export const SPEED_M_PER_STEP: Record<UnitType, number> = { infantry: 667, cavalry: 1333, artillery: 500, armored: 2000, engineer: 667, mountain: 667, ship: 1333 };
+export const SPEED_M_PER_STEP: Record<UnitType, number> = { infantry: 667, cavalry: 1333, artillery: 500, armored: 2000, engineer: 667, mountain: 667, machinegun: 500, tank: 500, ship: 1333 };
 /** hp damage per unit and combat round */
-export const ATTACK_PER_UNIT: Record<UnitType, number> = { infantry: 2, cavalry: 3, artillery: 5, armored: 6, engineer: 1, mountain: 2, ship: 0 };
+export const ATTACK_PER_UNIT: Record<UnitType, number> = { infantry: 2, cavalry: 3, artillery: 5, armored: 6, engineer: 1, mountain: 2, machinegun: 2, tank: 9, ship: 0 };
 /** the same, for units fighting in a province their own nation owns */
-export const DEFENSE_PER_UNIT: Record<UnitType, number> = { infantry: 2, cavalry: 1, artillery: 2, armored: 3, engineer: 1, mountain: 2, ship: 0 };
+export const DEFENSE_PER_UNIT: Record<UnitType, number> = { infantry: 2, cavalry: 1, artillery: 2, armored: 3, engineer: 1, mountain: 2, machinegun: 5, tank: 6, ship: 0 };
 /** percent */
 export const DAMAGE_ROLL_MIN = 80;
 export const DAMAGE_ROLL_MAX = 120;
@@ -51,8 +51,9 @@ export const BUILDING_COST: Record<Building, Cost> = {
   works: { wood: 30, money: 80 },
   trade: { wood: 40, money: 120 },
   hospital: { wood: 40, iron: 10, money: 100 },
+  airdefence: { wood: 20, iron: 40, money: 120 },
 };
-export const BUILDING_STEPS: Record<Building, number> = { barracks: 144, factory: 288, fortress: 288, railway: 288, harbour: 288, works: 144, trade: 216, hospital: 216 };
+export const BUILDING_STEPS: Record<Building, number> = { barracks: 144, factory: 288, fortress: 288, railway: 288, harbour: 288, works: 144, trade: 216, hospital: 216, airdefence: 216 };
 export const UNIT_COST: Record<UnitType, Cost> = {
   infantry: { food: 10, money: 20 },
   cavalry: { food: 20, money: 40 },
@@ -60,10 +61,18 @@ export const UNIT_COST: Record<UnitType, Cost> = {
   armored: { iron: 30, oil: 30, money: 90 },
   engineer: { wood: 20, iron: 10, money: 40 },
   mountain: { food: 15, money: 35 },
+  machinegun: { iron: 20, coal: 5, money: 45 },
+  tank: { iron: 60, coal: 20, oil: 40, money: 200 },
   ship: { wood: 40, iron: 20, coal: 10, money: 80 },
 };
-export const UNIT_STEPS: Record<UnitType, number> = { infantry: 144, cavalry: 216, artillery: 288, armored: 432, engineer: 216, mountain: 216, ship: 288 };
-export const UNIT_NEEDS: Record<UnitType, Building> = { infantry: 'barracks', cavalry: 'barracks', artillery: 'factory', armored: 'factory', engineer: 'barracks', mountain: 'barracks', ship: 'harbour' };
+export const UNIT_STEPS: Record<UnitType, number> = { infantry: 144, cavalry: 216, artillery: 288, armored: 432, engineer: 216, mountain: 216, machinegun: 216, tank: 576, ship: 288 };
+/** a drone, built like a unit */
+export const DRONE_COST: Cost = { wood: 20, iron: 30, oil: 30, money: 120 };
+export const DRONE_STEPS = 288;
+/** the level a unit's building must have; 1 where it is not listed */
+export const UNIT_LEVEL: Partial<Record<UnitType, number>> = { machinegun: 2, armored: 2, tank: 3 };
+export const DRONE_LEVEL = 4;
+export const UNIT_NEEDS: Record<UnitType, Building> = { infantry: 'barracks', cavalry: 'barracks', artillery: 'factory', armored: 'factory', engineer: 'barracks', mountain: 'barracks', machinegun: 'barracks', tank: 'factory', ship: 'harbour' };
 
 // ---- special troops, rivers and the sea ----
 /** percent more of the same: mountain troops fight at this strength anywhere */

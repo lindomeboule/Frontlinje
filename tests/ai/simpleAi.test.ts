@@ -105,6 +105,8 @@ test('does not recruit more mouths than it can feed', () => {
 test('recruits the strongest unit a factory allows, and does not queue twice in one province', () => {
   const g = tiny();
   g.provinces[0].buildings = ['barracks', 'factory'];
+  expect(econ(g).filter((o) => o.type === 'recruit')).toEqual([{ type: 'recruit', nation: 0, province: 0, unit: 'artillery' }]);
+  g.provinces[0].levels = { factory: 2 };
   expect(econ(g).filter((o) => o.type === 'recruit')).toEqual([{ type: 'recruit', nation: 0, province: 0, unit: 'armored' }]);
   g.provinces[0].recruiting = { unit: 'infantry', done: 500 };
   expect(econ(g).filter((o) => o.type === 'recruit')).toEqual([]);

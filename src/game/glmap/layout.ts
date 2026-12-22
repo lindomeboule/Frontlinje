@@ -6,12 +6,12 @@ import type { ArmyMarker } from '../mapModel';
 import { pillLabel } from '../screenText';
 import { kmPerPxOfBucket } from '../map/lod';
 import {
-  badgeWidth, BADGE_H, BADGE_TOP_GAP, BUILDING_PX, closeBoost, ETA_H, goodsDrawKind, goodsPlacement, markSlots, marksVisible, pieceX, PIECE_PX, rowBuildings, type ProvinceMark,
+  badgeWidth, BADGE_H, BADGE_TOP_GAP, BUILDING_PX, closeBoost, ETA_H, goodsDrawKind, goodsPlacement, markSlots, marksVisible, pieceX, PIECE_PX, rowBuildings, type FlightMark, type ProvinceMark,
 } from '../map/marks';
 import type { UnitType } from '../../sim/types';
 import { FLAG_FOOT } from '../art/flags';
 import { PAPER } from '../art/palette';
-import { goodsPx, type MapMode, type Side } from '../map/relations';
+import { goodsPx, SIDE_COLOR, type MapMode, type Side } from '../map/relations';
 import type { Box } from '../map/TownLayer';
 import { capitalName, layoutNames, type NameItem } from '../map/towns';
 
@@ -224,7 +224,7 @@ export function layoutArmies(armies: readonly ArmyMarker[], bucket: number, sele
     const label = pillLabel(a.units, a.size);
     // close by, or when chosen, the badge is a plate that tells what the army is made of
     const plate = a.plate && a.plate.length > 0 && (kmPerPx <= PLATES_FROM || a.id === selected) ? plateSize(a.plate.length) : null;
-    const lift = plate ? (plate.h - BADGE_H) * k : 0;
+    const lift = plate ? (plate.h - BADGE_H + 9) * k : 0; // the plate clears the head
     if (plate) add({ kind: 'plate', rows: a.plate!, power: a.power ?? 0, side: a.side, color: a.color }, x, top - lift, k, 0.5, 0);
     else add({ kind: 'badge', label, side: a.side, color: a.color }, x, top, k, 0.5, 0);
     const eta = a.eta !== undefined && (kmPerPx <= TAGS_FROM || a.id === selected);
@@ -233,6 +233,15 @@ export function layoutArmies(armies: readonly ArmyMarker[], bucket: number, sele
     return { army: a, items, dx: x, hit: { x0: x - half, x1: x + half, y0: top - lift - (touch ? 8 : 2), y1: touch ? 14 : 4 } };
   });
   return { pieces, fixed };
+}
+
+/** drones in the air, nose first, with a ring in the colour of friend or foe */
+export function layoutFlights(flights: readonly FlightMark[], bucket: number): Item[] {
+  const k = pieceScale(kmPerPxOfBucket(bucket));
+  return flights.flatMap((f) => [
+    item(f.x, f.y, { kind: 'dot', color: f.mine ? SIDE_COLOR.self : SIDE_COLOR.enemy }, 0, 0, 5.2 * k),
+    item(f.x, f.y, { kind: 'sprite', name: 'drone' }, 0, 0, 26 * k),
+  ]);
 }
 
 /** the plate above an army: a line for each kind of unit (the smallest are left out past the fourth), and its strength below */

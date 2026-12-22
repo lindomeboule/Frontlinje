@@ -36,7 +36,7 @@ test('unlockTextByUnit', () => {
   expect(unlockText('infantry')).toBe('Build barracks');
   expect(unlockText('cavalry')).toBe('Build barracks');
   expect(unlockText('artillery')).toBe('Build a factory');
-  expect(unlockText('armored')).toBe('Build a factory');
+  expect(unlockText('armored')).toBe('Needs a factory of level 2');
   expect(unlockText('engineer')).toBe('Build barracks');
   expect(unlockText('mountain')).toBe('Build barracks');
   expect(unlockText('ship')).toBe('Build a harbour');
