@@ -1,7 +1,8 @@
-import { Anchor, Ban, Bomb, Construction, Crosshair, Merge, Shovel, Split, Square, X, type LucideIcon } from 'lucide-react';
+import { Anchor, Ban, Bomb, ChevronsRight, Footprints, Shield, Construction, Crosshair, Merge, Shovel, Split, Square, X, type LucideIcon } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
-import { isHolding, STEPS_PER_HOUR, UNIT_TYPES, unitsAtLeast, type ArmyView, type NationView } from '../../sim';
-import { ACTION_LABEL, PICK_HINT, type ArmyAction, type PickAction } from '../map/armyActions';
+import { isHolding, RANK_PERCENT, rankOf, winsToNext, STEPS_PER_HOUR, UNIT_TYPES, unitsAtLeast, type ArmyView, type NationView } from '../../sim';
+import { ENTRENCH_PERCENT, FORCED_LOSS_PERCENT } from '../../sim/balance';
+import { ACTION_LABEL, ACTION_TIP, PICK_HINT, type ArmyAction, type PickAction } from '../map/armyActions';
 import { hoursLeft } from '../map/marks';
 import { theNation } from '../../sim/names';
 import { PREFER_TRACKS, sizeText, UNKNOWN_NATION } from '../screenText';
@@ -25,10 +26,13 @@ const marchingTo = (goal: string, hours: number | null): string => `Marching to 
 const wholeHours = (h: number | null): number | null => (h === null ? null : Math.max(1, Math.ceil(h)));
 const holdingRoad = (from: string, to: string): string => `Holding the road between ${from} and ${to}.`;
 const standingIn = (where: string): string => `Standing in ${where}.`;
-const ACTION_ICON: Record<ArmyAction, LucideIcon> = { sail: Anchor, bombard: Bomb, stopBombard: Ban, dig: Shovel, pave: Construction };
+const ACTION_ICON: Record<ArmyAction, LucideIcon> = { sail: Anchor, bombard: Bomb, stopBombard: Ban, dig: Shovel, pave: Construction, entrench: Shield, force: ChevronsRight, calm: Footprints };
 /** whole hours until a work falls due, at least 1 */
 const hoursTo = (view: Pick<NationView, 'tick'>, done: number): number => Math.max(1, Math.ceil((done - view.tick) / STEPS_PER_HOUR));
-const digging = (hours: number): string => `Digging in, done in ${hours} h.`;
+const digging = (hours: number): string => `Digging trenches, done in ${hours} h.`;
+const entrenching = (hours: number): string => `Digging in, done in ${hours} h.`;
+const DUG_IN = `Dug in: takes ${ENTRENCH_PERCENT}% less damage.`;
+const FORCED = `Forced march: loses ${FORCED_LOSS_PERCENT}% hp a day while it marches.`;
 const paving = (to: string, hours: number): string => `Building a road to ${to}, done in ${hours} h.`;
 const bombarding = (target: string): string => `Bombarding ${target}.`;
 const mergeWith = (units: number): string => `Merge with the army of ${unitsText(units)} here`;
@@ -59,6 +63,25 @@ export interface ArmyCardBodyProps extends Omit<ArmyCardProps, 'onClose'> {
   hint?: string | null;
 }
 
+/** a veteran army's chevrons, what they are worth and how far it is to the next */
+function Rank({ xp, mine }: { xp?: number; mine: boolean }) {
+  const rank = rankOf(xp), next = winsToNext(xp);
+  if (!rank && !(mine && xp)) return null;
+  return (
+    <p className="copy flex items-center gap-1.5 text-[14px] text-amber-50/85">
+      {rank > 0 && (
+        <svg width={16} height={6 + rank * 5} viewBox={`0 0 16 ${6 + rank * 5}`} aria-hidden>
+          {Array.from({ length: rank }, (_, i) => <path key={i} d={`M2 ${6 + i * 5}L8 ${2 + i * 5}L14 ${6 + i * 5}`} fill="none" stroke="#ffcf4d" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" />)}
+        </svg>
+      )}
+      <span>
+        {rank > 0 && `Veterans: ${RANK_PERCENT[rank]}% stronger. `}
+        {mine && next !== null && `${next} more ${next === 1 ? 'win' : 'wins'} to rank ${rank + 1}.`}
+      </span>
+    </p>
+  );
+}
+
 /** The army's content without a frame or close button: owner, status, composition and orders. */
 export function ArmyCardBody({ view, army, onHalt, onSplit, onMerge, onChooseTarget, preferTracks, onPreferTracks, trailing, hint, actions, onAction, picking }: ArmyCardBodyProps) {
   const mine = army.owner === view.me;
@@ -87,9 +110,12 @@ export function ArmyCardBody({ view, army, onHalt, onSplit, onMerge, onChooseTar
           </p>
           {army.work && (
             <p className="copy text-[14px] text-amber-50/80">
-              {army.work.kind === 'dig' ? digging(hoursTo(view, army.work.done)) : paving(view.provinces[army.work.to]?.name ?? '', hoursTo(view, army.work.done))}
+              {army.work.kind === 'entrench' ? entrenching(hoursTo(view, army.work.done)) : army.work.kind === 'dig' ? digging(hoursTo(view, army.work.done)) : paving(view.provinces[army.work.to]?.name ?? '', hoursTo(view, army.work.done))}
             </p>
           )}
+          <Rank xp={army.xp} mine={mine} />
+          {army.dugIn && <p className="copy text-[14px] text-amber-50/80">{DUG_IN}</p>}
+          {army.forced && <p className="copy text-[14px] text-amber-50/80">{FORCED}</p>}
           {army.bombard !== undefined && <p className="copy text-[14px] text-amber-50/80">{bombarding(view.provinces[army.bombard]?.name ?? '')}</p>}
         </div>
         {trailing}
@@ -146,7 +172,7 @@ export function ArmyCardBody({ view, army, onHalt, onSplit, onMerge, onChooseTar
             {actions?.map((a) => {
               const Icon = ACTION_ICON[a];
               return (
-                <button key={a} type="button" className={`${btn} ${picking === a ? 'bg-amber-500/25' : ''}`} aria-pressed={picking === undefined ? undefined : picking === a} onClick={() => onAction?.(a)}>
+                <button key={a} type="button" title={ACTION_TIP[a]} className={`${btn} ${picking === a ? 'bg-amber-500/25' : ''}`} aria-pressed={picking === undefined ? undefined : picking === a} onClick={() => onAction?.(a)}>
                   <Icon className="h-4 w-4" aria-hidden /> {ACTION_LABEL[a]}
                 </button>
               );

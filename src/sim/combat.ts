@@ -1,7 +1,7 @@
 import { defensePercent } from './buildings';
 import {
   ATTACK_PER_UNIT, DAMAGE_ROLL_MAX, DAMAGE_ROLL_MIN, DEFENSE_PER_UNIT, MOUNTAIN_STRENGTH_PERCENT,
-  MOUNTAIN_TERRAIN_PERCENT, NO_SHIP_SEA_PERCENT, RIVER_ATTACK_PERCENT, SHIP_SEA_PERCENT, STEPS_PER_HOUR, TERRAIN_DEFENSE, UNIT_HP,
+  MOUNTAIN_TERRAIN_PERCENT, NO_SHIP_SEA_PERCENT, RIVER_ATTACK_PERCENT, SHIP_SEA_PERCENT, STEPS_PER_HOUR, TERRAIN_DEFENSE, UNIT_HP, ENTRENCH_PERCENT,
 } from './balance';
 import { isHolding } from './march';
 import { pushEvent, routeAt, stepM, stepSpeed } from './movement';
@@ -9,7 +9,8 @@ import { areAtWar } from './relations';
 import { randInt } from './rng';
 import { seaBattles } from './sea';
 import { edgePercent } from './power';
-import { LAND_UNIT_TYPES, noUnits, UNIT_TYPES, type Army, type GameState, type NationId, type ProvinceId } from './types';
+import { afterRound, rankPercent } from './veterans';
+import { LAND_UNIT_TYPES, noUnits, UNIT_TYPES, unitCount, type Army, type GameState, type NationId, type ProvinceId } from './types';
 
 export interface Battle {
   /** the province, or for a road battle the lower province id of the road */
@@ -100,7 +101,7 @@ export function armyStrength(state: GameState, battle: Battle, army: Army, atHom
     // at sea only the numbers and the ships count: an army with a ship fights at +50 %, one without at a quarter
     let sum = 0;
     for (const t of LAND_UNIT_TYPES) sum += Math.ceil(army.hp[t] / UNIT_HP[t]) * ATTACK_PER_UNIT[t];
-    return Math.floor((sum * (army.hp.ship > 0 ? SHIP_SEA_PERCENT : NO_SHIP_SEA_PERCENT)) / 100);
+    return Math.floor((sum * (army.hp.ship > 0 ? SHIP_SEA_PERCENT : NO_SHIP_SEA_PERCENT) * (100 + rankPercent(army.xp))) / 10000);
   }
   const power = atHome ? DEFENSE_PER_UNIT : ATTACK_PER_UNIT;
   const terrain = battle.inProvince ? MOUNTAIN_TERRAIN_PERCENT[state.provinces[battle.province].terrain] : 100;
@@ -112,7 +113,7 @@ export function armyStrength(state: GameState, battle: Battle, army: Army, atHom
     const base = Math.ceil(army.hp[t] / UNIT_HP[t]) * power[t] * 10000 * edgePercent(t, foes, ground);
     sum += t === 'mountain' ? Math.floor((base * MOUNTAIN_STRENGTH_PERCENT * terrain) / 10000) : base;
   }
-  let strength = Math.floor(sum / 1000000);
+  let strength = Math.floor((sum * (100 + rankPercent(army.xp))) / 100000000);
   if (army.surprise) strength = Math.floor((strength * 125) / 100);
   if (army.riverRounds) strength = Math.floor((strength * RIVER_ATTACK_PERCENT) / 100);
   return strength;
@@ -137,6 +138,9 @@ function fightRound(state: GameState, battle: Battle): void {
     for (const enemy of enemies) incoming.set(enemy, incoming.get(enemy)! + share);
   }
 
+  // how many each stands against, for what the survivors learn
+  const against = new Map(battle.armies.map((a) => [a, battle.armies.reduce((n, b) => n + (areAtWar(state, a.owner, b.owner) ? unitCount(b) : 0), 0)]));
+
   for (const nation of nations) {
     let damage = incoming.get(nation)!;
     if (damage <= 0) continue;
@@ -148,11 +152,15 @@ function fightRound(state: GameState, battle: Battle): void {
       if (army.owner !== nation || damage <= 0) continue;
       // on land ships are not hit, and go down with the army if its land units are gone; at sea every unit can be hit, the
       // land units first and the ships last (ships alone are an army still)
+      // an army that has dug itself in takes less; field works by engineers are better cover, and the two do not add up
+      const cover = army.dugIn && battle.inProvince && !(province.owner === nation && province.fieldworks) ? 100 - ENTRENCH_PERCENT : 100;
+      let own = Math.max(1, Math.floor((damage * cover) / 100));
       for (const t of sea ? UNIT_TYPES : LAND_UNIT_TYPES) {
-        const hit = Math.min(damage, army.hp[t]);
+        const hit = Math.min(own, army.hp[t]);
         army.hp[t] -= hit;
-        damage -= hit;
+        own -= hit;
       }
+      damage = Math.floor((own * 100) / cover);
     }
   }
 
@@ -166,6 +174,8 @@ function fightRound(state: GameState, battle: Battle): void {
     state.armies.splice(state.armies.indexOf(army), 1);
     pushEvent(state, { tick: state.tick, type: 'armyDestroyed', nation: army.owner, province: army.at });
   }
+  const left = battle.armies.filter((a) => state.armies.includes(a));
+  for (const army of left) afterRound(army, against.get(army) ?? 0, left.some((b) => areAtWar(state, army.owner, b.owner)));
 }
 
 /** Marks who is fighting, and once per game hour lets every battle run one round. */
@@ -185,7 +195,10 @@ export function resolveCombat(state: GameState): void {
   for (const army of state.armies) {
     army.inBattle = fighting.has(army);
     // a crossing nobody contests costs nothing: the penalty goes the moment it is clear there is no battle
-    if (!army.inBattle) delete army.riverRounds;
+    if (!army.inBattle) {
+      delete army.riverRounds;
+      delete army.met;
+    }
   }
 
   if (state.tick % STEPS_PER_HOUR !== 0) return;

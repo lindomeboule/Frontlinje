@@ -114,7 +114,7 @@ export interface Nation {
 }
 
 /** a standing work order of engineers: dig in where they stand, or pave the track to a neighbour; `done` is the tick it is finished */
-export type ArmyWork = { kind: 'dig'; done: number } | { kind: 'pave'; to: ProvinceId; done: number };
+export type ArmyWork = { kind: 'dig'; done: number } | { kind: 'entrench'; done: number } | { kind: 'pave'; to: ProvinceId; done: number };
 
 export interface Army {
   id: ArmyId;
@@ -142,6 +142,16 @@ export interface Army {
   work?: ArmyWork;
   /** a coast this fleet shells once per game hour while the order holds */
   bombard?: ProvinceId;
+  /** it has dug itself in where it stands (any army can); gone when it moves */
+  dugIn?: true;
+  /** ordered to march by force: faster, but it wears the army down */
+  forced?: true;
+  /** steps of forced marching since it last lost anything by it */
+  forcedSteps?: number;
+  /** experience, in hundredths of a won battle (see veterans.ts); missing: none */
+  xp?: number;
+  /** the most enemy units met in the battle it is in */
+  met?: number;
 }
 
 export type GameEvent =
@@ -249,6 +259,10 @@ export type Order =
   | { type: 'sail'; nation: NationId; army: ArmyId; to: ProvinceId }
   | { type: 'bombard'; nation: NationId; army: ArmyId; target: ProvinceId | null }
   | { type: 'dig'; nation: NationId; army: ArmyId }
+  /** the army digs itself in where it stands */
+  | { type: 'entrench'; nation: NationId; army: ArmyId }
+  /** marches by force from now on, or at the usual pace again */
+  | { type: 'pace'; nation: NationId; army: ArmyId; forced: boolean }
   | { type: 'pave'; nation: NationId; army: ArmyId; to: ProvinceId }
   /** `buyMissing`: goods that are lacking are bought on the market in the same order */
   | { type: 'build'; nation: NationId; province: ProvinceId; building: Building; buyMissing?: boolean }

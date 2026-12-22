@@ -144,6 +144,8 @@ export interface ArmyMarker {
   lead: UnitType;
   /** what it is made of, most first, and its strength; missing for a distant army */
   plate?: [UnitType, number][];
+  /** its veteran rank, 1–3 */
+  rank?: number;
   power?: number;
   /** a distant army: the grey unknown figure and a size band */
   far: boolean;

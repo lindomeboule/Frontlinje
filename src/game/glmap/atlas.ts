@@ -58,6 +58,17 @@ function unitGlyph(c: CanvasRenderingContext2D, unit: UnitType): void {
     case 'ship': // a hull with a funnel
       fill('M1 10H15L13 14.500H3ZM4 9V6H12V9Z');
       return line('M8 5.500V2', 2.6);
+    case 'machinegun': // a barrel on a tripod
+      line('M1 5H9', 4.4);
+      line('M9 5H15', 2);
+      return line('M6 7L2 14M6 7L11 14M6 7V13', 1.7);
+    case 'tank': // tracks all the way round, and a gun on top
+      fill('M4 7H12Q16 7 16 10.500T12 14H4Q0 14 0 10.500T4 7ZM5 6V2.500H10V6Z');
+      line('M10 4H15.500', 1.8);
+      c.fillStyle = PAPER;
+      return fill('M5 10.500a1.300 1.300 0 1 1 -2.600 0a1.300 1.300 0 1 1 2.600 0M9.300 10.500a1.300 1.300 0 1 1 -2.600 0a1.300 1.300 0 1 1 2.600 0M13.600 10.500a1.300 1.300 0 1 1 -2.600 0a1.300 1.300 0 1 1 2.600 0');
+    default: // a new kind of unit without a sign of its own is caught when the game is built
+      unit satisfies never;
   }
 }
 
@@ -66,7 +77,7 @@ const keyOf = (p: Pic): string => {
     case 'sprite': return p.name;
     case 'text': return `t${p.px}${p.bold ? 'b' : ''}|${p.text}`;
     case 'badge': return `b${p.side}${p.color}|${p.label}`;
-    case 'plate': return `P${p.side}${p.color}|${p.power}|${p.rows.join()}`;
+    case 'plate': return `P${p.side}${p.color}|${p.power}|${p.rank ?? 0}|${p.rows.join()}`;
     case 'eta': return `e|${p.text}`;
     case 'goal': return `g${p.color}|${p.text}`;
     case 'bar': return `r${p.width}|${p.share}`;
@@ -292,6 +303,17 @@ export class Atlas {
               c.fillStyle = INK;
               c.fillText(n > 999 ? `${Math.floor(n / 1000)}k` : String(n), w - 5, y + 0.8);
             });
+            // a veteran's chevrons, between the star and the number
+            c.strokeStyle = '#ffcf4d';
+            c.lineWidth = 1.5;
+            for (let i = 0; i < (p.rank ?? 0); i++) {
+              const y = foot + 7.5 + (i - ((p.rank ?? 1) - 1) / 2) * 3.2;
+              c.beginPath();
+              c.moveTo(18, y + 1.6);
+              c.lineTo(21, y - 1.2);
+              c.lineTo(24, y + 1.6);
+              c.stroke();
+            }
             // the strength: a gold star and the number
             c.fillStyle = '#ffcf4d';
             c.beginPath();

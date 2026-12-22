@@ -19,7 +19,7 @@ export type Pic =
   | { kind: 'sprite'; name: SpriteName }
   | { kind: 'text'; text: string; px: number; bold: boolean; italic?: boolean }
   | { kind: 'badge'; label: string; side: Side; color: string }
-  | { kind: 'plate'; rows: [UnitType, number][]; power: number; side: Side; color: string }
+  | { kind: 'plate'; rows: [UnitType, number][]; power: number; rank?: number; side: Side; color: string }
   | { kind: 'eta'; text: string }
   | { kind: 'goal'; text: string; color: string }
   | { kind: 'bar'; width: number; share: number }
@@ -225,7 +225,7 @@ export function layoutArmies(armies: readonly ArmyMarker[], bucket: number, sele
     // close by, or when chosen, the badge is a plate that tells what the army is made of
     const plate = a.plate && a.plate.length > 0 && (kmPerPx <= PLATES_FROM || a.id === selected) ? plateSize(a.plate.length) : null;
     const lift = plate ? (plate.h - BADGE_H + 9) * k : 0; // the plate clears the head
-    if (plate) add({ kind: 'plate', rows: a.plate!, power: a.power ?? 0, side: a.side, color: a.color }, x, top - lift, k, 0.5, 0);
+    if (plate) add({ kind: 'plate', rows: a.plate!, power: a.power ?? 0, rank: a.rank, side: a.side, color: a.color }, x, top - lift, k, 0.5, 0);
     else add({ kind: 'badge', label, side: a.side, color: a.color }, x, top, k, 0.5, 0);
     const eta = a.eta !== undefined && (kmPerPx <= TAGS_FROM || a.id === selected);
     if (eta) add({ kind: 'eta', text: a.eta! }, x, top - lift - 3 * k, k, 0.5, 1);

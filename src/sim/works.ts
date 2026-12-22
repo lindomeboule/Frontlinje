@@ -21,12 +21,18 @@ export function finishArmyWork(state: GameState): void {
     const work = army.work;
     if (!work) continue;
     // the order is void when the army is marching, or has no engineer left
-    if (army.path.length > 0 || army.hp.engineer <= 0) {
+    if (army.path.length > 0 || (work.kind !== 'entrench' && army.hp.engineer <= 0)) {
       delete army.work;
       continue;
     }
+    // nobody digs under fire
+    if (work.kind === 'entrench' && army.inBattle) work.done++;
     if (work.done > state.tick) continue;
     delete army.work;
+    if (work.kind === 'entrench') {
+      army.dugIn = true;
+      continue;
+    }
     if (work.kind === 'dig') {
       if (isFriendlyLand(state, army)) state.provinces[army.at].fieldworks = true;
       continue;

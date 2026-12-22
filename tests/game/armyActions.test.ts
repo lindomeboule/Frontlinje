@@ -35,7 +35,7 @@ const actions = (g: GameState, id = 0) => { const v = viewFor(g, 0); return army
 const army0 = (g: GameState) => { const v = viewFor(g, 0); return { v, a: v.armies.find((a) => a.id === 0)! }; };
 
 test('labels are the exact copy', () => {
-  expect(ACTION_LABEL).toEqual({ sail: 'Sail to…', bombard: 'Bombard', stopBombard: 'Stop bombarding', dig: 'Dig in', pave: 'Build road' });
+  expect(ACTION_LABEL).toEqual({ sail: 'Sail to…', bombard: 'Bombard', stopBombard: 'Stop bombarding', dig: 'Dig trenches', entrench: 'Dig in', force: 'Forced march', calm: 'Usual pace', pave: 'Build road' });
 });
 
 test('sail needs ships enough, a port with a sailing reach and a way in', () => {
@@ -186,11 +186,11 @@ test('no dig or road is offered while the same work is under way', () => {
   g.armies.pop();
   g.armies[0].hp = { ...noUnits(), infantry: 50, engineer: 10 };
   for (const [x, y] of [[0, 1], [1, 0]]) g.provinces[x].neighbors.find((e) => e.to === y)!.track = true;
-  expect(actions(g)).toEqual(['dig', 'pave']);
+  expect(actions(g)).toEqual(['dig', 'entrench', 'force', 'pave']);
   g.armies[0].work = { kind: 'dig', done: 99 };
-  expect(actions(g)).toEqual(['pave']);
+  expect(actions(g)).toEqual(['entrench', 'force', 'pave']);
   g.armies[0].work = { kind: 'pave', to: 1, done: 99 };
-  expect(actions(g)).toEqual(['dig']);
+  expect(actions(g)).toEqual(['dig', 'entrench', 'force']);
 });
 
 test('a click on an army during a pick is a click on its province, and never a march', () => {

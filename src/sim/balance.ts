@@ -91,6 +91,12 @@ export const UNITS_PER_ENGINEER = 10;
 /** percent less damage taken by the owner of a province with field works (the larger of this and the fortress's cut applies) */
 export const FIELDWORKS_DEFENSE = 25;
 /** steps of work for engineers to dig in, and to pave a track into a road */
+/** any army can dig itself in where it stands: how long it takes, and the percent less damage it then takes */
+export const ENTRENCH_STEPS = 72;
+export const ENTRENCH_PERCENT = 15;
+/** a forced march: percent of the usual pace, and the percent of its hit points an army loses for every full day of it */
+export const FORCED_PACE_PERCENT = 150;
+export const FORCED_LOSS_PERCENT = 5;
 export const DIG_STEPS = 144;
 export const PAVE_STEPS = 432;
 /** units one ship carries */

@@ -9,6 +9,7 @@ import { randInt } from './rng';
 import { areAtWar } from './relations';
 import { project } from './statecraft';
 import { dailyNeeds } from './upkeep';
+import { mixIn } from './veterans';
 import { DRONES_MAX } from './drones';
 import { countryBonuses, goodsPercent, levelOf, MAX_LEVEL, moneyPercent, moraleCap, setLevel, type Built } from './buildings';
 import { BUILDINGS, noUnits, RESOURCES, STOCK_KEYS, UNIT_TYPES, type GameState, type NationId, type Resource, type Stock } from './types';
@@ -42,7 +43,10 @@ export function finishWork(state: GameState): void {
         continue;
       }
       const home = state.armies.find((a) => a.owner === p.owner && a.at === p.id && a.path.length === 0 && !a.inBattle);
-      if (home) home.hp[unit] += UNIT_HP[unit];
+      if (home) {
+        mixIn(home, 1, 0); // recruits know nothing yet
+        home.hp[unit] += UNIT_HP[unit];
+      }
       else
         state.armies.push({
           id: state.nextArmyId++,

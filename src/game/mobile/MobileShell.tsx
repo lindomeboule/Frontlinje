@@ -11,7 +11,7 @@ import { Flag } from '../art/flags';
 import { CountryPanelBody, countrySubtitle, type CountryInfo, type CountryPanelProps } from '../ui/CountryPanel';
 import { InboxList } from '../ui/Inbox';
 import { inboxCount, postBadgeCount } from '../ui/inboxCount';
-import { ACTION_LABEL, armyActions, plainOrder, targetsOf, type ArmyAction } from '../map/armyActions';
+import { ACTION_LABEL, armyActions, plainOrder, targetsOf, type ArmyAction, isPlain } from '../map/armyActions';
 import { etaLabel } from '../map/marks';
 import { MAP_MODE_LABEL, MAP_MODES, type MapMode } from '../map/relations';
 import { marchOrders, trackMarchOrders } from '../map/routeOrders';
@@ -154,7 +154,7 @@ export function MobileShell(p: MobileShellProps) {
 
   /** a button of the army card: orders without a target go at once, the others start target mode */
   const onAction = (army: ArmyView, action: ArmyAction) => {
-    if (action === 'dig' || action === 'stopBombard') {
+    if (isPlain(action)) {
       order(plainOrder(view, army, action));
       return;
     }

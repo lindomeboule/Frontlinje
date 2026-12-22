@@ -1,10 +1,22 @@
 // Which special orders an army can be given, and the provinces they can be aimed at. Pure, and shared by the desktop card
 // and the phone sheet. It mirrors the sim's checks (orders.ts, sea.ts, works.ts) on what a view shows, like mobile/rules.ts `canEnter`.
-import { BOMBARD_KM, SHIP_CAPACITY } from '../../sim/balance';
+import { BOMBARD_KM, ENTRENCH_PERCENT, ENTRENCH_STEPS, FIELDWORKS_DEFENSE, FORCED_LOSS_PERCENT, FORCED_PACE_PERCENT, SHIP_CAPACITY, STEPS_PER_HOUR } from '../../sim/balance';
 import { isPaved } from '../../sim/tracks';
 import { UNIT_TYPES, type ArmyView, type NationView, type Order, type ProvinceId } from '../../sim';
 
-export type ArmyAction = 'sail' | 'bombard' | 'stopBombard' | 'dig' | 'pave';
+export type ArmyAction = 'sail' | 'bombard' | 'stopBombard' | 'dig' | 'pave' | 'entrench' | 'force' | 'calm';
+
+/** the orders given at once, without a target */
+export type PlainAction = Exclude<ArmyAction, PickAction>;
+export const isPlain = (a: ArmyAction): a is PlainAction => a !== 'sail' && a !== 'bombard' && a !== 'pave';
+
+/** what a button does, where its name does not say it all */
+export const ACTION_TIP: Partial<Record<ArmyAction, string>> = {
+  dig: `Engineers dig field works here: ${FIELDWORKS_DEFENSE}% less damage for whoever holds the province.`,
+  entrench: `Takes ${ENTRENCH_STEPS / STEPS_PER_HOUR} h. The army takes ${ENTRENCH_PERCENT}% less damage until it moves.`,
+  force: `${FORCED_PACE_PERCENT - 100}% faster, but the army loses ${FORCED_LOSS_PERCENT}% of its hp for every day on the march.`,
+  calm: 'Marches at its usual pace again.',
+};
 
 /** the orders that need a province picked on the map */
 export type PickAction = 'sail' | 'bombard' | 'pave';
@@ -13,7 +25,10 @@ export const ACTION_LABEL: Record<ArmyAction, string> = {
   sail: 'Sail to…',
   bombard: 'Bombard',
   stopBombard: 'Stop bombarding',
-  dig: 'Dig in',
+  dig: 'Dig trenches',
+  entrench: 'Dig in',
+  force: 'Forced march',
+  calm: 'Usual pace',
   pave: 'Build road',
 };
 
@@ -111,6 +126,8 @@ export function armyActions(view: NationView, army: ArmyView): ArmyAction[] {
   const friendly = here.owner === view.me || view.nations[here.owner]?.relation === 'alliance';
   // the work under way is not offered again: a second order would restart its clock
   if (!army.path.length && count(army, 'engineer') > 0 && friendly && !here.fieldworks && army.work?.kind !== 'dig') out.push('dig');
+  if (!army.path.length && landUnits(army) > 0 && !army.dugIn && army.work?.kind !== 'entrench') out.push('entrench');
+  if (landUnits(army) > 0) out.push(army.forced ? 'calm' : 'force');
   if (paveTargets(view, army).length && army.work?.kind !== 'pave') out.push('pave');
   return out;
 }
@@ -128,8 +145,10 @@ export function pickOrder(view: NationView, army: ArmyView, action: PickAction, 
 }
 
 /** the order for an action that needs no pick (`dig`, `stopBombard`) */
-export function plainOrder(view: NationView, army: ArmyView, action: 'dig' | 'stopBombard'): Order {
+export function plainOrder(view: NationView, army: ArmyView, action: PlainAction): Order {
   const base = { nation: view.me, army: army.id };
+  if (action === 'force' || action === 'calm') return { type: 'pace', ...base, forced: action === 'force' };
+  if (action === 'entrench') return { type: 'entrench', ...base };
   return action === 'dig' ? { type: 'dig', ...base } : { type: 'bombard', ...base, target: null };
 }
 

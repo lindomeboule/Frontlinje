@@ -1,7 +1,7 @@
 // Desktop: aiming a special order (sail, bombard, build road) at a province of the map. One hook for both apps.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { ArmyView, NationView, Order } from '../../sim';
-import { armyActions, armyClickOrder, livePick, pickOrder, plainOrder, targetsOf, type ArmyAction, type PickAction, type PickState } from './armyActions';
+import { armyActions, armyClickOrder, isPlain, livePick, pickOrder, plainOrder, targetsOf, type ArmyAction, type PickAction, type PickState } from './armyActions';
 
 export interface Pick {
   /** the order being aimed, while the army it belongs to is still the selected one */
@@ -33,7 +33,7 @@ export function usePick(view: NationView | null, army: ArmyView | null, canOrder
 
   const onAction = (action: ArmyAction) => {
     if (!view || !army) return;
-    if (action === 'dig' || action === 'stopBombard') return void send(plainOrder(view, army, action));
+    if (isPlain(action)) return void send(plainOrder(view, army, action));
     if (picking === action) return setPick(null);
     const targets = targetsOf(view, army, action);
     if (!targets.length) return;

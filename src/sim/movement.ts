@@ -1,5 +1,5 @@
 import { railPercent } from './buildings';
-import { EVENTS_PER_NATION, MAX_EVENTS, RIVER_ROUNDS, RIVER_STEP_PERCENT, SPEED_M_PER_STEP } from './balance';
+import { EVENTS_PER_NATION, MAX_EVENTS, RIVER_ROUNDS, RIVER_STEP_PERCENT, SPEED_M_PER_STEP, FORCED_LOSS_PERCENT, FORCED_PACE_PERCENT, STEPS_PER_DAY } from './balance';
 import { areAtWar, canEnter } from './relations';
 import { isHolding } from './march';
 import { bridged, crossesRiver } from './rivers';
@@ -13,11 +13,21 @@ export function pushEvent(state: GameState, e: GameEvent): void {
   if (state.events.length > cap) state.events.splice(0, state.events.length - cap);
 }
 
+const forcedPace = (army: Army, speed: number): number => (army.forced ? Math.floor((speed * FORCED_PACE_PERCENT) / 100) : speed);
+
+/** A step of forced marching: after every full day of it the army is a little weaker, but never wiped out by it. */
+function wear(army: Army): void {
+  army.forcedSteps = (army.forcedSteps ?? 0) + 1;
+  if (army.forcedSteps < STEPS_PER_DAY) return;
+  delete army.forcedSteps;
+  for (const t of LAND_UNIT_TYPES) if (army.hp[t] > 1) army.hp[t] -= Math.min(army.hp[t] - 1, Math.ceil((army.hp[t] * FORCED_LOSS_PERCENT) / 100));
+}
+
 /** An army marches at the pace of its slowest land unit type; ships add nothing, and an army of ships alone cannot march. */
 export function armySpeed(army: Army): number {
   let speed = Infinity;
   for (const t of LAND_UNIT_TYPES) if (army.hp[t] > 0) speed = Math.min(speed, SPEED_M_PER_STEP[t]);
-  return speed === Infinity ? 0 : speed;
+  return speed === Infinity ? 0 : forcedPace(army, speed);
 }
 
 /** Length in metres of the road between two neighbouring provinces. */
@@ -49,7 +59,7 @@ export function trackSpeed(army: Army): number {
   let speed = Infinity;
   for (const t of LAND_UNIT_TYPES)
     if (army.hp[t] > 0) speed = Math.min(speed, t === 'mountain' ? SPEED_M_PER_STEP[t] : Math.floor(SPEED_M_PER_STEP[t] / 2));
-  return speed === Infinity ? 0 : speed;
+  return speed === Infinity ? 0 : forcedPace(army, speed);
 }
 
 /** Metres an army covers per step on a route: a track is half the pace (mountain troops keep theirs) and no railway helps it. */
@@ -83,6 +93,7 @@ export function moveArmies(state: GameState): void {
     }
     delete army.surprise; // it has moved on
     delete army.work; // and left its work
+    delete army.dugIn; // and its cover
     delete army.riverRounds;
     const route = routeAt(army, 0);
     // nothing in it can march (its land units are gone, ships alone cannot): it stops where it left, not stuck on the way
@@ -94,6 +105,7 @@ export function moveArmies(state: GameState): void {
       continue;
     }
     if (isHolding(army)) continue;
+    if (army.forced && route !== 'sail') wear(army);
     army.progressM += stepSpeed(state, army, route);
     // told to stop part of the way: it stands and holds the road
     if (army.path.length === 1 && army.stopM !== undefined) {

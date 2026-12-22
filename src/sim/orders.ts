@@ -1,6 +1,6 @@
 import { buildCost, buildSteps, canRecruit, levelOf, MAX_LEVEL, recruitCost, recruitSteps } from './buildings';
 import { DRONE_RANGE_KM, DRONES_MAX, inDroneRange, launch } from './drones';
-import { DIG_STEPS, PAVE_STEPS, STEPS_PER_DAY, UNIT_HP } from './balance';
+import { DIG_STEPS, ENTRENCH_STEPS, PAVE_STEPS, STEPS_PER_DAY, UNIT_HP } from './balance';
 import { applyDiplomacy } from './diplomacy';
 import { canAfford, pay } from './economy';
 import { carryOut, MARKET_LOT, MARKET_MAX, marketStep, nationsTrading, pricesOf, purchasesFor, quote } from './market';
@@ -12,6 +12,7 @@ import { bombardReason, canCarry } from './sea';
 import { planMarch } from './march';
 import { checkPolicy } from './statecraft';
 import { hasTrack, isPaved, type Route } from './tracks';
+import { mixIn } from './veterans';
 import { isFriendlyLand } from './works';
 import { BUILDINGS, landUnits, noUnits, RESOURCES, UNIT_TYPES, unitCount, type Army, type GameState, type Nation, type Order, type OrderResult, type Stock, type UnitType } from './types';
 
@@ -228,6 +229,9 @@ export function applyOrder(state: GameState, order: Order): OrderResult {
         return no(MSG.mergeApart);
       if (!army.surprise) delete into.surprise; // a surprise is kept only if both had it
       delete into.riverRounds;
+      // cover is kept only if both had it
+      if (!army.dugIn) delete into.dugIn;
+      mixIn(into, unitCount(army), army.xp);
       for (const t of UNIT_TYPES) into.hp[t] += army.hp[t];
       state.armies.splice(state.armies.indexOf(army), 1);
       return OK;
@@ -244,6 +248,9 @@ export function applyOrder(state: GameState, order: Order): OrderResult {
         path: [],
         progressM: 0,
         inBattle: false,
+        ...(army.xp ? { xp: army.xp } : {}),
+        ...(army.dugIn ? { dugIn: true as const } : {}),
+        ...(army.forced ? { forced: true as const } : {}),
       };
       for (const t of UNIT_TYPES) {
         army.hp[t] -= take[t];
@@ -276,6 +283,17 @@ export function applyOrder(state: GameState, order: Order): OrderResult {
       army.bombard = order.target;
       return OK;
     }
+    case 'entrench': {
+      if (army.path.length) return no(MSG.armyMustStand);
+      if (landUnits(army) === 0) return no(MSG.shipsCannotMarch);
+      if (army.dugIn) return no(MSG.alreadyDugIn);
+      army.work = { kind: 'entrench', done: state.tick + ENTRENCH_STEPS };
+      return OK;
+    }
+    case 'pace':
+      if (order.forced === true) army.forced = true;
+      else delete army.forced;
+      return OK;
     case 'dig': {
       if (army.path.length) return no(MSG.armyMustStand);
       if (army.hp.engineer <= 0) return no(MSG.noEngineers);

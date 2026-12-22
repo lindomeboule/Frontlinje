@@ -1,8 +1,8 @@
 // "How to play": a short walk through the game. The numbers come from the rules, so they cannot fall behind.
 import {
-  BUILDINGS, EDGE_PERCENT, FORTRESS_PERCENT, MAX_LEVEL, RESOURCES, SHORTAGE_MORALE_LOSS, TAX_FREE, SOLO_WIN, ALLIANCE_WIN, UNIT_TYPES, USED_BY, regionPercent, type Recruit,
+  BUILDINGS, EDGE_PERCENT, FORTRESS_PERCENT, MAX_LEVEL, RESOURCES, SHORTAGE_MORALE_LOSS, TAX_FREE, SOLO_WIN, ALLIANCE_WIN, UNIT_TYPES, USED_BY, regionPercent, RANK_PERCENT, type Recruit,
 } from '../../sim';
-import { CONQUERED_MORALE, DESERTING_PERCENT, FIELDWORKS_DEFENSE, MORALE_CAP, MORALE_PER_DAY, SCORE_RULES, TERRAIN_DEFENSE, UPRISING_BELOW_MORALE } from '../../sim/balance';
+import { ENTRENCH_PERCENT, FORCED_LOSS_PERCENT, FORCED_PACE_PERCENT, CONQUERED_MORALE, DESERTING_PERCENT, FIELDWORKS_DEFENSE, MORALE_CAP, MORALE_PER_DAY, SCORE_RULES, TERRAIN_DEFENSE, UPRISING_BELOW_MORALE } from '../../sim/balance';
 import { AUTO_FOOD_BELOW_DAYS } from '../../sim/market';
 import { JOIN_LAST_DAY } from '../../match/joinWindow';
 import { dayLength, PACE_NAMES, PACES } from '../../match/settings';
@@ -82,6 +82,8 @@ export function Help() {
           <ul className="grid gap-2 sm:grid-cols-2">{([...UNIT_TYPES, 'drone'] as Recruit[]).map((u) => <UnitCard key={u} unit={u} />)}</ul>
           <p>A unit does {EDGE_PERCENT}% more damage to what it is strong against. The plate above an army shows its units, and its strength in attack in gold.</p>
           <p>To enter another country you must be at war with it, or have an alliance or right of passage. The defender is helped by the land: {TERRAIN_DEFENSE.forest}% less damage in forest and {TERRAIN_DEFENSE.mountain}% in mountains. Field works dug by engineers give {FIELDWORKS_DEFENSE}% and a fortress {FORTRESS_PERCENT[0]}–{FORTRESS_PERCENT[MAX_LEVEL - 1]}%.</p>
+          <p>Armies that win battles, or stay long in the field, become veterans: chevrons on the plate mean {RANK_PERCENT[1]}, {RANK_PERCENT[2]} or {RANK_PERCENT[3]}% more strength. A battle counts when the enemy had at least a quarter as many units. New recruits thin the experience out.</p>
+          <p>An army that stands still can dig in and then takes {ENTRENCH_PERCENT}% less damage until it moves. A forced march is {FORCED_PACE_PERCENT - 100}% faster but costs {FORCED_LOSS_PERCENT}% hp a day.</p>
           <p>You see your own provinces and those next to them. What lies further off is hidden.</p>
         </div>
       </Sheet>

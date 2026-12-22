@@ -277,6 +277,7 @@ export function decideOrders(view: NationView): Order[] {
     if (target !== -1) {
       if (landOf(army) * 100 >= enemyUnits[target] * AI_ODDS_PERCENT)
         orders.push({ type: 'move', nation: me, army: army.id, to: target });
+      else if (!army.dugIn && !army.work) orders.push({ type: 'entrench', nation: me, army: army.id });
       continue;
     }
     // nothing next door: head for the nearest enemy province it can reach

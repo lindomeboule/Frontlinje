@@ -63,6 +63,11 @@ export interface ArmyView {
   stopM?: number;
   /** engineers at work where the army stands; own and allied armies only */
   work?: ArmyWork;
+  /** experience (see veterans.ts), and whether it has dug itself in: where its make-up is known */
+  xp?: number;
+  dugIn?: true;
+  /** marching by force; own and allied armies only */
+  forced?: true;
   /** the coast the fleet is shelling; own and allied armies only */
   bombard?: ProvinceId;
   /** the step it is on goes by a track */
@@ -359,10 +364,13 @@ export function viewFor(state: GameState, nation: NationId, readOnly = false): N
         army.trackSpeedM = trackSpeed(a);
         army.bridged = bridged(a);
         army.composition = composition(a.hp);
+        if (a.xp) army.xp = a.xp;
+        if (a.dugIn) army.dugIn = true;
       } else army.size = sizeBand(unitCount(a));
       // an enemy or neutral army never shows where it means to go
       if (friend && a.routes) army.routes = [...a.routes];
       if (friend && a.stopM !== undefined && a.path.length) army.stopM = a.stopM;
+      if (friend && a.forced) army.forced = true;
       if (friend && a.work) army.work = { ...a.work };
       if (friend && a.bombard !== undefined) army.bombard = a.bombard;
       return army;

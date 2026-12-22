@@ -12,6 +12,7 @@ import { armyTitle } from '../screenText';
 import { armyPoint } from '../text';
 import { sideOf, type MapMode } from './relations';
 import { isHolding } from '../../sim/march';
+import { rankOf } from '../../sim/veterans';
 import { legPoint } from './roads';
 import { marchStart, routeLegs } from './routeOrders';
 
@@ -106,6 +107,7 @@ export function armyMarker(view: NationView, a: ArmyView, ctx: { selected: boole
   if (a.composition) {
     m.plate = UNIT_TYPES.filter((t) => a.composition![t] > 0).map((t): [UnitType, number] => [t, a.composition![t]]).sort((x, y) => y[1] - x[1]);
     m.power = armyPower(a.composition);
+    if (rankOf(a.xp)) m.rank = rankOf(a.xp);
   }
   if (a.pontoon && !a.atSea && marching) {
     // engineers cross a river on a pontoon bridge: it lies across the middle of the step
