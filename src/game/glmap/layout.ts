@@ -1,11 +1,10 @@
 // What stands where on the GPU map: towns, names, goods, buildings and armies as a flat list of pictures at a map point, moved by screen px.
 // Pure: the same rules as the SVG layers (lod.ts, marks.ts, towns.ts); the atlas knows what a picture looks like.
-import { UNIT_TYPES } from '../../sim/types';
 import type { World } from '../../world/world';
 import { buildingSprite, goodsSprite, unitSprite, type SpriteName } from '../art/sprites';
 import type { ArmyMarker } from '../mapModel';
 import { pillLabel } from '../screenText';
-import { kmPerPxOfBucket, lodFor } from '../map/lod';
+import { kmPerPxOfBucket } from '../map/lod';
 import {
   badgeWidth, BADGE_H, BADGE_TOP_GAP, BUILDING_PX, closeBoost, ETA_H, goodsDrawKind, goodsPlacement, markSlots, marksVisible, pieceX, PIECE_PX, rowBuildings, type ProvinceMark,
 } from '../map/marks';
@@ -191,7 +190,7 @@ export interface ArmyLayout {
 const spotOf = (a: ArmyMarker) => (a.anchor !== undefined ? 'p' + a.anchor : Math.round(a.x) + ',' + Math.round(a.y));
 
 export function layoutArmies(armies: readonly ArmyMarker[], bucket: number, selected: number | null, touch = false, quiet = false): ArmyLayout {
-  const kmPerPx = kmPerPxOfBucket(bucket), k = pieceScale(kmPerPx), lod = lodFor(kmPerPx);
+  const kmPerPx = kmPerPxOfBucket(bucket), k = pieceScale(kmPerPx);
   const shown = armies.filter((a) => a.side !== 'neutral' || a.inBattle || a.id === selected || (!quiet && kmPerPx <= NEUTRAL_FROM_KM_PER_PX));
   const spots = new Map<string, number>(), seen = new Map<string, number>();
   for (const a of shown) spots.set(spotOf(a), (spots.get(spotOf(a)) ?? 0) + 1);
@@ -224,9 +223,6 @@ export function layoutArmies(armies: readonly ArmyMarker[], bucket: number, sele
     add({ kind: 'badge', label, side: a.side, color: a.color }, x, top, k, 0.5, 0);
     const eta = a.eta !== undefined && (kmPerPx <= TAGS_FROM || a.id === selected);
     if (eta) add({ kind: 'eta', text: a.eta! }, x, top - 3 * k, k, 0.5, 1);
-    // the row of units per type is wide: it shows for the selected army, or when nothing else stands on the spot
-    if (lod.split && a.split && (a.id === selected || (of === 1 && kmPerPx <= 1.6)))
-      add({ kind: 'text', text: UNIT_TYPES.map((t) => a.split![t]).join(' · '), px: 10.5, bold: true }, x, top - (eta ? ETA_H + 11 : 8) * k, k);
     const half = Math.max(touch ? 24 : 0, (PIECE_PX / 2) * k, (badgeWidth(label.length) / 2) * k);
     return { army: a, items, dx: x, hit: { x0: x - half, x1: x + half, y0: top - (touch ? 8 : 2), y1: touch ? 14 : 4 } };
   });

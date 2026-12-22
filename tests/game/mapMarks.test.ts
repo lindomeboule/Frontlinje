@@ -219,7 +219,6 @@ test('an army at sea is a boat (also far, also enemy)', () => {
   expect(far.far).toBe(true);
   expect(far.units).toBeUndefined();
   expect(far.size).toBe('medium');
-  expect(far.split).toBeUndefined();
   // on land it is not
   expect(armyMarker(view, view.armies[0], { selected: false, canOrder: false }).boat).toBe(false);
 });

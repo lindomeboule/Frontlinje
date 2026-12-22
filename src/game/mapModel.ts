@@ -150,8 +150,6 @@ export interface ArmyMarker {
   pontoon?: [number, number];
   /** own engineers digging in: how far the work has come, 0–1 */
   digging?: number;
-  /** units of each type, when known (own and allied armies, and those near them) */
-  split?: Record<UnitType, number>;
   /** the centre of the next province on its way: the arrow points there (everyone's armies) */
   marching?: [number, number];
   /** own and allied armies only: where the march ends, and the time left ("5 h") */

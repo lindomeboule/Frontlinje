@@ -1,5 +1,4 @@
 import { memo } from 'react';
-import { UNIT_TYPES } from '../../sim/types';
 import { spriteUrl, unitSprite } from '../art/sprites';
 import { INK, PAPER } from '../art/palette';
 import type { ArmyMarker } from '../mapModel';
@@ -7,7 +6,7 @@ import { pillLabel } from '../screenText';
 import { legPath } from './roads';
 import { badgeWidth, BADGE_H, BADGE_TOP_GAP, closeBoost, ETA_H, pieceX, PIECE_PX } from './marks';
 import { SIDE_COLOR } from './relations';
-import { kmPerPxOfBucket, lodFor, NAMES_FROM_KM_PER_PX } from './lod';
+import { kmPerPxOfBucket, NAMES_FROM_KM_PER_PX } from './lod';
 
 const dpr = () => (typeof window === 'undefined' ? 1 : window.devicePixelRatio || 1);
 const PENCIL = '#4a4742';
@@ -89,7 +88,6 @@ interface PieceProps {
   fan: number;
   boost: number;
   /** the row of units per type is shown */
-  split: string | null;
   sel: boolean;
   touch?: boolean;
   ratio: number;
@@ -102,7 +100,7 @@ interface PieceProps {
  * pixel), a CSS variable the map sets on the armies group on every zoom frame, so a zoom frame changes one style value instead of
  * re-rendering these nodes. It re-renders only when its army, its row or its boost (a quarter-octave step of the zoom) changes.
  */
-const ArmyPiece = memo(function ArmyPiece({ a, fan, boost, split, sel, touch, ratio, onClick }: PieceProps) {
+const ArmyPiece = memo(function ArmyPiece({ a, fan, boost, sel, touch, ratio, onClick }: PieceProps) {
   const S = PIECE_PX;
   const label = pillLabel(a.units, a.size);
   const bw = badgeWidth(label.length);
@@ -158,11 +156,6 @@ const ArmyPiece = memo(function ArmyPiece({ a, fan, boost, split, sel, touch, ra
           </text>
         </g>
       )}
-      {split && (
-        <text x={0} y={top - 3 - ETA_H - 4} textAnchor="middle" fontSize={10} fontWeight={700} fill={INK} stroke={PAPER} strokeWidth={3} strokeLinejoin="round" paintOrder="stroke" className="font-body">
-          {split}
-        </text>
-      )}
     </g>
   );
 });
@@ -186,7 +179,6 @@ export const ArmyPieces = memo(function ArmyPieces({
   touch?: boolean;
 }) {
   const px = kmPerPxOfBucket(bucket); // map km under one screen pixel, to the step
-  const lod = lodFor(px);
   const lines = px <= NAMES_FROM_KM_PER_PX;
   const ratio = dpr();
   const boost = closeBoost(px);
@@ -205,9 +197,7 @@ export const ArmyPieces = memo(function ArmyPieces({
         const n = seen.get(key) ?? 0;
         seen.set(key, n + 1);
         const sel = a.id === selected;
-        // the split row is wide: it shows for the selected army, or when nothing else stands on the spot
-        const split = lod.split && a.split && (sel || (spots.get(key) ?? 1) === 1) ? UNIT_TYPES.map((t) => a.split![t]).join(' · ') : null;
-        return <ArmyPiece key={a.id} a={a} fan={pieceX(n, spots.get(key) ?? 1)} boost={boost} split={split} sel={sel} touch={touch} ratio={ratio} onClick={onClick} />;
+        return <ArmyPiece key={a.id} a={a} fan={pieceX(n, spots.get(key) ?? 1)} boost={boost} sel={sel} touch={touch} ratio={ratio} onClick={onClick} />;
       })}
     </g>
   );

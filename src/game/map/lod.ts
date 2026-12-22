@@ -7,15 +7,12 @@ export interface Lod {
   towns: boolean;
   /** ink symbols for mountains and forest */
   symbols: boolean;
-  /** units per type under an army piece */
-  split: boolean;
 }
 
 export function lodFor(kmPerPx: number): Lod {
   return {
     towns: kmPerPx <= 3.2,
     symbols: kmPerPx <= 12,
-    split: kmPerPx <= 8,
   };
 }
 

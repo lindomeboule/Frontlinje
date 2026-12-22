@@ -98,7 +98,6 @@ export function armyMarker(view: NationView, a: ArmyView, ctx: { selected: boole
     far: a.composition === undefined,
     title: armyTitle(mine, owner?.name, a.units, a.size),
   };
-  if (a.composition) m.split = a.composition;
   if (a.pontoon && !a.atSea && marching) {
     // engineers cross a river on a pontoon bridge: it lies across the middle of the step
     const to = view.provinces[a.path[0]].center, from = view.provinces[a.at].center;
@@ -150,7 +149,7 @@ export const SPLIT_H = 12;
 export const CELL_W = ETA_MAX_W + 2;
 /** badge width for a label of `len` characters */
 export const badgeWidth = (len: number): number => Math.max(20, 11 + len * 7.5);
-/** the tag column above a figure: badge, then the eta tag, then the split row */
+/** the tag column above a figure: badge, then the eta tag */
 const PIECE_TOP = PIECE_PX + BADGE_TOP_GAP + BADGE_H + 3 + ETA_H + 2 + SPLIT_H;
 
 /** the capital's name, just under its anchor; it can be long, so it is wide */

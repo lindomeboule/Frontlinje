@@ -1,4 +1,4 @@
-// The simple symbols for buildings, goods and land: flat colours, one dark outline, few details, so they read when small.
+// The simple symbols for buildings, goods, land and troops: flat colours, one dark outline, few details, so they read when small.
 // `symbolPage()` gives a page that draws them all; open it in a browser and call `draw(name, size)` for a PNG data URL.
 const D = '#2a1d12', CREAM = '#fff4d6', RED = '#b5402f', GOLD = '#e6ae3c', WOOD = '#a06a3a', STONE = '#bdb6a5', SLATE = '#5f7f94', STEEL = '#9fb0bc', GREEN = '#6b9450', DARK = '#3b4048', SAND = '#d9bd86';
 
@@ -14,6 +14,31 @@ const ingot = (x, y) => s(`M${x} ${y}l5 -13h18l5 13z`, STEEL) + `<path d="M${x +
 const coin = (y) => `<path d="M12 ${y}v7c0 4 9 7 20 7s20 -3 20 -7v-7" fill="#c78a25"/><ellipse cx="32" cy="${y}" rx="20" ry="7" fill="${GOLD}"/>`;
 const ear = (x, lean) => `<g transform="rotate(${lean} 32 58)">${line(`M${x} 56V26`, GOLD, 2.5)}${[0, 1, 2].map((i) => `<ellipse cx="${x - 4.5}" cy="${29 - i * 8}" rx="4" ry="5.5" transform="rotate(-25 ${x - 4.5} ${29 - i * 8})" fill="${GOLD}"/><ellipse cx="${x + 4.5}" cy="${29 - i * 8}" rx="4" ry="5.5" transform="rotate(25 ${x + 4.5} ${29 - i * 8})" fill="${GOLD}"/>`).join('')}</g>`;
 
+// ---- troops: a small figure each, told apart by hat, coat and what it carries ----
+const SKIN = '#f0c9a0', KHAKI = '#7f8c5a', OLIVE = '#596640', HORSE = '#9c6438';
+const man = (coat, trousers, hat, x = 0) =>
+  `<g transform="translate(${x} 0)">` + rect(23, 45, 8, 15, trousers, 1.5) + rect(32, 45, 8, 15, trousers, 1.5) + s('M18 49L21 31C24 26 39 26 42 31L45 49Z', coat) + s('M20 42H43', 'none') + dot(31.5, 19, 8, SKIN) + hat + '</g>';
+const cap = (c) => s('M22 16C22 5 41 5 41 16Z', c) + s('M21 16H45', 'none');
+const rifle = line('M50 57V30', WOOD, 4) + line('M50 30V8', STEEL, 1.5);
+const hand = dot(48, 38, 3.6, SKIN);
+const wheel = (x, y, r) => dot(x, y, r, SAND) + `<path d="M${x - r} ${y}H${x + r}M${x} ${y - r}V${y + r}" stroke-width="2.4"/>` + dot(x, y, r * 0.28, WOOD);
+
+const TROOPS = {
+  soldier: rifle + man(KHAKI, OLIVE, cap(OLIVE)) + hand,
+  engineer: line('M50 40V10', WOOD, 3.5) + s('M44 39H56V50C56 57 44 57 44 50Z', STEEL) + man('#c98f45', '#6d5a45', s('M21 17C21 5 42 5 42 17Z', GOLD) + s('M18 17H45', 'none')) + dot(48, 32, 3.6, SKIN),
+  mountain: line('M50 58V14', WOOD, 3) + s('M40 17C46 8 54 8 60 15L51 14Z', STEEL) + man('#e8eef0', SLATE, s('M23 15L27 5H37L40 15Z', GREEN) + s('M18 16H45', 'none') + line('M38 9L44 2', RED, 1.5)) + hand,
+  cavalry:
+    s('M10 34C3 37 4 47 6 51C10 46 10 42 13 40Z', '#5f3b20') + rect(14, 42, 6, 18, HORSE, 2) + rect(22, 44, 6, 16, HORSE, 2) + rect(37, 44, 6, 16, HORSE, 2) + rect(44, 42, 6, 18, HORSE, 2) +
+    s('M12 36C14 31 36 34 41 30L47 16L51 12L52 17L61 25L58 31L51 29L51 44C46 50 16 50 13 46Z', HORSE) + s('M47 16L41 30L38 31C39 24 42 18 47 16Z', '#5f3b20') +
+    s('M20 33L22 19C24 15 33 15 35 19L37 33Z', SLATE) + s('M26 32L31 45L36 44L34 31Z', DARK) + dot(28.5, 10, 6.5, SKIN) + s('M21 8C21 -1 36 -1 36 8Z', RED) + line('M37 24L45 5', STEEL, 1.5),
+  cannon: line('M22 46L4 57', WOOD, 4) + s('M29 13L39 10L46 43L36 45Z', KHAKI) + s('M19 40L53 18L57.500 25L23.500 47Z', '#7d8b95') + s('M50 15L55 12L62 23L57 26Z', '#7d8b95') + wheel(28, 46, 13),
+  armored: s('M22 26C22 14 44 14 44 26Z', KHAKI) + rect(43, 18, 18, 5, STEEL, 1) + s('M4 48L8 34L18 26H48L60 36V48Z', KHAKI) + rect(22, 32, 9, 5, DARK) + rect(36, 32, 9, 5, DARK) + s('M4 44H60', 'none') + wheel(17, 50, 9) + wheel(47, 50, 9),
+  ship: rect(23, 10, 7, 20, RED) + rect(35, 10, 7, 20, RED) + rect(16, 27, 32, 13, CREAM) + dot(24, 33, 2, SLATE) + dot(32, 33, 2, SLATE) + dot(40, 33, 2, SLATE) + s('M3 38H61L54 55H11Z', DARK) + s('M6 45H58', 'none') + line('M2 58q7.5 -6 15 0t15 0t15 0t15 0', SLATE, 2.5),
+  unknown: man('#6f6a60', '#55514a', s('M22 16C22 5 41 5 41 16Z', '#55514a') + s('M21 16H45', 'none')) + dot(46, 44, 13, CREAM) + '<path d="M41.500 41C41.500 34 51 34.500 51 40C51 44 46 43.500 46 47.500" fill="none" stroke-width="3.600"/><circle cx="46" cy="51.800" r="1.200"/>',
+  battle: s('M32 2L38 15L50 7L49 21L63 24L52 33L61 45L47 45L46 60L34 51L22 62L21 47L5 48L14 36L2 27L16 23L14 8L26 15Z', '#e88b2e') + line('M16 50L47 14', STEEL, 4) + line('M48 50L17 14', STEEL, 4) + line('M14 41L24 51M50 41L40 51', GOLD, 3),
+  pontoon: [6, 24, 42].map((x) => s(`M${x} 40H${x + 16}L${x + 13} 54H${x + 3}Z`, SLATE)).join('') + rect(2, 32, 60, 9, WOOD, 1) + s('M12 32V41M22 32V41M32 32V41M42 32V41M52 32V41', 'none'),
+};
+
 const BUILDINGS = {
   barracks: flag(32, 5) + rect(9, 34, 46, 25, CREAM) + s('M4 35L14 19H50L60 35Z', RED) + rect(27, 43, 10, 16, DARK) + rect(14, 41, 7, 7, SLATE) + rect(43, 41, 7, 7, SLATE),
   factory: rect(44, 9, 11, 40, RED) + s('M6 59V34L19 24V34L32 24V34L45 24V34H58V59Z', STONE) + rect(13, 42, 9, 8, GOLD) + rect(28, 42, 9, 8, GOLD) + rect(43, 42, 9, 8, GOLD),
@@ -28,6 +53,7 @@ const scaffold = (inner) => `<g opacity="0.5">${inner}</g>` + line('M8 60V12M56 
 
 export const SYMBOLS = {
   ...BUILDINGS,
+  ...TROOPS,
   ...Object.fromEntries(Object.entries(BUILDINGS).map(([k, v]) => [`${k}_build`, scaffold(v)])),
   capital: flag(32, 1) + rect(4, 34, 14, 25, STONE) + rect(46, 34, 14, 25, STONE) + s('M2 35L11 24L20 35ZM44 35L53 24L62 35Z', RED) + s('M18 32a14 15 0 0 1 28 0z', GOLD) + rect(15, 32, 34, 27, CREAM) + rect(28, 45, 8, 14, DARK) + rect(20, 39, 5, 8, SLATE) + rect(39, 39, 5, 8, SLATE),
   town: rect(7, 38, 22, 21, CREAM) + s('M3 39L18 23L33 39Z', RED) + rect(31, 32, 25, 27, CREAM) + s('M27 33L43 14L60 33Z', SLATE) + rect(40, 45, 8, 14, DARK) + rect(14, 45, 8, 7, GOLD),
