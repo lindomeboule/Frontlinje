@@ -125,9 +125,42 @@ test('a building can be hit', () => {
   const p = g.provinces[A];
   expect(p.buildings.length).toBe(1);
   expect(p.construction).toEqual({ building: ['barracks', 'fortress'].find((b) => !p.buildings.includes(b as never)), done: g.tick + Math.floor(BUILDING_STEPS[p.construction!.building] / 2) });
-  const w = hit((s) => (s.provinces[A].construction = { building: 'factory', done: 1000 }));
-  expect(w.g.provinces[A].construction).toEqual({ building: 'factory', done: 1000 + BUILDING_STEPS.factory / 2 });
+  const w = hit((s) => (s.provinces[A].construction = { building: 'factory', done: s.tick + 10 }));
+  expect(w.g.provinces[A].construction).toEqual({ building: 'factory', done: w.g.tick + 10 + BUILDING_STEPS.factory / 2 });
   expect(w.g.provinces[A].buildings).toEqual([]);
+});
+
+test('a bombarded building never takes longer than building it new', () => {
+  const g = seaMap();
+  g.provinces[A].construction = { building: 'factory', done: g.tick + 5 };
+  bombard(g, A);
+  for (let i = 0; i < 400; i++) {
+    g.tick += STEPS_PER_HOUR;
+    g.armies[1].hp.infantry = 100000;
+    resolveBombard(g);
+    const c = g.provinces[A].construction;
+    if (c) expect(c.done).toBeLessThanOrEqual(g.tick + BUILDING_STEPS[c.building]);
+  }
+  expect(g.provinces[A].construction?.done).toBeGreaterThan(0);
+});
+
+test('a fleet destroyed earlier in the same hour does not fire', () => {
+  const run = (order: boolean) => {
+    const g = seaMap();
+    // the enemy fleet stands in A and is shelled out of existence by fleet 0 first; its own order would hit our port
+    g.armies[1].hp = { ...noUnits(), ship: 1 };
+    if (order) g.armies[1].bombard = 0;
+    g.armies.push({ id: 2, owner: 0, hp: { ...noUnits(), infantry: 100 }, at: 0, path: [], progressM: 0, inBattle: false });
+    g.nextArmyId = 3;
+    bombard(g, A);
+    resolveBombard(g);
+    return g;
+  };
+  const ghost = run(true), clean = run(false);
+  expect(ghost.armies.map((a) => a.id)).toEqual([0, 2]);
+  expect(hp(ghost, 2)).toBe(100);
+  expect(ghost.provinces[0].morale).toBe(80);
+  expect(ghost.rng).toBe(clean.rng);
 });
 
 test('bombard ends when it no longer holds', () => {

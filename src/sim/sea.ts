@@ -14,7 +14,8 @@ type Pt = [number, number];
 
 /** Distance in whole kilometres between two centres by sea, at least 1. */
 export function sailKm(a: Pt, b: Pt): number {
-  return Math.max(1, Math.round(Math.hypot(a[0] - b[0], a[1] - b[1])));
+  const dx = a[0] - b[0], dy = a[1] - b[1];
+  return Math.max(1, Math.round(Math.sqrt(dx * dx + dy * dy))); // no Math.hypot: its last digit differs between engines
 }
 
 /** True when the army has at least one ship and enough of them to carry all its land units. */
@@ -108,7 +109,7 @@ export function bombardReason(state: GameState, army: Army, target: ProvinceId):
 export function resolveBombard(state: GameState): void {
   if (state.tick % STEPS_PER_HOUR !== 0) return;
   for (const army of [...state.armies].sort((x, y) => x.id - y.id)) {
-    if (army.bombard === undefined) continue;
+    if (army.bombard === undefined || !state.armies.includes(army)) continue; // destroyed earlier this hour
     if (bombardReason(state, army, army.bombard) !== null) {
       delete army.bombard;
       continue;
@@ -131,8 +132,11 @@ export function resolveBombard(state: GameState): void {
     }
     province.morale = Math.max(0, province.morale - BOMBARD_MORALE);
     if (randInt(state, 1, 100) > BOMBARD_BUILDING_CHANCE) continue;
-    if (province.construction) province.construction.done += Math.floor(BUILDING_STEPS[province.construction.building] / 2);
-    else if (province.buildings.length > 0) {
+    // a hit sets the work back, but never past the time it takes to build it new
+    if (province.construction) {
+      const c = province.construction;
+      c.done = Math.min(c.done + Math.floor(BUILDING_STEPS[c.building] / 2), state.tick + BUILDING_STEPS[c.building]);
+    } else if (province.buildings.length > 0) {
       const [building] = province.buildings.splice(randInt(state, 0, province.buildings.length - 1), 1);
       province.construction = { building, done: state.tick + Math.floor(BUILDING_STEPS[building] / 2) };
     }

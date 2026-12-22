@@ -208,7 +208,10 @@ export function generateMap(s: RngState, provinceCount: number): GeneratedMap {
   const coasts = provinces.filter((p) => p.terrain === 'coast');
   for (const p of coasts) {
     const reach = coasts
-      .filter((o) => o.id !== p.id && Math.hypot(o.center[0] - p.center[0], o.center[1] - p.center[1]) <= SAIL_MAX_KM)
+      .filter((o) => {
+        const dx = o.center[0] - p.center[0], dy = o.center[1] - p.center[1];
+        return o.id !== p.id && Math.sqrt(dx * dx + dy * dy) <= SAIL_MAX_KM;
+      })
       .map((o) => o.id);
     if (reach.length) p.sails = reach;
   }

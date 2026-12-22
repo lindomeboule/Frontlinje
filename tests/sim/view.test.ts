@@ -184,6 +184,9 @@ test('stepM, pontoon and the near-only paces', () => {
   expect(own.trackSpeedM).toBe(333);
   expect(own.bridged).toBe(true);
   expect(own.speedM).toBe(667);
+  // a far view of the army hides its make-up (no pace) but still shows the bridge: a pontoon is a physical thing
+  expect(enemy.speedM).toBeUndefined();
+  expect(enemy.pontoon).toBe(true);
   g.armies[0].path = [];
   expect(viewFor(g, 0).armies[0].stepM).toBe(0);
   // the paces show only where the exact make-up does

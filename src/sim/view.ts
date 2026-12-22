@@ -44,7 +44,7 @@ export interface ArmyView {
   /** enough engineers to bridge a river; with `speedM` only */
   bridged?: boolean;
   /** metres the step it is on needs, a river counted (0 when standing) */
-  stepM: number;
+  stepM: number; // like `pontoon`, shown for any army we can see, far ones too: a step and a bridge are physical things, not make-up
   /** it is crossing a river on a pontoon bridge */
   pontoon: boolean;
   /** it is on the water: sailing, or crossing a sea */
@@ -319,6 +319,7 @@ export function viewFor(state: GameState, nation: NationId): NationView {
         onTrack: a.path.length > 0 && routeAt(a, 0) === 'track',
         progressM: a.progressM,
         stepM: a.path.length ? stepM(state, a, a.at, a.path[0], routeAt(a, 0)) : 0,
+        // deliberate reveal: visible to anyone who sees the army, FAR included, because a bridge is a physical thing
         pontoon: a.path.length > 0 && routeAt(a, 0) !== 'sail' && crossesRiver(state, a.at, a.path[0]) && bridged(a),
         atSea: atSea(state, a),
         inBattle: a.inBattle,
