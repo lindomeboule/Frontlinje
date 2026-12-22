@@ -5,6 +5,7 @@ import { MSG } from './messages';
 import { routeAt, stepM } from './movement';
 import { findPath } from './path';
 import { canEnter } from './relations';
+import { canCarry } from './sea';
 import { checkPolicy, checkReform, reform } from './statecraft';
 import { hasTrack, isPaved, type Route } from './tracks';
 import { isFriendlyLand } from './works';
@@ -107,6 +108,8 @@ export function applyOrder(state: GameState, order: Order): OrderResult {
     case 'route': {
       if (!isId(order.step) || order.step >= army.path.length) return no(MSG.invalidOrder);
       if (order.route !== 'road' && order.route !== 'track') return no(MSG.invalidOrder);
+      // a voyage is not a march: its way cannot be changed
+      if (routeAt(army, order.step) === 'sail') return no(MSG.invalidOrder);
       const from = order.step === 0 ? army.at : army.path[order.step - 1];
       if (order.route === 'track' && !hasTrack(state, from, army.path[order.step])) return no(MSG.noTrack);
       const routes = army.path.map((_, i) => routeAt(army, i));
@@ -176,6 +179,23 @@ export function applyOrder(state: GameState, order: Order): OrderResult {
         left -= take;
       }
       state.armies.push(fresh);
+      return OK;
+    }
+    case 'sail': {
+      if (!isId(order.to) || !state.provinces[order.to]) return no(MSG.unknownProvince);
+      if (army.path.length) return no(MSG.armyMustStand);
+      if (!canCarry(army)) return no(army.hp.ship > 0 ? MSG.notEnoughShips : MSG.noShips);
+      const port = state.provinces[army.at];
+      if (port.terrain !== 'coast') return no(MSG.notInPort);
+      if (!port.sails?.includes(order.to)) return no(MSG.cantSailThere);
+      if (!canEnter(state, nation.id, order.to)) return no(MSG.noAccess);
+      delete army.work;
+      delete army.returning;
+      delete army.surprise;
+      delete army.riverRounds;
+      army.path = [order.to];
+      army.routes = ['sail'];
+      army.progressM = 0;
       return OK;
     }
     case 'dig': {

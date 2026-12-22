@@ -1,10 +1,11 @@
-import { UNIT_HP } from './balance';
+import { SAIL_SIGHT_KM, UNIT_HP } from './balance';
 import { dailyYield } from './economy';
 import { armySpeed, routeAt, stepM, trackSpeed } from './movement';
 import { bridged, crossesRiver } from './rivers';
 import { isPaved, type Route } from './tracks';
 import { peaceMadeAt, relationOf } from './relations';
 import { dailyProjection } from './score';
+import { armyPosition, atSea, within } from './sea';
 import { type ArmyWork } from './types';
 import { type Government, type Projection, type Statecraft } from './statecraft';
 import { noUnits, STOCK_KEYS, UNIT_TYPES, unitCount, type Stock, type UnitType, type ArmyId, type GameEvent, type GameState, type MatchRules, type NationId, type Proposal, type Province, type ProvinceId, type Relation, type ScoreCard } from './types';
@@ -46,6 +47,8 @@ export interface ArmyView {
   stepM: number;
   /** it is crossing a river on a pontoon bridge */
   pontoon: boolean;
+  /** it is on the water: sailing, or crossing a sea */
+  atSea: boolean;
   at: ProvinceId;
   /** the whole march for own and allied armies; only the next step for anyone else's */
   path: ProvinceId[];
@@ -185,6 +188,12 @@ function eventSeer(nation: NationId, visible: boolean[]): (e: GameEvent) => bool
  */
 function armySeen(state: GameState, a: GameState['armies'][number], seers: boolean[], visible: boolean[]): boolean {
   if (seers[a.owner]) return true;
+  if (a.path.length > 0 && routeAt(a, 0) === 'sail') {
+    // a fleet is seen from either port, and from any coast the viewer sees within sight of it
+    if (visible[a.at] || visible[a.path[0]]) return true;
+    const at = armyPosition(state, a);
+    return state.provinces.some((p) => visible[p.id] && p.terrain === 'coast' && within(p.center, at, SAIL_SIGHT_KM));
+  }
   if (a.path.length > 0 && routeAt(a, 0) === 'track' && !isPaved(state.paved, a.at, a.path[0])) {
     const length = stepM(state, a, a.at, a.path[0], 'track');
     return a.progressM * 4 >= length * 3 && visible[a.path[0]];
@@ -285,6 +294,7 @@ export function viewFor(state: GameState, nation: NationId): NationView {
         center: [p.center[0], p.center[1]],
         polygon: p.polygon.map(([x, y]) => [x, y] as [number, number]),
         neighbors: p.neighbors.map((e) => ({ ...e })),
+        ...(p.sails ? { sails: [...p.sails] } : {}),
         morale: visible[p.id] ? p.morale : null,
         buildings: visible[p.id] ? [...p.buildings] : [],
         construction: p.owner === nation && p.construction ? { ...p.construction } : null,
@@ -307,7 +317,8 @@ export function viewFor(state: GameState, nation: NationId): NationView {
         onTrack: a.path.length > 0 && routeAt(a, 0) === 'track',
         progressM: a.progressM,
         stepM: a.path.length ? stepM(state, a, a.at, a.path[0], routeAt(a, 0)) : 0,
-        pontoon: a.path.length > 0 && crossesRiver(state, a.at, a.path[0]) && bridged(a),
+        pontoon: a.path.length > 0 && routeAt(a, 0) !== 'sail' && crossesRiver(state, a.at, a.path[0]) && bridged(a),
+        atSea: atSea(state, a),
         inBattle: a.inBattle,
       };
       // far from every army of ours (and our allies') only a size band shows; near, the exact make-up

@@ -3,6 +3,7 @@ import { STEPS_PER_HOUR } from '../../src/sim/balance';
 import { moveArmies } from '../../src/sim/movement';
 import { viewFor } from '../../src/sim';
 import { noUnits } from '../../src/sim';
+import { applyOrder } from '../../src/sim/orders';
 import type { GameState } from '../../src/sim/types';
 import { tiny } from '../sim/helpers';
 
@@ -127,4 +128,26 @@ test('hoursLeft matches the sim: a paved track', () => {
   h.armies[0].path = [1, 2];
   h.armies[0].routes = ['track', 'road'];
   within1(h);
+});
+
+test('hoursLeft matches the sim: a voyage', () => {
+  const g = world();
+  for (const p of g.provinces) p.terrain = 'coast';
+  g.provinces[0].sails = [3];
+  g.provinces[3].sails = [0];
+  g.armies[0].hp = { ...noUnits(), infantry: 50, ship: 10 };
+  expect(applyOrder(g, { type: 'sail', nation: 0, army: 0, to: 3 })).toEqual({ ok: true });
+  within1(g);
+});
+
+test('hoursLeft matches the sim: a voyage, then a march', () => {
+  const g = world();
+  for (const p of g.provinces) p.terrain = 'coast';
+  g.provinces[0].sails = [2];
+  g.provinces[2].sails = [0];
+  g.armies[0].hp = { ...noUnits(), infantry: 50, ship: 10 };
+  applyOrder(g, { type: 'sail', nation: 0, army: 0, to: 2 });
+  applyOrder(g, { type: 'move', nation: 0, army: 0, to: 3 });
+  g.armies[0].progressM = 5000;
+  within1(g);
 });

@@ -1,6 +1,8 @@
 // What a click on a track line means, and how a march is drawn. Pure; shared by both apps.
 import type { World } from '../../world/world';
 import type { Order } from '../../sim';
+import { sailKm } from '../../sim/sea';
+import type { Route } from '../../sim/tracks';
 
 type P = [number, number];
 
@@ -14,6 +16,8 @@ export interface Leg {
   a: P;
   b: P;
   track: boolean;
+  /** a voyage: drawn as a sea line, not a road */
+  sail: boolean;
   /** share of the leg already walked (the first leg of a march under way) */
   from: number;
 }
@@ -21,7 +25,7 @@ export interface Leg {
 /** The legs of an army's march, from where it is now; steps by track are marked. Missing routes mean road. */
 export function routeLegs(
   view: { provinces: { center: P; neighbors: { to: number; km: number }[] }[] },
-  army: { at: number; path: number[]; routes?: ('road' | 'track')[]; progressM: number; stepM?: number },
+  army: { at: number; path: number[]; routes?: Route[]; progressM: number; stepM?: number },
 ): Leg[] {
   const legs: Leg[] = [];
   let from = army.at;
@@ -29,10 +33,11 @@ export function routeLegs(
     let share = 0;
     if (i === 0) {
       const e = view.provinces[from].neighbors.find((n) => n.to === to);
-      const length = army.stepM && army.stepM > 0 ? army.stepM : e ? e.km * 1000 : 0;
+      const voyage = army.routes?.[0] === 'sail' ? sailKm(view.provinces[from].center, view.provinces[to].center) * 1000 : 0;
+      const length = army.stepM && army.stepM > 0 ? army.stepM : voyage > 0 ? voyage : e ? e.km * 1000 : 0;
       share = length > 0 ? Math.min(0.999, Math.max(0, army.progressM / length)) : 0;
     }
-    legs.push({ a: view.provinces[from].center, b: view.provinces[to].center, track: army.routes?.[i] === 'track', from: share });
+    legs.push({ a: view.provinces[from].center, b: view.provinces[to].center, track: army.routes?.[i] === 'track', sail: army.routes?.[i] === 'sail', from: share });
     from = to;
   });
   return legs;

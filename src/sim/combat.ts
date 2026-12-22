@@ -1,18 +1,21 @@
 import {
   ATTACK_PER_UNIT, DAMAGE_ROLL_MAX, DAMAGE_ROLL_MIN, DEFENSE_PER_UNIT, FIELDWORKS_DEFENSE, FORTRESS_DEFENSE, MOUNTAIN_STRENGTH_PERCENT,
-  MOUNTAIN_TERRAIN_PERCENT, RIVER_ATTACK_PERCENT, STEPS_PER_HOUR, TERRAIN_DEFENSE, UNIT_HP,
+  MOUNTAIN_TERRAIN_PERCENT, NO_SHIP_SEA_PERCENT, RIVER_ATTACK_PERCENT, SHIP_SEA_PERCENT, STEPS_PER_HOUR, TERRAIN_DEFENSE, UNIT_HP,
 } from './balance';
 import { pushEvent, routeAt, stepM } from './movement';
 import { areAtWar } from './relations';
 import { randInt } from './rng';
+import { seaBattles } from './sea';
 import { project } from './statecraft';
-import { LAND_UNIT_TYPES, type Army, type GameState, type NationId, type ProvinceId } from './types';
+import { LAND_UNIT_TYPES, UNIT_TYPES, type Army, type GameState, type NationId, type ProvinceId } from './types';
 
 export interface Battle {
   /** the province, or for a road battle the lower province id of the road */
   province: ProvinceId;
   /** true when fought inside a province (owner gets terrain and morale effects) */
   inProvince: boolean;
+  /** fought at sea, between fleets and armies on the water: ships count, nothing of the land does */
+  atSea?: true;
   armies: Army[];
 }
 
@@ -20,7 +23,11 @@ export interface Battle {
 function findBattles(state: GameState): Battle[] {
   const standing = new Map<ProvinceId, Army[]>();
   const onRoad = new Map<string, { a: ProvinceId; b: ProvinceId; armies: Army[] }>();
+  // armies at sea are grouped by distance, not by road
+  const water = new Set<Army>();
+  const seas = seaBattles(state, water);
   for (const army of state.armies) {
+    if (water.has(army)) continue;
     if (army.path.length === 0) {
       const list = standing.get(army.at);
       if (list) list.push(army);
@@ -35,6 +42,7 @@ function findBattles(state: GameState): Battle[] {
   }
 
   const battles: Battle[] = [];
+  for (const sea of seas) battles.push({ province: sea.province, inProvince: false, atSea: true, armies: sea.armies });
   for (const province of [...standing.keys()].sort((x, y) => x - y)) {
     const armies = standing.get(province)!;
     // only armies with an enemy here take part; a nation at peace with everyone present stands aside
@@ -58,10 +66,17 @@ function findBattles(state: GameState): Battle[] {
   return battles;
 }
 
-/** Hit points of the land units: an army with none left is destroyed, ships and all. */
+/** Hit points of the land units: an army with none left is destroyed on land, ships and all. */
 function landHp(army: Army): number {
   let hp = 0;
   for (const t of LAND_UNIT_TYPES) hp += army.hp[t];
+  return hp;
+}
+
+/** Hit points of every unit, ships too: what an army at sea has left. */
+function allHp(army: Army): number {
+  let hp = 0;
+  for (const t of UNIT_TYPES) hp += army.hp[t];
   return hp;
 }
 
@@ -71,6 +86,12 @@ function landHp(army: Army): number {
  * penalty of a crossing. Summed in hundredths and floored once, so small armies do not lose to rounding. Ships add nothing.
  */
 export function armyStrength(state: GameState, battle: Battle, army: Army, atHome: boolean): number {
+  if (battle.atSea) {
+    // at sea only the numbers and the ships count: an army with a ship fights at +50 %, one without at a quarter
+    let sum = 0;
+    for (const t of LAND_UNIT_TYPES) sum += Math.ceil(army.hp[t] / UNIT_HP) * ATTACK_PER_UNIT[t];
+    return Math.floor((sum * (army.hp.ship > 0 ? SHIP_SEA_PERCENT : NO_SHIP_SEA_PERCENT)) / 100);
+  }
   const power = atHome ? DEFENSE_PER_UNIT : ATTACK_PER_UNIT;
   const terrain = battle.inProvince ? MOUNTAIN_TERRAIN_PERCENT[state.provinces[battle.province].terrain] : 100;
   let sum = 0; // in ten-thousandths
@@ -86,6 +107,7 @@ export function armyStrength(state: GameState, battle: Battle, army: Army, atHom
 
 function fightRound(state: GameState, battle: Battle): void {
   const province = state.provinces[battle.province];
+  const sea = battle.atSea === true;
   const nations = [...new Set(battle.armies.map((a) => a.owner))].sort((x, y) => x - y);
   const incoming = new Map<NationId, number>(nations.map((n) => [n, 0]));
 
@@ -116,8 +138,9 @@ function fightRound(state: GameState, battle: Battle): void {
     }
     for (const army of battle.armies) {
       if (army.owner !== nation || damage <= 0) continue;
-      // ships take no part on land: they are not hit, and go down with the army if its land units are gone
-      for (const t of LAND_UNIT_TYPES) {
+      // on land ships are not hit, and go down with the army if its land units are gone; at sea every unit can be hit, the
+      // land units first and the ships last (ships alone are an army still)
+      for (const t of sea ? UNIT_TYPES : LAND_UNIT_TYPES) {
         const hit = Math.min(damage, army.hp[t]);
         army.hp[t] -= hit;
         damage -= hit;
@@ -131,7 +154,7 @@ function fightRound(state: GameState, battle: Battle): void {
       army.riverRounds -= 1;
       if (army.riverRounds <= 0) delete army.riverRounds;
     }
-    if (landHp(army) > 0) continue;
+    if ((sea ? allHp(army) : landHp(army)) > 0) continue;
     state.armies.splice(state.armies.indexOf(army), 1);
     pushEvent(state, { tick: state.tick, type: 'armyDestroyed', nation: army.owner, province: army.at });
   }

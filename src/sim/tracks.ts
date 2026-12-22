@@ -2,8 +2,8 @@
 // (world data, or the generated map's own stream), so they are the same in every match on the same map.
 import type { GameState, ProvinceId } from './types';
 
-/** which way an army marches between two provinces */
-export type Route = 'road' | 'track';
+/** which way an army goes between two provinces: a road, a track beside it, or by sea (ships only; there is no edge) */
+export type Route = 'road' | 'track' | 'sail';
 /** the look of a track, from the ground it crosses */
 export type TrackKind = 'forest' | 'mountain';
 

@@ -202,6 +202,7 @@ export type Order =
   | { type: 'halt'; nation: NationId; army: ArmyId }
   | { type: 'merge'; nation: NationId; army: ArmyId; into: ArmyId }
   | { type: 'split'; nation: NationId; army: ArmyId; units: number }
+  | { type: 'sail'; nation: NationId; army: ArmyId; to: ProvinceId }
   | { type: 'dig'; nation: NationId; army: ArmyId }
   | { type: 'pave'; nation: NationId; army: ArmyId; to: ProvinceId }
   | { type: 'build'; nation: NationId; province: ProvinceId; building: Building }

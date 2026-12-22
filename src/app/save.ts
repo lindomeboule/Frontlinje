@@ -108,7 +108,7 @@ function read(json: string, versions: number[]): GameState {
     check(UNITS.some((u) => a.hp[u] > 0), 'empty army');
     check(isProvince(a.at) && Array.isArray(a.path) && a.path.every(isProvince), 'army position');
     check(isNum(a.progressM) && a.progressM >= 0 && typeof a.inBattle === 'boolean', 'army state');
-    check(a.routes === undefined || (Array.isArray(a.routes) && a.routes.length === a.path.length && a.routes.every((r: unknown) => r === 'road' || r === 'track')), 'army routes');
+    check(a.routes === undefined || (Array.isArray(a.routes) && a.routes.length === a.path.length && a.routes.every((r: unknown) => r === 'road' || r === 'track' || r === 'sail')), 'army routes');
     check(a.surprise === undefined || a.surprise === true, 'army surprise');
     check(a.riverRounds === undefined || (Number.isInteger(a.riverRounds) && a.riverRounds >= 1 && a.riverRounds <= 3), 'army river rounds');
     check(a.returning === undefined || a.returning === true, 'army turning back');

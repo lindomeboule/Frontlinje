@@ -1,6 +1,7 @@
 import { EVENTS_PER_NATION, MAX_EVENTS, RAILWAY_SPEED, RIVER_ROUNDS, RIVER_STEP_PERCENT, SPEED_M_PER_STEP } from './balance';
 import { areAtWar, canEnter } from './relations';
 import { bridged, crossesRiver } from './rivers';
+import { sailKm } from './sea';
 import { isPaved, type Route } from './tracks';
 import { LAND_UNIT_TYPES, type Army, type GameEvent, type GameState } from './types';
 
@@ -29,10 +30,13 @@ export function routeAt(army: Army, i: number): Route {
 }
 
 /**
- * Metres a step between two neighbouring provinces needs (a track runs as long as the road). A river on the way makes it half
+ * Metres a step between two neighbouring provinces needs (a track runs as long as the road; a voyage is the straight line between the
+ * two centres). A river on the way makes it half
  * as long again, unless the army has engineers enough to bridge it.
  */
-export function stepM(state: GameState, army: Army, from: number, to: number, _route: Route): number {
+export function stepM(state: GameState, army: Army, from: number, to: number, route: Route): number {
+  // a voyage has no link between the two ports: its length is the straight line between their centres
+  if (route === 'sail') return sailKm(state.provinces[from].center, state.provinces[to].center) * 1000;
   const m = roadM(state, from, to);
   if (m > 0 && crossesRiver(state, from, to) && !bridged(army)) return Math.round((m * RIVER_STEP_PERCENT) / 100);
   return m;
@@ -48,6 +52,8 @@ export function trackSpeed(army: Army): number {
 
 /** Metres an army covers per step on a route: a track is half the pace (mountain troops keep theirs) and no railway helps it. */
 export function stepSpeed(state: GameState, army: Army, route: Route): number {
+  // ships sail at their own pace, whatever walks aboard
+  if (route === 'sail') return SPEED_M_PER_STEP.ship;
   // a paved track is a road in all but name: road pace, and still no railway
   if (route === 'track') return isPaved(state.paved, army.at, army.path[0]) ? armySpeed(army) : trackSpeed(army);
   // a return goes at the pace of its road, whatever railway lies behind it
@@ -75,12 +81,20 @@ export function moveArmies(state: GameState): void {
     delete army.work; // and left its work
     delete army.riverRounds;
     const route = routeAt(army, 0);
+    // nothing in it can march (its land units are gone, ships alone cannot): it stops where it left, not stuck on the way
+    if (route !== 'sail' && armySpeed(army) === 0) {
+      army.path = [];
+      army.routes = [];
+      army.progressM = 0;
+      delete army.returning;
+      continue;
+    }
     army.progressM += stepSpeed(state, army, route);
     if (army.progressM < stepM(state, army, army.at, army.path[0], route)) continue;
     // the way back ends with its one step; a later march is an ordinary march
     const wasReturning = army.returning === true;
     delete army.returning;
-    const crossed = crossesRiver(state, army.at, army.path[0]);
+    const crossed = route !== 'sail' && crossesRiver(state, army.at, army.path[0]);
     const paved = route === 'track' && isPaved(state.paved, army.at, army.path[0]);
     army.at = army.path.shift()!;
     army.routes?.shift();

@@ -253,6 +253,20 @@ test('routes, surprise and returning survive a round trip; an old save without r
   expect(() => deserialize(JSON.stringify(bad))).toThrow();
 });
 
+test('a sailing army round-trips', () => {
+  const g = createWorldGame(WORLD, { seed: 1, human: 0 });
+  const a = g.armies[0];
+  const to = g.provinces.find((p) => p.sails && p.sails.length)!.sails![0];
+  a.hp = { ...a.hp, ship: 20 };
+  a.path = [to];
+  a.routes = ['sail'];
+  a.progressM = 1234;
+  expect(deserialize(serialize(g))).toEqual(g);
+  const bad = JSON.parse(serialize(g));
+  bad.armies[0].routes = ['swim'];
+  expect(() => deserialize(JSON.stringify(bad))).toThrow();
+});
+
 describe('special troops, the harbour and world flags', () => {
   const worldText = () => serialize(createWorldGame(WORLD, { seed: 1, human: 0 }));
   const flagsOf = (g: ReturnType<typeof deserialize>) =>

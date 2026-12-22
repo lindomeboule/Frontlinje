@@ -1,6 +1,7 @@
 // What the map draws on and around a province, as pure data: the army pieces, and where buildings and goods stand.
 // Sizes and offsets are in screen pixels (the layers keep them fixed at any zoom); only `armyMarker` and `provinceMarks` read a view.
-import { BUILDING_STEPS, RAILWAY_SPEED, RIVER_STEP_PERCENT, STEPS_PER_HOUR } from '../../sim/balance';
+import { BUILDING_STEPS, RAILWAY_SPEED, RIVER_STEP_PERCENT, SPEED_M_PER_STEP, STEPS_PER_HOUR } from '../../sim/balance';
+import { sailKm } from '../../sim/sea';
 import { isPaved } from '../../sim/tracks';
 import { UNIT_TYPES, type Building, type Resource, type UnitType } from '../../sim/types';
 import type { ArmyView, NationView } from '../../sim';
@@ -31,7 +32,7 @@ export function etaLabel(hours: number): string {
 }
 
 /**
- * Hours of marching left on an army's whole planned route: every step counted at its own pace (a track is half the road pace (a paved one the whole), mountain troops keep theirs, a river is half as long again unless engineers bridge it,
+ * Hours of marching left on an army's whole planned route: every step counted at its own pace (a voyage at the ships' pace over the straight line, a track is half the road pace (a paved one the whole), mountain troops keep theirs, a river is half as long again unless engineers bridge it,
  * a railway doubles the road pace out of the army's own railway province), less what the first step has already covered.
  * Null when it is standing, or when its pace is not known (a distant army). Battles on the way are not predicted.
  */
@@ -40,10 +41,20 @@ export function hoursLeft(
   army: Pick<ArmyView, 'owner' | 'at' | 'path' | 'routes' | 'progressM' | 'speedM' | 'trackSpeedM' | 'bridged'>,
 ): number | null {
   const speed = army.speedM;
-  if (!army.path.length || !speed) return null;
+  if (!army.path.length || speed === undefined) return null;
+  // a march needs its pace (a fleet of ships alone has none, and none is needed for a voyage)
+  if (!speed && army.path.some((_, i) => army.routes?.[i] !== 'sail')) return null;
   let steps = 0;
   let from = army.at;
   army.path.forEach((to, i) => {
+    if (army.routes?.[i] === 'sail') {
+      // a voyage: the straight line between the two centres at the ships' pace
+      const length = sailKm(view.provinces[from].center, view.provinces[to].center) * 1000;
+      const left = length - (i === 0 ? army.progressM : 0);
+      if (left > 0) steps += Math.ceil(left / SPEED_M_PER_STEP.ship);
+      from = to;
+      return;
+    }
     const edge = view.provinces[from].neighbors.find((e) => e.to === to);
     const m = (edge?.km ?? 0) * 1000;
     // a river makes the step half as long again unless the army carries engineers enough to bridge it
