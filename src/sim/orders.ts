@@ -13,9 +13,29 @@ import { planMarch } from './march';
 import { checkPolicy } from './statecraft';
 import { hasTrack, isPaved, type Route } from './tracks';
 import { isFriendlyLand } from './works';
-import { BUILDINGS, landUnits, noUnits, RESOURCES, UNIT_TYPES, unitCount, type Army, type GameState, type Nation, type Order, type OrderResult, type Stock } from './types';
+import { BUILDINGS, landUnits, noUnits, RESOURCES, UNIT_TYPES, unitCount, type Army, type GameState, type Nation, type Order, type OrderResult, type Stock, type UnitType } from './types';
 
 const OK: OrderResult = { ok: true };
+
+/** the hit points of each kind that leave an army when it is split; null when that is not a proper part of it */
+function splitUnits(army: Army, units: unknown): Record<UnitType, number> | null {
+  const out = noUnits();
+  if (typeof units === 'number') {
+    if (!Number.isInteger(units) || units < 1 || units >= unitCount(army)) return null;
+    let left = units * UNIT_HP;
+    for (const t of UNIT_TYPES) left -= out[t] = Math.min(left, army.hp[t]);
+    return out;
+  }
+  if (typeof units !== 'object' || units === null) return null;
+  let total = 0;
+  for (const [kind, n] of Object.entries(units)) {
+    const t = kind as UnitType;
+    if (!UNIT_TYPES.includes(t) || !Number.isInteger(n) || n < 0 || n > Math.ceil(army.hp[t] / UNIT_HP)) return null;
+    out[t] = Math.min(n * UNIT_HP, army.hp[t]);
+    total += n;
+  }
+  return total >= 1 && total < unitCount(army) ? out : null;
+}
 const no = (reason: string): OrderResult => ({ ok: false, reason });
 const isId = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0;
 
@@ -209,8 +229,8 @@ export function applyOrder(state: GameState, order: Order): OrderResult {
       return OK;
     }
     case 'split': {
-      if (!isId(order.units) || order.units < 1 || order.units >= unitCount(army))
-        return no(MSG.badUnitCount);
+      const take = splitUnits(army, order.units);
+      if (!take) return no(MSG.badUnitCount);
       if (army.path.length) return no(MSG.armyMustStand);
       const fresh: Army = {
         id: state.nextArmyId++,
@@ -221,12 +241,9 @@ export function applyOrder(state: GameState, order: Order): OrderResult {
         progressM: 0,
         inBattle: false,
       };
-      let left = order.units * UNIT_HP;
       for (const t of UNIT_TYPES) {
-        const take = Math.min(left, army.hp[t]);
-        army.hp[t] -= take;
-        fresh.hp[t] += take;
-        left -= take;
+        army.hp[t] -= take[t];
+        fresh.hp[t] = take[t];
       }
       state.armies.push(fresh);
       return OK;

@@ -49,6 +49,12 @@ test.each<[string, any]>([
   ['string target', { type: 'move', nation: 0, army: 0, to: '1' }],
   ['split zero', { type: 'split', nation: 0, army: 0, units: 0 }],
   ['split all', { type: 'split', nation: 0, army: 0, units: 5 }],
+  ['split every unit by kind', { type: 'split', nation: 0, army: 0, units: { infantry: 5 } }],
+  ['split none by kind', { type: 'split', nation: 0, army: 0, units: { infantry: 0 } }],
+  ['split more than there are', { type: 'split', nation: 0, army: 0, units: { infantry: 1, cavalry: 1 } }],
+  ['split half a unit', { type: 'split', nation: 0, army: 0, units: { infantry: 1.5 } }],
+  ['split an unknown kind', { type: 'split', nation: 0, army: 0, units: { infantry: 1, wizard: 1 } as never }],
+  ['split nothing at all', { type: 'split', nation: 0, army: 0, units: null as never }],
   ['split fraction', { type: 'split', nation: 0, army: 0, units: 1.5 }],
   ['split negative', { type: 'split', nation: 0, army: 0, units: -1 }],
   ['merge into self', { type: 'merge', nation: 0, army: 0, into: 0 }],
@@ -86,4 +92,12 @@ test('halt on a standing army is accepted and changes nothing', () => {
   const before = JSON.stringify(g);
   expect(applyOrder(g, { type: 'halt', nation: 0, army: 0 })).toEqual({ ok: true });
   expect(JSON.stringify(g)).toBe(before);
+});
+
+test('an army is split by kind: the chosen units leave, and the count is right with wounded ones too', () => {
+  const g = tiny();
+  Object.assign(g.armies[0].hp, { infantry: 25, cavalry: 20, tank: 10 });
+  expect(applyOrder(g, { type: 'split', nation: 0, army: 0, units: { infantry: 2, tank: 1 } })).toEqual({ ok: true });
+  expect(g.armies[0].hp).toMatchObject({ infantry: 5, cavalry: 20, tank: 0 });
+  expect(g.armies.at(-1)).toMatchObject({ owner: 0, at: 0, hp: { infantry: 20, cavalry: 0, tank: 10 } });
 });

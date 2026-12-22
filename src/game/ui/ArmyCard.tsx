@@ -1,11 +1,12 @@
 import { Anchor, Ban, Bomb, Construction, Crosshair, Merge, Shovel, Split, Square, X, type LucideIcon } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { isHolding, STEPS_PER_HOUR, UNIT_TYPES, unitsAtLeast, type ArmyView, type NationView } from '../../sim';
 import { ACTION_LABEL, PICK_HINT, type ArmyAction, type PickAction } from '../map/armyActions';
 import { hoursLeft } from '../map/marks';
 import { theNation } from '../../sim/names';
 import { PREFER_TRACKS, sizeText, UNKNOWN_NATION } from '../screenText';
 import { Sprite, unitSprite } from '../art/sprites';
+import { SplitPicker, type UnitPick } from './SplitPicker';
 import { unitNamed, unitsText } from '../words';
 
 const YOUR_ARMY = 'Your army';
@@ -13,7 +14,7 @@ const HINT_BATTLE = "The army can't take orders in the middle of a battle.";
 const HINT_ORDERS = 'Drag it along a road or to a town, or click a province to march there.';
 const CHOOSE_TARGET = 'Choose target';
 const HALT = 'Halt at next province';
-const SPLIT = 'Split in half';
+const SPLIT = 'Split';
 const DESELECT = 'Deselect army';
 const SELECTED_ARMY = 'Selected army';
 
@@ -36,7 +37,7 @@ export interface ArmyCardProps {
   view: NationView;
   army: ArmyView;
   onHalt(): void;
-  onSplit(units: number): void;
+  onSplit(units: UnitPick): void;
   onMerge(into: number): void;
   onClose(): void;
   /** the special orders this army can be given now (see armyActions); each is a button */
@@ -61,8 +62,11 @@ export interface ArmyCardBodyProps extends Omit<ArmyCardProps, 'onClose'> {
 /** The army's content without a frame or close button: owner, status, composition and orders. */
 export function ArmyCardBody({ view, army, onHalt, onSplit, onMerge, onChooseTarget, preferTracks, onPreferTracks, trailing, hint, actions, onAction, picking }: ArmyCardBodyProps) {
   const mine = army.owner === view.me;
+  // which army is being split: choosing another closes the picker
+  const [splitting, setSplitting] = useState<number | null>(null);
   // enemies and neutrals show only the total, in the header
   const composition = army.composition;
+  const canSplit = mine && composition !== undefined && unitsAtLeast(army) >= 2 && !army.path.length && !army.inBattle;
   const owner = view.nations[army.owner];
   const where = view.provinces[army.at].name;
   const goal = army.path.length ? view.provinces[army.path[army.path.length - 1]].name : null;
@@ -121,6 +125,18 @@ export function ArmyCardBody({ view, army, onHalt, onSplit, onMerge, onChooseTar
               {PREFER_TRACKS}
             </label>
           )}
+          {canSplit && splitting === army.id && (
+            <div className="mb-2">
+              <SplitPicker
+                units={composition!}
+                onCancel={() => setSplitting(null)}
+                onSplit={(units) => {
+                  setSplitting(null);
+                  onSplit(units);
+                }}
+              />
+            </div>
+          )}
           <div className="flex flex-wrap gap-2">
             {onChooseTarget && !army.inBattle && (
               <button type="button" className={btn} onClick={onChooseTarget}>
@@ -140,8 +156,8 @@ export function ArmyCardBody({ view, army, onHalt, onSplit, onMerge, onChooseTar
                 <Square className="h-4 w-4" aria-hidden /> {HALT}
               </button>
             )}
-            {unitsAtLeast(army) >= 2 && !army.path.length && (
-              <button type="button" className={btn} onClick={() => onSplit(Math.floor(unitsAtLeast(army) / 2))} disabled={army.inBattle}>
+            {canSplit && splitting !== army.id && (
+              <button type="button" className={btn} onClick={() => setSplitting(army.id)} disabled={army.inBattle}>
                 <Split className="h-4 w-4" aria-hidden /> {SPLIT}
               </button>
             )}

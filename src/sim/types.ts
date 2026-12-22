@@ -239,7 +239,8 @@ export type Order =
   | { type: 'turnBack'; nation: NationId; army: ArmyId }
   | { type: 'halt'; nation: NationId; army: ArmyId }
   | { type: 'merge'; nation: NationId; army: ArmyId; into: ArmyId }
-  | { type: 'split'; nation: NationId; army: ArmyId; units: number }
+  /** `units`: how many of each kind go to the new army, or only how many (the first kinds are taken first) */
+  | { type: 'split'; nation: NationId; army: ArmyId; units: number | Partial<Record<UnitType, number>> }
   | { type: 'sail'; nation: NationId; army: ArmyId; to: ProvinceId }
   | { type: 'bombard'; nation: NationId; army: ArmyId; target: ProvinceId | null }
   | { type: 'dig'; nation: NationId; army: ArmyId }

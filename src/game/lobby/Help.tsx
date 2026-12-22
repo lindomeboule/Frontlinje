@@ -29,7 +29,7 @@ function Pictured({ items }: { items: { sprite: SpriteName; name: string; text: 
 const STEPS = [
   ['Join or create a game', 'Pick a country. The computer leads every country without a player, and always the smallest ones.'],
   ['Build in your capital', 'Click one of your provinces to build, upgrade and recruit. A farm or mine is a good first building.'],
-  ['Move your army', 'Drag your army to a town, or to a point on a road where it should stop and hold. You can also click it and then a province. It keeps marching while you are away.'],
+  ['Move your army', 'Drag your army to a town, or to a point on a road where it should stop and hold. You can also click it and then a province, or split it and choose which units go. It keeps marching while you are away.'],
   ['Look in now and then', 'The game goes on day and night. A few visits a day are enough.'],
 ];
 
