@@ -50,7 +50,7 @@ function HomeScreenGuide({ onClose }: { onClose(): void }) {
               <li key={step}>{step}</li>
             ))}
           </ol>
-          <button ref={closeRef} type="button" onClick={onClose} className="flex h-11 shrink-0 items-center justify-center gap-2 rounded-sm bg-[#7a231d] font-display text-[15px] font-semibold text-amber-50 hover:bg-[#8e2a22]">
+          <button ref={closeRef} type="button" onClick={onClose} className="flex h-11 shrink-0 items-center justify-center gap-2 rounded-sm seal font-display text-[15px] font-semibold text-amber-50">
             <X className="h-4 w-4" aria-hidden /> {GUIDE_CLOSE}
           </button>
         </div>

@@ -1,0 +1,137 @@
+import { marketOrders } from '../../src/ai/marketAi';
+import { deserialize, serialize } from '../../src/app/save';
+import { goodsMade, goodsStatus } from '../../src/game/goods';
+import { rescue } from '../../src/game/ui/Market';
+import {
+  applyOrder, createGame, MARKET_HIGHEST, MARKET_LOWEST, MARKET_NORMAL, marketStep, normalPrices, quote, RESOURCES, step, STEPS_PER_DAY, viewFor, type GameState, type Resource,
+} from '../../src/sim';
+
+const game = () => createGame({ seed: 3, nations: 4, provincesPerNation: 5, humanNation: 0 });
+const trade = (g: GameState, good: Resource, amount: number, nation = 0) => applyOrder(g, { type: 'market', nation, good, amount });
+
+describe('prices', () => {
+  test('aLotCostsTheBasePriceAndTheMerchantsShare', () => {
+    expect(quote('food', 10, MARKET_NORMAL, 30)).toEqual({ money: 23, level: 1030 });
+    expect(quote('iron', -10, MARKET_NORMAL, 30)).toEqual({ money: 22, level: 970 });
+  });
+
+  test('eachLotIsDearerThanTheLast', () => {
+    const one = quote('oil', 10, MARKET_NORMAL, 30).money;
+    expect(quote('oil', 100, MARKET_NORMAL, 30).money).toBeGreaterThan(one * 10);
+    expect(quote('oil', -100, MARKET_NORMAL, 30).money).toBeLessThan(quote('oil', -10, MARKET_NORMAL, 30).money * 10);
+  });
+
+  test('buyingAndSellingAgainAlwaysLoses', () => {
+    for (const s of [3, 5, 30])
+      for (const level of [MARKET_LOWEST, 700, MARKET_NORMAL, 2000, MARKET_HIGHEST])
+        for (const n of [10, 100, 500])
+          for (const good of RESOURCES) {
+            const buy = quote(good, n, level, s), back = quote(good, -n, buy.level, s);
+            expect(back.money).toBeLessThan(buy.money);
+            const sell = quote(good, -n, level, s), again = quote(good, n, sell.level, s);
+            expect(sell.money).toBeLessThan(again.money);
+          }
+  });
+
+  test('aBiggerWorldHasADeeperMarket', () => {
+    expect(marketStep(4)).toBe(30);
+    expect(marketStep(175)).toBe(5);
+  });
+
+  test('pricesStayWithinTheirLimits', () => {
+    expect(quote('coal', 500, 2900, 30).level).toBe(MARKET_HIGHEST);
+    expect(quote('coal', -500, 420, 30).level).toBe(MARKET_LOWEST);
+  });
+});
+
+describe('the order', () => {
+  test('goodsAndMoneyChangeHandsAndThePriceClimbs', () => {
+    const g = game(), n = g.nations[0];
+    n.stock = { food: 0, wood: 0, iron: 0, coal: 0, oil: 0, money: 100 };
+    expect(trade(g, 'food', 20).ok).toBe(true);
+    expect(n.stock.food).toBe(20);
+    expect(n.stock.money).toBe(100 - quote('food', 20, MARKET_NORMAL, 30).money);
+    expect(g.market!.food).toBeGreaterThan(MARKET_NORMAL);
+    expect(g.market!.iron).toBe(MARKET_NORMAL);
+    expect(trade(g, 'food', -20).ok).toBe(true);
+    expect(n.stock.money).toBeLessThan(100);
+  });
+
+  test('aRefusedOrderChangesNothing', () => {
+    const g = game();
+    g.nations[0].stock.money = 5;
+    g.nations[0].stock.oil = 9;
+    const before = JSON.stringify(g);
+    for (const [good, amount] of [['food', 10], ['oil', -10], ['food', 5], ['food', 0], ['food', 510], ['food', NaN], ['food', 1.5], ['money', 10], ['gold', 10], ['toString', 10]] as [Resource, number][])
+      expect(trade(g, good, amount).ok).toBe(false);
+    expect(JSON.stringify(g)).toBe(before);
+  });
+
+  test('pricesGoBackToNormal', () => {
+    const g = game();
+    g.market = { ...normalPrices(), food: 2000, oil: 500, iron: 1003 };
+    for (let i = 0; i < STEPS_PER_DAY; i++) step(g);
+    expect(g.market.food).toBeLessThan(2000);
+    expect(g.market.oil).toBeGreaterThan(500);
+    for (let i = 0; i < STEPS_PER_DAY * 70; i++) step(g);
+    expect(g.market).toEqual(normalPrices());
+  });
+
+  test('aSavedGameKeepsItsPricesAndAnOldOneHasNormalOnes', () => {
+    const g = game();
+    expect(viewFor(g, 0).market).toEqual(normalPrices());
+    g.nations[0].stock.money = 500;
+    trade(g, 'coal', 50);
+    expect(deserialize(serialize(g)).market).toEqual(g.market);
+    const broken = JSON.parse(serialize(g));
+    broken.market.coal = -4;
+    expect(() => deserialize(JSON.stringify(broken))).toThrow();
+  });
+});
+
+describe('the computer', () => {
+  test('buysFoodBeforeItsArmyStarvesAndSellsWhatPilesUp', () => {
+    const g = game(), v = viewFor(g, 1);
+    const hungry = { ...v, upkeep: 20, income: { ...v.income, food: 8 }, stock: { ...v.stock, food: 10, iron: 320, money: 400 } };
+    const orders = marketOrders(hungry, { ...hungry.stock });
+    expect(orders).toEqual([
+      { type: 'market', nation: 1, good: 'food', amount: 90 },
+      { type: 'market', nation: 1, good: 'iron', amount: -50 },
+    ]);
+    const poor = { ...hungry, stock: { ...hungry.stock, iron: 0, money: 45 } };
+    expect(marketOrders(poor, { ...poor.stock })).toEqual([{ type: 'market', nation: 1, good: 'food', amount: 10 }]);
+    expect(marketOrders({ ...hungry, upkeep: 0, stock: { ...v.stock } }, { ...v.stock })).toEqual([]);
+  });
+});
+
+describe('how the player stands with each good', () => {
+  const v = viewFor(game(), 0);
+  const of = (good: Resource, over: object) => goodsStatus({ ...v, ...over }).find((s) => s.good === good)!;
+
+  test('foodIsJudgedByHowLongItLasts', () => {
+    const at = (food: number, income: number, upkeep: number) => of('food', { upkeep, stock: { ...v.stock, food }, income: { ...v.income, food: income } });
+    expect(at(100, 20, 10)).toMatchObject({ tone: 'good', net: 10 });
+    expect(at(5, 20, 10)).toMatchObject({ tone: 'tight' });
+    expect(at(100, 10, 20)).toMatchObject({ tone: 'tight', note: 'Lasts 10 days' });
+    expect(at(30, 10, 20)).toMatchObject({ tone: 'short', note: 'Lasts 3 days' });
+    expect(at(5, 10, 20)).toMatchObject({ tone: 'short', note: 'Runs out within a day' });
+  });
+
+  test('theOthersByWhatTheyAreEnoughFor', () => {
+    const iron = (stock: number, perDay: number) => of('iron', { stock: { ...v.stock, iron: stock }, income: { ...v.income, iron: perDay } });
+    expect(iron(60, 0).tone).toBe('good');
+    expect(iron(20, 8)).toMatchObject({ tone: 'tight', note: 'Enough for some orders, everything in 5 days' });
+    expect(iron(5, 0)).toMatchObject({ tone: 'short', note: 'Too little to order with, you make none' });
+  });
+
+  test('everyCountrysGoodsAreKnown', () => {
+    const made = goodsMade(v, 2);
+    expect(made.reduce((s, m) => s + m.provinces, 0)).toBe(v.provinces.filter((p) => p.owner === 2).length);
+  });
+
+  test('theQuickPurchaseIsWhatTheMoneyIsEnoughFor', () => {
+    expect(rescue('food', { ...v.stock, money: 1000 }, normalPrices(), 5)?.amount).toBe(50);
+    expect(rescue('food', { ...v.stock, money: 50 }, normalPrices(), 5)?.amount).toBe(20);
+    expect(rescue('food', { ...v.stock, money: 5 }, normalPrices(), 5)).toBeNull();
+  });
+});

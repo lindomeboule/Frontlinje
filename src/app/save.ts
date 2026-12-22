@@ -1,5 +1,5 @@
 import { refreshFromWorld } from '../sim/worldSetup';
-import { checkPolicy, GOVERNMENTS, INFLUENCE_MAX, SOLO_RULES, STEPS_PER_DAY, type Budget, type GameState } from '../sim';
+import { checkPolicy, GOVERNMENTS, INFLUENCE_MAX, MARKET_HIGHEST, MARKET_LOWEST, SOLO_RULES, STEPS_PER_DAY, type Budget, type GameState } from '../sim';
 
 export const SAVE_KEY = 'frontlinje.save.v7';
 /** keys of older versions, removed when a game is saved */
@@ -68,6 +68,11 @@ function read(json: string, versions: number[]): GameState {
           return i === 0 || q[0] < p[0] || (q[0] === p[0] && q[1] < p[1]);
         })),
     'paved tracks',
+  );
+  const market = s.market;
+  check(
+    market === undefined || (isObj(market) && RESOURCES.every((g) => isNat(market[g]) && (market[g] as number) >= MARKET_LOWEST && (market[g] as number) <= MARKET_HIGHEST)),
+    'market',
   );
   check(isNat(s.tick) && isNat(s.rng) && isNat(s.seed) && isNat(s.nextArmyId), 'counters');
   check(isNum(s.width) && isNum(s.height) && s.width > 0 && s.height > 0, 'map size');

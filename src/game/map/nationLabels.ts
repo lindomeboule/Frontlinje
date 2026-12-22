@@ -56,28 +56,41 @@ export function nationLabels(world: World, owners: readonly number[], names: rea
       for (let k = -4; k <= 4; k++) if (insideShapes(shapes, a.x + Math.cos(r) * half * (k / 4), a.y + Math.sin(r) * half * (k / 4))) hits++;
       return hits >= 7;
     };
-    if (main.length > 1 && !onOwnLand(ax)) {
+    const onBiggest = () => {
       const big = main.reduce((a, b) => (b.areaKm2 > a.areaKm2 ? b : a));
       const mainland = big.shape.reduce((p, q) => (ringArea(q[0] as [number, number][]) > ringArea(p[0] as [number, number][]) ? q : p));
       const own = interiorPoints([mainland], Math.sqrt(big.areaKm2) / 12);
-      if (own.length >= 6) ax = labelAxis(own);
-    }
-    // a uniform strip of length L has spread L/√12; use a little less so the name stays inside
-    const along = ax.sdMajor * 3.1, across = ax.sdMinor * 3.1;
-    const elongated = ax.sdMajor > ax.sdMinor * 1.5;
-    const chars = Math.max(3, names[id].length);
-    const room = elongated ? along : Math.max(along, across) * 0.95;
-    const angle = elongated && Math.abs(ax.angle) >= 6 ? ax.angle : 0;
-    let size = Math.max(40, Math.min(600, (room * 0.85) / (chars * 0.84), (elongated ? across : room) * 0.5));
-    // last check: the written name must lie on the nation's own land; shrink it until it does
-    const own = main.flatMap((p) => p.shape);
-    const fits = (sz: number) => {
-      const r = (angle * Math.PI) / 180, half = (chars * sz * 0.84) / 2;
-      let hits = 0;
-      for (let k = -4; k <= 4; k++) if (insideShapes(own, ax.x + Math.cos(r) * half * (k / 4), ax.y + Math.sin(r) * half * (k / 4))) hits++;
-      return hits >= 8;
+      return own.length >= 6 ? labelAxis(own) : ax;
     };
-    for (let tries = 0; tries < 6 && size > 40 && !fits(size); tries++) size = Math.max(40, size * 0.8);
+    if (main.length > 1 && !onOwnLand(ax)) ax = onBiggest();
+    /** how large the name can be written along the axis, and whether it then lies on the nation's own land */
+    const write = () => {
+      // a uniform strip of length L has spread L/√12; use a little less so the name stays inside
+      const along = ax.sdMajor * 3.1, across = ax.sdMinor * 3.1;
+      const elongated = ax.sdMajor > ax.sdMinor * 1.5;
+      const chars = Math.max(3, names[id].length);
+      const room = elongated ? along : Math.max(along, across) * 0.95;
+      const angle = elongated && Math.abs(ax.angle) >= 6 ? ax.angle : 0;
+      let size = Math.max(40, Math.min(600, (room * 0.85) / (chars * 0.84), (elongated ? across : room) * 0.5));
+      // last check: the written name must lie on the nation's own land; shrink it until it does
+      const own = main.flatMap((p) => p.shape);
+      const fits = (sz: number) => {
+        const r = (angle * Math.PI) / 180, half = (chars * sz * 0.84) / 2;
+        let hits = 0;
+        for (let k = -4; k <= 4; k++) if (insideShapes(own, ax.x + Math.cos(r) * half * (k / 4), ax.y + Math.sin(r) * half * (k / 4))) hits++;
+        return hits >= 8;
+      };
+      for (let tries = 0; tries < 6 && size > 40 && !fits(size); tries++) size = Math.max(40, size * 0.8);
+      return { angle, size, room, chars, ok: fits(size) };
+    };
+    let w = write();
+    if (!w.ok && main.length > 1) {
+      const first = { ax, w };
+      ax = onBiggest();
+      w = write();
+      if (!w.ok) ({ ax, w } = first);
+    }
+    const { angle, size, room, chars } = w;
     out.push({ nation: id, x: ax.x, y: ax.y, size, angle, span: Math.max(room, chars * size * 0.9) * 1.15 });
   });
   return out;

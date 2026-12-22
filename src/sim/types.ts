@@ -195,6 +195,8 @@ export interface GameState {
   scores: ScoreCard[];
   /** tracks paved into roads, as pairs of province ids with the lower first; the list is sorted */
   paved?: [ProvinceId, ProvinceId][];
+  /** price level of each good on the world market, in thousandths of normal; missing until someone trades (then every price is normal) */
+  market?: Record<Resource, number>;
 }
 
 export type Order =
@@ -215,7 +217,9 @@ export type Order =
   | { type: 'respond'; nation: NationId; proposal: number; accept: boolean }
   | { type: 'cancelTreaty'; nation: NationId; target: NationId }
   | { type: 'setPolicy'; nation: NationId; tax: number; spending: number; budget: Budget }
-  | { type: 'reform'; nation: NationId; government: Government };
+  | { type: 'reform'; nation: NationId; government: Government }
+  /** trade with the world market: units bought, or sold when below 0, in whole lots */
+  | { type: 'market'; nation: NationId; good: Resource; amount: number };
 
 export type OrderResult = { ok: true } | { ok: false; reason: string };
 

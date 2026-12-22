@@ -163,6 +163,8 @@ export interface Piece {
   army: ArmyMarker;
   /** drawn at the army's place, wherever that is this frame: their x and y are not used */
   items: Item[];
+  /** the figure's feet, screen px from the army's place (armies on one spot stand in a row) */
+  dx: number;
   /** where a click counts, screen px from the army's place */
   hit: { x0: number; y0: number; x1: number; y1: number };
 }
@@ -204,7 +206,7 @@ export function layoutArmies(armies: readonly ArmyMarker[], bucket: number, sele
     if (lod.split && a.split && (a.id === selected || (of === 1 && kmPerPx <= 3)))
       add({ kind: 'text', text: UNIT_TYPES.map((t) => a.split![t]).join(' · '), px: 10.5, bold: true }, x, top - (eta ? ETA_H + 11 : 8) * k, k);
     const half = Math.max(touch ? 24 : 0, (PIECE_PX / 2) * k, (badgeWidth(label.length) / 2) * k);
-    return { army: a, items, hit: { x0: x - half, x1: x + half, y0: top - (touch ? 8 : 2), y1: touch ? 14 : 4 } };
+    return { army: a, items, dx: x, hit: { x0: x - half, x1: x + half, y0: top - (touch ? 8 : 2), y1: touch ? 14 : 4 } };
   });
   return { pieces, fixed };
 }

@@ -54,7 +54,7 @@ export function EliminatedBanner({
             type="button"
             onClick={choose}
             disabled={busy}
-            className="h-11 shrink-0 rounded-sm bg-[#7a231d] px-3 font-display text-[14px] font-semibold text-amber-50 hover:bg-[#8e2a22] disabled:opacity-60"
+            className="h-11 shrink-0 rounded-sm seal px-3 font-display text-[14px] font-semibold text-amber-50 disabled:opacity-60"
           >
             {TAKE_OVER}
           </button>

@@ -1,18 +1,22 @@
-import { Coins, Crown, Feather, Pause, Play, Scale } from 'lucide-react';
+import { Crown, Feather, Pause, Play, Scale } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { Delta } from './parts';
+import { Sprite } from '../art/sprites';
+import type { GoodStatus, Tone } from '../goods';
+import { STOCK_NAME } from '../words';
+import { TONE_BAR } from './Goods';
 
 const SHOW_HOME = 'Show my nation on the map';
-const MONEY = 'Money';
 const STABILITY = 'Stability';
 const INFLUENCE = 'Influence';
-const PER_DAY = '/day';
 const STABILITY_HELP = 'Stability 0–100: how firmly the state stands.';
 const INFLUENCE_HELP = 'Influence is spent on diplomacy and reforms.';
 const CLOCK_LABEL = 'Match clock';
 const SPEED_LABEL = 'Game speed';
 const START_TIME = 'Start the clock (space)';
 const PAUSE = 'Pause (space)';
+const STORES = 'Your stores: open the country file';
+const goodHelp = (g: GoodStatus): string => `${STOCK_NAME[g.good][0].toUpperCase()}${STOCK_NAME[g.good].slice(1)}: ${g.stock}, ${signed(g.net)} a day. ${g.note}.`;
+const signed = (n: number): string => (n > 0 ? '+' : n < 0 ? '−' : '±') + Math.abs(n).toLocaleString('en-GB');
 const moneyHelp = (perDay: number): string => `Money in the treasury. ${perDay >= 0 ? '+' : ''}${perDay} per day.`;
 
 export type GameSpeed = 0 | 1 | 2 | 3;
@@ -24,6 +28,10 @@ export interface TopBarProps {
   nationName: string | null;
   gold: number;
   goldPerDay: number;
+  /** the five goods and how the player stands with each */
+  goods?: GoodStatus[];
+  /** a click on the stores */
+  onStores?(): void;
   stability: number;
   stabilityTrend: number;
   influence: number;
@@ -37,14 +45,22 @@ export interface TopBarProps {
   right?: ReactNode;
 }
 
-function Resource(props: { icon: ReactNode; label: string; value: string; delta: ReactNode; title: string }) {
+/** a day's change on the dark bar: small, under the amount */
+function Change({ value }: { value: number }) {
+  return <span className={`block text-[12px] font-semibold leading-none ${value > 0 ? 'text-[#b9d27a]' : value < 0 ? 'text-[#ff9c8a]' : 'text-amber-50/45'}`}>{signed(value)}</span>;
+}
+
+/** One store: its picture, the amount, a day's change under it, and a line in the colour of how it stands. */
+function Store(props: { icon: ReactNode; value: number; delta: number; tone?: Tone; title: string }) {
   return (
-    <div className="flex items-center gap-2 px-2 sm:px-3" title={props.title}>
-      <span className="text-amber-300/90">{props.icon}</span>
-      <span className="hidden text-[13px] uppercase tracking-wider text-amber-100/60 lg:inline">{props.label}</span>
-      <span className="font-body text-lg font-semibold text-amber-50">{props.value}</span>
-      <span className="hidden text-[13px] sm:inline">{props.delta}</span>
-    </div>
+    <span className="relative flex items-center gap-1 px-1.5 pb-1 lg:px-2" title={props.title} aria-label={props.title}>
+      {props.icon}
+      <span className="min-w-[2.1rem] text-left font-body">
+        <span className="block text-[17px] font-bold leading-[1.1] text-amber-50">{props.value.toLocaleString('en-GB')}</span>
+        <Change value={props.delta} />
+      </span>
+      {props.tone && <span className={`absolute inset-x-1.5 bottom-0 h-[3px] rounded-full ${TONE_BAR[props.tone]}`} />}
+    </span>
   );
 }
 
@@ -70,12 +86,18 @@ export function TopBar(p: TopBarProps) {
         </span>
       </button>
 
-      <div className="flex items-center rounded-sm border border-amber-500/30 bg-black/20">
-        <Resource icon={<Coins className="h-5 w-5" aria-hidden />} label={MONEY} value={p.gold.toLocaleString('en-GB')} delta={<Delta value={p.goldPerDay} suffix={PER_DAY} />} title={moneyHelp(p.goldPerDay)} />
-        <span className="h-6 w-px bg-amber-500/25" />
-        <Resource icon={<Scale className="h-5 w-5" aria-hidden />} label={STABILITY} value={String(p.stability)} delta={<Delta value={p.stabilityTrend} />} title={STABILITY_HELP} />
-        <span className="h-6 w-px bg-amber-500/25" />
-        <Resource icon={<Feather className="h-5 w-5" aria-hidden />} label={INFLUENCE} value={String(p.influence)} delta={<Delta value={p.influencePerDay} suffix={PER_DAY} />} title={INFLUENCE_HELP} />
+      <button
+        type="button"
+        onClick={p.onStores ?? p.onFocusHome}
+        aria-label={STORES}
+        className="flex min-h-11 items-center rounded-sm border border-amber-500/30 bg-black/20 px-1 py-0.5 hover:bg-black/30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400"
+      >
+        <Store icon={<Sprite name="money" size={30} />} value={p.gold} delta={p.goldPerDay} title={moneyHelp(p.goldPerDay)} />
+        {p.goods?.map((g) => <Store key={g.good} icon={<Sprite name={g.good} size={30} />} value={g.stock} delta={g.net} tone={g.tone} title={goodHelp(g)} />)}
+      </button>
+      <div className="flex min-h-11 items-center rounded-sm border border-amber-500/30 bg-black/20 px-1 py-0.5">
+        <Store icon={<Scale className="h-5 w-5 text-amber-300/90" aria-hidden />} value={p.stability} delta={p.stabilityTrend} title={`${STABILITY}. ${STABILITY_HELP}`} />
+        <Store icon={<Feather className="h-5 w-5 text-amber-300/90" aria-hidden />} value={p.influence} delta={p.influencePerDay} title={`${INFLUENCE}. ${INFLUENCE_HELP}`} />
       </div>
 
       <div className="ml-auto flex items-center gap-3">

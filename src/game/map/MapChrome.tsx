@@ -6,7 +6,7 @@ import { MAP_MODE_LABEL, MAP_MODES, type MapMode } from './relations';
 export function MapTip({ x, y, title, name, text }: { x: number; y: number; title: string; name?: string; text?: string }) {
   return (
     <div
-      className="pointer-events-none fixed z-30 max-w-[16rem] rounded-[3px] border border-amber-500/70 bg-[#15100b]/95 px-3 py-2 font-body text-amber-50 shadow-[0_6px_18px_rgba(0,0,0,0.55),inset_0_0_0_1px_rgba(0,0,0,0.6)]"
+      className="pointer-events-none fixed z-30 max-w-[16rem] rounded-[3px] border border-amber-500/70 bg-wood-dark/95 px-3 py-2 font-body text-amber-50 shadow-[0_6px_18px_rgba(0,0,0,0.55),inset_0_0_0_1px_rgba(0,0,0,0.6)]"
       style={{ left: x + 16, top: y + 14 }}
     >
       <div className="font-display text-[15px] font-semibold leading-tight tracking-wide text-amber-200">{title}</div>

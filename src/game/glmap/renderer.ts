@@ -11,14 +11,14 @@ import { LAND_BASE, landColor, SEA_COLOR, staticLayerSpec } from '../map/staticL
 import { nationFillOpacity, provinceFills, SIDE_COLOR, type MapMode, type Side } from '../map/relations';
 import type { NationLabel } from '../map/nationLabels';
 import { coastalProvinces } from '../map/towns';
-import type { ProvinceMark } from '../map/marks';
+import { PIECE_PX, type ProvinceMark } from '../map/marks';
 import type { Leg } from '../map/routeOrders';
 import type { Box } from '../map/TownLayer';
 import { Atlas } from './atlas';
 import { Camera } from './camera';
 import { BorderField } from './field';
 import { borderEdges, boxesOf, distanceTo, provinceAt, pushLine, sample, shoresOf, triangulate, type P } from './geom';
-import { layoutArmies, layoutMarks, layoutTowns, type ArmyLayout, type Item } from './layout';
+import { layoutArmies, layoutMarks, layoutTowns, pieceScale, type ArmyLayout, type Item } from './layout';
 import * as S from './shaders';
 
 export interface Scene {
@@ -56,7 +56,13 @@ export interface Hit {
 const MAX_SCALE_DESKTOP = 1.1, MAX_SCALE_TOUCH = 0.62; // px per km
 const ROUGH: Record<Terrain, number> = { mountain: 255, forest: 105, plain: 48, coast: 62 };
 /** a still map redraws its moving sea this often */
-const IDLE_MS = 50;
+const IDLE_MS = 50, BATTLE_MS = 33;
+/** how long the new colour takes to spread over a province that changed hands, seconds */
+const WAVE_SECONDS = 1.6;
+/** more changes than this at once are not a conquest but another moment of the game: no waves */
+const WAVES_MAX = 24;
+/** what a battle is made of: glow, flashes, smoke */
+const FLASHES = 3, PUFFS = 6;
 /** an army that is further off than this from where it was is put there at once, km */
 const GLIDE_MAX_KM = 500;
 const NONE: readonly never[] = [];
@@ -102,6 +108,11 @@ export class MapRenderer {
   private readonly fieldH: number;
   private readonly stateData: Uint8Array;
   private readonly lively: boolean;
+  /** the person wants no movement */
+  private readonly calm: boolean;
+  /** provinces the new colour is spreading over, and how far (0–1) */
+  private readonly waves = new Map<number, number>();
+  private battles = false;
   private scene: Scene | null = null;
   private hover = { province: -1, track: -1 };
   private bucket = NaN;
@@ -140,7 +151,8 @@ export class MapRenderer {
       this.stop();
       this.onLost?.();
     });
-    this.lively = !touch && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    this.calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
+    this.lively = !touch && !this.calm;
     this.camera = new Camera({ width: world.width, height: world.height, maxScale: touch ? MAX_SCALE_TOUCH : MAX_SCALE_DESKTOP, cover: !touch });
     this.boxes = boxesOf(world);
     this.coastal = coastalProvinces(world);
@@ -150,7 +162,7 @@ export class MapRenderer {
     this.programs = {
       sea: this.program(S.FULLSCREEN_VS, S.SEA_FS), land: this.program(S.LAND_VS, S.LAND_FS), line: this.program(S.LINE_VS, S.LINE_FS),
       quad: this.program(S.QUAD_VS, S.PICTURE_FS), name: this.program(S.NAME_VS, S.PICTURE_FS),
-      rough: this.program(S.LAND_VS, S.ROUGH_FS), relief: this.program(S.FULLSCREEN_VS, S.RELIEF_FS),
+      rough: this.program(S.LAND_VS, S.ROUGH_FS), relief: this.program(S.FULLSCREEN_VS, S.RELIEF_FS), battle: this.program(S.BATTLE_VS, S.BATTLE_FS),
     };
     const land: number[] = [], provinceLines: number[] = [], coast: number[] = [], rivers: number[] = [], borders: number[] = [];
     for (const p of world.provinces)
@@ -174,7 +186,7 @@ export class MapRenderer {
       land: this.mesh(land, [2, 1], 0), province: lines(provinceLines), coast: lines(coast), river: lines(rivers), border: lines(borders),
       road: lines(), track: lines(), sea: lines(), chosen: lines(), litRoad: lines(), litTrack: lines(),
       pencilRoad: lines(), pencilTrack: lines(), routeRoad: lines(), routeTrack: lines(),
-      decor: quads(), towns: quads(), marks: quads(), fixed: quads(), armies: quads(), names: this.mesh(NONE, [2, 2, 1], 0),
+      decor: quads(), towns: quads(), marks: quads(), fixed: quads(), armies: quads(), fire: this.mesh(NONE, [2, 2, 2], 1), smoke: this.mesh(NONE, [2, 2, 2], 1), names: this.mesh(NONE, [2, 2, 1], 0),
     };
 
     // the grid of provinces, and from it the distances to borders and coasts
@@ -185,7 +197,7 @@ export class MapRenderer {
     const owners = world.provinces.map((p) => p.nation);
     this.field = new BorderField(ids, w, h, world.width / w, owners);
     this.fieldOwners = owners;
-    this.stateData = new Uint8Array(world.provinces.length * 8);
+    this.stateData = new Uint8Array(world.provinces.length * 12).fill(255);
     const image = (internal: number, format: number, iw: number, ih: number, data: Uint8Array | null, filter: number) => {
       const t = this.texture(filter);
       gl.texImage2D(gl.TEXTURE_2D, 0, internal, iw, ih, 0, format, gl.UNSIGNED_BYTE, data);
@@ -193,11 +205,20 @@ export class MapRenderer {
     };
     this.tex = {
       field: image(gl.R8, gl.RED, w, h, this.field.data, gl.LINEAR),
-      state: image(gl.RGBA8, gl.RGBA, world.provinces.length, 2, this.stateData, gl.NEAREST),
+      state: image(gl.RGBA8, gl.RGBA, world.provinces.length, 3, this.stateData, gl.NEAREST),
       relief: image(gl.R8, gl.RED, w, h, null, gl.LINEAR_MIPMAP_LINEAR),
       noise: image(gl.R8, gl.RED, 256, 256, tilingNoise(256), gl.LINEAR_MIPMAP_LINEAR),
       names: this.texture(gl.LINEAR_MIPMAP_LINEAR),
+      place: this.texture(gl.NEAREST),
     };
+    // where each province's town is, and how far it is from there to its furthest corner
+    const place = new Float32Array(world.provinces.length * 4);
+    world.provinces.forEach((p, i) => {
+      const [x, y] = p.center;
+      place.set([x, y, Math.max(1, ...p.shape.flatMap((poly) => poly[0].map((v) => Math.hypot(v[0] - x, v[1] - y))))], i * 4);
+    });
+    this.bind(0, this.tex.place);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, world.provinces.length, 1, 0, gl.RGBA, gl.FLOAT, place);
     gl.bindTexture(gl.TEXTURE_2D, this.tex.noise);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
@@ -286,7 +307,7 @@ export class MapRenderer {
     const old = this.scene;
     this.scene = next;
     const changed = (...keys: (keyof Scene)[]) => !old || keys.some((k) => old[k] !== next[k]);
-    if (changed('owners', 'colors', 'sides', 'mode', 'fogged', 'candidates', 'player')) this.writeState(next);
+    if (changed('owners', 'colors', 'sides', 'mode', 'fogged', 'candidates', 'player')) this.writeState(next, old !== null && old.player === next.player);
     if (changed('terrain')) this.shapeLand(next.terrain);
     if (changed('terrain', 'mode')) this.dirty.decor = true;
     if (!old || key(old.paved) !== key(next.paved)) this.layRoads(next.paved);
@@ -308,8 +329,18 @@ export class MapRenderer {
 
   // ---- what the scene looks like ----
 
-  private writeState(s: Scene): void {
+  private writeState(s: Scene, sameGame: boolean): void {
     const d = this.stateData, n = this.world.provinces.length * 4;
+    const before = this.fieldOwners, moved = before === s.owners ? [] : s.owners.flatMap((o, i) => (o === before[i] ? [] : [i]));
+    if (!sameGame || moved.length > WAVES_MAX || this.calm) {
+      this.waves.clear();
+      for (let i = 0; i < this.world.provinces.length; i++) d[n * 2 + i * 4 + 3] = 255;
+    } else
+      for (const i of moved) {
+        d.copyWithin(n * 2 + i * 4, i * 4, i * 4 + 3);
+        d[n * 2 + i * 4 + 3] = 0;
+        this.waves.set(i, 0);
+      }
     const fills = provinceFills(s.mode, s.owners as number[], s.colors as string[], (s.sides ?? NONE) as Side[]), strength = nationFillOpacity(s.mode);
     const cache = new Map<string, [number, number, number]>();
     const landOf = (color: string, side: Side | undefined): [number, number, number] => {
@@ -333,12 +364,9 @@ export class MapRenderer {
     });
     const { gl } = this;
     this.bind(0, this.tex.state);
-    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, this.world.provinces.length, 2, gl.RGBA, gl.UNSIGNED_BYTE, d);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, this.world.provinces.length, 3, gl.RGBA, gl.UNSIGNED_BYTE, d);
     // the rims follow the borders: only round the land that changed hands
-    const before = this.fieldOwners;
-    if (before === s.owners) return;
     this.fieldOwners = s.owners;
-    const moved = s.owners.flatMap((o, i) => (o === before[i] ? [] : [i]));
     if (!moved.length) return;
     this.bind(0, this.tex.field);
     gl.pixelStorei(gl.UNPACK_ROW_LENGTH, this.fieldW);
@@ -349,6 +377,20 @@ export class MapRenderer {
       gl.texSubImage2D(gl.TEXTURE_2D, 0, r.x, r.y, r.w, r.h, gl.RED, gl.UNSIGNED_BYTE, this.field.data);
     }
     for (const p of [gl.UNPACK_ROW_LENGTH, gl.UNPACK_SKIP_PIXELS, gl.UNPACK_SKIP_ROWS]) gl.pixelStorei(p, 0);
+  }
+
+  /** the new colours spread a little further */
+  private spread(dt: number): void {
+    if (!this.waves.size) return;
+    const n = this.world.provinces.length, row = this.stateData.subarray(n * 8);
+    for (const [i, t] of this.waves) {
+      const next = t + dt / WAVE_SECONDS;
+      if (next >= 1) this.waves.delete(i);
+      else this.waves.set(i, next);
+      row[i * 4 + 3] = Math.min(255, Math.round(255 * Math.min(1, next)));
+    }
+    this.bind(0, this.tex.state);
+    this.gl.texSubImage2D(this.gl.TEXTURE_2D, 0, 0, 2, n, 1, this.gl.RGBA, this.gl.UNSIGNED_BYTE, row);
   }
 
   /** the relief of a match's terrain (without one the land is gently uneven) */
@@ -525,12 +567,21 @@ export class MapRenderer {
   }
 
   private packArmies(): void {
-    const data: number[] = [], b = this.cull;
-    for (const { army, items } of this.drawOrder()) {
+    const data: number[] = [], fire: number[] = [], smoke: number[] = [], b = this.cull;
+    for (const { army, items, dx } of this.drawOrder()) {
       const [x, y] = this.placeOf(army);
-      if (!b || (x > b.x0 && x < b.x1 && y > b.y0 && y < b.y1)) this.pack(data, items, x, y);
+      if (b && (x < b.x0 || x > b.x1 || y < b.y0 || y > b.y1)) continue;
+      this.pack(data, items, x, y);
+      if (!army.inBattle || this.calm) continue;
+      const own = (army.id * 0.618) % 1;
+      fire.push(x, y, dx, 0, 0, own);
+      for (let i = 0; i < FLASHES; i++) fire.push(x, y, dx, 0, 1, (own + i / FLASHES) % 1);
+      for (let i = 0; i < PUFFS; i++) smoke.push(x, y, dx, 0, 2, (own + i / PUFFS) % 1);
     }
+    this.battles = fire.length > 0;
     this.fill(this.meshes.armies, data);
+    this.fill(this.meshes.fire, fire);
+    this.fill(this.meshes.smoke, smoke);
   }
 
   /** lay out again what the zoom, the view or the scene has changed; twice when the atlas had to start over on the way */
@@ -617,9 +668,10 @@ export class MapRenderer {
     this.time += dt;
     this.frameDt = dt;
     const moving = this.camera.step(dt, this.held, this.keys.right, this.keys.down);
+    this.spread(dt);
     if (this.scene) this.draw();
-    if (moving || this.gliding) this.wake();
-    else if (this.lively) this.timer = window.setTimeout(() => this.wake(), IDLE_MS);
+    if (moving || this.gliding || this.waves.size) this.wake();
+    else if (this.lively || this.battles) this.timer = window.setTimeout(() => this.wake(), this.battles ? BATTLE_MS : IDLE_MS);
     else this.last = 0;
   }
 
@@ -635,6 +687,7 @@ export class MapRenderer {
     this.bind(3, tex.noise);
     this.bind(4, this.atlas.texture);
     this.bind(5, tex.names);
+    this.bind(6, tex.place);
     gl.disable(gl.BLEND);
     begin(programs.sea);
     gl.uniform1i(programs.sea.u('fieldTex'), 0);
@@ -672,6 +725,7 @@ export class MapRenderer {
     gl.uniform1i(u('reliefTex'), 1);
     gl.uniform1i(u('stateTex'), 2);
     gl.uniform1i(u('noiseTex'), 3);
+    gl.uniform1i(u('placeTex'), 6);
     const hovered = this.hover.province;
     gl.uniform1i(u('hover'), hovered);
     gl.uniform1i(u('hoverNation'), hovered < 0 ? -1 : s.owners[hovered]);
@@ -715,7 +769,17 @@ export class MapRenderer {
     begin(programs.name);
     gl.uniform1i(programs.name.u('atlas'), 5);
     this.triangles(m.names);
-    pictures(m.marks, m.fixed, m.armies);
+    pictures(m.marks, m.fixed);
+    const battle = (mesh: Mesh) => {
+      if (!mesh.count) return;
+      begin(programs.battle);
+      gl.uniform1i(programs.battle.u('noiseTex'), 3);
+      gl.uniform1f(programs.battle.u('size'), PIECE_PX * pieceScale(1 / z));
+      this.instances(mesh);
+    };
+    battle(m.fire);
+    pictures(m.armies);
+    battle(m.smoke);
     gl.bindVertexArray(null);
   }
 

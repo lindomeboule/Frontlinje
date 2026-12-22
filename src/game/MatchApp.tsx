@@ -27,6 +27,7 @@ import { Inbox } from './ui/Inbox';
 import { Newspaper as PaperPage, NewspaperBody } from './ui/Newspaper';
 import { NoticeButton } from './ui/NoticeButton';
 import { ScoreBody, ScorePanel } from './ui/ScorePanel';
+import { goodsStatus } from './goods';
 import { TopBar } from './ui/TopBar';
 import { WorldMap, type ArmyMarker, type WorldMapProps } from './WorldMap';
 import { armyMarker, provinceMarks, provinceMarksKey } from './map/marks';
@@ -89,6 +90,8 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
 
   const [selection, setSelection] = useState<Selection>(NONE);
   const [focus, setFocus] = useState(0);
+  /** goes up when the stores in the top bar are clicked: the country file opens at its economy */
+  const [economy, setEconomy] = useState(0);
   const [note, setNote] = useState<string | null>(null);
   const firstView = useRef(true);
 
@@ -352,12 +355,12 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
             <button
               type="button"
               onClick={() => setAttempt((a) => a + 1)}
-              className="mt-4 h-11 w-full rounded-sm bg-[#7a231d] font-display text-[15px] font-semibold text-amber-50 hover:bg-[#8e2a22]"
+              className="mt-4 h-11 w-full rounded-sm seal font-display text-[15px] font-semibold text-amber-50"
             >
               {PLAY_HERE}
             </button>
           ) : (
-            <a href="/" className="mt-4 flex h-11 w-full items-center justify-center rounded-sm bg-[#7a231d] font-display text-[15px] font-semibold text-amber-50 hover:bg-[#8e2a22]">
+            <a href="/" className="mt-4 flex h-11 w-full items-center justify-center rounded-sm seal font-display text-[15px] font-semibold text-amber-50">
               {TO_START}
             </a>
           )}
@@ -380,7 +383,7 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
           <div className="parchment rounded-[2px] p-5 text-center text-ink">
             <h2 className="font-display text-[24px] font-bold">{match.name}</h2>
             <p className="mt-2 font-body text-[16px]">{match.note}</p>
-            <a href="/" className="mt-4 flex h-11 w-full items-center justify-center rounded-sm bg-[#7a231d] font-display text-[15px] font-semibold text-amber-50 hover:bg-[#8e2a22]">
+            <a href="/" className="mt-4 flex h-11 w-full items-center justify-center rounded-sm seal font-display text-[15px] font-semibold text-amber-50">
               {TO_START}
             </a>
           </div>
@@ -452,6 +455,7 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
         canOrder={canOrder}
         countryInfo={countryInfo}
         onDiplomacy={onDiplomacy}
+        onMarket={(good, amount) => void order({ type: 'market', nation: view.me, good, amount })}
         onPolicy={(p) => void order({ type: 'setPolicy', nation: view.me, ...p })}
         onReform={(government) => void order({ type: 'reform', nation: view.me, government })}
         topBar={{
@@ -479,7 +483,7 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
           postExtra: away && (
             <div className="flex flex-col border-t border-ink/25 pt-3">
               <AwaySummaryBody view={view} away={away} />
-              <button type="button" onClick={() => setAway(null)} className="mt-4 h-11 w-full shrink-0 rounded-sm bg-[#7a231d] font-display text-[15px] font-semibold text-amber-50 hover:bg-[#8e2a22]">
+              <button type="button" onClick={() => setAway(null)} className="mt-4 h-11 w-full shrink-0 rounded-sm seal font-display text-[15px] font-semibold text-amber-50">
                 {KEEP_PLAYING}
               </button>
             </div>
@@ -518,6 +522,11 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
     );
   }
 
+  const goHome = () => {
+    setFocus((f) => f + 1);
+    setScoreOpen(false);
+    if (me) setSelection({ army: null, province: me.capital });
+  };
   return (
     <div className="flex h-full flex-col">
       <TopBar
@@ -526,15 +535,16 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
         nationName={me?.name ?? null}
         gold={view?.stock.money ?? 0}
         goldPerDay={view?.income.money ?? 0}
+        goods={view ? goodsStatus(view) : undefined}
         stability={sc?.stability ?? 0}
         stabilityTrend={proj && sc ? Math.sign(proj.stabilityTarget - sc.stability) : 0}
         influence={sc?.influence ?? 0}
         influencePerDay={proj?.influence ?? 0}
         clock={clock ? <MatchClock clock={clock} /> : CONNECTING}
-        onFocusHome={() => {
-          setFocus((f) => f + 1);
-          setScoreOpen(false);
-          if (me) setSelection({ army: null, province: me.capital });
+        onFocusHome={goHome}
+        onStores={() => {
+          goHome();
+          setEconomy((n) => n + 1);
         }}
         right={
           <>
@@ -579,6 +589,8 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
         <CountryPanel
           info={info}
           onClose={() => setSelection(NONE)}
+          onMarket={(good, amount) => view && void order({ type: 'market', nation: view.me, good, amount })}
+          showEconomy={economy}
           onPolicy={(p) => view && void order({ type: 'setPolicy', nation: view.me, ...p })}
           onReform={(government) => view && void order({ type: 'reform', nation: view.me, government })}
           onDiplomacy={onDiplomacy}

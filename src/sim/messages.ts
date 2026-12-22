@@ -12,6 +12,10 @@ export const MSG = {
   theirNationFallen: 'That nation has been eliminated.',
   unknownOrder: 'Unknown order.',
 
+  // the market
+  badMarketOrder: 'Goods are traded in lots of 10, at most 500 at a time.',
+  cantSellThatMuch: "You haven't that much to sell.",
+
   // diplomacy
   alreadyAtWar: 'Already at war.',
   noTreatyToEnd: 'There is no treaty to end.',

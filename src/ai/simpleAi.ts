@@ -3,6 +3,7 @@ import {
   unitsAtLeast, type ArmyView, type Building, type NationView, type Order, type ProvinceId, type ProvinceView, type Stock, type UnitType,
 } from '../sim';
 import { diplomacyOrders } from './diplomacyAi';
+import { marketOrders } from './marketAi';
 
 /** Units the capital always keeps at home. */
 export const AI_GARRISON = 3;
@@ -176,6 +177,7 @@ export function decideOrders(view: NationView): Order[] {
   if (!self || !self.alive || view.winner !== null) return [];
   const budget = { ...view.stock };
   const orders: Order[] = diplomacyOrders(view, budget);
+  orders.push(...marketOrders(view, budget));
   orders.push(...economyOrders(view, budget));
   // peace accepted in this same batch already closes that border
   const madePeace = new Set<number>();

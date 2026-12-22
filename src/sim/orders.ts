@@ -1,6 +1,7 @@
 import { BUILDING_COST, BUILDING_STEPS, DIG_STEPS, PAVE_STEPS, STEPS_PER_DAY, UNIT_COST, UNIT_HP, UNIT_NEEDS, UNIT_STEPS } from './balance';
 import { applyDiplomacy } from './diplomacy';
 import { canAfford, pay } from './economy';
+import { MARKET_LOT, MARKET_MAX, marketStep, pricesOf, quote } from './market';
 import { MSG } from './messages';
 import { routeAt, stepM } from './movement';
 import { findPath } from './path';
@@ -9,7 +10,7 @@ import { bombardReason, canCarry } from './sea';
 import { checkPolicy, checkReform, reform } from './statecraft';
 import { hasTrack, isPaved, type Route } from './tracks';
 import { isFriendlyLand } from './works';
-import { BUILDINGS, landUnits, noUnits, UNIT_TYPES, unitCount, type Army, type GameState, type Order, type OrderResult } from './types';
+import { BUILDINGS, landUnits, noUnits, RESOURCES, UNIT_TYPES, unitCount, type Army, type GameState, type Order, type OrderResult } from './types';
 
 const OK: OrderResult = { ok: true };
 const no = (reason: string): OrderResult => ({ ok: false, reason });
@@ -42,6 +43,18 @@ export function applyOrder(state: GameState, order: Order): OrderResult {
     const why = checkReform(nation.statecraft, order.government, day);
     if (why) return no(why);
     reform(nation.statecraft, order.government, day);
+    return OK;
+  }
+  if (order.type === 'market') {
+    const { good, amount } = order;
+    if (!RESOURCES.includes(good) || !Number.isInteger(amount) || amount === 0 || amount % MARKET_LOT !== 0 || Math.abs(amount) > MARKET_MAX) return no(MSG.badMarketOrder);
+    if (-amount > nation.stock[good]) return no(MSG.cantSellThatMuch);
+    const prices = pricesOf(state);
+    const deal = quote(good, amount, prices[good], marketStep(state.nations.filter((n) => n.alive).length));
+    if (amount > 0 && deal.money > nation.stock.money) return no(MSG.cantAfford);
+    nation.stock.money += amount > 0 ? -deal.money : deal.money;
+    nation.stock[good] += amount;
+    state.market = { ...prices, [good]: deal.level };
     return OK;
   }
   if (order.type === 'build' || order.type === 'recruit') {

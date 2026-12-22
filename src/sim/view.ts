@@ -1,4 +1,5 @@
 import { SAIL_SIGHT_KM, UNIT_HP } from './balance';
+import { marketStep, pricesOf, type Prices } from './market';
 import { dailyYield } from './economy';
 import { armySpeed, routeAt, stepM, trackSpeed } from './movement';
 import { bridged, crossesRiver } from './rivers';
@@ -110,6 +111,9 @@ export interface NationView {
   income: Stock;
   /** food its units eat per day */
   upkeep: number;
+  /** the world market: every price level (public), and how much one lot moves it (see market.ts) */
+  market: Prices;
+  marketStep: number;
   nations: NationSummary[];
   provinces: ProvinceView[];
   armies: ArmyView[];
@@ -268,6 +272,8 @@ export function viewFor(state: GameState, nation: NationId): NationView {
     stock,
     income,
     upkeep,
+    market: { ...pricesOf(state) },
+    marketStep: marketStep(state.nations.filter((n) => n.alive).length),
     me: nation,
     width: state.width,
     height: state.height,

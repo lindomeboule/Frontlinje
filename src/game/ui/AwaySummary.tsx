@@ -51,7 +51,7 @@ export function AwaySummary({ view, away, onClose }: { view: NationView; away: A
       <section role="dialog" aria-label={TITLE} className="wood-frame flex max-h-full w-[min(92vw,480px)] flex-col rounded-sm border border-amber-500/50 p-1.5 shadow-2xl">
         <div className="parchment flex min-h-0 flex-1 flex-col rounded-[2px] p-5 text-ink">
           <AwaySummaryBody view={view} away={away} />
-          <button type="button" onClick={onClose} className="mt-4 h-11 w-full shrink-0 rounded-sm bg-[#7a231d] font-display text-[14px] font-semibold text-amber-50 hover:bg-[#8e2a22]">
+          <button type="button" onClick={onClose} className="mt-4 h-11 w-full shrink-0 rounded-sm seal font-display text-[14px] font-semibold text-amber-50">
             {CONTINUE}
           </button>
         </div>

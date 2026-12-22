@@ -5,7 +5,7 @@
   "description": "A strategy game of nations and armies around 1910. Play with friends, or against the computer.",
   "start_url": "/",
   "display": "standalone",
-  "theme_color": "#2b1d12",
+  "theme_color": "#1d3241",
   "background_color": "#0f1c26",
   "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
 }

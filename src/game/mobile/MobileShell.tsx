@@ -18,6 +18,7 @@ import { PREFER_TRACKS } from '../screenText';
 import { WorldMap, type WorldMapProps } from '../WorldMap';
 import { ArmyList } from './ArmyList';
 import { BottomSheet } from './BottomSheet';
+import { goodsStatus } from '../goods';
 import { MobileTopBar, topBarHeight, type MobileTopBarProps } from './MobileTopBar';
 import { lowGoods, preferTracksChoice, routeChoices, targetStep, type TargetMode } from './rules';
 import { peekFor, sheetHeights, TARGET_PEEK_H, type SheetStop } from './sheet';
@@ -43,6 +44,7 @@ export interface MobileShellProps {
   countryInfo(view: NationView, province: number, canOrder: boolean, order: (o: Order) => unknown): CountryInfo | null;
   onDiplomacy(action: DiplomacyAction, target: number, trade?: Trade): void;
   onPolicy: CountryPanelProps['onPolicy'];
+  onMarket?: CountryPanelProps['onMarket'];
   onReform: CountryPanelProps['onReform'];
   topBar: MobileTopBarProps;
   tabs: MobileTab[];
@@ -188,7 +190,7 @@ export function MobileShell(p: MobileShellProps) {
           <p className="min-w-0 font-body text-[15px] italic text-ink/75">{countrySubtitle(info)}</p>
         </div>
       )}
-      <CountryPanelBody info={info} onPolicy={p.onPolicy} onReform={p.onReform} onDiplomacy={p.onDiplomacy} />
+      <CountryPanelBody info={info} onPolicy={p.onPolicy} onMarket={p.onMarket} onReform={p.onReform} onDiplomacy={p.onDiplomacy} />
     </div>
   );
 
@@ -232,7 +234,7 @@ export function MobileShell(p: MobileShellProps) {
                 setTarget(r.mode);
                 if (r.order) order(r.order);
               }}
-              className={`${btn} h-12 bg-[#7a231d] leading-tight text-amber-50 hover:bg-[#8e2a22]`}
+              className={`${btn} h-12 seal leading-tight text-amber-50`}
             >
               {SHEET[target.action]}
             </button>
@@ -244,7 +246,7 @@ export function MobileShell(p: MobileShellProps) {
                 setTarget(OFF);
                 if (army) order(marchOrders(view.me, army, target.to, true)[0]);
               }}
-              className={`${btn} h-12 flex-col bg-[#7a231d] leading-tight text-amber-50 hover:bg-[#8e2a22]`}
+              className={`${btn} h-12 flex-col seal leading-tight text-amber-50`}
             >
               <span>{SHEET.march}</span>
               <span className="text-[13px] font-normal opacity-90">{etaLabel(prefer.hours)}</span>
@@ -266,7 +268,7 @@ export function MobileShell(p: MobileShellProps) {
                     if (r.order) order(r.order);
                   }
                 }}
-                className={`${btn} h-12 flex-col leading-tight ${i === 0 ? 'bg-[#7a231d] text-amber-50 hover:bg-[#8e2a22]' : 'bg-wood text-amber-50 hover:bg-wood-light'}`}
+                className={`${btn} h-12 flex-col leading-tight ${i === 0 ? 'seal text-amber-50' : 'bg-wood text-amber-50 hover:bg-wood-light'}`}
               >
                 <span>{choices.length === 1 ? SHEET.march : c.label}</span>
                 <span className="text-[13px] font-normal opacity-90">{etaLabel(c.hours)}</span>
@@ -315,7 +317,7 @@ export function MobileShell(p: MobileShellProps) {
             setTarget(targetStep(target, { kind: 'start', army: selectedArmy.id }, view).mode);
             setStop('peek');
           }}
-          className="mr-1 flex h-11 shrink-0 items-center gap-1.5 rounded-sm bg-[#7a231d] px-3 font-display text-[15px] font-semibold text-amber-50 hover:bg-[#8e2a22]"
+          className="mr-1 flex h-11 shrink-0 items-center gap-1.5 rounded-sm seal px-3 font-display text-[15px] font-semibold text-amber-50"
         >
           <Crosshair className="h-4 w-4" aria-hidden /> {SHEET.chooseTarget}
         </button>
@@ -357,6 +359,7 @@ export function MobileShell(p: MobileShellProps) {
         height={TOP_BAR_H}
         stock={view.stock}
         low={lowGoods(view)}
+        goods={goodsStatus(view)}
         onEconomy={() => {
           setTarget(OFF);
           setModeMenu(false);

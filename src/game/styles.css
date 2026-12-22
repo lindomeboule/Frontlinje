@@ -11,24 +11,35 @@ body { background: #0f1c26; color: #2a1d12; overflow: hidden; font-variant-numer
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
 
-/* dark wood and leather: layered gradients, no images */
+/* bars and frames in the map's deep sea, with the faint curves of a chart; paper in the colour of its land */
 .wood-bar {
-  background:
-    repeating-linear-gradient(90deg, rgba(255, 220, 160, 0.025) 0 2px, transparent 2px 9px),
-    linear-gradient(180deg, #3d2a1a 0%, #2b1d12 55%, #1f150c 100%);
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300' fill='none' stroke='%239cc7d6' stroke-opacity='0.07'%3E%3Cpath d='M-10 60C40 20 90 90 150 50S260 40 310 70M-10 78C44 40 92 108 152 68S262 58 310 88M-10 98C48 62 96 124 154 88S264 78 310 106M60 170c30-26 84-22 96 6s-22 48-58 44-66-26-38-50zM76 176c22-16 58-14 66 4s-14 32-40 30-46-18-26-34zM92 182c12-8 32-8 36 2s-8 16-22 14-24-8-14-16zM210 150c26-14 60-4 100 10M206 170c30-14 62-4 104 12M204 192c32-14 64-2 106 12M-10 250C50 224 100 280 170 250S270 236 310 262M-10 270C52 246 102 298 172 270S272 256 310 280'/%3E%3C/svg%3E"), linear-gradient(180deg, #2a4657 0%, #1d3241 55%, #14242f 100%);
+  box-shadow: inset 0 1px 0 rgba(200, 230, 240, 0.14);
 }
 .wood-frame {
-  background:
-    repeating-linear-gradient(0deg, rgba(255, 220, 160, 0.03) 0 2px, transparent 2px 11px),
-    linear-gradient(135deg, #3d2a1a, #22170d);
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300' fill='none' stroke='%239cc7d6' stroke-opacity='0.08'%3E%3Cpath d='M-10 60C40 20 90 90 150 50S260 40 310 70M-10 78C44 40 92 108 152 68S262 58 310 88M-10 98C48 62 96 124 154 88S264 78 310 106M60 170c30-26 84-22 96 6s-22 48-58 44-66-26-38-50zM76 176c22-16 58-14 66 4s-14 32-40 30-46-18-26-34zM92 182c12-8 32-8 36 2s-8 16-22 14-24-8-14-16zM210 150c26-14 60-4 100 10M206 170c30-14 62-4 104 12M204 192c32-14 64-2 106 12M-10 250C50 224 100 280 170 250S270 236 310 262M-10 270C52 246 102 298 172 270S272 256 310 280'/%3E%3C/svg%3E"), linear-gradient(145deg, #2d4a5c, #15262f);
+  box-shadow: 0 14px 40px rgba(8, 20, 28, 0.55), inset 0 1px 0 rgba(200, 230, 240, 0.18);
 }
 .parchment {
   background:
-    radial-gradient(ellipse at 20% 10%, rgba(255, 250, 230, 0.55), transparent 55%),
-    radial-gradient(ellipse at 90% 95%, rgba(150, 110, 60, 0.22), transparent 60%),
-    #eadcb8;
-  box-shadow: inset 0 0 40px rgba(110, 75, 35, 0.35);
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300' fill='none' stroke='%237a5a2e' stroke-opacity='0.09'%3E%3Cpath d='M-10 60C40 20 90 90 150 50S260 40 310 70M-10 78C44 40 92 108 152 68S262 58 310 88M-10 98C48 62 96 124 154 88S264 78 310 106M60 170c30-26 84-22 96 6s-22 48-58 44-66-26-38-50zM76 176c22-16 58-14 66 4s-14 32-40 30-46-18-26-34zM92 182c12-8 32-8 36 2s-8 16-22 14-24-8-14-16zM210 150c26-14 60-4 100 10M206 170c30-14 62-4 104 12M204 192c32-14 64-2 106 12M-10 250C50 224 100 280 170 250S270 236 310 262M-10 270C52 246 102 298 172 270S272 256 310 280'/%3E%3C/svg%3E"),
+    radial-gradient(ellipse at 20% 5%, rgba(255, 252, 238, 0.75), transparent 60%),
+    radial-gradient(ellipse at 95% 100%, rgba(176, 134, 84, 0.22), transparent 60%),
+    #ecdfc2;
+  box-shadow: inset 0 0 28px rgba(122, 90, 46, 0.22);
 }
+
+/* the buttons that matter: sealing wax and field green, lit from the north-west like the land on the map */
+.seal, .seal-green {
+  border: 1px solid rgba(243, 219, 162, 0.55);
+  box-shadow: 0 2px 5px rgba(20, 30, 36, 0.35), inset 0 1px 0 rgba(255, 240, 215, 0.28);
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.4);
+  transition: filter 120ms;
+}
+.seal { background: linear-gradient(170deg, #a63c31, #7a231d 70%); }
+.seal-green { background: linear-gradient(170deg, #7d8c48, #55602f 70%); }
+.seal:hover:not(:disabled), .seal-green:hover:not(:disabled) { filter: brightness(1.13); }
+.seal:active:not(:disabled), .seal-green:active:not(:disabled) { filter: brightness(0.94); }
 
 /* sliders that look like brass on a ledger */
 .ledger-range { -webkit-appearance: none; appearance: none; height: 28px; background: transparent; cursor: pointer; }

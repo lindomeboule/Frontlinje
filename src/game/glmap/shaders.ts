@@ -1,8 +1,9 @@
 // The shaders of the GPU map. Map positions are km; `cam` is centre x, centre y, px per km; `view` is the canvas in css px.
 //
-// `stateTex` holds what is so of each province right now, two texels each:
+// `stateTex` holds what is so of each province right now, three texels each:
 //   row 0: the land's colour, and its owner
 //   row 1: the colour of its rim (friend or foe), and flags: 1 fog, 2 an order can end here, 4 the rim has a colour of its own
+//   row 2: the colour it had before it changed hands, and how far the new one has spread over it (1: all the way)
 import { FIELD_KM } from './field';
 
 const FAR = `${(255 * FIELD_KM).toFixed(1)}`;
@@ -48,7 +49,7 @@ out vec2 km; flat out int id; void main() { km = pos; id = int(province + 0.5); 
 
 /** the land: the nation's colour, light and shade of the relief, a rim along its borders (deeper, or friend or foe), and what is pointed at */
 export const LAND_FS = `${HEAD} in vec2 km; flat in int id; out vec4 color;
-uniform sampler2D fieldTex, reliefTex, stateTex, noiseTex; uniform int hoverNation, hover, selectedNation;
+uniform sampler2D fieldTex, reliefTex, stateTex, noiseTex, placeTex; uniform int hoverNation, hover, selectedNation;
 void main() {
   vec4 land = texelFetch(stateTex, ivec2(id, 0), 0), side = texelFetch(stateTex, ivec2(id, 1), 0);
   int nation = int(land.a * 255.0 + 0.5), flags = int(side.a * 255.0 + 0.5);
@@ -58,11 +59,21 @@ void main() {
   float d = (texture(fieldTex, uv + cell).r + texture(fieldTex, uv - cell).r + texture(fieldTex, uv + vec2(cell.x, -cell.y)).r + texture(fieldTex, uv + vec2(-cell.x, cell.y)).r) * 0.25 * ${FAR};
   float relief = (texture(reliefTex, uv).r - 0.5) * 2.0;
   vec3 c = land.rgb;
+  // a conquest: the new colour runs out from the town, with a bright edge
+  vec4 old = texelFetch(stateTex, ivec2(id, 2), 0);
+  float edge = 0.0;
+  if (old.a < 1.0) {
+    vec4 place = texelFetch(placeTex, ivec2(id, 0), 0);
+    float r = length(km - place.xy) / place.z + (texture(noiseTex, km / 260.0).r - 0.5) * 0.3, front = old.a * 1.3;
+    c = mix(old.rgb, c, smoothstep(front, front - 0.1, r));
+    edge = exp(-pow((r - front) / 0.075, 2.0)) * (1.0 - old.a * old.a);
+  }
   float reach = clamp(9.0 / cam.z, 14.0, 70.0), rim = 1.0 - smoothstep(0.0, reach, d);
   c = (flags & 4) != 0 ? mix(c, side.rgb, rim * 0.72) : mix(c, c * c * 0.92, rim * 0.75);
   c *= 1.0 + relief * 0.62;
   c = mix(c, vec3(1.0, 0.97, 0.88), max(relief - 0.12, 0.0) * 0.55);
   c *= 1.0 + (texture(noiseTex, km / 380.0).r - 0.5) * 0.13 * smoothstep(0.12, 0.6, cam.z);
+  c = mix(c, vec3(1.0, 0.90, 0.58), edge * 0.85);
   if ((flags & 1) != 0) c = mix(c, vec3(0.36, 0.42, 0.46), 0.27);
   if (nation == selectedNation) c = mix(c, vec3(0.96, 0.84, 0.55), 0.17);
   if (nation == hoverNation) c = mix(c, vec3(1.0, 0.92, 0.70), 0.15);
@@ -123,3 +134,31 @@ void main() {
 export const NAME_VS = `${HEAD} layout(location=0) in vec2 at; layout(location=1) in vec2 tex; layout(location=2) in float size; out vec2 uv; flat out float alpha;
 void main() { uv = tex; float px = size * cam.z; alpha = smoothstep(9.0, 12.0, px) * mix(0.92, 0.0, smoothstep(38.0, 84.0, px)); gl_Position = alpha <= 0.0 ? vec4(2, 2, 2, 1) : project(at, vec2(0)); }`;
 export const PICTURE_FS = `${HEAD} in vec2 uv; flat in float alpha; out vec4 color; uniform sampler2D atlas; void main() { color = texture(atlas, uv, -0.4) * alpha; }`;
+
+/** the smoke and fire of a battle, one quad a puff: `at` km, `off` px, `kind` 0 the glow on the ground, 1 a muzzle flash, 2 smoke; `seed` sets each going at its own time */
+export const BATTLE_VS = `${HEAD} layout(location=0) in vec2 at; layout(location=1) in vec2 off; layout(location=2) in vec2 what;
+uniform float size; out vec2 uv; flat out float kind, age, seed;
+float rnd(float n) { return fract(sin(n * 91.345 + 3.7) * 47453.5453); }
+void main() {
+  vec2 c = vec2(gl_VertexID & 1, gl_VertexID >> 1) - 0.5; kind = what.x; seed = what.y; uv = c * 2.0;
+  float life = kind < 0.5 ? 1.0 : kind < 1.5 ? 1.3 : 3.6, turn = time / life + seed; age = fract(turn);
+  float n = rnd(floor(turn) + seed * 57.0), m = rnd(floor(turn) * 1.7 + seed * 91.0);
+  vec2 p; float w;
+  if (kind < 0.5) { p = vec2(0, -size * 0.12); w = size * 2.5; c.y *= 0.62; }
+  else if (kind < 1.5) { p = vec2((n - 0.5) * size * 1.15, -size * (0.08 + m * 0.34)); w = size * (0.22 + n * 0.26); }
+  else { p = vec2((n - 0.5) * size * 0.7 + age * size * 0.55, -size * (0.2 + age * 1.15)); w = size * (0.42 + age * 0.95); }
+  gl_Position = project(at, off + p + c * w);
+}`;
+export const BATTLE_FS = `${HEAD} in vec2 uv; flat in float kind, age, seed; out vec4 color; uniform sampler2D noiseTex;
+void main() {
+  float r = length(uv); if (r > 1.0) discard;
+  float soft = 1.0 - r * r; soft *= soft;
+  if (kind < 0.5) { float f = 0.62 + 0.38 * texture(noiseTex, vec2(time * 0.21 + seed, seed)).r * 1.4; color = vec4(vec3(1.0, 0.52, 0.16) * soft * 0.55 * f, 0.0); }
+  else if (kind < 1.5) { float on = smoothstep(0.16, 0.0, age); color = vec4(mix(vec3(1.0, 0.55, 0.15), vec3(1.0, 0.95, 0.75), soft) * soft * on * 1.3, 0.0); }
+  else {
+    float cloud = texture(noiseTex, uv * 0.11 + vec2(seed * 3.1, seed * 1.7 - age * 0.09)).r;
+    float a = soft * smoothstep(0.3, 0.62, cloud + soft * 0.42) * smoothstep(0.0, 0.14, age) * smoothstep(1.0, 0.5, age) * 0.86;
+    vec3 c = mix(vec3(0.27, 0.22, 0.19), vec3(0.56, 0.54, 0.52), min(1.0, age * 1.6 + cloud * 0.3));
+    color = vec4(c * a, a);
+  }
+}`;

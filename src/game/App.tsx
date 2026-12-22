@@ -27,6 +27,8 @@ import { usePick } from './map/usePick';
 import { CountryPanel, type CountryInfo } from './ui/CountryPanel';
 import { Inbox } from './ui/Inbox';
 import { ScoreBody, ScorePanel } from './ui/ScorePanel';
+import { goodsStatus } from './goods';
+import type { OnMarket } from './ui/Market';
 import { TopBar, type GameSpeed } from './ui/TopBar';
 import { WorldMap, type ArmyMarker, type WorldMapProps } from './WorldMap';
 import { armyMarker, provinceMarks, provinceMarksKey } from './map/marks';
@@ -73,6 +75,8 @@ export function App({ onPlayWithFriends }: { onPlayWithFriends?(): void } = {}) 
   const lastGear = useRef<GameSpeed>(1);
   const [selection, setSelection] = useState<Selection>(NONE);
   const [focus, setFocus] = useState(0);
+  /** goes up when the stores in the top bar are clicked: the country file opens at its economy */
+  const [economy, setEconomy] = useState(0);
   const [note, setNote] = useState<string | null>(null);
   const [dayProgress, setDayProgress] = useState(0);
   const [endSeen, setEndSeen] = useState(false);
@@ -350,6 +354,11 @@ export function App({ onPlayWithFriends }: { onPlayWithFriends?(): void } = {}) 
     if (me) setSelection({ army: null, province: me.capital });
   };
   const onPolicy = (p: Policy) => order({ type: 'setPolicy', nation: view.me, ...p });
+  const onMarket: OnMarket = (good, amount) => order({ type: 'market', nation: view.me, good, amount });
+  const onStores = () => {
+    onFocusHome();
+    setEconomy((n) => n + 1);
+  };
   const onReform = (government: Government) => order({ type: 'reform', nation: view.me, government });
   const mapProps: WorldMapProps = gameMapProps(view, {
     world: WORLD, owners, colors, sides, marks: provMarks, harbours, terrain, fogged, selection, focus, markers, describe, candidates: pick.candidates,
@@ -383,7 +392,7 @@ export function App({ onPlayWithFriends }: { onPlayWithFriends?(): void } = {}) 
                 setSaved(null);
                 setPhase('start');
               }}
-              className="h-11 flex-1 rounded-sm bg-[#7a231d] font-display text-[14px] font-semibold text-amber-50 hover:bg-[#8e2a22]"
+              className="h-11 flex-1 rounded-sm seal font-display text-[14px] font-semibold text-amber-50"
             >
               {NEW_GAME}
             </button>
@@ -406,6 +415,7 @@ export function App({ onPlayWithFriends }: { onPlayWithFriends?(): void } = {}) 
         countryInfo={countryInfo}
         onDiplomacy={onDiplomacy}
         onPolicy={onPolicy}
+        onMarket={onMarket}
         onReform={onReform}
         topBar={{
           date: calendarDate(view.tick),
@@ -456,6 +466,7 @@ export function App({ onPlayWithFriends }: { onPlayWithFriends?(): void } = {}) 
         nationName={me?.name ?? null}
         gold={view.stock.money}
         goldPerDay={view.income.money}
+        goods={goodsStatus(view)}
         stability={sc?.stability ?? 0}
         stabilityTrend={proj ? Math.sign(proj.stabilityTarget - (sc?.stability ?? 0)) : 0}
         influence={sc?.influence ?? 0}
@@ -463,6 +474,7 @@ export function App({ onPlayWithFriends }: { onPlayWithFriends?(): void } = {}) 
         speed={gear}
         onSpeed={onSpeed}
         onFocusHome={onFocusHome}
+        onStores={onStores}
         right={
           <>
             <button
@@ -491,6 +503,8 @@ export function App({ onPlayWithFriends }: { onPlayWithFriends?(): void } = {}) 
           info={info}
           onClose={() => setSelection(NONE)}
           onPolicy={onPolicy}
+          onMarket={onMarket}
+          showEconomy={economy}
           onReform={onReform}
           onDiplomacy={onDiplomacy}
         />

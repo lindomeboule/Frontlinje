@@ -6,6 +6,7 @@ export { step } from './step';
 export { findPath } from './path';
 export { sizeBand, unitsAtLeast, viewFor, type ArmySize, type ArmyView, type NationSummary, type NationView, type ProvinceView } from './view';
 export * from './economy';
+export * from './market';
 export { areAtWar, canEnter, relationOf } from './relations';
 export { createWorldGame, colorNations, NATION_PALETTE, type WorldGameOptions } from './worldSetup';
 export * from './statecraft';

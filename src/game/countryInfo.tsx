@@ -3,6 +3,7 @@
 import { STEPS_PER_DAY, type NationView, type Order, type Trade } from '../sim';
 import { WORLD } from '../world/world';
 import { actionsFor, type DiplomacyAction } from './diplomacy';
+import { goodsMade, goodsStatus } from './goods';
 import { sizesText } from './screenText';
 import { stateContext } from './text';
 import type { CountryInfo, DiplomacyRow, Relation } from './ui/CountryPanel';
@@ -44,8 +45,9 @@ export function countryInfo(view: NationView, province: number, canOrder: boolea
     discontent: n.discontent,
     own:
       isPlayer && view.statecraft
-        ? { statecraft: view.statecraft, context: stateContext(view), stock: view.stock, income: view.income, upkeep: view.upkeep }
+        ? { statecraft: view.statecraft, context: stateContext(view), stock: view.stock, income: view.income, upkeep: view.upkeep, stores: goodsStatus(view), prices: view.market, marketStep: view.marketStep }
         : null,
+    goods: goodsMade(view, n.id),
     armies: theirs.length,
     units: theirs.every((a) => a.units !== undefined) ? theirs.reduce((s, a) => s + (a.units ?? 0), 0) : null,
     sizes: sizesText(theirs.map((a) => a.units), theirs.map((a) => a.size)),

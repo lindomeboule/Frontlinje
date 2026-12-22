@@ -3,12 +3,15 @@ import { useEffect, useState, type ReactNode } from 'react';
 import {
   BUDGET_AREAS, GOVERNMENTS, REFORM_INFLUENCE, REFORM_STABILITY_COST, SPENDING_MAX, SPENDING_MIN, STOCK_KEYS, TAX_MAX,
   checkReform, project, setBudgetShare,
-  type BudgetArea, type Government, type Policy, type StateContext, type Statecraft, type Stock, type Trade,
+  type BudgetArea, type Government, type Policy, type Prices, type StateContext, type Statecraft, type Stock, type Trade,
 } from '../../sim';
 import { attitude, type ActionChoice, type DiplomacyAction } from '../diplomacy';
 import { theNation } from '../../sim/names';
 import { Sprite, type SpriteName } from '../art/sprites';
 import { RELATION_NAME, STOCK_NAME, unitsText } from '../words';
+import type { GoodMade, GoodStatus } from '../goods';
+import { GoodsMade, StoresTable } from './Goods';
+import { Market, rescue, type OnMarket } from './Market';
 import { TAB_SPRITE } from './panelArt';
 import { Delta, Meter, Section, Slider, Stat } from './parts';
 
@@ -37,6 +40,10 @@ export interface OwnBooks {
   income: Stock;
   /** food the armies eat per day */
   upkeep: number;
+  /** how the stores stand, good by good */
+  stores: GoodStatus[];
+  prices: Prices;
+  marketStep: number;
 }
 
 export interface CountryInfo {
@@ -52,6 +59,8 @@ export interface CountryInfo {
   discontent: number;
   /** the player's own books; null for other nations */
   own: OwnBooks | null;
+  /** what its land makes */
+  goods: GoodMade[];
   /** armies the player can see */
   armies: number;
   /** exact units of the visible armies; null when some are far off and only their size is known */
@@ -76,6 +85,10 @@ export interface CountryPanelProps {
   onPolicy(p: Policy): void;
   onReform(g: Government): void;
   onDiplomacy(action: DiplomacyAction, nation: number, trade?: Trade): void;
+  /** buy (above 0) or sell on the world market */
+  onMarket?: OnMarket;
+  /** a counter: when it changes the economy tab is brought up */
+  showEconomy?: number;
 }
 
 export type Tab = 'overview' | 'economy' | 'politics' | 'diplomacy';
@@ -127,7 +140,7 @@ const ACTION_ICON: Record<DiplomacyAction, ReactNode> = {
 };
 
 /** The panel's content without a frame: the four tabs and what each shows. */
-export function CountryPanelBody({ info, onPolicy, onReform, onDiplomacy, tab: controlled, onTab }: Omit<CountryPanelProps, 'onClose'> & {
+export function CountryPanelBody({ info, onPolicy, onReform, onDiplomacy, onMarket, tab: controlled, onTab }: Omit<CountryPanelProps, 'onClose'> & {
   /** Pass both to keep the chosen tab outside the body (the desktop frame does); otherwise the body keeps it. */
   tab?: Tab;
   onTab?(tab: Tab): void;
@@ -158,8 +171,8 @@ export function CountryPanelBody({ info, onPolicy, onReform, onDiplomacy, tab: c
       </nav>
 
       <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 py-4">
-        {tab === 'overview' && <Overview info={info} />}
-        {tab === 'economy' && <Economy info={info} onPolicy={onPolicy} />}
+        {tab === 'overview' && <Overview info={info} onMarket={onMarket} />}
+        {tab === 'economy' && <Economy info={info} onPolicy={onPolicy} onMarket={onMarket} />}
         {tab === 'politics' && <Politics info={info} onReform={onReform} />}
         {tab === 'diplomacy' && <Diplomacy info={info} onDiplomacy={onDiplomacy} />}
       </div>
@@ -178,8 +191,11 @@ export function CountryFlag({ color, className = '' }: { color: string; classNam
   return <span className={`shrink-0 rounded-b-full border-2 border-ink/60 shadow-inner ${className}`} style={{ background: color }} aria-hidden />;
 }
 
-export function CountryPanel({ info, onClose, onPolicy, onReform, onDiplomacy }: CountryPanelProps) {
+export function CountryPanel({ info, onClose, onPolicy, onReform, onDiplomacy, onMarket, showEconomy }: CountryPanelProps) {
   const [tab, setTab] = useState<Tab>('overview');
+  useEffect(() => {
+    if (showEconomy) setTab('economy');
+  }, [showEconomy]);
   const open = info !== null;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -207,7 +223,7 @@ export function CountryPanel({ info, onClose, onPolicy, onReform, onDiplomacy }:
               </button>
             </header>
 
-            <CountryPanelBody info={info} onPolicy={onPolicy} onReform={onReform} onDiplomacy={onDiplomacy} tab={tab} onTab={setTab} />
+            <CountryPanelBody info={info} onPolicy={onPolicy} onReform={onReform} onDiplomacy={onDiplomacy} onMarket={onMarket} tab={tab} onTab={setTab} />
           </div>
         </div>
       )}
@@ -215,11 +231,21 @@ export function CountryPanel({ info, onClose, onPolicy, onReform, onDiplomacy }:
   );
 }
 
-function Overview({ info }: { info: CountryInfo }) {
+function Overview({ info, onMarket }: { info: CountryInfo; onMarket?: OnMarket }) {
   const p = info.own ? project(info.own.statecraft, info.own.context) : null;
   return (
     <>
+      {!info.own && (
+        <Section title="What the country makes">
+          <GoodsMade goods={info.goods} />
+        </Section>
+      )}
       {info.province}
+      {info.own && (
+        <Section title="Your stores">
+          <StoresTable goods={info.own.stores} extra={(g) => <Rescue good={g} own={info.own!} onMarket={onMarket} />} />
+        </Section>
+      )}
       <div className="grid grid-cols-2 gap-2">
         <Stat icon={<Sprite name="town" size={28} />} label={PROVINCES}>{info.provinces}</Stat>
         <Stat icon={<Sprite name={info.units === null ? 'unknown' : 'soldier'} size={28} />} label={info.isPlayer ? 'Armies' : 'Visible armies'}>
@@ -240,7 +266,20 @@ function Overview({ info }: { info: CountryInfo }) {
   );
 }
 
-function Economy({ info, onPolicy }: { info: CountryInfo; onPolicy(p: Policy): void }) {
+/** a good the player is short of: some more at one press */
+function Rescue({ good, own, onMarket }: { good: GoodStatus; own: OwnBooks; onMarket?: OnMarket }) {
+  if (!onMarket || good.tone === 'good') return null;
+  const deal = rescue(good.good, own.stock, own.prices, own.marketStep);
+  if (!deal) return null;
+  return (
+    <button type="button" onClick={() => onMarket(good.good, deal.amount)} className="seal-green flex min-h-11 shrink-0 flex-col items-center justify-center rounded-sm px-2.5 text-[13px] font-semibold leading-tight text-amber-50">
+      Buy {deal.amount}
+      <span className="font-normal">−{deal.money} money</span>
+    </button>
+  );
+}
+
+function Economy({ info, onPolicy, onMarket }: { info: CountryInfo; onPolicy(p: Policy): void; onMarket?: OnMarket }) {
   if (!info.own) return <p className="rounded-sm bg-ink/10 px-3 py-2 font-body text-[15px]">{secretBooks(info.name)}</p>;
   const { statecraft: sc, context, stock, income, upkeep } = info.own;
   const now = project(sc, context);
@@ -262,23 +301,15 @@ function Economy({ info, onPolicy }: { info: CountryInfo; onPolicy(p: Policy): v
       <p className="copy font-body text-[13px] italic text-ink/70">{baseNote(context.baseMoney, now.efficiency)}</p>
 
       <Section title="Stores">
-        <ul className="grid grid-cols-2 gap-x-4 gap-y-1 font-body text-[15px]">
-          {STOCK_KEYS.filter((k) => k !== 'money').map((k) => (
-            <li key={k} className="flex items-baseline justify-between gap-2">
-              <span>
-                <span className="inline-flex items-center gap-1">
-                  <Sprite name={k} size={20} /> {STOCK_NAME[k]}
-                </span>
-              </span>
-              <span>
-                <span className="font-semibold">{stock[k]}</span>{' '}
-                <Delta value={k === 'food' ? income[k] - upkeep : income[k]} />
-              </span>
-            </li>
-          ))}
-        </ul>
+        <StoresTable goods={info.own.stores} />
         <p className="copy font-body text-[13px] italic text-ink/70">{upkeepNote(upkeep)}</p>
       </Section>
+
+      {onMarket && (
+        <Section title="World market">
+          <Market goods={info.own.stores} stock={stock} prices={info.own.prices} step={info.own.marketStep} onMarket={onMarket} />
+        </Section>
+      )}
 
       <Section title="Taxes">
         <Slider id="tax" label="Tax rate" value={sc.tax} min={0} max={TAX_MAX} onChange={(tax) => send({ tax })} effect={<Effect now={now} />} />
@@ -367,7 +398,7 @@ function Politics({ info, onReform }: { info: CountryInfo; onReform(g: Governmen
               type="button"
               disabled={refusal !== null}
               onClick={() => onReform(choice)}
-              className="h-11 w-full rounded-sm bg-[#7a231d] font-display text-[14px] font-semibold tracking-wide text-amber-50 hover:bg-[#8e2a22] disabled:cursor-not-allowed disabled:opacity-50"
+              className="h-11 w-full rounded-sm seal font-display text-[14px] font-semibold tracking-wide text-amber-50 disabled:cursor-not-allowed disabled:opacity-50"
             >
               Carry out reform ({REFORM_INFLUENCE} influence)
             </button>
@@ -404,7 +435,7 @@ function Diplomacy({ info, onDiplomacy }: { info: CountryInfo; onDiplomacy: Coun
                   disabled={a.disabled !== null}
                   title={a.help}
                   onClick={() => (a.action === 'trade' ? setTrading((t) => !t) : onDiplomacy(a.action, info.id))}
-                  className={`flex h-11 w-full items-center justify-center gap-2 rounded-sm font-display text-[14px] font-semibold tracking-wide disabled:cursor-not-allowed disabled:opacity-50 ${a.action === 'declareWar' || a.action === 'cancelTreaty' ? 'bg-[#7a231d] text-amber-50 hover:bg-[#8e2a22]' : 'border border-ink/40 hover:bg-ink/10'}`}
+                  className={`flex h-11 w-full items-center justify-center gap-2 rounded-sm font-display text-[14px] font-semibold tracking-wide disabled:cursor-not-allowed disabled:opacity-50 ${a.action === 'declareWar' || a.action === 'cancelTreaty' ? 'seal text-amber-50' : 'border border-ink/40 hover:bg-ink/10'}`}
                 >
                   {ACTION_ICON[a.action]}
                   {a.label}

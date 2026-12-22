@@ -3,6 +3,7 @@ import { resolveCombat } from './combat';
 import { resolveConquest } from './conquest';
 import { cleanProposals, dailyDiplomacy } from './diplomacy';
 import { dailyUpdate, finishWork } from './economy';
+import { settleMarket } from './market';
 import { moveArmies } from './movement';
 import { resolveBombard } from './sea';
 import { scoreDay } from './score';
@@ -24,6 +25,7 @@ export function step(state: GameState): void {
   cleanProposals(state);
   if (state.winner === null && state.tick % STEPS_PER_DAY === 0) {
     dailyUpdate(state);
+    settleMarket(state);
     dailyDiplomacy(state);
     if (state.rules.victory === 'score') scoreDay(state);
   }

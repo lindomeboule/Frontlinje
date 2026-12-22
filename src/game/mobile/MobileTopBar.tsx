@@ -2,6 +2,8 @@ import { Feather, Menu, Pause, Play, Scale } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { RESOURCES, type Resource, type Stock } from '../../sim/types';
 import { Sprite } from '../art/sprites';
+import type { GoodStatus } from '../goods';
+import { TONE_BAR } from '../ui/Goods';
 import type { GameSpeed } from '../ui/TopBar';
 import { shortDate } from '../text';
 import { STOCK_NAME } from '../words';
@@ -41,6 +43,8 @@ export interface MobileTopBarProps {
   stock?: Stock;
   /** goods shown red: under a day's upkeep */
   low?: ReadonlySet<Resource>;
+  /** how the player stands with each good: a line in its colour under the amount */
+  goods?: GoodStatus[];
   /** a tap on the stores opens the economy tab */
   onEconomy?(): void;
 }
@@ -58,7 +62,7 @@ function Value({ icon, value, label }: { icon: ReactNode; value: string; label: 
 }
 
 /** Money and the five goods, each its sprite and a short amount; red when low. One button: it opens the economy tab. */
-function Stores({ stock, low, onTap }: { stock: Stock; low?: ReadonlySet<Resource>; onTap?(): void }) {
+function Stores({ stock, low, goods, onTap }: { stock: Stock; low?: ReadonlySet<Resource>; goods?: GoodStatus[]; onTap?(): void }) {
   const items: { key: Resource | 'money'; red: boolean }[] = [
     { key: 'money', red: false },
     ...RESOURCES.map((key) => ({ key, red: low?.has(key) ?? false })),
@@ -71,9 +75,10 @@ function Stores({ stock, low, onTap }: { stock: Stock; low?: ReadonlySet<Resourc
       className="flex h-8 w-full min-w-0 items-center justify-between gap-0.5 rounded-sm min-[600px]:h-full min-[600px]:w-auto min-[600px]:flex-none min-[600px]:self-stretch min-[600px]:gap-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400"
     >
       {items.map(({ key, red }) => (
-        <span key={key} className="flex shrink-0 items-center gap-px" aria-label={`${key === 'money' ? SHEET.money : STOCK_NAME[key]} ${stock[key]}${red ? ', low' : ''}`} title={key === 'money' ? SHEET.money : STOCK_NAME[key]}>
+        <span key={key} className="relative flex shrink-0 items-center gap-px pb-1" aria-label={`${key === 'money' ? SHEET.money : STOCK_NAME[key]} ${stock[key]}${red ? ', low' : ''}`} title={key === 'money' ? SHEET.money : STOCK_NAME[key]}>
           <Sprite name={key} size={ICON_PX} />
           <span className={`font-body text-[15px] font-semibold leading-none ${red ? 'text-red-400' : 'text-amber-50'}`}>{shortAmount(stock[key])}</span>
+          {tone(key) && <span className={`absolute inset-x-0.5 bottom-0 h-[3px] rounded-full ${TONE_BAR[tone(key)!]}`} />}
         </span>
       ))}
     </button>
@@ -89,7 +94,7 @@ export function MobileTopBar(p: MobileTopBarProps & { height: number }) {
       style={{ height: p.height, paddingLeft: 'max(0.5rem, env(safe-area-inset-left))', paddingRight: 'max(0.5rem, env(safe-area-inset-right))' }}
     >
       {p.stock ? (
-        <Stores stock={p.stock} low={p.low} onTap={p.onEconomy} />
+        <Stores stock={p.stock} low={p.low} goods={p.goods} onTap={p.onEconomy} />
       ) : (
         <Value icon={<Sprite name="money" size={ICON_PX} />} value={p.gold.toLocaleString('en-GB')} label={SHEET.money} />
       )}
