@@ -67,6 +67,7 @@ function Stores({ stock, low, goods, onTap }: { stock: Stock; low?: ReadonlySet<
     { key: 'money', red: false },
     ...RESOURCES.map((key) => ({ key, red: low?.has(key) ?? false })),
   ];
+  const tone = (key: Resource | 'money') => goods?.find((g) => g.good === key)?.tone;
   return (
     <button
       type="button"
