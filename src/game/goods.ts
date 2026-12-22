@@ -11,11 +11,15 @@ export interface GoodMade {
 }
 
 export function goodsMade(view: Pick<NationView, 'provinces' | 'me' | 'income'>, nation: number): GoodMade[] {
-  const count = new Map<Resource, number>();
-  for (const p of view.provinces) if (p.owner === nation) count.set(p.resource, (count.get(p.resource) ?? 0) + 1);
+  const count = new Map<Resource, number>(), full = new Map<Resource, number>();
+  for (const p of view.provinces) {
+    if (p.owner !== nation) continue;
+    count.set(p.resource, (count.get(p.resource) ?? 0) + 1);
+    full.set(p.resource, (full.get(p.resource) ?? 0) + Math.floor((RESOURCE_PER_DAY * (p.rich ?? 100)) / 100));
+  }
   return RESOURCES.map((good) => {
     const provinces = count.get(good) ?? 0;
-    return { good, provinces, perDay: nation === view.me ? view.income[good] : provinces * RESOURCE_PER_DAY };
+    return { good, provinces, perDay: nation === view.me ? view.income[good] : full.get(good) ?? 0 };
   });
 }
 

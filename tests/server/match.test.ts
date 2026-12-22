@@ -3,6 +3,9 @@ import { relationOf } from '../../src/sim/relations';
 import type { GameEvent, NationId, Order } from '../../src/sim/types';
 import { AWAY_MS, JOIN_LAST_DAY, MAX_PLAYERS, NAME_MAX, createMatch, Match } from '../../server/match';
 
+// these matches are about the server, whichever country is played: the rule that small ones belong to the computer has its own test
+vi.mock('../../src/world/seats', () => ({ seatOf: (n: number, taken: ReadonlySet<number>) => (taken.has(n) ? 'taken' : 'free') }));
+
 const T0 = 1_000_000;
 
 /** a waiting match from the real world, creator "Anna" on `nation` */
@@ -84,7 +87,7 @@ describe('join', () => {
     expect(m.join('Cy', 2, T0)).toEqual({ ok: false, reason: 'The match is not taking more players.' });
   });
 
-  test('refuses the 101st player', () => {
+  test('refuses one player more than there is room for', () => {
     const m = fresh(0);
     for (let i = 1; i < MAX_PLAYERS; i++) expect(m.join(`P${i}`, i, T0).ok).toBe(true);
     expect(m.players).toHaveLength(MAX_PLAYERS);
@@ -362,7 +365,7 @@ describe('info', () => {
     expect(mine).toEqual({
       code: m.code, name: 'Testworld', status: 'running', creator: true,
       players: [{ name: 'Anna', nation: 0 }, { name: 'Bo', nation: 1 }], joinUntilDay: JOIN_LAST_DAY,
-      maxPlayers: 100, open: false,
+      maxPlayers: 60, open: false,
     });
     expect(m.info(bo.player.id).creator).toBe(false);
     expect(m.info(null).creator).toBe(false);

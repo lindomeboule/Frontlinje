@@ -2,15 +2,17 @@
 import { Search } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
 import { colorNations } from '../../sim';
+import { seatOf } from '../../world/seats';
 import { WORLD } from '../../world/world';
 import { useIsPhone } from '../mobile/useIsPhone';
-import { provincesShort, provincesToChoose } from '../screenText';
+import { COMPUTER_ONLY, KEPT_FOR_COMPUTER, provincesShort, provincesToChoose } from '../screenText';
 import { WorldMap } from '../WorldMap';
 import { ALREADY_TAKEN, NO_FREE_COUNTRY, PICKER, UNKNOWN_COUNTRY } from './text';
 
 const NAMES = WORLD.nations.map((n) => n.name);
 const PROVINCES = WORLD.nations.map((n) => n.provinces.length);
 const OWNERS = WORLD.provinces.map((p) => p.nation);
+const NOBODY: ReadonlySet<number> = new Set();
 const SWEDEN = Math.max(0, NAMES.indexOf('Sweden'));
 
 export const nationName = (id: number): string => NAMES[id] ?? UNKNOWN_COUNTRY;
@@ -18,7 +20,7 @@ export const nationName = (id: number): string => NAMES[id] ?? UNKNOWN_COUNTRY;
 /** Sweden if it is free, else the first free nation by name */
 export function firstFree(taken: ReadonlySet<number>): number {
   if (!taken.has(SWEDEN)) return SWEDEN;
-  const free = NAMES.map((name, id) => ({ name, id })).filter((n) => !taken.has(n.id));
+  const free = NAMES.map((name, id) => ({ name, id })).filter((n) => seatOf(n.id, taken) === 'free');
   free.sort((a, b) => a.name.localeCompare(b.name, 'en'));
   return free[0]?.id ?? SWEDEN;
 }
@@ -46,12 +48,17 @@ export function LobbyMap({ choice, onChoose, taken }: { choice: number | null; o
       onSelect={(p) => {
         if (p === null || !onChoose) return;
         const n = OWNERS[p];
-        if (taken?.has(n)) return;
+        if (seatOf(n, taken ?? NOBODY) !== 'free') return;
         onChoose(n);
         setFocus((f) => f + 1);
       }}
       focusPlayer={focus}
-      describe={(p) => (taken?.has(OWNERS[p]) ? ALREADY_TAKEN : onChoose ? provincesToChoose(PROVINCES[OWNERS[p]]) : undefined)}
+      describe={(p) => {
+        const seat = seatOf(OWNERS[p], taken ?? NOBODY);
+        if (seat === 'taken') return ALREADY_TAKEN;
+        if (!onChoose) return undefined;
+        return seat === 'computer' ? COMPUTER_ONLY : seat === 'kept' ? KEPT_FOR_COMPUTER : provincesToChoose(PROVINCES[OWNERS[p]]);
+      }}
     />
   );
 }
@@ -95,7 +102,7 @@ export function NationPicker({ choice, onChoose, taken }: { choice: number; onCh
   const phone = useIsPhone();
   const [query, setQuery] = useState('');
   const sorted = useMemo(
-    () => NAMES.map((name, id) => ({ name, id })).filter((n) => !taken.has(n.id)).sort((a, b) => a.name.localeCompare(b.name, 'en')),
+    () => NAMES.map((name, id) => ({ name, id })).filter((n) => seatOf(n.id, taken) === 'free').sort((a, b) => a.name.localeCompare(b.name, 'en')),
     [taken],
   );
   const shown = sorted.filter((n) => n.name.toLowerCase().includes(query.trim().toLowerCase()));

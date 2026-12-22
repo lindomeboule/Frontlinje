@@ -161,7 +161,7 @@ test('an old database without last_seen_tick is migrated on open', () => {
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
-test('a match from before the settings is private, takes 100 and has no pace of its own', () => {
+test('a match from before the settings is private, takes the most there can be and has no pace of its own', () => {
   const dir = mkdtempSync(join(tmpdir(), 'frontlinje-db-'));
   try {
     const file = join(dir, 'old.db');
@@ -172,7 +172,7 @@ test('a match from before the settings is private, takes 100 and has no pace of 
     old.close();
     for (let i = 0; i < 2; i++) {
       const a = openDb(file);
-      expect(a.loadMatches('running').matches[0].settings).toEqual({ stepMs: null, maxPlayers: 100, open: false });
+      expect(a.loadMatches('running').matches[0].settings).toEqual({ stepMs: null, maxPlayers: 60, open: false });
       a.close();
     }
   } finally { rmSync(dir, { recursive: true, force: true }); }

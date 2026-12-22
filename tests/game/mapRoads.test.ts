@@ -189,7 +189,9 @@ const run = (g: ReturnType<typeof game>, orders: Order[]) => orders.map((o) => a
 test('a standing army: the track is chosen for the first step', () => {
   const g = game();
   const army = g.armies.find((a) => a.owner === 0)!;
-  const to = g.provinces[army.at].neighbors.find((e) => e.track)!.to;
+  const to = g.provinces[army.at].neighbors.find((e) => !e.sea)!.to;
+  // a track beside this road, whatever the map has
+  g.provinces[army.at].neighbors.find((e) => e.to === to)!.track = true;
   expect(marchStart(army)).toEqual({ from: army.at, step: 0 });
   expect(run(g, trackMarchOrders(0, army, to))).toEqual([true, true]);
   expect(army.path).toEqual([to]);

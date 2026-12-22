@@ -2,6 +2,9 @@
 // passed in (it is precomputed at build time, see scripts/gen-world.mjs), so this module stays pure.
 import { REGION_OF_PROVINCE } from '../world/regions';
 import { WORLD, WORLD_MAP_VERSION, type World } from '../world/world';
+
+/** percent of the usual yield by the number of provinces a nation starts with: 8 × 150 and 10 × 120 come to as much as 12 (a little over, for the rounding) */
+const RICH: Record<number, number> = { 8: 150, 10: 125 };
 import { CONQUEST_RULES, RESOURCE_ODDS, START_MORALE, START_STOCK, START_UNITS, UNIT_HP } from './balance';
 import { pairCount } from './relations';
 import { randInt } from './rng';
@@ -112,6 +115,7 @@ export function createWorldGame(world: World, opts: WorldGameOptions): GameState
       construction: null,
       recruiting: null,
       ...(wp.sails ? { sails: [...wp.sails] } : {}),
+      ...(world === WORLD && RICH[world.nations[wp.nation].provinces.length] ? { rich: RICH[world.nations[wp.nation].provinces.length] } : {}),
       ...(world === WORLD && REGION_OF_PROVINCE[wp.id] >= 0 ? { region: REGION_OF_PROVINCE[wp.id] } : {}),
     };
   });

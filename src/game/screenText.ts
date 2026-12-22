@@ -98,6 +98,9 @@ export const NO_SUCH_COUNTRY = 'No country goes by that name.';
 export const REPLACES_SAVE = 'A new game replaces the saved one. ';
 export const HOW_TO_WIN = `Win by reaching ${SOLO_WIN} points alone, or ${ALLIANCE_WIN} together with allies.`;
 export const playAs = (name: string): string => `Play as ${theNation(name)}`;
+/** a small country cannot be chosen */
+export const COMPUTER_ONLY = 'Always led by the computer';
+export const KEPT_FOR_COMPUTER = 'Kept for the computer, as a neighbour to a player';
 export const provincesShort = (n: number): string => `${n} prov.`;
 
 // ---- the first hint ----

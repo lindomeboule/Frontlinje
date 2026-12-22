@@ -8,6 +8,7 @@ import { step } from '../src/sim/step';
 import type { GameEvent, GameState, NationId, Order, OrderResult, ScoreCard } from '../src/sim/types';
 import { eventFilterFor, viewFor } from '../src/sim/view';
 import { createWorldGame } from '../src/sim/worldSetup';
+import { seatOf } from '../src/world/seats';
 import { OLD_MAP_TEXT, WORLD } from '../src/world/world';
 import { JOIN_LAST_DAY, joinOpen } from '../src/match/joinWindow';
 import { DEFAULT_SETTINGS, MAX_PLAYERS, type MatchSettings } from '../src/match/settings';
@@ -233,7 +234,10 @@ export class Match {
     const n = Number.isInteger(nation) ? this.state.nations[nation] : undefined;
     if (!n) return 'No such country.';
     if (!n.alive) return 'That country has been eliminated.';
-    if (this.players.some((p) => p.nation === nation)) return 'That country is already taken.';
+    const seat = seatOf(nation, new Set(this.players.map((p) => p.nation)));
+    if (seat === 'taken') return 'That country is already taken.';
+    if (seat === 'computer') return 'That country is always led by the computer.';
+    if (seat === 'kept') return 'That country is kept for the computer: every player has two such neighbours.';
     return null;
   }
 

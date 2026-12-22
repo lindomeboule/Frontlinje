@@ -54,7 +54,7 @@ export function finishWork(state: GameState): void {
 
 /** What a province yields in a day at its present morale: [of its resource, money]. `region`: percent more for a region held whole (see regions.ts); it is added to what the buildings give. */
 export function dailyYield(p: Built & { morale: number }, region = 0): [number, number] {
-  return [Math.floor((RESOURCE_PER_DAY * p.morale * (100 + goodsPercent(p) + region)) / 10000), Math.floor((MONEY_PER_DAY * p.morale * (100 + moneyPercent(p) + region)) / 10000)];
+  return [Math.floor((RESOURCE_PER_DAY * p.morale * (100 + goodsPercent(p) + region) * (p.rich ?? 100)) / 1000000), Math.floor((MONEY_PER_DAY * p.morale * (100 + moneyPercent(p) + region) * (p.rich ?? 100)) / 1000000)];
 }
 
 /** Units leave a nation that cannot feed them: the cheapest kinds first, oldest armies first. */

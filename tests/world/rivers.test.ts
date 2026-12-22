@@ -87,9 +87,9 @@ describe('rivers in the world data', () => {
   });
 
   it('geometry is unchanged', () => {
-    expect(WORLD.provinces.length).toBe(1400);
+    expect(WORLD.provinces.length).toBe(1506);
     expect(WORLD.nations.length).toBe(175);
-    expect(WORLD.provinces[0].center).toEqual([32051, 10779]);
+    expect(WORLD.provinces[0].center).toEqual([32057, 10777]);
   });
 
   it('rivers stay small', () => {

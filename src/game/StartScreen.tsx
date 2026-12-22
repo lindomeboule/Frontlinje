@@ -1,5 +1,6 @@
 import { ArrowLeft, Play, RotateCcw, Search } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { isPlayable } from '../world/world';
 import {
   COUNTRIES_LABEL, HOW_TO_WIN, NEW_GAME, NO_SUCH_COUNTRY, playAs, provincesShort, REPLACES_SAVE, SEARCH_COUNTRIES, SEARCH_LABEL, savedGameText, START_LEAD, TO_START,
 } from './screenText';
@@ -21,7 +22,7 @@ export interface StartScreenProps {
 /** Pick a country to lead. The map behind follows the choice, and clicking a country on it picks it too. */
 export function StartScreen({ names, provinces, choice, onChoose, onStart, saved, onContinue, message }: StartScreenProps) {
   const [query, setQuery] = useState('');
-  const sorted = useMemo(() => names.map((name, id) => ({ name, id })).sort((a, b) => a.name.localeCompare(b.name, 'en')), [names]);
+  const sorted = useMemo(() => names.map((name, id) => ({ name, id })).filter((n) => isPlayable(n.id)).sort((a, b) => a.name.localeCompare(b.name, 'en')), [names]);
   const shown = sorted.filter((n) => n.name.toLowerCase().includes(query.trim().toLowerCase()));
   return (
     <div className="pointer-events-none absolute inset-0 z-20 flex items-center p-3 sm:p-6">

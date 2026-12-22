@@ -3,8 +3,8 @@ import type { NationId, Province } from './types';
 
 type Land = Pick<Province, 'owner' | 'region'>;
 
-/** percent more from a region of this many provinces when one nation holds it: 20 for two countries, 30 for three */
-export const regionPercent = (size: number): number => Math.floor((size * 5) / 4);
+/** percent more from a region of this many provinces when one nation holds it: the more there is to take the more it gives, from 15 to 30 */
+export const regionPercent = (size: number): number => Math.max(15, Math.min(30, Math.floor((size * 5) / 4)));
 
 export interface RegionStanding {
   region: number;

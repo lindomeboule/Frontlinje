@@ -8,7 +8,7 @@ import {
   createWorldGame, colorNations, project, SOLO_RULES, STEPS_PER_DAY, viewFor,
   type GameState, type Government, type NationView, type Order, type Policy, type Trade,
 } from '../sim';
-import { OLD_MAP_TEXT, WORLD } from '../world/world';
+import { isPlayable, OLD_MAP_TEXT, WORLD } from '../world/world';
 import { countryInfo, diplomacyOrder } from './countryInfo';
 import { type DiplomacyAction } from './diplomacy';
 import { armyClicked, type Selection } from './input';
@@ -18,7 +18,7 @@ import { StartScreen } from './StartScreen';
 import { calendarDate, stateContext, TERRAIN_NAME } from './text';
 import { marchOrders, trackMarchOrders } from './map/routeOrders';
 import {
-  CLICK_TO_MARCH, PICK_HERE, END_LABEL, endBody, endTitle, GAME_BROKE, HINT_DESKTOP, HINT_PHONE, LOOK_AT_MAP, MENU, NEW_GAME, PAUSED, provinceHint, provincesToChoose, relationText, SCOREBOARD, YOU_LEAD,
+  CLICK_TO_MARCH, PICK_HERE, END_LABEL, endBody, endTitle, GAME_BROKE, HINT_DESKTOP, HINT_PHONE, LOOK_AT_MAP, MENU, NEW_GAME, PAUSED, provinceHint, provincesToChoose, relationText, SCOREBOARD, YOU_LEAD, COMPUTER_ONLY,
 } from './screenText';
 import { theNation } from '../sim/names';
 import { ViewThrottle } from './refresh';
@@ -302,13 +302,13 @@ export function App() {
             selectedNation={choice}
             selectedProvince={null}
             onSelect={(p) => {
-              if (p === null) return;
+              if (p === null || !isPlayable(WORLD.provinces[p].nation)) return;
               setChoice(WORLD.provinces[p].nation);
               setStartFocus((f) => f + 1);
             }}
             focusPlayer={startFocus}
             touch={phone}
-            describe={(p) => provincesToChoose(WORLD.nations[WORLD.provinces[p].nation].provinces.length)}
+            describe={(p) => !isPlayable(WORLD.provinces[p].nation) ? COMPUTER_ONLY : provincesToChoose(WORLD.nations[WORLD.provinces[p].nation].provinces.length)}
           />
           <StartScreen
             names={WORLD.nations.map((n) => n.name)}

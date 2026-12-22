@@ -2,6 +2,7 @@
 // every country becomes a nation, its land is split into provinces, and provinces are linked by land borders
 // and by sea crossings between landmasses. The result is plain data, the same in every game.
 // Usage: node scripts/gen-world.mjs data/countries-110m.json src/world/worldData.json
+// Then, in this order: name-provinces (places the capitals), thin-roads, add-rivers, add-tracks, add-sea-reach, name-provinces.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { feature } from 'topojson-client';
 import { geoNaturalEarth1 } from 'd3-geo';
@@ -19,7 +20,10 @@ function nationName(c) {
   return englishNationName(NO_ISO[c.properties.name] ? c.properties.name : c.id ?? c.properties.name);
 }
 const SKIP = new Set(['010', '260']); // Antarctica, Fr. S. Antarctic Lands: nobody lives there
-const PROVINCES_PER_NATION = 8;
+// how many provinces a country is split into, by the size of its land (km² on this map); the smallest are always led by the computer
+const provincesFor = (name, km2) => (km2 > 600e3 ? 12 : km2 > 300e3 ? 10 : km2 > 100e3 || LIFTED.has(name) ? 8 : 6);
+/** small, but well known: large enough on the map to be played */
+const LIFTED = new Set(['Denmark', 'Netherlands', 'Belgium', 'Switzerland', 'Austria', 'Portugal', 'Israel']);
 const SPLIT_ATTEMPTS = 200;
 const LLOYD_ROUNDS = 3;
 const SEA_LINK_KM = 260; // coasts this close get a sea crossing
@@ -169,16 +173,17 @@ for (const c of countries) {
   const nation = { code, name: nationName(c), atlasName: c.properties.name, provinces: [] };
   nations.push(nation);
 
-  // every nation gets the same number of provinces; a split where a cell comes out empty or too small
+  const wanted = provincesFor(nation.name, multiArea(shape));
+  // a split where a cell comes out empty or too small
   // to draw is thrown away and tried again with new seeds (the rng is fixed, so this stays the same every run)
   let cells = null, best = null;
   for (let attempt = 0; attempt < SPLIT_ATTEMPTS && !cells; attempt++) {
-    const tried = splitInto(shape, box, PROVINCES_PER_NATION);
-    if (tried.length === PROVINCES_PER_NATION) cells = tried;
+    const tried = splitInto(shape, box, wanted);
+    if (tried.length === wanted) cells = tried;
     else if (!best || tried.length > best.length) best = tried;
   }
   if (!cells) {
-    short.push(`${nation.name} (${c.properties.name}): ${best.length}`);
+    short.push(`${nation.name} (${c.properties.name}): ${best.length} of ${wanted}`);
     cells = best;
   }
   for (const m of cells) {
@@ -187,7 +192,7 @@ for (const c of countries) {
     nation.provinces.push(id);
   }
 }
-if (short.length) console.log('nations with fewer than ' + PROVINCES_PER_NATION + ' drawable provinces:', short.join('; '));
+if (short.length) console.log('nations with fewer drawable provinces than wanted:', short.join('; '));
 
 // ---- land borders: provinces whose outlines come within 2 grid steps ---------------------
 const boxes = provinces.map((p) => bbox(p.shape));

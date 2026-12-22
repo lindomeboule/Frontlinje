@@ -31,7 +31,7 @@ export function costText(cost: Partial<Stock>): string {
 export function stateContext(view: NationView): StateContext {
   let baseMoney = 0;
   const regions = regionBonuses(view.provinces);
-  for (const p of view.provinces) if (p.owner === view.me && p.morale !== null) baseMoney += dailyYield({ morale: p.morale, buildings: p.buildings, levels: p.levels }, regions[p.id])[1];
+  for (const p of view.provinces) if (p.owner === view.me && p.morale !== null) baseMoney += dailyYield({ morale: p.morale, buildings: p.buildings, levels: p.levels, rich: p.rich }, regions[p.id])[1];
   const wars = view.nations.filter((n) => n.alive && n.relation === 'war').length;
   return { baseMoney, wars, starving: false };
 }

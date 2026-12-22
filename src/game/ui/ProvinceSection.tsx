@@ -160,7 +160,7 @@ export function ProvinceSection({ province: p, ownerName, isCapital, stock, tick
   const hours = (done: number) => Math.max(1, Math.ceil((done - tick) / STEPS_PER_HOUR));
   // a harbour is for the coast, and ships (like the harbour) only where a fleet has water to sail: not inland, not on a closed coast
   const sails = p.terrain === 'coast' && (p.sails?.length ?? 0) > 0;
-  const yieldNow = p.morale === null ? null : dailyYield({ morale: p.morale, buildings: p.buildings, levels: p.levels }, region && region.owned === region.size ? region.percent : 0);
+  const yieldNow = p.morale === null ? null : dailyYield({ morale: p.morale, buildings: p.buildings, levels: p.levels, rich: p.rich }, region && region.owned === region.size ? region.percent : 0);
   const good = cap(STOCK_NAME[p.resource]);
 
   const work = (b: Building): Choice => {

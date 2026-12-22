@@ -2,6 +2,7 @@
 import { joinOpen } from '../match/joinWindow';
 import type { MatchInfo } from '../match/protocol';
 import type { NationId } from '../sim/types';
+import { seatOf } from '../world/seats';
 
 const CAN_CHOOSE = 'Your nation has been eliminated. Pick a new nation, run by the computer.';
 const WATCH = 'Your nation has been eliminated. You can follow the match to the end.';
@@ -19,7 +20,7 @@ export function rejoinChoices(
 ): { id: NationId; name: string }[] {
   const has = new Set(taken);
   return nations
-    .filter((n) => n.alive && !n.isHuman && !has.has(n.id))
+    .filter((n) => n.alive && !n.isHuman && seatOf(n.id, has) === 'free')
     .map((n) => ({ id: n.id, name: n.name }))
     .sort((a, b) => a.name.localeCompare(b.name, 'en'));
 }

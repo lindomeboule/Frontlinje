@@ -1,0 +1,118 @@
+# More provinces for the larger countries (see province-names.txt): four more where a country has twelve, two more where it has ten.
+Tanzania: Zanzibar -6.1 38.8, Dodoma -6.2 35.7, Iringa -8 35.5, Songea -10.6 35.8
+Canada: Labrador 54.5 -62, Baffin 69 -72, Manitoba 54 -97.5, Victoria Island 71 -108
+USA: Florida 28.5 -82, New England 43.5 -72, Nevada 39.5 -116.5, Missouri 38.5 -92.5
+Kazakhstan: Pavlodar 52 76.5, Karaganda 48.8 73, Altai 48.8 84, Turgay 49.6 65
+Indonesia: Sulawesi -2 120.8, Aceh 4.3 96.9, Moluccas -3 129, Merauke -7.5 139.5
+Argentina: Cordoba -32 -63.5, Mendoza -34.5 -68.5, Entre Rios -31.5 -59, Misiones -27.5 -55.5
+Chile: Aysen -45.5 -72.8, Maipo -33.5 -70.8, Copiapo -27.4 -69.8, Bio-Bio -37 -72.3
+DR Congo: Ubangi 3.5 20.5, Lualaba -10 25.5, Maniema -3 26, Ituri 2 29.5
+Sudan: Nubian Desert 20 30.5, Sennar 13 34, Atbara 17.8 34, Nuba Mountains 11.3 30
+Chad: Salamat 11 20.5, Batha 14 18.5, Chari-Baguirmi 11.5 16.3, Mayo-Kebbi 9.8 15
+Russia: Kamchatka 57 160, Caucasia 45.5 42, Altai Krai 53 83, Transbaikal 52.5 115
+Norway: Tromso 69.2 19.5, Akershus 60 11, Agder 58.6 7.6, Spitsbergen East 78.5 21
+Greenland: Julianehaab 61 -46, Upernavik 73 -54, Angmagssalik 66 -38.5, Germania Land 77 -21
+South Africa: Zululand -27.8 31.8, Griqualand -28.8 23, Albany -33.3 26, Bechuanaland -26.5 23.5
+Mexico: Yucatan 20.3 -89, Oaxaca 17 -96.5, Lower California 27 -113.5, Veracruz 19.8 -97
+Brazil: Bahia -12.5 -41.5, Goias -15 -49.5, Maranhao -5 -45, Rio Grande do Sul -29.5 -53.5
+Bolivia: Chiquitos -17.5 -59.5, Oruro -18.6 -67.6, Chuquisaca -20 -64, Itenez -13.3 -63.5
+Peru: Cuzco -13.5 -72.3, Madre de Dios -12 -70.5, Puno -15.5 -70, Ayacucho -13.8 -74.3
+Colombia: Santander 7 -73, Vaupes 1 -70.5, Vichada 4.8 -69.5, Putumayo -0.5 -73.5
+Venezuela: Maracaibo 10 -71.8, Guarico 8.8 -66.5, Falcon 11 -69.8, Caura 6.5 -64.5
+France: Burgundy 47.2 4.6, Gascony 43.5 0.3, Loire 47.4 0.4, Cayenne 4.7 -52.3
+Namibia: Etosha -19 16, Omaheke -20.5 19.5, Namaland -25 17.8, Swakopmund -22.5 15
+Mali: Kayes 14.5 -11, Sikasso 11.5 -6, Segou 13.6 -6, Araouane 19 -4
+Mauritania: Guidimaka 15.4 -12.2, Trarza 17.8 -15, El Djouf 21 -7, Zemmour 25 -9.5
+Niger: Air 18.5 8.8, Djado 21 12.3, Tenere 17.8 11, Manga 14.5 11.5
+Nigeria: Ibadan 7.8 4, Kaduna 10.4 7.5, Adamawa Marches 8.8 12, Calabar 5.8 8.3
+Zambia: Kabwe -14.3 28.5, Mongu -15.5 23.2, Mpika -11.8 31.5, Solwezi -12.3 26.2
+Mozambique: Manica -19 33.5, Gaza -23 32.5, Quelimane -17.5 36.8, Nacala -14.5 40
+Angola: Moxico -12 21, Cunene -16.3 15.2, Uige -7.5 15.2, Huila -14.7 14.5
+Algeria: Tebessa 34.5 7.3, Ouargla 31 6, Tamanrasset 22 5, Tanezrouft 24 0
+Myanmar: Chin Hills 22.3 93.5, Karenni 19 97.4, Magwe 20.3 94.8, Mergui 12 99
+Mongolia: Bayankhongor 45.5 100, Khentii 48 110.5, Dundgobi 45.5 106.5, Sukhbaatar 46 113.5
+India: Gujarat 22.8 71.5, Bihar 25 85.5, Orissa 20.5 84.5, Mysore 14 76
+Pakistan: Makran 26.5 64, Chagai 28.8 63.5, Bahawalpur 28.8 71.8, Zhob 31 69
+Afghanistan: Maimana 35.8 64.6, Ghor 34 64.5, Nuristan 35 70.5, Ghazni 32.8 68
+Iran: Khuzestan 31.5 49, Yazd 32 55, Gilan 36.8 49.5, Hormozgan 27.5 57
+Sweden: Smaland 57.1 15.2, Varmland 59.8 13.2, Halsingland 61.6 16.5, Scania 55.9 13.7
+Ukraine: Poltava 49.6 33.8, Podolia 48.8 27.8, Crimea 45.8 34, Kherson 47 33
+Turkey: Thrace 41.2 27.2, Konya 38 32.5, Trebizond 40.8 38.8, Kastamonu 41.3 33.5
+Australia: Victoria -37 144.5, Tasmania -42 146.6, Cape York -15 143, Kimberley -17 126.5
+China: Kansu 38 101, Yunnan 24.8 101.5, Shantung 36 118, Hunan 27.5 111.5
+Saudi Arabia: Jawf 30 39.5, Qasim 26.3 43.5, Najran 18 45, Northern Frontier 30 42.5
+Egypt: Minya 28.2 30.5, Qattara 29.5 27.5, Farafra 26.8 28, Sinai Coast 30.3 33.5
+Libya: Benghazi 31.5 20.8, Jufra 28.8 16, Sabha 27 14, Calanscio 28.5 21.5
+Ethiopia: Afar 11.8 41, Sidamo 5.5 39, Bale 7 40.5, Gambela 7.8 34.5
+Uzbekistan: Fergana 40.6 71.3, Termez 38 67
+Papua New Guinea: Hagen -5.8 144.3, Milne Bay -10 149
+Somalia: Berbera Coast 9.5 49, Hobyo 5.3 48
+Kenya: Lodwar 3 35.5, Lamu -2 40.3
+Zimbabwe: Gwanda -21 29, Mazoe -16.8 31
+Botswana: Maun -20.2 23.4, Kanye -24.5 24.8
+Cameroon: Douala 4.2 10, Batouri 4 14.8
+Central African Republic: Bambari 5.8 20.6, Ndele 8.5 20.5
+Madagascar: Morondava -20.3 44.6, Alaotra -17.6 48.4
+Iraq: Karbala Desert 32 42.3, Samawah 30.5 45.3
+Thailand: Korat 14.9 102, Chumphon 10.2 98.9
+Vietnam: Hue 16.3 107.5, Kontum 14.3 108
+Turkmenistan: Tejen 37.3 60.8, Kara-Bogaz 41 54
+Poland: Kuyavia 52.9 18.7, Podlachia 53 23
+Germany: Holstein 54 9.8, Brandenburg 52.4 13.5
+Spain: Extremadura 39.2 -6, Aragon 41.5 -0.8
+Italy: Sicily 37.5 14.2, Tuscany 43.4 11.2
+United Kingdom: Wales 52.2 -3.7, East Anglia 52.5 0.8
+Finland: Ostrobothnia 63 23, Uusimaa 60.4 24.5
+Japan: Shikoku 33.7 133.4, Echigo 37 138.6
+Paraguay: Caaguazu -25.4 -56, Boqueron -21.8 -61
+Yemen: Taiz 13.6 44.1, Socotra Coast 14.8 49.8
+Morocco: Rif 34.9 -4.2, Ouarzazate 30.8 -6.9
+South Sudan: Pibor 6.8 33.2, Wau 7.7 27.8
+# Names to choose from where the provinces of the map lie away from the ones above: only those that fit best are used.
+Canada: Barren Grounds 65.4 -97, Great Bear Lake 66 -124
+Uzbekistan: Uchkuduk 42.4 63.8, Gazli 40.9 63, Navoi 40.8 64.9, Takhtakupyr 42.6 61.2
+Papua New Guinea: Lae -7 146.5, Kikori -7.6 143
+Indonesia: Pontianak -0.5 110.6
+Chile: Huasco -28.4 -70.5, Baker -48 -73.6, Osorno -40.9 -73
+Somalia: Eyl 7.3 48.6, Belet Huen 4.4 45.3, Galguduud 5.3 46.9, Bakool 3.7 43.4
+Russia: Tomsk 56.5 84, Irkutsk 55.3 105.5, Anadyr 63.5 172, Okhotsk 60 134.5, Yenisei 60.5 96.5, Ob 61.5 76, Kolyma 64.5 152
+Norway: Longyear 78.5 17
+Greenland: Humboldt Glacier 78.9 -43, Holsteinsborg 66.6 -51, Watkins Range 70.2 -33.5, Frederikshaab 62.3 -46
+Mexico: Campeche 18.8 -90, Quintana Roo 19.3 -88.3, Jalisco 20.5 -103.1, San Luis Potosi 22.7 -100.5, Chiapas 16.9 -93
+Peru: Contamana -7.1 -75, Huanuco -8.6 -77, Requena -5.2 -73.9, Nauta -4 -74.8, Maranon -4.5 -77.2, Napo -1.5 -74.7
+Panama: Chepo 8.8 -78.5, Penonome 8.6 -80.4
+Guatemala: Zacapa 15.3 -89.2, Poptun 16.8 -89.5, Salama 15.4 -90.2
+Guyana: Lethem 3.6 -59.3
+France: Charente 45.5 0, Vivarais 45 4.6, Bourbonnais 46.3 2.7, Savoy 45.5 6.3, Corsica 42.2 9.1, Kourou 4.9 -53.2, Inini 2.9 -53.3, Languedoc 43.5 2
+Namibia: Aranos -24.2 19, Hereroland -21.4 18.8, Grootfontein -19.4 18.2
+Senegal: Casamance 12.8 -16.3, Kolda 13 -15.1
+Mauritania: Nema 17 -7.7, Zouerat 23 -11.4, Tichit 21.2 -8.3, Atar 20.9 -12.4
+Mozambique: Mocuba -16.3 37, Lichinga -12.8 35.4, Cuamba -14.3 37.3, Marrupa -12.7 37.5, Angoche -15.7 39.4
+Israel: Jezreel 32.6 35.3, Sharon 32.3 35
+Madagascar: Antsirabe -19.9 46.9, Boeny -16.5 46.2, Maintirano -17.8 44.7
+Tunisia: Kebili 33.6 9, Sidi Bouzid 34.8 9.5
+Thailand: Khon Kaen 16.4 103.4, Buriram 15.3 102.4
+Myanmar: Prome 19 95.3, Rangoon 17.4 96.5
+Vietnam: Quang Ngai 14.8 108.4, Nha Trang 12.3 108.8, Qui Nhon 13.5 108.6, Tay Ninh 11.4 106.4, Thanh Hoa 19.6 105.2
+India: Manipur 25.2 93.7, Kathiawar 22.3 71, Oudh 26 81.3, Malwa 24.2 74.6, Berar 21.4 77.3
+Bangladesh: Chittagong 21.9 92.3, Rangamati 22.5 92.2
+Syria: Dumayr 33.6 38
+Belarus: Vitebsk 55.2 28.8
+Austria: Lienz 46.9 13.2
+Greece: Laconia 36.9 22.5
+Spain: Asturias 43 -5.8, Burgos 42 -3.7
+New Zealand: Hawke's Bay -39.3 176.3, Gisborne -38.5 177.6
+Australia: Murray -34.8 141.8, Lake Eyre -26.8 139.3, Nullarbor -29 131.8, Barkly -19.8 138
+Italy: Apulia 40.8 15.9, Calabria 39.2 16.4
+Denmark: Schleswig 55 9.3
+Azerbaijan: Nakhichevan 39.3 45.4
+Philippines: Cagayan de Oro 8.1 124.6, Panay 11.2 122.5
+Malaysia: Tawau 4.5 117.9, Keningau 5 116.2
+Japan: Sendai 38.9 140.9, Kaga 36.2 136.7, Nagoya 35.2 137.3
+Paraguay: Pilcomayo -24.1 -58.6, Fuerte Olimpo -20.9 -58.5
+Yemen: Thamud 18 50.9, Zamakh 17.4 48.6, Mukalla 14.9 48.8, Baraqish 16.3 45.3, Seiyun 16.6 49.6
+Uganda: Masaka -0.4 32.9
+Burkina Faso: Po 11.4 -0.9, Pama 11.5 0.7
+Gabon: Booue -0.6 11.8, Fougamou -1.5 10.6
+Central African Republic: Sibut 6.3 19
+Guinea: Dabola 10.7 -12.3

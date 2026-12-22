@@ -1,5 +1,5 @@
-// Gives every province of the world map a real name from data/province-names.txt: within each country the eight names go to the eight
-// provinces so that the names lie as near their true places as they can, all together. Run after gen-world.mjs: node scripts/name-provinces.mjs
+// Gives every province of the world map a real name from data/province-names.txt and province-names-more.txt: within each country the names go to the
+// provinces (a small country uses the ones that fit it best) so that the names lie as near their true places as they can, all together. Run after gen-world.mjs: node scripts/name-provinces.mjs
 // With --check it lists the countries where a name ended up far from its place, and where their provinces really lie.
 import fs from 'node:fs';
 import { geoNaturalEarth1 } from 'd3-geo';
@@ -8,14 +8,14 @@ import { feature } from 'topojson-client';
 const FILE = 'src/world/worldData.json';
 const world = JSON.parse(fs.readFileSync(FILE, 'utf8'));
 const lists = new Map();
-for (const line of fs.readFileSync('data/province-names.txt', 'utf8').split(/\r?\n/)) {
+for (const line of ['data/province-names.txt', 'data/province-names-more.txt'].flatMap((f) => fs.readFileSync(f, 'utf8').split(/\r?\n/))) {
   if (!line.trim() || line.startsWith('#')) continue;
   const at = line.indexOf(':');
-  lists.set(line.slice(0, at), line.slice(at + 1).split(',').map((part) => {
+  lists.set(line.slice(0, at), (lists.get(line.slice(0, at)) ?? []).concat(line.slice(at + 1).split(',').map((part) => {
     const m = /^\s*(.+?) (-?[\d.]+) (-?[\d.]+)\s*$/.exec(part);
     if (!m) throw new Error(`${line.slice(0, at)}: ${part}`);
     return { name: m[1], lat: Number(m[2]), lon: Number(m[3]) };
-  }));
+  })));
 }
 
 // the map's own projection; where its corner lies is found by laying countries of the atlas over the same ones here
@@ -31,21 +31,23 @@ const shifts = feature(atlas, atlas.objects.countries).features.flatMap((c) => {
 const median = (v) => [...v].sort((a, b) => a - b)[v.length >> 1];
 const shift = [median(shifts.map((m) => m[0])), median(shifts.map((m) => m[1]))];
 
-/** the order of `names` with the least total distance to `places`: every subset once (8 provinces: 256 subsets) */
+/** the order of `names` with the least total distance to `places`: every subset of the names once (12 names: 4096 subsets) */
 function assign(cost) {
-  const n = cost.length, best = new Float64Array(1 << n).fill(Infinity), from = new Int8Array(1 << n);
+  const rows = cost.length, n = cost[0].length, best = new Float64Array(1 << n).fill(Infinity), from = new Int8Array(1 << n);
   best[0] = 0;
   for (let used = 0; used < 1 << n; used++) {
     const row = [...Array(n).keys()].filter((k) => used & (1 << k)).length;
-    if (row === n) break;
+    if (row >= rows) continue;
     for (let k = 0; k < n; k++) {
       if (used & (1 << k)) continue;
       const next = used | (1 << k), c = best[used] + cost[row][k];
       if (c < best[next]) (best[next] = c), (from[next] = k);
     }
   }
-  const out = new Array(n);
-  for (let used = (1 << n) - 1, row = n - 1; row >= 0; row--) (out[row] = from[used]), (used &= ~(1 << from[used]));
+  const out = new Array(rows);
+  let end = -1;
+  for (let s = 0; s < 1 << n; s++) if ([...Array(n).keys()].filter((k) => s & (1 << k)).length === rows && (end < 0 || best[s] < best[end])) end = s;
+  for (let used = end, row = rows - 1; row >= 0; row--) (out[row] = from[used]), (used &= ~(1 << from[used]));
   return out;
 }
 
@@ -67,7 +69,7 @@ for (const n of world.nations) {
 const seen = new Map(), far = new Map();
 for (const n of world.nations) {
   const list = lists.get(n.name);
-  if (!list || list.length !== n.provinces.length) throw new Error(`${n.name}: ${list?.length ?? 'no'} names for ${n.provinces.length} provinces`);
+  if (!list || list.length < n.provinces.length) throw new Error(`${n.name}: ${list?.length ?? 'no'} names for ${n.provinces.length} provinces`);
   const spots = list.map((q) => raw([q.lon, q.lat]).map((v, i) => v + shift[i]));
   const span = Math.sqrt(n.provinces.reduce((s, p) => s + world.provinces[p].areaKm2, 0));
   const cost = n.provinces.map((p) => spots.map((s) => ((s[0] - world.provinces[p].center[0]) ** 2 + (s[1] - world.provinces[p].center[1]) ** 2)));

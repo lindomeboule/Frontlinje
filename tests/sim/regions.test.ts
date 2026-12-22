@@ -33,7 +33,7 @@ describe('the regions of the world', () => {
       return seen.size < r.nations.length;
     }).map((r) => r.name);
     // a strip of other land or open water lies between them
-    expect(apart.sort()).toEqual(['The Himalayas', 'The Sea of Japan']);
+    expect(apart.sort()).toEqual(['The Himalayas']);
   });
 
   test('neighbouringRegionsDifferInColour', () => {
@@ -47,8 +47,7 @@ describe('the regions of the world', () => {
 
 describe('holding a region', () => {
   test('givesMoreTheLargerItIs', () => {
-    expect(regionPercent(16)).toBe(20);
-    expect(regionPercent(24)).toBe(30);
+    expect([12, 16, 20, 24, 36].map(regionPercent)).toEqual([15, 20, 25, 30, 30]);
     expect(dailyYield({ morale: 100, buildings: [] })).toEqual([10, 10]);
     expect(dailyYield({ morale: 100, buildings: [] }, 60)).toEqual([16, 16]);
     expect(dailyYield({ morale: 80, buildings: ['factory'] }, 40)).toEqual([15, 11]);
@@ -60,7 +59,7 @@ describe('holding a region', () => {
     give(g, NORWAY, SWEDEN);
     give(g, FINLAND, SWEDEN);
     expect(regionBonuses(g.provinces).map((b, i) => (b ? i : -1)).filter((i) => i >= 0)).toEqual([...here].sort((a, b) => a - b));
-    expect(regionStandings(g.provinces).get(0)).toMatchObject({ holder: SWEDEN, percent: 30, size: 24 });
+    expect(regionStandings(g.provinces).get(0)).toMatchObject({ holder: SWEDEN, percent: 30, size: 34 });
     g.provinces[here[3]].owner = id('Russia');
     expect(regionBonuses(g.provinces).every((b) => b === 0)).toBe(true);
   });
@@ -110,6 +109,6 @@ describe('holding a region', () => {
     const g = game();
     give(g, NORWAY, SWEDEN);
     const info = countryInfo(viewFor(g, SWEDEN), g.nations[SWEDEN].capital, true, () => undefined)!;
-    expect(info.regions[0]).toEqual({ region: 0, size: 24, owned: 16, percent: 30, holder: null });
+    expect(info.regions[0]).toEqual({ region: 0, size: 34, owned: 24, percent: 30, holder: null });
   });
 });

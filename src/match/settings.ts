@@ -10,8 +10,8 @@ export const PACE_NAMES = Object.keys(PACES) as Pace[];
 export const paceStepMs = (pace: Pace): number => PACES[pace] / STEPS_PER_DAY;
 
 /** the most players a match takes; the computer leads every other country */
-export const SIZES = [10, 30, 100] as const;
-export const MAX_PLAYERS = 100;
+export const SIZES = [10, 30, 60] as const;
+export const MAX_PLAYERS = 60; // with two neighbours of each kept for the computer, at least 66 find room
 
 export interface MatchSettings {
   /** real ms per game step; null: the server's own pace (matches from before the pace could be chosen) */

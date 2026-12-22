@@ -5,7 +5,7 @@ import { STOCK_KEYS, type Building, type Province, type Stock, type UnitType } f
 export const MAX_LEVEL = 4;
 
 /** the buildings of a province, as the rules and the view both carry them */
-export type Built = Pick<Province, 'buildings' | 'levels'>;
+export type Built = Pick<Province, 'buildings' | 'levels' | 'rich'>;
 
 /** each by level 1–4 */
 type ByLevel = readonly [number, number, number, number];

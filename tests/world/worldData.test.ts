@@ -5,10 +5,10 @@ import { englishNationName } from '../../scripts/world-names.mjs';
 
 const { nations, provinces } = WORLD;
 
-test('the world has 175 nations of exactly eight provinces each', () => {
+test('the world has 175 nations of six, eight, ten or twelve provinces', () => {
   expect(nations.length).toBe(175);
-  expect(provinces.length).toBe(1400);
-  for (const n of nations) expect([n.name, n.provinces.length]).toEqual([n.name, 8]);
+  expect(provinces.length).toBe(1506);
+  for (const n of nations) expect([n.name, [6, 8, 10, 12].includes(n.provinces.length)]).toEqual([n.name, true]);
 });
 
 test('every nation owns its provinces and every province belongs to exactly one nation', () => {
@@ -83,7 +83,7 @@ test('nation names are the English names the script produces, and no province na
   for (const p of provinces) expect(p.name).not.toMatch(swedish);
 });
 
-test('the geometry is exactly what gen-world makes (the file with every name, track, river and sea reach removed)', () => {
+test('the geometry is exactly what gen-world and thin-roads make (the file with every name, track, river and sea reach removed)', () => {
   const { rivers, ...w } = data as { rivers?: unknown; nations: Record<string, unknown>[]; provinces: Record<string, unknown>[] };
   const strip = ({ name, capital, city, ...rest }: Record<string, unknown>) => rest;
   const stripProvince = ({ sails, ...p }: Record<string, unknown>) => ({
@@ -92,7 +92,7 @@ test('the geometry is exactly what gen-world makes (the file with every name, tr
   });
   const bare = { ...w, nations: w.nations.map(strip), provinces: w.provinces.map(stripProvince) };
   const hash = createHash('sha256').update(JSON.stringify(bare)).digest('hex');
-  expect(hash).toBe('e37ae6b6d8d79215fbd005a5d0ee6af77e7b2965e02c9a0f58f49e9dc990513e');
+  expect(hash).toBe('372dfd3299d9736b79de3d25f6439b9f333247f4432b22fa732f80b8f20865cd');
 });
 
 test('the map is wider than tall, like a world map', () => {
@@ -112,6 +112,6 @@ test('names lie where the places are: north is up on the map (smaller y), east i
   const at = (name: string) => provinces.find((p) => p.name === name)!.center;
   expect(at('Tarapaca')[1]).toBeLessThan(at('Magallanes')[1]);
   expect(at('Norrbotten')[1]).toBeLessThan(at('Gotaland')[1]);
-  expect(at('New England')[0]).toBeGreaterThan(at('California')[0]);
-  expect(at('Brittany')[0]).toBeLessThan(at('Lorraine')[0]);
+  expect(at('Great Lakes')[0]).toBeGreaterThan(at('California')[0]);
+  expect(at('Charente')[0]).toBeLessThan(at('Lorraine')[0]);
 });

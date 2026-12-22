@@ -27,13 +27,14 @@ function Pictured({ items }: { items: { sprite: SpriteName; name: string; text: 
 }
 
 const STEPS = [
-  ['Join or create a game', 'Pick a country. The computer leads every country without a player.'],
+  ['Join or create a game', 'Pick a country. The computer leads every country without a player, and always the smallest ones.'],
   ['Build in your capital', 'Click one of your provinces to build, upgrade and recruit. A farm or mine is a good first building.'],
   ['Move your army', 'Click your army, then a province. It keeps marching while you are away.'],
   ['Look in now and then', 'The game goes on day and night. A few visits a day are enough.'],
 ];
 
 const QUESTIONS: [string, string][] = [
+  ['Why can I not choose every country?', 'The smallest countries always belong to the computer. Two neighbours of every player do too, so that whoever is quick has land to take from the first day.'],
   ['Do I have to be online all the time?', 'No. Orders are carried out while you are away. If you are away for a whole day and night, the computer looks after your country until you come back.'],
   ['How fast does a game go?', `Whoever creates it chooses, and it never changes: ${PACE_NAMES.map((p) => `${CREATE.paceName[p].toLowerCase()} (a game day is ${dayLength(PACES[p])})`).join(', ')}.`],
   ['Can I join a game that has started?', `Yes, until day ${JOIN_LAST_DAY}, if it is not full.`],
@@ -84,7 +85,7 @@ export function Help() {
       </Sheet>
       <Sheet title="Regions and diplomacy">
         <div className="space-y-2 font-body text-[16px] leading-snug">
-          <p>Two or three neighbouring countries form a region. Own every province of one and all of them give {regionPercent(16)}–{regionPercent(24)}% more goods and money, for as long as you hold them all.</p>
+          <p>Two or three neighbouring countries form a region. Own every province of one and all of them give {regionPercent(1)}–{regionPercent(99)}% more goods and money, for as long as you hold them all.</p>
           <p>Click a country to propose peace, right of passage, an alliance or a trade. Breaking a treaty makes others trust you less.</p>
         </div>
       </Sheet>

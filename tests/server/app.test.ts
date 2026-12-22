@@ -10,6 +10,9 @@ import type { ServerMessage } from '../../src/match/protocol';
 import { STEPS_PER_DAY } from '../../src/sim/balance';
 import type { Stock } from '../../src/sim/types';
 
+// these matches are about the server, whichever country is played: the rule that small ones belong to the computer has its own test
+vi.mock('../../src/world/seats', () => ({ seatOf: (n: number, taken: ReadonlySet<number>) => (taken.has(n) ? 'taken' : 'free') }));
+
 type Server = Awaited<ReturnType<typeof startServer>>;
 type Msg = ServerMessage;
 
@@ -656,7 +659,7 @@ describe('the settings of a match and the list of open ones', () => {
     const list = await api(base, 'GET', '/api/matches');
     expect(list.json).toEqual({ matches: [{ code: open.json.code, name: 'For all', status: 'waiting', players: 1, maxPlayers: 10, day: 0, dayMs: 4 * 3600 * 1000, joinable: true }] });
     const mine = await api(base, 'GET', `/api/matches/${priv.json.code}`, undefined, priv.json.key);
-    expect(mine.json).toMatchObject({ open: false, maxPlayers: 100, dayMs: 5000 * STEPS_PER_DAY, you: { nation: 0, points: 0, alive: true } });
+    expect(mine.json).toMatchObject({ open: false, maxPlayers: 60, dayMs: 5000 * STEPS_PER_DAY, you: { nation: 0, points: 0, alive: true } });
     expect((await api(base, 'GET', `/api/matches/${priv.json.code}`)).json.you).toBeUndefined();
   });
 

@@ -94,6 +94,7 @@ function read(json: string, versions: number[]): GameState {
     check(p.sails === undefined || (Array.isArray(p.sails) && p.sails.every(isProvince)), 'sailing reach');
     check(p.fieldworks === undefined || p.fieldworks === true, 'field works');
     check(p.region === undefined || isNat(p.region), 'region');
+    check(p.rich === undefined || (isNat(p.rich) && p.rich <= 200), 'richness');
     check(TERRAINS.includes(p.terrain) && isNation(p.owner) && isInt(p.morale) && p.morale >= 0 && p.morale <= 100, 'province state');
     check(RESOURCES.includes(p.resource) && Array.isArray(p.buildings), 'province economy');
     check(p.buildings.every((b: unknown) => BUILDINGS.includes(b as string)) && new Set(p.buildings).size === p.buildings.length, 'buildings');

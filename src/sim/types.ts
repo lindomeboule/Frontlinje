@@ -85,6 +85,8 @@ export interface Province {
   sails?: ProvinceId[];
   /** the province has been dug in by engineers */
   fieldworks?: true;
+  /** percent of the usual yield, when it is not 100: nations of 8 and 10 provinces start with as much in all as those of 12 */
+  rich?: number;
   /** the region it belongs to (world map games only; its number in world/regions.ts): see regions.ts */
   region?: number;
 }

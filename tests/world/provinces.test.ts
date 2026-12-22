@@ -7,6 +7,9 @@ import { openDb } from '../../server/db';
 import { createGame } from '../../src/sim';
 import { clearOldMapNotice, deserialize, deserializeStored, loadFromBrowser, readOldMapNotice, SAVE_KEY, serialize } from '../../src/app/save';
 import { OLD_MAP_TEXT, WORLD, WORLD_MAP_VERSION } from '../../src/world';
+import { isPlayable } from '../../src/world/world';
+import { createMatch } from '../../server/match';
+import { dailyYield } from '../../src/sim/economy';
 import { fullLand, scoreNation } from '../../src/sim/score';
 import { SOLO_WIN, ALLIANCE_WIN } from '../../src/sim/balance';
 import { createWorldGame, isOldMap } from '../../src/sim/worldSetup';
@@ -14,16 +17,40 @@ import type { ServerMessage } from '../../src/match/protocol';
 
 const { nations, provinces } = WORLD;
 
-test('the map version is 2 and the old-map text is plain English', () => {
-  expect(WORLD_MAP_VERSION).toBe(2);
+test('the map version is 3 and the old-map text is plain English', () => {
+  expect(WORLD_MAP_VERSION).toBe(3);
   expect(OLD_MAP_TEXT).toBe('This game was played on an older map.');
 });
 
-test('everyNationHasEightProvinces: every nation holds exactly eight, and the world has 175 nations', () => {
+test('everyNationHasSixToTwelveProvincesByItsSize, and enough of them can be played', () => {
   expect(nations.length).toBe(175);
-  expect(provinces.length).toBe(1400);
-  const wrong = nations.filter((n) => n.provinces.length !== 8).map((n) => `${n.name}: ${n.provinces.length}`);
-  expect(wrong).toEqual([]);
+  expect(provinces.length).toBe(1506);
+  const count = (k: number) => nations.filter((n) => n.provinces.length === k).length;
+  expect([6, 8, 10, 12].map(count)).toEqual([61, 45, 24, 45]);
+  expect(nations.filter((_, i) => isPlayable(i)).length).toBeGreaterThanOrEqual(100); // the largest match
+  for (const n of ['Denmark', 'Netherlands', 'Belgium', 'Switzerland', 'Austria', 'Portugal', 'Israel']) expect([n, isPlayable(nations.findIndex((m) => m.name === n))]).toEqual([n, true]);
+  expect(isPlayable(-1)).toBe(false);
+});
+
+test('everyCountryAPersonCanLeadStartsWithAboutTheSame, and the small ones with half', () => {
+  const g = createWorldGame(WORLD, { seed: 3, human: 0 });
+  for (const n of nations) {
+    let goods = 0, money = 0;
+    for (const p of n.provinces) {
+      const [a, m] = dailyYield(g.provinces[p]);
+      goods += a;
+      money += m;
+    }
+    const [low, high] = n.provinces.length >= 8 ? [96, 100] : [48, 48];
+    expect([n.name, goods >= low && goods <= high, money >= low && money <= high]).toEqual([n.name, true, true]);
+  }
+  expect(deserialize(serialize(g)).provinces.map((p) => p.rich)).toEqual(g.provinces.map((p) => p.rich));
+});
+
+test('aSmallCountryIsAlwaysTheComputers', () => {
+  const small = nations.findIndex((n) => n.provinces.length === 6), large = nations.findIndex((n) => n.name === 'Sweden');
+  expect(createMatch('World', 'Anna', small, 1, 0)).toEqual({ ok: false, reason: 'That country is always led by the computer.' });
+  expect(createMatch('World', 'Anna', large, 1, 0).ok).toBe(true);
 });
 
 test('everyProvinceHasANameOfItsOwn: a real place, not a point of the compass and not its country', () => {
@@ -63,7 +90,17 @@ test('tracksAboutHalfOnNewMap: exactly half the land links carry a track, never 
       expect(!!provinces[l.to].links.find((b) => b.to === p.id)!.track).toBe(!!l.track);
     }
   expect(tracks).toBe(Math.round(land / 2));
-  expect([land, tracks]).toEqual([3566, 1783]); // the tracks did not move when the names were redone
+  expect([land, tracks]).toEqual([2436, 1218]);
+});
+
+test('noPlaceHasMoreRoadsThanCanBeDefended, and every place can still be reached', () => {
+  expect(Math.max(...provinces.map((p) => p.links.length))).toBe(4);
+  // a capital has three, and a fourth only where a country would lose its way otherwise
+  expect(nations.filter((n) => provinces[n.capital!].links.length > 3).length).toBeLessThan(5);
+  expect(provinces.every((p) => p.links.length >= 1 && p.links.every((l) => provinces[l.to].links.some((b) => b.to === p.id && b.km === l.km)))).toBe(true);
+  const seen = new Set([0]), queue = [0];
+  while (queue.length) for (const l of provinces[queue.pop()!].links) if (!seen.has(l.to)) seen.add(l.to), queue.push(l.to);
+  expect(seen.size).toBe(provinces.length);
 });
 
 test('landScoreStillReachable: the same share of the world scores the same land points as on the old map', () => {
@@ -75,10 +112,7 @@ test('landScoreStillReachable: the same share of the world scores the same land 
     // owned provinces are whole numbers, so the two maps may differ by what one old province was worth (500 / 88)
     expect(Math.abs(scoreNation(g, 0).land - oldPoints(share))).toBeLessThanOrEqual(6);
   }
-  // a nation with only its own eight provinces scores what five of 875 did
-  const start = createWorldGame(WORLD, { seed: 1, human: 0 });
-  expect(scoreNation(start, 0).land).toBe(Math.floor((500 * 5) / fullLand(875)));
-  expect(fullLand(provinces.length)).toBe(140);
+  expect(fullLand(provinces.length)).toBe(151);
   expect([SOLO_WIN, ALLIANCE_WIN]).toEqual([800, 1500]);
 });
 
@@ -131,7 +165,7 @@ describe('old games are closed', () => {
   test('the map version is stored in a new game, and a missing one is old only by its counts', () => {
     const g = createWorldGame(WORLD, { seed: 1, human: 0 });
     expect(g.mapVersion).toBe(WORLD_MAP_VERSION);
-    expect(deserialize(serialize(g)).mapVersion).toBe(2);
+    expect(deserialize(serialize(g)).mapVersion).toBe(3);
     expect(isOldMap({ ...g, mapVersion: 1 })).toBe(true);
     const { mapVersion, ...live } = g;
     expect(isOldMap(live as typeof g)).toBe(false); // a live version 7 match from before the field was stored
