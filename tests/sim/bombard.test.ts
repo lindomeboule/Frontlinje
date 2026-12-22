@@ -206,3 +206,14 @@ test('the view shows the order to its owner and allies only', () => {
   expect(viewFor(g, 0).armies.find((a) => a.id === 0)?.bombard).toBe(A);
   expect(viewFor(g, 1).armies.find((a) => a.id === 0)?.bombard).toBeUndefined();
 });
+
+test('a bombard can be cancelled in battle, but not started', () => {
+  const g = seaMap();
+  expect(bombard(g, A)).toEqual({ ok: true });
+  g.armies[0].inBattle = true;
+  expect(bombard(g, A)).toEqual({ ok: false, reason: MSG.armyInBattle });
+  expect(bombard(g, null)).toEqual({ ok: true });
+  expect(g.armies[0].bombard).toBeUndefined();
+  // another nation's army is still not yours to cancel
+  expect(applyOrder(g, { type: 'bombard', nation: 1, army: 0, target: null })).toEqual({ ok: false, reason: MSG.armyNotYours });
+});

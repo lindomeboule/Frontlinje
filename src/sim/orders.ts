@@ -70,6 +70,11 @@ export function applyOrder(state: GameState, order: Order): OrderResult {
   if (!isId(order.army)) return no(MSG.invalidOrder);
   const army = state.armies.find((a) => a.id === order.army);
   if (!army || army.owner !== nation.id) return no(MSG.armyNotYours);
+  // stopping a bombardment is always allowed, in battle too
+  if (order.type === 'bombard' && order.target === null) {
+    delete army.bombard;
+    return OK;
+  }
   if (army.inBattle) return no(MSG.armyInBattle);
 
   switch (order.type) {
@@ -199,10 +204,6 @@ export function applyOrder(state: GameState, order: Order): OrderResult {
       return OK;
     }
     case 'bombard': {
-      if (order.target === null) {
-        delete army.bombard;
-        return OK;
-      }
       if (!isId(order.target) || !state.provinces[order.target]) return no(MSG.unknownProvince);
       const why = bombardReason(state, army, order.target);
       if (why) return no(why);
