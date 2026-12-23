@@ -20,7 +20,7 @@ import { dailyProjection } from './score';
 import { armyPosition, atSea, onPatrol, submerged, within } from './sea';
 import { type ArmyWork } from './types';
 import { type Projection, type Statecraft } from './statecraft';
-import { noUnits, STOCK_KEYS, UNIT_TYPES, unitCount, type Stock, type UnitType, type ArmyId, type Flight, type HeroId, type HeroPost, type Perks, type Spy, type Building, type DayEvent, type Mission, type Recruit, type GameEvent, type GameState, type MatchRules, type NationId, type Proposal, type Province, type ProvinceId, type Relation, type Resource, type ScoreCard } from './types';
+import { noUnits, STOCK_KEYS, UNIT_TYPES, unitCount, type Stock, type UnitType, type ArmyId, type Flight, type HeroId, type HeroPost, type Perks, type Spy, type Building, type DayEvent, type Mission, type Recruit, type GameEvent, type GameState, type MatchRules, type NationId, type Proposal, type Province, type ProvinceId, type Relation, type Resource, type ScoreCard, type Team } from './types';
 
 export interface ProvinceView extends Omit<Province, 'morale'> {
   /** null when the province is out of sight */
@@ -98,6 +98,8 @@ export interface NationSummary {
   capital: ProvinceId;
   alive: boolean;
   isHuman: boolean;
+  /** in a game between teams: its player's team */
+  team?: Team;
   provinces: number;
   /** how this nation stands to the viewer; null for the viewer itself */
   relation: Relation | null;
@@ -443,6 +445,7 @@ export function viewFor(state: GameState, nation: NationId, readOnly = false): N
       capital: n.capital,
       alive: n.alive,
       isHuman: n.isHuman,
+      ...(n.team ? { team: n.team } : {}),
       provinces: owned[n.id],
       relation: relationOf(state, nation, n.id),
       opinionOfMe: n.id === nation ? 0 : (state.opinion[n.id]?.[nation] ?? 0),

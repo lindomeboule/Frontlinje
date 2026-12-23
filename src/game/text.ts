@@ -79,7 +79,7 @@ export function describeEvent(view: NationView, e: GameEvent): string | null {
         ? `Your army was wiped out at ${province(e.province)}.`
         : `An army of ${nation(e.nation)} was wiped out at ${province(e.province)}.`;
     case 'conquered':
-      return `${nation(e.nation, true)} conquered ${province(e.province)} from ${nation(e.from)}.`;
+      return `${nation(e.nation, true)} conquered ${province(e.province)} from ${nation(e.from)}.${e.bounty ? ` The leader's land: +${e.bounty} points.` : ''}`;
     case 'built':
       return `${cap(buildingName(e.building, view.provinces[e.province].resource))} ${e.level ? `raised to level ${e.level}` : 'finished'} in ${province(e.province)}.`;
     case 'recruited':

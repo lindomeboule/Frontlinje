@@ -1,5 +1,7 @@
 // What the country panel shows for a clicked province, and the order a diplomacy button gives.
 // Shared by the single-player game and a match on the server.
+import { leadersOf } from '../sim/bounty';
+import { sameTeam } from '../sim/relations';
 import { PLANE_TYPES, PLANES, planeCount, flightKm, flightSteps, inDroneRange, regionStandings, STEPS_PER_HOUR, type NationView, type ProvinceView, type Order, type Trade } from '../sim';
 import { layoutOf } from '../world/scenarios';
 import { worldOf } from '../world/scenarios';
@@ -73,6 +75,7 @@ export function countryInfo(view: NationView, province: number, canOrder: boolea
     color: n.color,
     isPlayer,
     alive: n.alive,
+    standing: [sameTeam(view, view.me, n.id) ? 'your team' : n.team && !isPlayer ? `team ${n.team}` : '', leadersOf(view).includes(n.id) ? (view.rules.teams ? 'leading team' : 'leads the game') : ''].filter(Boolean).join(' · '),
     provinces: n.provinces,
     own:
       isPlayer && view.statecraft

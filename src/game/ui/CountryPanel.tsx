@@ -67,6 +67,8 @@ export interface CountryInfo {
   color: string;
   isPlayer: boolean;
   alive: boolean;
+  /** its team, and whether it leads the game; empty when there is nothing to say */
+  standing?: string;
   provinces: number;
   /** the player's own books; null for other nations */
   own: OwnBooks | null;
@@ -196,7 +198,7 @@ export function CountryPanelBody({ info, onPolicy, onDiplomacy, onMarket, onAuto
 /** The line under the country's name: what it is to the player. */
 export function countrySubtitle(info: CountryInfo): string {
   if (!info.alive) return ELIMINATED;
-  return info.isPlayer ? YOUR_NATION : info.relationToPlayer ? withYou(RELATION_NAME[info.relationToPlayer]) : '';
+  return [info.isPlayer ? YOUR_NATION : info.relationToPlayer ? withYou(RELATION_NAME[info.relationToPlayer]) : '', info.standing].filter(Boolean).join(' · ');
 }
 
 export function CountryPanel({ info, onClose, onPolicy, onDiplomacy, onMarket, onAutoFood, showEconomy }: CountryPanelProps) {

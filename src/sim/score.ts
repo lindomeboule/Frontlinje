@@ -4,7 +4,8 @@ import { dailyYield } from './economy';
 import { missionPoints } from './missions';
 import { pushEvent } from './movement';
 import { regionBonuses } from './regions';
-import { areAtWar, relationOf } from './relations';
+import { areAtWar, relationOf, sameTeam } from './relations';
+import { teamLine, TEAMS } from './teams';
 import { project, type Projection } from './statecraft';
 import { planesIn } from './planes';
 import { unitCount, type GameState, type NationId, type Province, type ScoreCard } from './types';
@@ -73,8 +74,8 @@ export function scoreNation(state: GameState, nation: NationId, by = measure(sta
   const army = part(units, SCORE_ARMY_UNITS * by.share);
   const moraleScore = part(morale, m * 80);
   const economy = part(dailyNet(state, nation), SCORE_INCOME * by.share);
-  const mission = missionPoints(self);
-  return { land, building, army, morale: moraleScore, economy, ...(mission ? { mission } : {}), total: land + building + army + moraleScore + economy + mission };
+  const mission = missionPoints(self), bounty = self.bounty ?? 0;
+  return { land, building, army, morale: moraleScore, economy, ...(mission ? { mission } : {}), ...(bounty ? { bounty } : {}), total: land + building + army + moraleScore + economy + mission + bounty };
 }
 
 export function scoreAll(state: GameState): ScoreCard[] {
@@ -90,8 +91,7 @@ export interface ScoreGroup {
   share: number;
 }
 
-function makeGroup(scores: ScoreCard[], members: NationId[]): ScoreGroup {
-  const threshold = members.length === 1 ? SOLO_WIN : ALLIANCE_WIN;
+function makeGroup(scores: ScoreCard[], members: NationId[], threshold = members.length === 1 ? SOLO_WIN : ALLIANCE_WIN): ScoreGroup {
   let total = 0;
   for (const m of members) total += scores[m]?.total ?? 0;
   return { members, total, threshold, share: Math.floor((total * 1000) / threshold) };
@@ -99,9 +99,16 @@ function makeGroup(scores: ScoreCard[], members: NationId[]): ScoreGroup {
 
 /**
  * Every nation alone (threshold SOLO_WIN) and every set of 2-4 alive, pairwise allied nations (threshold ALLIANCE_WIN).
+ * In a game between teams there is nothing but the teams, those of their countries that are left.
  * With `requirePlayer` (default) only nations/groups with at least one player count.
  */
 export function candidateGroups(state: GameState, scores: ScoreCard[], opts?: { requirePlayer?: boolean }): ScoreGroup[] {
+  const size = state.rules.teams;
+  if (size)
+    return TEAMS.flatMap((team) => {
+      const members = state.nations.filter((n) => n.alive && n.team === team).map((n) => n.id);
+      return members.length ? [makeGroup(scores, members, teamLine(size))] : [];
+    });
   const requirePlayer = opts?.requirePlayer ?? true;
   const groups: ScoreGroup[] = [];
   const allied = (a: NationId, b: NationId): boolean => relationOf(state, a, b) === 'alliance';
@@ -168,6 +175,8 @@ export function scoreDay(state: GameState): void {
     if (winner === -1 || state.scores[m].total > state.scores[winner].total) winner = m;
   }
   if (winner === -1) return;
+  // whoever fell for the team has won with it
+  const fallen = state.nations.filter((n) => !n.alive && sameTeam(state, n.id, winner)).map((n) => n.id);
   state.winner = winner;
-  pushEvent(state, { tick: state.tick, type: 'victory', nation: winner, allies: group.members.filter((m) => m !== winner) });
+  pushEvent(state, { tick: state.tick, type: 'victory', nation: winner, allies: [...group.members.filter((m) => m !== winner), ...fallen] });
 }

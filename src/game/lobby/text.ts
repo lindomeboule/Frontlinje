@@ -62,6 +62,10 @@ export const CREATE = {
   noPeaceDetail: 'war at once',
   peaceDays: (days: number): string => `${days} game days`,
   peaceNote: "Nobody can go to war with a player's country in that time. Players may go to war with the computer's.",
+  teams: 'Teams',
+  noTeams: { name: 'None', detail: 'all for themselves' },
+  teamsOf: (n: number) => ({ name: `${n} v ${n}`, detail: `${2 * n} players` }),
+  teamsNote: (n: number): string => `Each team of ${n} shares what it sees and wins together. You are in team 1. The game can start when both teams are full.`,
   who: 'Who can join',
   openGame: { name: 'Anyone', detail: 'listed on the home page' },
   fair: 'Memberships',
@@ -74,6 +78,8 @@ export const JOIN = {
   label: 'Join a match',
   title: 'Join',
   terms: 'The terms of the game',
+  team: 'Your team',
+  teamPlaces: (left: number): string => (left <= 0 ? 'full' : left === 1 ? '1 place left' : `${left} places left`),
   choose: 'Choose a country',
   fetching: 'Fetching the match…',
   already: "You're already in – keep playing",
@@ -113,6 +119,8 @@ export const takenText = (names: string[]): string => `Countries taken: ${joinNa
 
 /** shown while fewer than two players are in */
 export const NEED_TWO = 'At least two players are needed. Send the invitation link to a friend.';
+
+export const NEED_TEAMS = 'The game can start when both teams are full. Send the invitation link to your friends.';
 
 export const SITE = { nav: 'Pages', games: 'Games', create: 'New game', solo: 'Practise', help: 'Guide', privacy: 'How we handle your information' };
 
@@ -157,8 +165,8 @@ export const paceTag = (dayMs: number): string => {
   const speed = speedOf(dayMs), day = `day is ${dayLength(dayMs)}`;
   return speed ? `${speed} speed, a ${day}` : `a ${day}`;
 };
-export const openLine = (m: Pick<OpenMatch, 'status' | 'day' | 'players' | 'maxPlayers' | 'fair'>): string =>
-  `${m.players} of ${m.maxPlayers} players · ${m.status === 'waiting' ? 'not started' : `day ${m.day + 1}`}${m.fair ? ` · ${FAIR_TAG}` : ''}`;
+export const openLine = (m: Pick<OpenMatch, 'status' | 'day' | 'players' | 'maxPlayers' | 'fair' | 'teams'>): string =>
+  `${m.players} of ${m.maxPlayers} players${m.teams ? ` · ${m.teams} v ${m.teams}` : ''} · ${m.status === 'waiting' ? 'not started' : `day ${m.day + 1}`}${m.fair ? ` · ${FAIR_TAG}` : ''}`;
 /** why an open game cannot be joined */
 export const cannotJoin = (m: Pick<OpenMatch, 'players' | 'maxPlayers'>): string => (m.players >= m.maxPlayers ? 'Full' : 'Under way');
 /** what waits in a game, the most urgent first; `now` tells it is urgent */

@@ -2,7 +2,7 @@ import type { NationId, NationView, Proposal } from '../sim';
 import { MSG } from '../sim/messages';
 import { theNation } from '../sim/names';
 import { PACT_BROKEN_MORALE, STEPS_PER_DAY } from '../sim/balance';
-import { startPeace } from '../sim/relations';
+import { sameTeam, startPeace } from '../sim/relations';
 import { UNKNOWN_NATION } from './screenText';
 import { STOCK_NAME, TREATY_NAME } from './words';
 
@@ -48,7 +48,9 @@ export const dayOf = (tick: number): number => Math.ceil(tick / STEPS_PER_DAY) +
 export function actionsFor(view: NationView, other: NationId): ActionChoice[] {
   const n = view.nations[other];
   if (!n || !n.alive || other === view.me || !n.relation || !view.nations[view.me]?.alive) return [];
-  return BY_RELATION[n.relation].map((action) => {
+  // the teams are set from the start: no other alliances, and no way out of one's own
+  const mate = sameTeam(view, view.me, other), teams = view.nations[view.me].team || n.team;
+  return BY_RELATION[n.relation].filter((a) => (mate ? a === 'trade' : !(teams && a === 'alliance'))).map((action) => {
     const mine = view.proposals.find((p) => p.from === view.me && p.to === other && p.kind === action);
     if (action === 'declareWar' && n.isHuman && startPeace(view)) return { action, label: LABEL[action], help: HELP[action], disabled: MSG.peaceBetweenPlayers(view.rules.peaceDays!) };
     if (action === 'declareWar' && n.pactUntil !== undefined) return { action, label: 'Break the promise: declare war', help: `You have promised peace until day ${dayOf(n.pactUntil)}. Breaking it costs ${PACT_BROKEN_MORALE} morale in your whole country, and everyone will trust you less.`, disabled: null };

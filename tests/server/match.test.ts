@@ -1,3 +1,4 @@
+import { DEFAULT_SETTINGS } from '../../src/match/settings';
 import { MATCH_RULES, STEPS_PER_DAY } from '../../src/sim/balance';
 import { relationOf } from '../../src/sim/relations';
 import type { GameEvent, NationId, Order } from '../../src/sim/types';
@@ -365,9 +366,47 @@ describe('info', () => {
     expect(mine).toEqual({
       code: m.code, name: 'Testworld', status: 'running', creator: true,
       players: [{ name: 'Anna', nation: 0 }, { name: 'Bo', nation: 1 }], joinUntilDay: JOIN_LAST_DAY,
-      map: 'world', maxPlayers: 60, open: false, cards: true, levelDays: [5, 12, 22],
+      map: 'world', maxPlayers: 60, open: false, cards: true, bounty: true, levelDays: [5, 12, 22],
     });
     expect(m.info(bo.player.id).creator).toBe(false);
     expect(m.info(null).creator).toBe(false);
+  });
+});
+
+describe('teams', () => {
+  const settings = { ...DEFAULT_SETTINGS, maxPlayers: 4, teams: 2 as const };
+  function game(): Match {
+    const r = createMatch('Two teams', 'Anna', 0, 3, T0, settings);
+    if (!r.ok) throw new Error(r.reason);
+    return r.match;
+  }
+
+  test('a player chooses a side, or gets the one with fewest, until both are full', () => {
+    const m = game();
+    expect(m.join('Bo', 1, T0, 1).ok).toBe(true);
+    expect(m.join('Cy', 2, T0, 1)).toEqual({ ok: false, reason: 'That team is full.' });
+    expect(m.join('Cy', 2, T0, 3 as never)).toEqual({ ok: false, reason: 'No such team.' });
+    expect(m.join('Cy', 2, T0).ok).toBe(true);
+    expect(m.join('Di', 3, T0).ok).toBe(true);
+    expect(m.info(null).players.map((p) => p.team)).toEqual([1, 1, 2, 2]);
+    expect([m.info(null).teams, m.full]).toEqual([2, true]);
+    expect([relationOf(m.state, 0, 1), relationOf(m.state, 2, 3)]).toEqual(['alliance', 'alliance']);
+    expect(relationOf(m.state, 0, 2)).not.toBe('alliance');
+  });
+
+  test('whoever takes a new country stays in the team', () => {
+    const m = game();
+    m.join('Bo', 1, T0);
+    m.start();
+    m.state.nations[1].alive = false;
+    expect(m.rejoin(m.players[1].id, 5, T0).ok).toBe(true);
+    expect([m.state.nations[1].team, m.state.nations[5].team]).toEqual([undefined, 2]);
+  });
+
+  test('a join that could not be stored leaves no trace', () => {
+    const m = game(), r = m.join('Bo', 1, T0, 1);
+    if (!r.ok) throw new Error(r.reason);
+    m.undoJoin(r.player);
+    expect([m.players.length, m.state.nations[1].isHuman, m.state.nations[1].team, relationOf(m.state, 0, 1)]).toEqual([1, false, undefined, 'peace']);
   });
 });

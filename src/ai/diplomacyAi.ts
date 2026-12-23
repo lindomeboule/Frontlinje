@@ -1,5 +1,6 @@
 import { STEPS_PER_DAY, type NationSummary, type NationView, type Order, type Proposal, type Stock, type Trade } from '../sim';
 import { startPeace } from '../sim/relations';
+import { layoutOf } from '../world/scenarios';
 
 /** No computer nation starts a war during the first days of a game. */
 export const AI_PEACEFUL_DAYS = 3;
@@ -20,9 +21,21 @@ export const AI_THREAT_PERCENT = 30;
 
 /** a computer nation with this many provinces starts no more wars */
 export const AI_ENOUGH_LAND = 16;
+/** the same in a challenge, where it is to be a match for the player and not run away from everyone */
+export const AI_CHALLENGE_LAND = 20;
+/** in a challenge the player is left alone by the computer for so many days, and then has to face one new enemy at a time */
+export const AI_CHALLENGE_PEACE_DAYS = 10;
+/** and gets peace for the asking once it is down to this percent of the land it began with */
+export const AI_MERCY_PERCENT = 75;
 
 /** The computer's own countries only fill the map, unless the player has asked for a challenge. One that looks after an absent player's country does its best. */
 export const isFiller = (view: NationView): boolean => !view.nations[view.me].isHuman && !view.rules.challenge;
+
+/** a player in a challenge who has lost a good part of its country */
+function beaten(view: NationView, n: NationSummary): boolean {
+  const { owners } = layoutOf(view.map);
+  return n.isHuman && !!view.rules.challenge && owners.length === view.provinces.length && n.provinces * 100 <= owners.reduce((sum, o) => sum + (o === n.id ? 1 : 0), 0) * AI_MERCY_PERCENT;
+}
 
 const tradeValue = (good: keyof Stock, amount: number) => AI_VALUE[good] * amount;
 
@@ -92,12 +105,12 @@ export function diplomacyOrders(view: NationView, budget: Stock): Order[] {
   };
   let target: NationSummary | null = null;
   // the computer never goes for a player, does not grow without end, and begins no wars for a player who is away
-  const filler = isFiller(view), mayAttack = !self.isHuman && (!filler || self.provinces < AI_ENOUGH_LAND);
+  const filler = isFiller(view), mayAttack = !self.isHuman && self.provinces < (filler ? AI_ENOUGH_LAND : AI_CHALLENGE_LAND);
   if (mayAttack && enemies.length === 0 && view.tick >= AI_PEACEFUL_DAYS * STEPS_PER_DAY)
     for (const n of others) {
       if (!borders.has(n.id) || n.relation !== 'peace' || friendly.has(n.id) || n.provinces > self.provinces) continue;
       if (proposed(n.id, 'alliance') || proposed(n.id, 'passage') || proposed(n.id, 'trade') || keptPeace(n)) continue;
-      if (n.isHuman && (filler || startPeace(view))) continue;
+      if (n.isHuman && (filler || startPeace(view) || view.tick < AI_CHALLENGE_PEACE_DAYS * STEPS_PER_DAY || n.atWarWith.length > 0)) continue;
       if (n.pactUntil !== undefined) continue; // it keeps its word
       if (!target || before(n, target)) target = n;
     }
@@ -111,7 +124,7 @@ export function diplomacyOrders(view: NationView, budget: Stock): Order[] {
   // 4. seek allies: against a nation grown too big, or against a shared enemy (one offer at a time)
   const partner = others.find(
     (n) =>
-      n !== target && n !== threat && !friendly.has(n.id) && (n.relation === 'peace' || n.relation === 'passage') && n.myOpinion >= 0 &&
+      !(view.rules.teams && (n.team || self.team)) && n !== target && n !== threat && !friendly.has(n.id) && (n.relation === 'peace' || n.relation === 'passage') && n.myOpinion >= 0 &&
       ((threat && (n.atWarWith.includes(threat.id) || self.atWarWith.includes(threat.id))) || sharesEnemy(n)) &&
       !proposed(n.id, 'alliance'),
   );
@@ -140,10 +153,10 @@ function wants(
   switch (p.kind) {
     case 'peace':
       // a player who wants peace gets it from the computer
-      if (from.relation === 'war' && from.isHuman && isFiller(view)) return true;
+      if (from.relation === 'war' && ((from.isHuman && isFiller(view)) || beaten(view, from))) return true;
       return from.relation === 'war' && like > -50 && (self.provinces * 5 <= from.provinces * 6 || self.atWarWith.length >= 2);
     case 'pact':
-      if (from.relation === 'war') return (from.isHuman && isFiller(view)) || (like > -50 && (self.provinces * 5 <= from.provinces * 6 || self.atWarWith.length >= 2));
+      if (from.relation === 'war') return (from.isHuman && isFiller(view)) || beaten(view, from) || (like > -50 && (self.provinces * 5 <= from.provinces * 6 || self.atWarWith.length >= 2));
       return like > -25 || (from.isHuman && isFiller(view));
     case 'passage':
       return from.relation === 'peace' && like >= 10;

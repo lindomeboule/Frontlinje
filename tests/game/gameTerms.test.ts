@@ -37,3 +37,10 @@ test('secret missions and the event of the day are named only in games that have
   expect(gameTerms(game()).some((t) => t.name === 'Secret missions')).toBe(false);
   expect(value('Secret missions', { cards: true })).toBe('One each, worth 75 points');
 });
+
+test('a game between teams tells how many, and what they need together', () => {
+  expect(value('Teams', { teams: 2 })).toBe('2 against 2, and no other alliances');
+  expect(value('To win', { teams: 3 })).toBe('1875 points together in the team');
+  expect(gameTerms(game({ teams: 2 })).some((t) => t.name === 'Allies')).toBe(false);
+  expect(value("The leader's land", { bounty: true })).toBe('From day 10: 5 points a province, at most 75');
+});

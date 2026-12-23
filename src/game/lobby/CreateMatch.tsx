@@ -2,7 +2,7 @@
 import { ArrowLeft, ArrowRight, Flag } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { ApiError, createMatch } from '../../net/api';
-import { matchDays, PACE_NAMES, PACES, dayLength, paceLabel, PEACE_DAYS, type Pace, type PeaceDays } from '../../match/settings';
+import { matchDays, PACE_NAMES, PACES, dayLength, paceLabel, PEACE_DAYS, TEAM_SIZES, type Pace, type PeaceDays, type TeamChoice } from '../../match/settings';
 import { personalLink, storeKey } from '../../net/routes';
 import { layoutOf, type MapId } from '../../world/scenarios';
 import { Flag as NationFlag } from '../art/flags';
@@ -16,14 +16,14 @@ const STEPS = ['Map', 'Country', 'Game'];
 const NOBODY: ReadonlySet<number> = new Set();
 
 /** a row of choices, one of them taken */
-function Pick<T extends string | number>({ label, options, value, onChange, note }: { label: string; options: { value: T; name: string; detail: string }[]; value: T; onChange(v: T): void; note?: string }) {
+export function Pick<T extends string | number>({ label, options, value, onChange, note }: { label: string; options: { value: T; name: string; detail: string; disabled?: boolean }[]; value: T; onChange(v: T): void; note?: string }) {
   return (
     <fieldset className="flex flex-col gap-1">
       <legend className="mb-1 font-display text-[13px] font-semibold tracking-wide text-ink/80">{label}</legend>
       <div className="flex overflow-hidden rounded-sm border border-ink/35">
         {options.map((o) => (
-          <label key={o.value} className={`flex min-h-12 flex-1 cursor-pointer flex-col items-center justify-center border-l border-ink/20 px-1 py-1 text-center leading-tight first:border-l-0 focus-within:outline focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-amber-500 ${o.value === value ? 'bg-wood text-amber-50' : 'hover:bg-ink/10'}`}>
-            <input type="radio" name={label} className="sr-only" checked={o.value === value} onChange={() => onChange(o.value)} />
+          <label key={o.value} className={`flex min-h-12 flex-1 cursor-pointer flex-col items-center justify-center border-l border-ink/20 px-1 py-1 text-center leading-tight first:border-l-0 focus-within:outline focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-amber-500 ${o.value === value ? 'bg-wood text-amber-50' : 'hover:bg-ink/10'} ${o.disabled ? 'pointer-events-none opacity-50' : ''}`}>
+            <input type="radio" name={label} disabled={o.disabled} className="sr-only" checked={o.value === value} onChange={() => onChange(o.value)} />
             <span className="font-display text-[15px] font-semibold">{o.name}</span>
             <span className="font-body text-[13px] opacity-80">{o.detail}</span>
           </label>
@@ -41,6 +41,7 @@ export function CreateMatch() {
   const [open, setOpen] = useState<'open' | 'private'>('open');
   const [fair, setFair] = useState<'on' | 'off'>('off');
   const [peace, setPeace] = useState<PeaceDays>(2);
+  const [teams, setTeams] = useState<TeamChoice>(0);
   const [name, setName] = useState('');
   const session = useSession(), me = session?.account;
   const [nation, setNation] = useState(() => firstFree(NOBODY));
@@ -53,7 +54,7 @@ export function CreateMatch() {
     setBusy(true);
     setError(null);
     try {
-      const r = await createMatch(name, nation, { pace, map, open: open === 'open', fair: fair === 'on', peace });
+      const r = await createMatch(name, nation, { pace, map, open: open === 'open', fair: fair === 'on', peace, teams });
       storeKey(r.code, r.key);
       window.location.assign(personalLink(window.location.origin, r.code, r.key));
     } catch (err) {
@@ -105,6 +106,7 @@ export function CreateMatch() {
                 </Field>
                 <Pick<Pace> label={CREATE.pace} value={pace} onChange={setPace} options={PACE_NAMES.map((p) => ({ value: p, name: paceLabel(p), detail: dayLength(PACES[p]) }))} note={CREATE.paceNote(dayLength(PACES[pace]), matchDays(PACES[pace]))} />
                 <Pick<PeaceDays> label={CREATE.peace} value={peace} onChange={setPeace} options={PEACE_DAYS.map((d) => ({ value: d, name: d ? CREATE.peaceDays(d) : CREATE.noPeace, detail: d ? dayLength(d * PACES[pace]) : CREATE.noPeaceDetail }))} note={CREATE.peaceNote} />
+                <Pick<TeamChoice> label={CREATE.teams} value={teams} onChange={setTeams} options={TEAM_SIZES.map((n) => ({ value: n, ...(n ? CREATE.teamsOf(n) : CREATE.noTeams) }))} note={teams ? CREATE.teamsNote(teams) : undefined} />
                 <Pick<'open' | 'private'> label={CREATE.who} value={open} onChange={setOpen} options={[{ value: 'open', ...CREATE.openGame }, { value: 'private', ...CREATE.privateGame }]} />
                 <Pick<'on' | 'off'> label={CREATE.fair} value={fair} onChange={setFair} options={[{ value: 'off', ...CREATE.fairOff }, { value: 'on', ...CREATE.fairOn }]} />
               </>

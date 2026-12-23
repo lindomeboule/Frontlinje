@@ -10,7 +10,7 @@ import { playersToStart, readSettings, speedOf, type OpenMatch } from '../src/ma
 import { MATCH_RULES, STEPS_PER_DAY } from '../src/sim/balance';
 import { endedNotice, nearWinKeys, noticesFor, Throttle, type Notice } from '../src/match/notices';
 import { parseClientMessage, type ClientMessage, type ServerMessage } from '../src/match/protocol';
-import type { NationId } from '../src/sim/types';
+import type { NationId, Team } from '../src/sim/types';
 import { viewFor } from '../src/sim/view';
 import { isOldMap, refreshFromWorld } from '../src/sim/worldSetup';
 import type { Db, MatchStatus as DbStatus, StoredPlayer } from './db';
@@ -101,6 +101,7 @@ const RATE_WINDOW_MS = 3600 * 1000;
 /** most addresses counted at once; the oldest go first */
 const MAX_ADDRESSES = 10_000;
 const TOO_MANY_TRIES = 'Too many tries. Wait a while.';
+const TEAMS_NOT_FULL = 'Both teams must be full before the game can start.';
 const TOO_FEW_PLAYERS = 'At least two players are needed to start.';
 const KEY_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 /** push services a subscription endpoint may point at */
@@ -391,9 +392,9 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
     let waiting = 0, active = 0;
     for (const live of lives.values()) {
       const m = live.match;
-      // one made before there were missions, events and levels that open day by day is played with them, as long as nobody has joined on the old terms
-      if (m.own && m.status === 'waiting' && !m.oldMap && !m.players.length && !(m.state.rules.cards && m.state.rules.levelDays)) {
-        const rules = { ...m.state.rules, cards: MATCH_RULES.cards, levelDays: MATCH_RULES.levelDays };
+      // one made before there were missions, events, levels that open day by day and points for the leader's land is played with them, as long as nobody has joined on the old terms
+      if (m.own && m.status === 'waiting' && !m.oldMap && !m.players.length && !(m.state.rules.cards && m.state.rules.levelDays && m.state.rules.bounty)) {
+        const rules = { ...m.state.rules, cards: MATCH_RULES.cards, levelDays: MATCH_RULES.levelDays, bounty: MATCH_RULES.bounty };
         db.saveState(m.code, { ...m.state, rules });
         m.state.rules = rules;
       }
@@ -647,7 +648,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
 
   /** who plays what has changed: whoever has the game open is told, letters and all */
   function tellPlayers(live: Live): void {
-    const players = live.match.players.map((p) => ({ name: p.name, nation: p.nation }));
+    const players = live.match.roster();
     for (const conn of live.conns.values()) {
       send(conn.ws, { t: 'players', players });
       sendLetters(conn);
@@ -1021,7 +1022,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
     for (const live of lives.values()) {
       const m = live.match;
       if (!m.settings.open || m.oldMap || m.status === 'over') continue;
-      out.push({ code: m.code, name: m.name, status: m.status, players: m.players.length, maxPlayers: m.settings.maxPlayers, map: m.state.map ?? 'world', day: m.day, dayMs: pace(live) * STEPS_PER_DAY, joinable: m.joinable, ...(m.settings.fair ? { fair: true as const } : {}) });
+      out.push({ code: m.code, name: m.name, status: m.status, players: m.players.length, maxPlayers: m.settings.maxPlayers, map: m.state.map ?? 'world', day: m.day, dayMs: pace(live) * STEPS_PER_DAY, joinable: m.joinable, ...(m.state.rules.teams ? { teams: m.state.rules.teams } : {}), ...(m.settings.fair ? { fair: true as const } : {}) });
     }
     return out.reverse().sort((a, b) => Number(b.joinable) - Number(a.joinable)).slice(0, LISTED_MAX);
   }
@@ -1037,9 +1038,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
       });
     } catch (e) {
       p.id = tempId;
-      const i = m.players.indexOf(p);
-      if (i >= 0) m.players.splice(i, 1);
-      m.state.nations[p.nation].isHuman = false;
+      m.undoJoin(p);
       throw e;
     }
   }
@@ -1120,7 +1119,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
       if (who.account && accounts.playerIn(who.account.id, code) !== null) return json(res, 400, { error: 'You are already in this match.' });
       const full = who.account && noRoom(who.account.id, false);
       if (full) return json(res, 403, { error: full });
-      const r = m.join(who.name, body.nation as NationId, t);
+      const r = m.join(who.name, body.nation as NationId, t, body.team as Team | undefined);
       if (!r.ok) return json(res, 400, { error: r.reason });
       const key = newKey(), first = m.own && m.status === 'waiting' && m.startsAt === null;
       storeNewPlayer(m, r.player, key, t, () => {
@@ -1151,6 +1150,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
     if (action === 'start') {
       if (m.creator !== who.player.id) return json(res, 403, { error: 'Only the one who created the match can start it.' });
       if (m.status !== 'waiting') return json(res, 400, { error: 'The match has already started.' });
+      if (m.state.rules.teams && m.players.length < playersToStart(m.settings.open, m.state.rules.teams)) return json(res, 400, { error: TEAMS_NOT_FULL });
       if (m.players.length < playersToStart(m.settings.open)) return json(res, 400, { error: TOO_FEW_PLAYERS });
       begin(live);
       return json(res, 200, { ok: true });

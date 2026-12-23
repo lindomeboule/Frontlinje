@@ -62,7 +62,7 @@ test('breaking it costs morale at home only, and trust, by declaration and by a 
   }
 });
 
-test('in a challenge the computer can win, but not before day 60', () => {
+test('in a challenge the computer can win, but not before day 80', () => {
   const g = tiny();
   g.rules = CHALLENGE_RULES;
   g.nations[0].isHuman = false;
@@ -72,7 +72,10 @@ test('in a challenge the computer can win, but not before day 60', () => {
   scoreDay(g);
   expect(g.scores[1].total).toBeGreaterThan(SOLO_WIN);
   expect(g.winner).toBeNull();
-  g.tick = 59 * STEPS_PER_DAY;
+  g.tick = 79 * STEPS_PER_DAY - 1;
+  scoreDay(g);
+  expect(g.winner).toBeNull();
+  g.tick = 79 * STEPS_PER_DAY;
   scoreDay(g);
   expect(g.winner).toBe(1);
 });

@@ -159,6 +159,9 @@ export interface Perks {
   faster: number;
 }
 
+/** the side a player is on, in a game between teams */
+export type Team = 1 | 2;
+
 export interface Nation {
   id: NationId;
   name: string;
@@ -183,6 +186,10 @@ export interface Nation {
   /** its player's secret mission (see missions.ts), and the tick it was done */
   mission?: Mission;
   missionDone?: number;
+  /** in a game between teams: the player's team */
+  team?: Team;
+  /** points for land taken from the leader (see bounty.ts) */
+  bounty?: number;
   /** the capital it has lost and not taken back; it is ruled from another town meanwhile */
   lostCapital?: ProvinceId;
 }
@@ -240,7 +247,7 @@ export type GameEvent =
   | { tick: number; type: 'arrived'; nation: NationId; army: ArmyId; province: ProvinceId }
   | { tick: number; type: 'battle'; nations: NationId[]; province: ProvinceId }
   | { tick: number; type: 'armyDestroyed'; nation: NationId; province: ProvinceId }
-  | { tick: number; type: 'conquered'; nation: NationId; from: NationId; province: ProvinceId }
+  | { tick: number; type: 'conquered'; nation: NationId; from: NationId; province: ProvinceId; /** points, when it was the leader's */ bounty?: number }
   | { tick: number; type: 'built'; nation: NationId; province: ProvinceId; building: Building; level?: number }
   | { tick: number; type: 'recruited'; nation: NationId; province: ProvinceId; unit: Recruit }
   | { tick: number; type: 'starving'; nation: NationId; deserted: number }
@@ -295,9 +302,13 @@ export interface MatchRules {
   levelDays?: [number, number, number];
   /** single player: the computer does its best and may attack the player; absent: it only fills the map */
   challenge?: true;
+  /** two teams of so many players, who win together; absent: everyone for themselves */
+  teams?: 2 | 3;
+  /** land taken from the leader gives points */
+  bounty?: true;
 }
 
-/** A nation's daily score: five parts of 0–500 each and what a mission gave; `total` is their sum. */
+/** A nation's daily score: five parts of 0–500 each and what a mission and the leader's land gave; `total` is their sum. */
 export interface ScoreCard {
   land: number;
   building: number;
@@ -306,6 +317,8 @@ export interface ScoreCard {
   economy: number;
   /** for a secret mission that is done; absent otherwise */
   mission?: number;
+  /** for land taken from the leader; absent when there is none */
+  bounty?: number;
   total: number;
 }
 
@@ -375,6 +388,8 @@ export interface GameState {
   rules: MatchRules;
   /** one card per nation; empty until the first score day, and always empty in conquest games */
   scores: ScoreCard[];
+  /** provinces that have given points for being taken from the leader */
+  bounties?: ProvinceId[];
   /** tracks paved into roads, as pairs of province ids with the lower first; the list is sorted */
   paved?: [ProvinceId, ProvinceId][];
   /** price level of each good on the world market, in thousandths of normal; missing until someone trades (then every price is normal) */

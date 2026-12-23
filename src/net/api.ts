@@ -2,9 +2,9 @@
 import type { SavedReport } from '../match/history';
 import type { MatchInfo } from '../match/protocol';
 import type { GameNews } from '../match/news';
-import type { OpenMatch, Pace, PeaceDays } from '../match/settings';
+import type { OpenMatch, Pace, PeaceDays, TeamChoice } from '../match/settings';
 import type { MapId } from '../world/scenarios';
-import type { NationId } from '../sim/types';
+import type { NationId, Team } from '../sim/types';
 
 /** what GET /api/matches/:code answers */
 export interface LobbyInfo extends MatchInfo {
@@ -25,6 +25,7 @@ export interface MatchChoices {
   open: boolean;
   fair: boolean;
   peace: PeaceDays;
+  teams: TeamChoice;
 }
 
 const NO_SERVER = "Can't reach the server. Try again.";
@@ -78,8 +79,8 @@ export function getMatch(code: string, key: string | null): Promise<LobbyInfo> {
   return call(at(code), { key });
 }
 
-export function joinMatch(code: string, nation: NationId): Promise<{ key: string }> {
-  return call(`${at(code)}/join`, { method: 'POST', body: { nation } });
+export function joinMatch(code: string, nation: NationId, team?: Team): Promise<{ key: string }> {
+  return call(`${at(code)}/join`, { method: 'POST', body: { nation, ...(team ? { team } : {}) } });
 }
 
 export function startMatch(code: string, key: string): Promise<{ ok: true }> {

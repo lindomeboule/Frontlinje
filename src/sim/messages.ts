@@ -23,6 +23,8 @@ export const MSG = {
   unknownProposal: 'Unknown proposal.',
   notAtWar: 'You are not at war.',
   passageOnlyInPeace: 'Passage can only be proposed in peace.',
+  teammate: 'You are on the same team.',
+  teamsAreSet: 'The teams are set from the start: players make no other alliances.',
   noAllianceNow: "An alliance can't be proposed now.",
   noTradeWithEnemy: 'No trading with an enemy.',
   allyCap: (n: number) => `You may have at most ${allies(n)}.`,

@@ -201,14 +201,14 @@ export const SCORE_RULES: MatchRules = { victory: 'score', lastDay: 80, maxAllie
 /** the war grows step by step: level 2 of every building opens on this day, then 3, then 4 */
 export const LEVEL_DAYS: [number, number, number] = [5, 12, 22];
 /** a new match between players: the same, with secret missions and the event of the day */
-export const MATCH_RULES: MatchRules = { ...SCORE_RULES, cards: true, levelDays: LEVEL_DAYS };
+export const MATCH_RULES: MatchRules = { ...SCORE_RULES, cards: true, levelDays: LEVEL_DAYS, bounty: true };
 /** single player: points like a match, and no last day */
 export const SOLO_RULES: MatchRules = { victory: 'score', lastDay: null, maxAllies: 3, cards: true, levelDays: LEVEL_DAYS };
 
 /** in a challenge a computer nation can win from this day */
-export const COMPUTER_WINS_FROM_DAY = 60;
+export const COMPUTER_WINS_FROM_DAY = 80;
 /** the same with a computer that builds up, attacks when it sees a chance and can win */
-export const CHALLENGE_RULES: MatchRules = { ...SOLO_RULES, challenge: true, aiCanWin: true };
+export const CHALLENGE_RULES: MatchRules = { ...SOLO_RULES, challenge: true, aiCanWin: true, bounty: true };
 
 /** daily score: every part is worth at most SCORE_PART_MAX */
 export const SCORE_PART_MAX = 500;
@@ -221,5 +221,11 @@ export const SCORE_INCOME = 500;
 /** points a nation needs to win alone, and a group of allies together */
 export const SOLO_WIN = 650;
 export const ALLIANCE_WIN = 1250;
+/** in a game between teams: what the team needs together, for each of its players */
+export const TEAM_WIN_EACH = 625;
 /** points for a secret mission, once it is done */
 export const MISSION_POINTS = 75;
+/** points for a province taken from the leader, the most a player can get for that, and the day from which somebody is the leader */
+export const BOUNTY_POINTS = 5;
+export const BOUNTY_MOST = 75;
+export const BOUNTY_FROM_DAY = 10;

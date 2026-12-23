@@ -1,11 +1,11 @@
 // Words and rankings for the scoreboard. Only public match data: every nation's total score and
 // who is allied to whom.
-import type { NationId, ScoreCard } from '../sim/types';
+import type { NationId, ScoreCard, Team } from '../sim/types';
 
 /** all the ranking needs of a nation's score: its total */
 type Total = { total: number };
 
-export type ScorePart = Exclude<keyof ScoreCard, 'total' | 'mission'>;
+export type ScorePart = Exclude<keyof ScoreCard, 'total' | 'mission' | 'bounty'>;
 
 export const PART_NAMES: Record<ScorePart, string> = { land: 'Land', building: 'Buildings', army: 'Army', morale: 'Morale', economy: 'Economy' };
 /** the order the parts are shown in */
@@ -35,6 +35,16 @@ export function rankNations(nations: NationLike[], scores: Total[]): { nation: N
     .filter((n) => n.alive)
     .map((n) => ({ nation: n.id, total: totalOf(scores, n.id) }))
     .sort((a, b) => b.total - a.total || a.nation - b.nation);
+}
+
+/** The two teams of a game between teams, the leading one first; those out of the game count nothing. */
+export function rankTeams(nations: (NationLike & { team?: Team })[], scores: Total[]): { team: Team; members: NationId[]; total: number }[] {
+  return ([1, 2] as const)
+    .map((team) => {
+      const members = nations.filter((n) => n.team === team).map((n) => n.id);
+      return { team, members, total: members.reduce((sum, m) => sum + (nations[m].alive ? totalOf(scores, m) : 0), 0) };
+    })
+    .sort((a, b) => b.total - a.total || a.team - b.team);
 }
 
 export interface RankedGroup {

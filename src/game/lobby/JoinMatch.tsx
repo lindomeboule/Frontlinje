@@ -4,6 +4,8 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { joinOpen } from '../../match/joinWindow';
 import { ApiError, getMatch, joinMatch, type LobbyInfo } from '../../net/api';
 import { STEPS_PER_DAY } from '../../sim/balance';
+import type { Team } from '../../sim/types';
+import { Pick } from './CreateMatch';
 import { loadKey, personalLink, storeKey } from '../../net/routes';
 import { useSession } from '../../net/account';
 import { AccountForm } from './AccountForm';
@@ -17,6 +19,7 @@ export function JoinMatch({ code }: { code: string }) {
   const [loadError, setLoadError] = useState<string | null>(null);
   const session = useSession(), me = session?.account;
   const [nation, setNation] = useState<number | null>(null);
+  const [side, setSide] = useState<Team | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   /** the terms have been read: now a country */
@@ -35,6 +38,8 @@ export function JoinMatch({ code }: { code: string }) {
 
   const taken = useMemo(() => new Set(info?.taken ?? []), [info]);
   const choice = nation !== null && !taken.has(nation) ? nation : firstFree(taken, info?.map);
+  const room = (t: Team): number => (info?.teams ?? 0) - (info?.players.filter((p) => p.team === t).length ?? 0);
+  const team: Team | undefined = !info?.teams ? undefined : side && room(side) > 0 ? side : room(2) >= room(1) ? 2 : 1;
   const full = !!info && info.players.length >= info.maxPlayers;
   const closed = !!info && (full || !joinOpen(info.status, info.day * STEPS_PER_DAY));
 
@@ -44,7 +49,7 @@ export function JoinMatch({ code }: { code: string }) {
     setBusy(true);
     setError(null);
     try {
-      const r = await joinMatch(code, choice);
+      const r = await joinMatch(code, choice, team);
       storeKey(code, r.key);
       window.location.assign(personalLink(window.location.origin, code, r.key));
     } catch (err) {
@@ -89,6 +94,7 @@ export function JoinMatch({ code }: { code: string }) {
           {info && choosing && !closed && me && (
             <form onSubmit={submit} className="flex shrink-0 flex-col gap-3">
               <p className="font-body text-[15px]">{ACCOUNT.playingAs} <b>{me.name}</b></p>
+              {team && <Pick<Team> label={JOIN.team} value={team} onChange={setSide} options={([1, 2] as const).map((t) => ({ value: t, name: `Team ${t}`, detail: info.players.filter((p) => p.team === t).map((p) => p.name).join(', ') || JOIN.teamPlaces(room(t)), disabled: room(t) <= 0 }))} />}
               <NationPicker map={info.map} choice={choice} onChoose={setNation} taken={taken} />
               {error && <ErrorText>{error}</ErrorText>}
               <button type="submit" disabled={busy} className={primaryButton}>

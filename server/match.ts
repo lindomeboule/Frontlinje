@@ -7,7 +7,8 @@ import { peaceForPlayer } from '../src/sim/diplomacy';
 import { giveMission } from '../src/sim/missions';
 import { applyOrder } from '../src/sim/orders';
 import { step } from '../src/sim/step';
-import type { GameEvent, GameState, NationId, Order, OrderResult, ScoreCard } from '../src/sim/types';
+import { joinTeam, leaveTeam, teamRoom, TEAMS } from '../src/sim/teams';
+import type { GameEvent, GameState, NationId, Order, OrderResult, ScoreCard, Team } from '../src/sim/types';
 import { eventFilterFor, viewFor } from '../src/sim/view';
 import { createWorldGame } from '../src/sim/worldSetup';
 import { layoutOf } from '../src/world/scenarios';
@@ -115,19 +116,40 @@ export class Match {
     if (this.status === 'waiting') this.status = 'running';
   }
 
-  join(name: string, nation: NationId, now: number): JoinResult {
+  /** `team`: the side it wants to be on, in a game between teams; otherwise the one with fewest */
+  join(name: string, nation: NationId, now: number, team?: Team): JoinResult {
     if (this.closed()) return refuse(CLOSED);
     if (this.full) return refuse(FULL);
     const clean = this.cleanName(name);
     if (clean === null) return refuse('Enter a name.');
     const why = this.cannotTake(nation);
     if (why) return refuse(why);
+    if (team !== undefined && !TEAMS.includes(team)) return refuse('No such team.');
+    const side = this.state.rules.teams ? (team ?? [...TEAMS].sort((a, b) => teamRoom(this.state, b) - teamRoom(this.state, a))[0]) : null;
+    if (side && teamRoom(this.state, side) <= 0) return refuse('That team is full.');
     const player: Player = { id: this.nextPlayerId++, nation, name: clean, lastSeen: now, lastSeenTick: this.state.tick };
     this.players.push(player);
     this.state.nations[nation].isHuman = true;
+    if (side) joinTeam(this.state, nation, side);
     peaceForPlayer(this.state, nation);
     giveMission(this.state, nation);
     return { ok: true, player };
+  }
+
+  /** A join that could not be stored never happened. */
+  undoJoin(player: Player): void {
+    const i = this.players.indexOf(player);
+    if (i >= 0) this.players.splice(i, 1);
+    if (this.state.nations[player.nation].team) leaveTeam(this.state, player.nation);
+    this.state.nations[player.nation].isHuman = false;
+  }
+
+  /** the players as everyone may see them */
+  roster(): MatchInfo['players'] {
+    return this.players.map((p) => {
+      const team = this.state.nations[p.nation]?.team;
+      return { name: p.name, nation: p.nation, ...(team ? { team } : {}) };
+    });
   }
 
   /** Ends a match that belongs to an older map. */
@@ -144,8 +166,11 @@ export class Match {
     if (this.state.nations[player.nation]?.alive) return refuse('You already have a country.');
     const why = this.cannotTake(nation);
     if (why) return refuse(why);
+    const team = this.state.nations[player.nation]?.team;
+    if (team) leaveTeam(this.state, player.nation);
     player.nation = nation;
     this.state.nations[nation].isHuman = true;
+    if (team) joinTeam(this.state, nation, team);
     peaceForPlayer(this.state, nation);
     giveMission(this.state, nation);
     this.touch(playerId, now);
@@ -226,7 +251,7 @@ export class Match {
       name: this.name,
       status: this.status,
       creator: viewer !== null && viewer === this.creator,
-      players: this.players.map((p) => ({ name: p.name, nation: p.nation })),
+      players: this.roster(),
       joinUntilDay: JOIN_LAST_DAY,
       map: this.state.map ?? 'world',
       maxPlayers: this.settings.maxPlayers,
@@ -234,6 +259,8 @@ export class Match {
       ...(this.settings.fair ? { fair: true as const } : {}),
       ...(this.own && this.status === 'waiting' ? { startsBy: { players: OWN_STARTS_WITH, at: this.startsAt } } : {}),
       ...(this.state.rules.levelDays ? { levelDays: this.state.rules.levelDays } : {}),
+      ...(this.state.rules.teams ? { teams: this.state.rules.teams } : {}),
+      ...(this.state.rules.bounty ? { bounty: true as const } : {}),
       ...(this.state.rules.cards ? { cards: true as const } : {}),
       ...(this.state.rules.peaceDays ? { peace: this.state.rules.peaceDays } : {}),
       ...(this.oldMap ? { note: OLD_MAP_TEXT } : {}),
@@ -297,7 +324,7 @@ export function createMatch(
   const clean = typeof name === 'string' ? name.trim() : '';
   if (clean.length === 0) return refuse('Enter a name for the match.');
   if (clean.length > MATCH_NAME_MAX) return refuse('The match name is too long.');
-  const state = createWorldGame(worldOf(settings.map), { seed, human: null, rules: settings.peace ? { ...MATCH_RULES, peaceDays: settings.peace } : MATCH_RULES, map: settings.map });
+  const state = createWorldGame(worldOf(settings.map), { seed, human: null, rules: { ...MATCH_RULES, ...(settings.peace ? { peaceDays: settings.peace } : {}), ...(settings.teams ? { teams: settings.teams } : {}) }, map: settings.map });
   const match = new Match({ code: newCode(), name: clean, state, players: [], creator: 0, settings });
   const joined = match.join(creatorName, nation, now);
   if (!joined.ok) return joined;

@@ -1,6 +1,7 @@
 import {
   CAPITAL_BACK_MORALE, CAPITAL_LOST_MORALE, CAPITAL_MORALE_FLOOR, CONQUERED_MORALE, VICTORY_OWN_PERCENT, VICTORY_PERCENT,
 } from './balance';
+import { giveBounty } from './bounty';
 import { earnSlots } from './heroes';
 import { pushEvent } from './movement';
 import { OPINION_PROVINCE_TAKEN } from './balance';
@@ -83,7 +84,8 @@ export function resolveConquest(state: GameState): void {
     delete province.airPatrol;
     delete province.hero;
     sendHomeFrom(state, province.id);
-    pushEvent(state, { tick: state.tick, type: 'conquered', nation: army.owner, from, province: province.id });
+    const bounty = giveBounty(state, army.owner, from, province.id);
+    pushEvent(state, { tick: state.tick, type: 'conquered', nation: army.owner, from, province: province.id, ...(bounty ? { bounty } : {}) });
     if (province.region !== undefined) {
       if (lost) pushEvent(state, { tick: state.tick, type: 'region', nation: from, region: province.region, held: false });
       if (regionStandings(state.provinces).get(province.region)?.holder === army.owner) {

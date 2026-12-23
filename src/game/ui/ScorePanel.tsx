@@ -1,14 +1,19 @@
 import { Trophy, X } from 'lucide-react';
-import { ALLIANCE_WIN, SCORE_PART_MAX, SOLO_WIN, type NationView } from '../../sim';
+import { ALLIANCE_WIN, SCORE_PART_MAX, SOLO_WIN, TEAM_WIN_EACH, type NationView } from '../../sim';
+import { leadersOf } from '../../sim/bounty';
+import { teamLine } from '../../sim/teams';
 import { UNKNOWN_NATION } from '../screenText';
 import { InfoDot } from './InfoDot';
 import { MissionCard } from './MissionCard';
-import { PART_NAMES, PARTS, rankGroups, rankNations, toGoal } from '../scoreText';
+import { PART_NAMES, PARTS, rankGroups, rankNations, rankTeams, toGoal } from '../scoreText';
 
 const YOU = '(you)';
 const NO_SCORES = 'Scores are first counted when the day ends.';
 const YOUR_NATION = 'Your nation';
 const MISSION = 'Secret mission';
+const BOUNTY = "The leader's land";
+const LEADS = 'Leads';
+const TEAMS = 'Teams';
 const TOTAL = 'Total';
 const NATIONS = 'Nations';
 const PLAYER = ' · player';
@@ -17,7 +22,7 @@ const NO_ALLIANCES = 'No alliances just now.';
 const CANNOT_WIN = 'Cannot win – no player';
 const SCOREBOARD = 'Scoreboard';
 const CLOSE = 'Close';
-const winLine = (): string => `A nation alone wins with ${SOLO_WIN} points, an alliance with ${ALLIANCE_WIN}.`;
+const winLine = (teams?: 2 | 3): string => teams ? `A team wins with ${teamLine(teams)} points together.` : `A nation alone wins with ${SOLO_WIN} points, an alliance with ${ALLIANCE_WIN}.`;
 
 const pct = (value: number, of: number): string => `${Math.max(0, Math.min(100, (value * 100) / of))}%`;
 
@@ -36,19 +41,36 @@ export function ScoreBody({ view }: { view: NationView }) {
   const nations = rankNations(view.nations, view.scores);
   const groups = rankGroups(view.nations, view.scores);
   const nameOf = (id: number): string => (id === view.me ? `${view.nations[id]?.name ?? ''} ${YOU}` : (view.nations[id]?.name ?? UNKNOWN_NATION));
+  const leaders = leadersOf(view), size = view.rules.teams;
+  // in a team nobody wins alone: a player's own bar is its part of what the team needs
+  const line = size ? TEAM_WIN_EACH : SOLO_WIN;
+  const points = (total: number) => (size ? `${total} points` : toGoal(total, SOLO_WIN));
   const noScores = view.scores.length === 0;
 
   return (
     <>
       {noScores && <p className="text-[15px] italic text-ink/75">{NO_SCORES}</p>}
 
+      {size && (
+        <section className="space-y-2">
+          <h3 className="border-b border-ink/25 pb-1 font-display text-[15px] font-semibold tracking-wide text-ink/85">{TEAMS}<InfoDot about="teams" /></h3>
+          {rankTeams(view.nations, view.scores).map((t) => (
+            <div key={t.team} className={view.nations[view.me]?.team === t.team ? 'rounded-sm bg-amber-200/40 px-1' : 'px-1'}>
+              <div className="flex items-baseline justify-between gap-2 text-[15px]"><b>Team {t.team}</b><span className="text-[13px] text-ink/75">{toGoal(t.total, teamLine(size))}</span></div>
+              <div className="break-words text-[14px]">{t.members.map(nameOf).join(' · ')}</div>
+              <Bar value={t.total} of={teamLine(size)} tone={view.nations[view.me]?.team === t.team ? 'green' : 'gold'} />
+            </div>
+          ))}
+        </section>
+      )}
+
       <section className="space-y-2">
         <h3 className="border-b border-ink/25 pb-1 font-display text-[15px] font-semibold tracking-wide text-ink/85">{YOUR_NATION}<InfoDot about="points" /></h3>
         <div className="flex items-baseline justify-between text-[15px]">
           <span className="font-semibold">{TOTAL}</span>
-          <span>{toGoal(mine?.total ?? 0, SOLO_WIN)}</span>
+          <span>{points(mine?.total ?? 0)}</span>
         </div>
-        <Bar value={mine?.total ?? 0} of={SOLO_WIN} tone="green" />
+        <Bar value={mine?.total ?? 0} of={line} tone="green" />
         <ul className="space-y-1.5 pt-1">
           {PARTS.map((part) => (
             <li key={part}>
@@ -64,11 +86,14 @@ export function ScoreBody({ view }: { view: NationView }) {
           {mine?.mission !== undefined && (
             <li className="flex items-baseline justify-between text-[14px]"><span>{MISSION}</span><span className="text-ink/75">+{mine.mission}</span></li>
           )}
+          {mine?.bounty !== undefined && (
+            <li className="flex items-baseline justify-between text-[14px]"><span>{BOUNTY}</span><span className="text-ink/75">+{mine.bounty}</span></li>
+          )}
         </ul>
       </section>
 
       <section className="space-y-2">
-        <h3 className="border-b border-ink/25 pb-1 font-display text-[15px] font-semibold tracking-wide text-ink/85">{NATIONS}</h3>
+        <h3 className="border-b border-ink/25 pb-1 font-display text-[15px] font-semibold tracking-wide text-ink/85">{NATIONS}{leaders.length > 0 && <InfoDot about="leader" />}</h3>
         <ol className="space-y-2">
           {nations.map((r, i) => {
             const n = view.nations[r.nation];
@@ -79,12 +104,13 @@ export function ScoreBody({ view }: { view: NationView }) {
                   <span className="h-3 w-3 shrink-0 rounded-full border border-ink/50" style={{ background: n?.color }} aria-hidden />
                   <span className={`min-w-0 flex-1 truncate ${r.nation === view.me ? 'font-semibold' : ''}`}>
                     {nameOf(r.nation)}
-                    {n?.isHuman && r.nation !== view.me && <span className="text-[13px] italic text-ink/60">{PLAYER}</span>}
+                    {n?.isHuman && r.nation !== view.me && <span className="text-[13px] italic text-ink/60">{PLAYER}{n.team ? ` · team ${n.team}` : ''}</span>}
+                    {leaders.includes(r.nation) && <span className="ml-1.5 rounded-sm bg-[#7a5a1d] px-1.5 py-px text-[13px] font-semibold text-amber-50">{LEADS}</span>}
                   </span>
-                  <span className="text-[13px] text-ink/75">{toGoal(r.total, SOLO_WIN)}</span>
+                  <span className="text-[13px] text-ink/75">{points(r.total)}</span>
                 </div>
                 <div className="ml-8 mt-0.5">
-                  <Bar value={r.total} of={SOLO_WIN} />
+                  <Bar value={r.total} of={line} />
                 </div>
               </li>
             );
@@ -92,7 +118,7 @@ export function ScoreBody({ view }: { view: NationView }) {
         </ol>
       </section>
 
-      <section className="space-y-2">
+      {!size && <section className="space-y-2">
         <h3 className="border-b border-ink/25 pb-1 font-display text-[15px] font-semibold tracking-wide text-ink/85">{ALLIANCES}</h3>
         {groups.length === 0 ? (
           <p className="text-[15px] italic text-ink/70">{NO_ALLIANCES}</p>
@@ -110,7 +136,7 @@ export function ScoreBody({ view }: { view: NationView }) {
             ))}
           </ol>
         )}
-      </section>
+      </section>}
     </>
   );
 }
@@ -126,7 +152,7 @@ export function ScorePanel({ view, onClose }: { view: NationView; onClose(): voi
             <div className="min-w-0 flex-1">
               <h2 className="font-display text-[26px] font-bold leading-[1.05] tracking-wide">{SCOREBOARD}</h2>
               <p className="font-body text-[15px] italic text-ink/75">
-                {winLine()}
+                {winLine(view.rules.teams)}
               </p>
             </div>
             <button type="button" onClick={onClose} aria-label={CLOSE} className="-mr-1 flex h-11 w-11 items-center justify-center rounded-sm hover:bg-ink/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-700">

@@ -3,6 +3,7 @@ import { COMPUTER_WINS_FROM_DAY } from '../sim/balance';
 import { layoutOf, type MapId } from '../world/scenarios';
 import { NationPicker } from './lobby/LobbyParts';
 import { MapPicker } from './lobby/MapPicker';
+import { useIsPhone } from './mobile/useIsPhone';
 import {
   HOW_TO_WIN, NEW_GAME, playAs, REPLACES_SAVE, savedGameText, START_LEAD, TO_START,
 } from './screenText';
@@ -27,7 +28,7 @@ export interface StartScreenProps {
 
 /** Pick a country to lead. The map behind follows the choice, and clicking a country on it picks it too. */
 export function StartScreen({ map, onMap, choice, onChoose, challenge, onChallenge, onStart, saved, onContinue, message }: StartScreenProps) {
-  const { names } = layoutOf(map);
+  const { names } = layoutOf(map), phone = useIsPhone();
   return (
     <div className="pointer-events-none absolute inset-0 z-20 flex items-center p-3 sm:p-6">
       <section aria-label={NEW_GAME} className="wood-frame pointer-events-auto flex max-h-full w-[min(94vw,440px)] flex-col rounded-sm border border-amber-500/50 p-1.5 shadow-[0_10px_40px_rgba(0,0,0,0.6)]">
@@ -43,7 +44,7 @@ export function StartScreen({ map, onMap, choice, onChoose, challenge, onChallen
               <RotateCcw className="h-4 w-4" aria-hidden /> {savedGameText(saved.nation, saved.date)}
             </button>
           )}
-          <MapPicker solo value={map} onChange={onMap} />
+          <MapPicker solo strip={phone} value={map} onChange={onMap} />
           <fieldset className="shrink-0">
             <legend className="mb-1 font-display text-[13px] font-semibold tracking-wide text-ink/80">The computer</legend>
             <div className="grid grid-cols-2 gap-2">

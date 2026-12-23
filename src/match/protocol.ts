@@ -1,4 +1,4 @@
-import type { GameEvent, NationId, Order, OrderResult } from '../sim/types';
+import type { GameEvent, NationId, Order, OrderResult, Team } from '../sim/types';
 import type { CompactView } from './compact';
 import type { MapId } from '../world/scenarios';
 import { cleanLetter, type Letter } from './letters';
@@ -21,7 +21,7 @@ export interface MatchInfo {
   name: string;
   status: 'waiting' | 'running' | 'over';
   creator: boolean;
-  players: { name: string; nation: NationId }[];
+  players: { name: string; nation: NationId; team?: Team }[];
   joinUntilDay: number;
   map: MapId;
   /** the most players it takes */
@@ -34,6 +34,10 @@ export interface MatchInfo {
   startsBy?: { players: number; at: number | null };
   /** game days of peace for the players from the start; absent: none */
   peace?: number;
+  /** two teams of so many players */
+  teams?: 2 | 3;
+  /** land taken from the leader gives points */
+  bounty?: true;
   /** played with secret missions and an event every day */
   cards?: true;
   /** the game days from which levels 2, 3 and 4 of buildings can be built; absent: from the start */

@@ -15,6 +15,8 @@ export interface Newspaper {
   /** top 5 nations by score, share = total * 1000 / SOLO_WIN */
   leaders: { nation: NationId; total: number; share: number }[];
   /** top 3 groups of 2-4 mutually allied nations (players or not) */
+  /** a game between teams of so many: then `alliances` are the teams */
+  teams?: 2 | 3;
   alliances: { members: NationId[]; total: number; share: number }[];
   /** top 3 by score change since yesterday, change > 0 */
   risers: { nation: NationId; change: number }[];
@@ -58,7 +60,7 @@ export function makeNewspaper(state: GameState, dayEvents: GameEvent[], yesterda
       headline = text;
     }
   };
-  const conquests = new Map<string, { winner: NationId; loser: NationId; count: number }>();
+  const conquests = new Map<string, { winner: NationId; loser: NationId; count: number; bounty: number }>();
   const uprisings = new Map<NationId, number>();
   for (const e of dayEvents) {
     switch (e.type) {
@@ -133,8 +135,9 @@ export function makeNewspaper(state: GameState, dayEvents: GameEvent[], yesterda
         break;
       case 'conquered': {
         const key = `${e.nation}>${e.from}`;
-        const row = conquests.get(key) ?? { winner: e.nation, loser: e.from, count: 0 };
+        const row = conquests.get(key) ?? { winner: e.nation, loser: e.from, count: 0, bounty: 0 };
         row.count++;
+        row.bounty += e.bounty ?? 0;
         conquests.set(key, row);
         break;
       }
@@ -157,7 +160,7 @@ export function makeNewspaper(state: GameState, dayEvents: GameEvent[], yesterda
   }
   let biggest = 0;
   for (const c of conquests.values()) {
-    const text = `${Name(c.winner)} conquers ${provinces(c.count)} from ${name(c.loser)}`;
+    const text = `${Name(c.winner)} conquers ${provinces(c.count)} from ${name(c.loser)}${c.bounty ? `, the leader: +${c.bounty} points` : ''}`;
     lines.push(text);
     if (c.count > biggest && rank >= 4) {
       biggest = c.count;
@@ -176,7 +179,7 @@ export function makeNewspaper(state: GameState, dayEvents: GameEvent[], yesterda
     5,
   ).map((r) => ({ ...r, share: Math.floor((r.total * 1000) / SOLO_WIN) }));
 
-  const groups = candidateGroups(state, scores, { requirePlayer: false }).filter((g) => g.members.length > 1);
+  const groups = candidateGroups(state, scores, { requirePlayer: false }).filter((g) => state.rules.teams || g.members.length > 1);
   // list each alliance once: drop groups that are part of a larger one
   const alliances = groups
     .filter((g) => !groups.some((o) => o.members.length > g.members.length && g.members.every((m) => o.members.includes(m))))
@@ -204,6 +207,7 @@ export function makeNewspaper(state: GameState, dayEvents: GameEvent[], yesterda
     wars,
     leaders,
     alliances,
+    ...(state.rules.teams ? { teams: state.rules.teams } : {}),
     risers,
     fallers,
     richest,

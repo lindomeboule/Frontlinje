@@ -2,6 +2,7 @@ import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import type { Newspaper as Paper } from '../../match/newspaper';
 import { ALLIANCE_WIN, SOLO_WIN, type NationId } from '../../sim';
+import { teamLine } from '../../sim/teams';
 import { joinNames, theNation } from '../../sim/names';
 import { paperDayText } from '../paperDay';
 import { toGoal } from '../scoreText';
@@ -121,7 +122,7 @@ export function NewspaperBody({ paper, nameOf, latestDay, loading, onDay, traili
                 <div key={l.nation}>
                   <div className="flex items-baseline justify-between gap-2">
                     <span className="font-semibold">{nameOf(l.nation)}</span>
-                    <span className="text-[13px] text-ink/75">{toGoal(l.total, SOLO_WIN)}</span>
+                    <span className="text-[13px] text-ink/75">{paper.teams ? `${l.total} points` : toGoal(l.total, SOLO_WIN)}</span>
                   </div>
                   <Progress share={l.share} />
                 </div>
@@ -129,14 +130,14 @@ export function NewspaperBody({ paper, nameOf, latestDay, loading, onDay, traili
             )}
           </Column>
 
-          <Column title={ALLIANCES}>
+          <Column title={paper.teams ? 'Teams' : ALLIANCES}>
             {paper.alliances.length === 0 ? (
               <Quiet>{NO_ALLIANCES}</Quiet>
             ) : (
               paper.alliances.map((a) => (
                 <div key={a.members.join('+')}>
                   <p>{names(a.members)}</p>
-                  <p className="text-right text-[13px] text-ink/75">{toGoal(a.total, ALLIANCE_WIN)}</p>
+                  <p className="text-right text-[13px] text-ink/75">{toGoal(a.total, paper.teams ? teamLine(paper.teams) : ALLIANCE_WIN)}</p>
                   <Progress share={a.share} />
                 </div>
               ))

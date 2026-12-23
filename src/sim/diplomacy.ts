@@ -4,7 +4,7 @@ import {
 } from './balance';
 import { MSG } from './messages';
 import { pushEvent } from './movement';
-import { alliesOf, pactUntil, setPact, pairIndex, relationOf, remember, sendHome, setRelation, startPeace } from './relations';
+import { alliesOf, pactUntil, setPact, pairIndex, relationOf, remember, sameTeam, sendHome, setRelation, startPeace } from './relations';
 import { PROPOSAL_KINDS, STOCK_KEYS, type GameState, type Nation, type Order, type OrderResult, type ProposalKind, type Relation, type Trade } from './types';
 
 const OK: OrderResult = { ok: true };
@@ -56,6 +56,7 @@ export function applyDiplomacy(state: GameState, nation: Nation, order: Diplomac
   if (typeof target === 'string') return no(target);
   const relation = relationOf(state, nation.id, target.id)!;
 
+  if (order.type !== 'propose' && sameTeam(state, nation.id, target.id)) return no(MSG.teammate);
   if (order.type === 'declareWar') {
     if (relation === 'war') return no(MSG.alreadyAtWar);
     if (target.isHuman && startPeace(state)) return no(MSG.peaceBetweenPlayers(state.rules.peaceDays!));
@@ -77,6 +78,7 @@ export function applyDiplomacy(state: GameState, nation: Nation, order: Diplomac
   const kind = order.kind;
   if (!PROPOSAL_KINDS.includes(kind)) return no(MSG.unknownProposal);
   if (!ALLOWED_FROM[kind].includes(relation)) return no(NOT_NOW[kind]);
+  if (kind === 'alliance' && (nation.team || target.team)) return no(MSG.teamsAreSet);
   if (kind === 'alliance' && isFull(state, nation.id))
     return no(MSG.allyCap(state.rules.maxAllies!));
   if (kind === 'pact' && !(PACT_DAYS as readonly unknown[]).includes(order.days)) return no(MSG.invalidOrder);
@@ -175,7 +177,7 @@ function respond(state: GameState, nation: Nation, order: Extract<Order, { type:
 }
 
 /** the armies in each other's land go home, and the day is remembered */
-function endWar(state: GameState, a: number, b: number): void {
+export function endWar(state: GameState, a: number, b: number): void {
   sendHome(state, a, b);
   state.peaceMade[pairIndex(state.nations.length, a, b)] = state.tick;
 }
@@ -193,7 +195,7 @@ export function peaceForPlayer(state: GameState, nation: number): void {
 }
 
 /** Once the relation between a and b changes, their other open peace, passage and alliance proposals no longer fit. */
-function dropTreatyProposals(state: GameState, a: number, b: number): void {
+export function dropTreatyProposals(state: GameState, a: number, b: number): void {
   state.proposals = state.proposals.filter((p) => p.kind === 'trade' || !between(p, a, b));
 }
 

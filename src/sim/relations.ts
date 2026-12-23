@@ -1,5 +1,5 @@
 import { OPINION_MAX, STEPS_PER_DAY } from './balance';
-import type { Army, GameState, NationId, Province, ProvinceId, Relation } from './types';
+import type { Army, GameState, NationId, Province, ProvinceId, Relation, Team } from './types';
 
 /** Place of the pair a, b (a !== b) in GameState.relations. */
 export function pairIndex(count: number, a: NationId, b: NationId): number {
@@ -68,6 +68,9 @@ export function setPact(state: GameState, a: NationId, b: NationId, until: numbe
   if (rest.length) state.pacts = rest;
   else delete state.pacts;
 }
+
+/** in a game between teams: whether they are on the same side */
+export const sameTeam = (g: { nations: readonly { team?: Team }[] }, a: NationId, b: NationId): boolean => a !== b && g.nations[a]?.team !== undefined && g.nations[a].team === g.nations[b]?.team;
 
 export function alliesOf(state: GameState, nation: NationId): NationId[] {
   const allies: NationId[] = [];

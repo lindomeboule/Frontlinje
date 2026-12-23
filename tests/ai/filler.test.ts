@@ -1,5 +1,6 @@
 import { decideOrders } from '../../src/ai/simpleAi';
-import { applyOrder, createWorldGame, SOLO_RULES, step, STEPS_PER_DAY, viewFor } from '../../src/sim';
+import { setRelation } from '../../src/sim/relations';
+import { applyOrder, CHALLENGE_RULES, createWorldGame, SOLO_RULES, step, STEPS_PER_DAY, viewFor } from '../../src/sim';
 import { layoutOf, worldOf } from '../../src/world/scenarios';
 
 /** 25 days on the states map with the computer everywhere else; the player gives no orders but the first ones */
@@ -26,3 +27,29 @@ test('the computer leaves a player in peace, and one who fights all neighbours a
   // and it wants peace
   expect(g.events.some((e) => e.type === 'proposed' && e.target === me && e.kind === 'peace')).toBe(true);
 }, 60_000);
+
+test('in a challenge the player gets some days, one enemy at a time, and peace for the asking when beaten', () => {
+  const me = layoutOf('states').names.indexOf('Kansas');
+  const g = createWorldGame(worldOf('states'), { seed: 4, human: me, rules: CHALLENGE_RULES, map: 'states' });
+  const mine = g.provinces.filter((p) => p.owner === me);
+  // a neighbour that has nobody weaker than the player to go for
+  const foe = g.provinces[mine.flatMap((p) => p.neighbors).find((e) => g.provinces[e.to].owner !== me)!.to].owner;
+  for (const n of g.nations) if (n.id !== me && n.id !== foe) setRelation(g, n.id, foe, 'passage');
+  const goes = () => decideOrders(viewFor(g, foe, true)).some((o) => o.type === 'declareWar' && o.target === me);
+  g.tick = 9 * STEPS_PER_DAY;
+  expect(goes()).toBe(false);
+  g.tick = 10 * STEPS_PER_DAY;
+  expect(goes()).toBe(true);
+  const other = g.nations.find((n) => n.id !== me && n.id !== foe)!.id;
+  setRelation(g, me, other, 'war');
+  expect(goes()).toBe(false);
+
+  setRelation(g, me, foe, 'war');
+  applyOrder(g, { type: 'propose', nation: me, target: foe, kind: 'peace' });
+  const answer = () => decideOrders(viewFor(g, foe, true)).find((o) => o.type === 'respond');
+  // it is winning: no peace yet
+  g.provinces.filter((p) => p.owner === other).forEach((p) => (p.owner = foe));
+  expect(answer()).toMatchObject({ accept: false });
+  mine.slice(0, 2).forEach((p) => (p.owner = other));
+  expect(answer()).toMatchObject({ accept: true });
+});

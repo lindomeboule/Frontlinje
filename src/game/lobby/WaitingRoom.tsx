@@ -5,7 +5,7 @@ import { ApiError, getMatch, startMatch, type LobbyInfo } from '../../net/api';
 import { playersToStart } from '../../match/settings';
 import { inviteLink } from '../../net/routes';
 import { useSession } from '../../net/account';
-import { mapTitle, paceTag, NEED_TWO, SENDING_ERROR, LOAD_ERROR, TO_START, takenText, WAITING } from './text';
+import { mapTitle, paceTag, NEED_TEAMS, NEED_TWO, SENDING_ERROR, LOAD_ERROR, TO_START, takenText, WAITING } from './text';
 import { Flag } from '../art/flags';
 import { layoutOf } from '../../world/scenarios';
 import { ErrorText, LobbyMap, LobbyPanel, nationName, primaryButton } from './LobbyParts';
@@ -134,9 +134,9 @@ export function WaitingRoom({ code, playerKey, onStarted }: { code: string; play
               <p className="font-body italic text-ink/70">{WAITING.fetching}</p>
             ) : (
               <ul className="mt-1 divide-y divide-ink/10 rounded-sm border border-ink/15 bg-parchment-light/50">
-                {info.players.map((p) => (
+                {[...info.players].sort((a, b) => (a.team ?? 0) - (b.team ?? 0)).map((p) => (
                   <li key={p.nation} className="flex justify-between px-3 py-2 font-body text-[15px]">
-                    <span>{p.name}</span>
+                    <span>{p.name}{p.team && <span className="text-ink/65"> · team {p.team}</span>}</span>
                     <span className="flex items-center gap-2 text-ink/70">{nationName(p.nation, info.map)} <Flag nation={layoutOf(info.map).flags[p.nation]} width={27} /></span>
                   </li>
                 ))}
@@ -150,11 +150,11 @@ export function WaitingRoom({ code, playerKey, onStarted }: { code: string; play
           </div>
           {info?.creator ? (
             <>
-              <button type="button" onClick={start} disabled={busy || info.players.length < playersToStart(info.open)} className={primaryButton}>
+              <button type="button" onClick={start} disabled={busy || info.players.length < playersToStart(info.open, info.teams)} className={primaryButton}>
                 <Play className="h-5 w-5" aria-hidden /> {WAITING.start}
               </button>
-              {info.players.length < playersToStart(info.open) && <p className="font-body text-[14px] italic text-ink/75">{NEED_TWO}</p>}
-              {info.open && <p className="font-body text-[14px] italic text-ink/75">{WAITING.openNote}</p>}
+              {info.players.length < playersToStart(info.open, info.teams) && <p className="font-body text-[14px] italic text-ink/75">{info.teams ? NEED_TEAMS : NEED_TWO}</p>}
+              {info.open && !info.teams && <p className="font-body text-[14px] italic text-ink/75">{WAITING.openNote}</p>}
             </>
           ) : (
             info && <p className="font-body text-[14px] italic text-ink/75">{info.startsBy ? WAITING.startsBy(info.startsBy, info.players.length, Date.now()) : WAITING.waitForCreator}</p>

@@ -32,7 +32,14 @@ export interface MatchSettings {
   fair?: true;
   /** game days from the start when nobody can go to war with a player's country; kept with the game's rules, like the map */
   peace?: number;
+  /** two teams of so many players; kept with the game's rules */
+  teams?: TeamSize;
 }
+
+/** what the creator can choose among: 0 is everyone for themselves */
+export const TEAM_SIZES = [0, 2, 3] as const;
+export type TeamSize = 2 | 3;
+export type TeamChoice = (typeof TEAM_SIZES)[number];
 
 /** what the creator can choose among */
 export const PEACE_DAYS = [0, 2, 5] as const;
@@ -41,20 +48,21 @@ export type PeaceDays = (typeof PEACE_DAYS)[number];
 export const DEFAULT_SETTINGS: MatchSettings = { stepMs: null, maxPlayers: MAX_PLAYERS, open: false };
 
 /** The settings in a request; whatever is left out is as it was before there were any. A reason when something is wrong. */
-export function readSettings(body: { pace?: unknown; map?: unknown; open?: unknown; fair?: unknown; peace?: unknown }): { ok: true; settings: MatchSettings } | { ok: false; reason: string } {
-  const { pace, map, open, fair, peace } = body;
+export function readSettings(body: { pace?: unknown; map?: unknown; open?: unknown; fair?: unknown; peace?: unknown; teams?: unknown }): { ok: true; settings: MatchSettings } | { ok: false; reason: string } {
+  const { pace, map, open, fair, peace, teams } = body;
   if (pace !== undefined && !PACE_NAMES.includes(pace as Pace)) return { ok: false, reason: 'No such pace.' };
   if (map !== undefined && !isMapId(map)) return { ok: false, reason: 'No such map.' };
   if (peace !== undefined && !PEACE_DAYS.includes(peace as PeaceDays)) return { ok: false, reason: 'No such time of peace.' };
+  if (teams !== undefined && !TEAM_SIZES.includes(teams as TeamChoice)) return { ok: false, reason: 'No such teams.' };
   if ((open !== undefined && typeof open !== 'boolean') || (fair !== undefined && typeof fair !== 'boolean')) return { ok: false, reason: 'Invalid request.' };
   return {
     ok: true,
-    settings: { stepMs: pace === undefined ? null : paceStepMs(pace as Pace), maxPlayers: mapInfo(map as MapId | undefined).maxPlayers, map: (map as MapId | undefined) ?? 'world', open: open ?? false, ...(fair ? { fair: true as const } : {}), ...(peace ? { peace: peace as number } : {}) },
+    settings: { stepMs: pace === undefined ? null : paceStepMs(pace as Pace), maxPlayers: teams ? 2 * (teams as TeamSize) : mapInfo(map as MapId | undefined).maxPlayers, map: (map as MapId | undefined) ?? 'world', open: open ?? false, ...(fair ? { fair: true as const } : {}), ...(peace ? { peace: peace as number } : {}), ...(teams ? { teams: teams as TeamSize } : {}) },
   };
 }
 
-/** an open match may start with its creator alone, since others can find it later; a private one waits for a second player */
-export const playersToStart = (open: boolean): number => (open ? 1 : 2);
+/** an open match may start with its creator alone, since others can find it later; a private one waits for a second player, and a game between teams for both to be full */
+export const playersToStart = (open: boolean, teams?: TeamSize): number => (teams ? 2 * teams : open ? 1 : 2);
 
 /** one line of the list of open matches: nothing about who plays, and no key */
 export interface OpenMatch {
@@ -69,6 +77,8 @@ export interface OpenMatch {
   dayMs: number;
   /** memberships give no advantage in it */
   fair?: true;
+  /** two teams of so many players */
+  teams?: TeamSize;
   /** false once it is full or too far gone */
   joinable: boolean;
 }

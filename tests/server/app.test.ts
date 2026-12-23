@@ -745,3 +745,18 @@ test('a letter nobody is there to get is told of in a notice without its words',
   expect(sent[0]).toMatch(/^New letter from /);
   expect(sent[0]).not.toContain('secret');
 });
+
+test('a game between teams takes a team in the join, and starts only when both are full', async () => {
+  const { base } = await serve();
+  expect((await api(base, 'POST', '/api/matches', { name: 'T', playerName: 'Anna', nation: 0, teams: 4 })).json).toEqual({ error: 'No such teams.' });
+  const { code, key } = (await api(base, 'POST', '/api/matches', { name: 'T', playerName: 'Anna', nation: 0, open: true, teams: 2 })).json as { code: string; key: string };
+  const join = (playerName: string, nation: number, team?: number) => api(base, 'POST', `/api/matches/${code}/join`, { playerName, nation, team });
+  expect((await join('Bo', 1, 1)).status).toBe(200);
+  expect((await join('Cy', 2, 1)).json).toEqual({ error: 'That team is full.' });
+  expect((await join('Cy', 2, 2)).status).toBe(200);
+  expect((await api(base, 'POST', `/api/matches/${code}/start`, {}, key)).json).toEqual({ error: 'Both teams must be full before the game can start.' });
+  expect((await join('Di', 3, 2)).status).toBe(200);
+  expect((await api(base, 'GET', '/api/matches')).json.matches[0]).toMatchObject({ teams: 2, players: 4, maxPlayers: 4, joinable: false });
+  expect((await api(base, 'GET', `/api/matches/${code}`)).json.players.map((p: { team: number }) => p.team)).toEqual([1, 1, 2, 2]);
+  expect((await api(base, 'POST', `/api/matches/${code}/start`, {}, key)).status).toBe(200);
+});

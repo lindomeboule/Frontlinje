@@ -1,9 +1,11 @@
 // What the info dots say. Short, and the numbers come from the rules so they cannot fall behind.
-import { ALLIANCE_WIN, MISSION_POINTS, MORALE_CAP, MORALE_PER_DAY, SHORTAGE_MORALE_LOSS, SOLO_WIN, SPIES_MOST, TAX_FREE, UPRISING_BELOW_MORALE } from '../../sim';
+import { ALLIANCE_WIN, BOUNTY_FROM_DAY, BOUNTY_MOST, BOUNTY_POINTS, MISSION_POINTS, MORALE_CAP, MORALE_PER_DAY, SHORTAGE_MORALE_LOSS, SOLO_WIN, TEAM_WIN_EACH, SPIES_MOST, TAX_FREE, UPRISING_BELOW_MORALE } from '../../sim';
 
 export const INFO = {
   mission: { title: 'Your secret mission', text: `Only you can see it. Do it once, at any time, and you get ${MISSION_POINTS} points for the rest of the game. It is counted at the end of the day, and then everyone is told what it was.` },
   points: { title: 'Points', text: `Counted at the end of every game day. The first to reach ${SOLO_WIN} alone, or ${ALLIANCE_WIN} together with allies, wins. More land, buildings, units, morale and income all give more.` },
+  leader: { title: 'The leader', text: `From day ${BOUNTY_FROM_DAY}, the player or team with the most points leads. Every province taken from the leader gives the one who takes it ${BOUNTY_POINTS} points, at most ${BOUNTY_MOST} in a game. The same province gives points only once.` },
+  teams: { title: 'Teams', text: `Your team sees what you see, can cross your land and wins with you. A team needs ${2 * TEAM_WIN_EACH} points with two players and ${3 * TEAM_WIN_EACH} with three. The teams are set for the whole game.` },
   regions: { title: 'Regions', text: 'A region is two or three countries. Own every province in it and all of them give more goods and money, for as long as you hold them all. A whole region also lets you send out one more hero.' },
   morale: { title: 'Morale', text: `It rises by ${MORALE_PER_DAY} a day, up to ${MORALE_CAP}%. High morale gives more goods and money and stronger defenders. High taxes, wars and missing goods hold it back. Below ${UPRISING_BELOW_MORALE}% there may be uprisings.` },
   taxes: { title: 'Taxes', text: `A higher tax brings in more money. Up to ${TAX_FREE}% nobody minds; above that, morale cannot rise as high.` },
