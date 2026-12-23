@@ -27,4 +27,4 @@ export const SHEET = {
 /** the badge on the Post tab, read aloud */
 export const postBadgeLabel = (n: number): string => `${n} waiting`;
 
-export const speedLabel = (speed: number): string => `Speed ${speed}×, tap to change`;
+export const speedLabel = (label: string): string => `Speed ${label}, tap to change`;

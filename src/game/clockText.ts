@@ -36,3 +36,6 @@ export function clockText(clock: Clock, now: number): string {
   if (ends && !lastOne) parts.push(`last day ${clock.lastDay}`);
   return parts.join(' · ');
 }
+
+/** "14:20": the time of the game day */
+export const hourText = (tick: number): string => `${String(Math.floor((tick % 144) / 6)).padStart(2, '0')}:${tick % 6}0`;

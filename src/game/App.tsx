@@ -2,7 +2,11 @@
 // It reads the game only through viewFor and changes it only through orders given to the loop.
 import { Menu, Trophy } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { hourText } from './clockText';
 import { GameLoop, UI_SPEEDS } from '../app/loop';
+import { missedSteps, readClock, saveClock } from '../app/soloClock';
+import type { AwaySummary } from '../match/protocol';
+import { AwaySummary as AwayDialog } from './ui/AwaySummary';
 import { clearOldMapNotice, clearSave, loadFromBrowser, readOldMapNotice, saveToBrowser } from '../app/save';
 import {
   createWorldGame, colorNations, project, SOLO_RULES, STEPS_PER_DAY, viewFor,
@@ -17,7 +21,7 @@ import { useSurprise } from './useSurprise';
 import { MobileShell } from './mobile/MobileShell';
 import { useIsPhone } from './mobile/useIsPhone';
 import { StartScreen } from './StartScreen';
-import { calendarDate, stateContext, TERRAIN_NAME } from './text';
+import { calendarDate, concernsMe, nearbyNations, stateContext, TERRAIN_NAME } from './text';
 import { marchOrders, trackMarchOrders } from './map/routeOrders';
 import {
   CLICK_TO_MARCH, PICK_HERE, END_LABEL, endBody, endTitle, GAME_BROKE, HINT_DESKTOP, HINT_PHONE, LOOK_AT_MAP, MENU, NEW_GAME, PAUSED, provinceHint, provincesToChoose, relationText, SCOREBOARD, YOU_LEAD, COMPUTER_ONLY,
@@ -80,6 +84,25 @@ export function App() {
   const [view, setView] = useState<NationView | null>(null);
   const [gear, setGear] = useState<GameSpeed>(0);
   const lastGear = useRef<GameSpeed>(1);
+  const gearRef = useRef<GameSpeed>(0);
+  gearRef.current = gear;
+  /** the tick the player left at, while what was missed since then is played */
+  const leftAt = useRef<number | null>(null);
+  const [catching, setCatching] = useState(0);
+  const [away, setAway] = useState<AwaySummary | null>(null);
+  /** the game and the moment it was left, always together */
+  const keep = useCallback((s: GameState) => {
+    saveToBrowser(s);
+    saveClock(gearRef.current);
+  }, []);
+  /** what has been missed since the page was left is to be played */
+  const comeBack = useCallback((loop: GameLoop) => {
+    const steps = missedSteps(readClock(), Date.now());
+    if (steps < 1 || loop.state.winner !== null) return;
+    leftAt.current ??= loop.state.tick;
+    loop.behind += steps;
+    saveClock(gearRef.current);
+  }, []);
   const [selection, setSelection] = useState<Selection>(NONE);
   const [focus, setFocus] = useState(0);
   const [searching, setSearching] = useState(false);
@@ -100,27 +123,32 @@ export function App() {
   }, []);
 
   const start = useCallback(
-    (state: GameState) => {
-      loopRef.current = new GameLoop(state, { onRejected: (_o, reason) => flash(reason), onDay: (s) => saveToBrowser(s) });
+    (state: GameState, resume = false) => {
+      loopRef.current = new GameLoop(state, { onRejected: (_o, reason) => flash(reason), onDay: keep });
       meRef.current = humanOf(state);
-      saveToBrowser(state);
       setView(viewFor(state, meRef.current));
       setSelection(NONE);
-      setGear(0);
+      setAway(null);
+      const clock = resume ? readClock() : null;
+      if (clock) comeBack(loopRef.current);
+      gearRef.current = clock?.gear ?? 0;
+      setGear(gearRef.current);
+      keep(state);
       setEndSeen(false);
       setScoreOpen(false);
       setPhase('play');
       setFocus((f) => f + 1);
     },
-    [flash],
+    [flash, keep, comeBack],
   );
 
   const toMenu = () => {
     const loop = loopRef.current;
     if (loop) {
       loop.speed = 0;
-      if (loop.state.winner === null) saveToBrowser(loop.state);
+      if (loop.state.winner === null) keep(loop.state);
     }
+    loopRef.current = null;
     setGear(0);
     setSaved(readSave());
     setChoice(loop ? meRef.current : SWEDEN);
@@ -132,8 +160,8 @@ export function App() {
     const loop = loopRef.current;
     if (!loop) return;
     loop.speed = gear === 0 ? 0 : UI_SPEEDS[gear];
-    if (gear === 0 && loop.state.winner === null) saveToBrowser(loop.state);
-  }, [gear, phase]);
+    if (loop.state.winner === null) keep(loop.state);
+  }, [gear, phase, keep]);
 
   useEffect(() => {
     if (phase !== 'play') return;
@@ -143,7 +171,18 @@ export function App() {
       const loop = loopRef.current;
       try {
         if (loop) {
-          const ran = loop.advance(now - prev);
+          const behind = loop.behind > 0;
+          const ran = behind ? loop.catchUp(30) : loop.advance(now - prev);
+          if (behind) {
+            setCatching(loop.behind);
+            if (loop.behind === 0) {
+              const v = viewFor(loop.state, meRef.current), since = leftAt.current ?? loop.state.tick;
+              leftAt.current = null;
+              dirty.current = true;
+              setAway({ since, events: v.events.filter((e) => e.tick >= since && concernsMe(v, e, nearbyNations(v))) });
+              if (loop.state.winner === null) keep(loop.state);
+            }
+          }
           if (throttle.due(now, ran, dirty.current)) {
             dirty.current = false;
             setView(viewFor(loop.state, meRef.current));
@@ -166,14 +205,25 @@ export function App() {
     raf = requestAnimationFrame(frame);
     const onHide = () => {
       const loop = loopRef.current;
-      if (document.hidden && loop && loop.state.winner === null) saveToBrowser(loop.state);
+      if (!loop || loop.state.winner !== null) return;
+      if (document.hidden) keep(loop.state);
+      else {
+        prev = performance.now(); // the time away is counted by the clock on the wall, not by the frame that did not come
+        comeBack(loop);
+      }
+    };
+    const onLeave = () => {
+      const loop = loopRef.current;
+      if (loop && loop.state.winner === null && !document.hidden) keep(loop.state);
     };
     document.addEventListener('visibilitychange', onHide);
+    window.addEventListener('pagehide', onLeave);
     return () => {
       cancelAnimationFrame(raf);
       document.removeEventListener('visibilitychange', onHide);
+      window.removeEventListener('pagehide', onLeave);
     };
-  }, [phase]);
+  }, [phase, keep, comeBack]);
 
   const canOrder = !!view && view.winner === null && !!view.nations[view.me]?.alive;
   const send = useCallback((o: Order): boolean => {
@@ -356,10 +406,7 @@ export function App() {
             onContinue={() => {
               if (!saved) return;
               setMessage(null);
-              if (loopRef.current?.state === saved) {
-                setPhase('play');
-                dirty.current = true;
-              } else start(saved);
+              start(saved, true);
             }}
             message={message}
           />
@@ -396,6 +443,11 @@ export function App() {
       <div className="pause-ribbon px-10 py-1 font-display text-[17px] font-semibold tracking-[0.2em] text-amber-50">{PAUSED}</div>
     </div>
   );
+  const awayDialog = catching > 0 ? (
+    <div role="status" className="pointer-events-none absolute left-1/2 top-3 z-30 -translate-x-1/2 rounded-sm border border-amber-500/50 bg-wood/95 px-4 py-2 font-body text-[15px] text-amber-50 shadow-lg">
+      Playing what happened while you were away… {Math.ceil(catching / 6)} h left
+    </div>
+  ) : away && <AwayDialog view={view} away={away} onClose={() => setAway(null)} />;
   const firstHint = gear === 0 && view.tick === 0 && selection.province === null && selection.army === null;
   const endDialog = over && !endSeen && (
     <div className="pointer-events-auto absolute inset-0 z-40 flex items-center justify-center bg-black/45 p-4">
@@ -446,7 +498,7 @@ export function App() {
         onMarket={onMarket}
         onAutoFood={onAutoFood}
         topBar={{
-          date: calendarDate(view.tick, view.map),
+          date: `${calendarDate(view.tick, view.map)}, ${hourText(view.tick)}`,
           dayProgress,
           gold: view.stock.money,
           speed: gear,
@@ -478,6 +530,7 @@ export function App() {
                 </div>
               )}
             </div>
+            {awayDialog}
             {endDialog}
             {surprise}
           </>
@@ -489,7 +542,7 @@ export function App() {
   return (
     <div className="flex h-full flex-col">
       <TopBar
-        date={calendarDate(view.tick, view.map)}
+        date={`${calendarDate(view.tick, view.map)}, ${hourText(view.tick)}`}
         dayProgress={dayProgress}
         nationName={me?.name ?? null}
         gold={view.stock.money}
@@ -578,6 +631,7 @@ export function App() {
             {note}
           </div>
         )}
+        {awayDialog}
         {endDialog}
         {surprise}
       </main>

@@ -88,7 +88,7 @@ test('the phone shell copy is exactly the agreed words', () => {
   expect(SHEET.myCountry).toBe('My country');
   expect(SHEET.army).toBe('Army');
   expect(postBadgeLabel(3)).toBe('3 waiting');
-  expect(speedLabel(2)).toBe('Speed 2×, tap to change');
+  expect(speedLabel("2×")).toBe('Speed 2×, tap to change');
 });
 
 test('the top bar names its values like the desktop bar', () => {

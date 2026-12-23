@@ -1,5 +1,6 @@
 import { Crown, Pause, Play } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { GEARS, type Gear } from '../../app/loop';
 import { Sprite } from '../art/sprites';
 import type { GoodStatus, Tone } from '../goods';
 import { STOCK_NAME } from '../words';
@@ -15,7 +16,7 @@ const goodHelp = (g: GoodStatus): string => `${STOCK_NAME[g.good][0].toUpperCase
 const signed = (n: number): string => (n > 0 ? '+' : n < 0 ? '−' : '±') + Math.abs(n).toLocaleString('en-GB');
 const moneyHelp = (perDay: number): string => `Money in the treasury, after the armies are paid. ${perDay >= 0 ? '+' : ''}${perDay} per day.`;
 
-export type GameSpeed = 0 | 1 | 2 | 3;
+export type GameSpeed = 0 | Gear;
 
 export interface TopBarProps {
   date: string;
@@ -57,11 +58,6 @@ function Store(props: { icon: ReactNode; value: number; delta: number; tone?: To
 }
 
 export function TopBar(p: TopBarProps) {
-  const speeds: { s: GameSpeed; label: string }[] = [
-    { s: 1, label: '1×' },
-    { s: 2, label: '2×' },
-    { s: 3, label: '3×' },
-  ];
   return (
     <header className="wood-bar relative z-30 flex min-h-[56px] flex-wrap items-center gap-x-3 gap-y-1 border-b border-amber-500/40 px-3 py-1.5 text-amber-50 shadow-[0_4px_16px_rgba(0,0,0,0.5)] sm:px-4">
       <div className="pointer-events-none absolute inset-x-0 bottom-[3px] h-px bg-amber-500/25" />
@@ -113,16 +109,17 @@ export function TopBar(p: TopBarProps) {
             >
               {p.speed === 0 ? <Play className="h-5 w-5" aria-hidden /> : <Pause className="h-5 w-5" aria-hidden />}
             </button>
-            {speeds.map(({ s, label }) => (
+            {GEARS.map(({ gear: s, label, help }) => (
               <button
                 key={s}
                 type="button"
                 aria-pressed={p.speed === s}
+                title={help}
                 onClick={(e) => {
                   e.currentTarget.blur();
                   p.onSpeed?.(s);
                 }}
-                className={`h-11 w-11 border-l border-amber-500/30 font-display text-[15px] ${p.speed === s ? 'bg-amber-500 font-bold text-wood-dark' : 'text-amber-100 hover:bg-white/10'}`}
+                className={`h-11 min-w-11 border-l border-amber-500/30 px-1.5 font-display text-[15px] ${p.speed === s ? 'bg-amber-500 font-bold text-wood-dark' : 'text-amber-100 hover:bg-white/10'}`}
               >
                 {label}
               </button>

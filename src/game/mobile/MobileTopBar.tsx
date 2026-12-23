@@ -4,7 +4,10 @@ import { RESOURCES, type Resource, type Stock } from '../../sim/types';
 import { Sprite } from '../art/sprites';
 import type { GoodStatus } from '../goods';
 import { TONE_BAR } from '../ui/Goods';
+import { GEARS } from '../../app/loop';
 import type { GameSpeed } from '../ui/TopBar';
+
+const gearOf = (s: GameSpeed | undefined) => GEARS.find((g) => g.gear === s) ?? GEARS[0];
 import { shortDate } from '../text';
 import { STOCK_NAME } from '../words';
 import { shortAmount } from './rules';
@@ -122,11 +125,12 @@ export function MobileTopBar(p: MobileTopBarProps & { height: number }) {
               </button>
               <button
                 type="button"
-                onClick={() => p.onSpeed?.(p.speed === 0 || p.speed === undefined ? 1 : (((p.speed % 3) + 1) as GameSpeed))}
+                onClick={() => p.onSpeed?.(p.speed === 0 || p.speed === undefined ? 1 : (((p.speed % GEARS.length) + 1) as GameSpeed))}
                 className={`${btn} rounded-none border-l border-amber-500/30 font-display text-[15px] font-semibold`}
-                aria-label={speedLabel(p.speed || 1)}
+                aria-label={speedLabel(gearOf(p.speed).label)}
+                title={gearOf(p.speed).help}
               >
-                {p.speed || 1}×
+                {gearOf(p.speed).label}
               </button>
             </div>
           </>

@@ -2,10 +2,17 @@ import { decideOrders } from '../ai/simpleAi';
 import { applyOrder, step, STEPS_PER_DAY, viewFor, type GameState, type Order, type OrderResult } from '../sim';
 
 /** Game time relative to real time. 0 is pause; 600 is one step (10 game minutes) per real second. */
-export const SPEEDS = [0, 1, 10, 60, 600, 3600, 7200, 14400, 20000, 28800] as const;
+export const SPEEDS = [0, 1, 10, 12, 60, 72, 480, 600, 3600, 7200, 14400, 20000, 28800] as const;
 export type Speed = (typeof SPEEDS)[number];
-/** the gears of the top bar: a game day every 12, 6 and 3 seconds of real time */
-export const UI_SPEEDS = { 1: 7200, 2: 14400, 3: 28800 } as const satisfies Record<1 | 2 | 3, Speed>;
+export type Gear = 1 | 2 | 3 | 4;
+/** the gears of the top bar: a game day in 2 hours, in 20 minutes, in 3 minutes and in 12 seconds of real time */
+export const UI_SPEEDS = { 1: 12, 2: 72, 3: 480, 4: 7200 } as const satisfies Record<Gear, Speed>;
+export const GEARS: readonly { gear: Gear; label: string; help: string }[] = [
+  { gear: 1, label: '1×', help: 'A game day takes 2 hours. Goes on while you are away' },
+  { gear: 2, label: '6×', help: 'A game day takes 20 minutes. Goes on while you are away' },
+  { gear: 3, label: '40×', help: 'A game day takes 3 minutes' },
+  { gear: 4, label: '600×', help: 'A game day takes 12 seconds' },
+];
 /** Never run more than this many steps in one call, so a long gap cannot freeze the page. */
 export const MAX_STEPS_PER_ADVANCE = 60;
 /** Each AI nation thinks once every 6 game hours, staggered by nation id. */
@@ -23,6 +30,8 @@ export class GameLoop {
   readonly state: GameState;
   speed: Speed = 0;
   private owed = 0;
+  /** steps still to be played for the time the player was away */
+  behind = 0;
   private readonly opts: LoopOptions;
 
   constructor(state: GameState, opts: LoopOptions = {}) {
@@ -35,6 +44,20 @@ export class GameLoop {
     const result = applyOrder(this.state, order);
     if (!result.ok) this.opts.onRejected?.(order, result.reason);
     return result;
+  }
+
+  /** Plays what was missed, for about `ms` at a time so that the page stays alive. Returns the number of steps it ran. */
+  catchUp(ms: number, clock: () => number = () => performance.now()): number {
+    const end = clock() + ms;
+    let ran = 0;
+    while (this.behind > 0 && this.state.winner === null) {
+      this.runStep();
+      this.behind--;
+      ran++;
+      if (clock() >= end) break;
+    }
+    if (this.state.winner !== null) this.behind = 0;
+    return ran;
   }
 
   /** Tell the loop how much real time has passed. Returns the number of steps it ran. */
