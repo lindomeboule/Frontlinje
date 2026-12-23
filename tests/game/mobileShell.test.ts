@@ -50,6 +50,14 @@ test('a province tap with target mode off selects the province and opens the car
   const r = routeTap(OFF, { kind: 'province', province: 2 }, mine());
   expect(r).toEqual({ mode: OFF, select: { army: null, province: 2 }, sheet: 'peek' });
 });
+test('with an own army chosen, a tap on a place it can go to asks to march there', () => {
+  const v = mine(), a = v.armies.find((x) => x.id === 0)!;
+  expect(routeTap(OFF, { kind: 'province', province: 2 }, v, a)).toEqual({ mode: { kind: 'confirm', army: 0, to: 2 }, sheet: 'peek' });
+  // an enemy army there means the same; its own province, and the sea, are as before
+  expect(routeTap(OFF, { kind: 'army', army: 1 }, { ...v, armies: [a, { ...a, id: 1, owner: 1, at: 3 }] }, a).mode).toEqual({ kind: 'confirm', army: 0, to: 3 });
+  expect(routeTap(OFF, { kind: 'province', province: 0 }, v, a).select).toEqual({ army: null, province: 0 });
+  expect(routeTap(OFF, { kind: 'sea' }, v, a).sheet).toBe('closed');
+});
 test('an army tap with target mode off selects the army and opens the card', () => {
   const r = routeTap(OFF, { kind: 'army', army: 0 }, mine());
   expect(r).toEqual({ mode: OFF, select: { army: 0, province: null }, sheet: 'peek' });

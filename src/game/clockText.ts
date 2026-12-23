@@ -15,16 +15,17 @@ function duration(ms: number): string {
 
 /**
  * The match clock for the top bar, e.g. 'Day 12, 14:30 · new day in 1 h 20 min · last day 80'.
+ * `short`: for a phone, where the date stands beside it.
  * Days are counted from 1 for people; the match ends when `lastDay` days have run.
  */
-export function clockText(clock: Clock, now: number): string {
+export function clockText(clock: Clock, now: number, short = false): string {
   const day = Math.floor(clock.tick / STEPS_PER_DAY);
   const ends = clock.lastDay > 0;
   if (ends && day >= clock.lastDay) return `Day ${clock.lastDay} · match over`;
 
   const inDay = clock.tick % STEPS_PER_DAY;
   const minutes = inDay * MINUTES_PER_STEP;
-  const parts = [`Day ${day + 1}, ${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`];
+  const parts = [`${short ? '' : `Day ${day + 1}, `}${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`];
   const lastOne = ends && day + 1 === clock.lastDay;
 
   if (clock.nextStepAt <= 0) parts.push('clock stopped');
@@ -33,7 +34,7 @@ export function clockText(clock: Clock, now: number): string {
     const left = Math.max(0, clock.nextStepAt - now) + (stepsLeft - 1) * clock.stepMs;
     parts.push(`${lastOne ? 'ends' : 'new day'} in ${duration(left)}`);
   }
-  if (ends && !lastOne) parts.push(`last day ${clock.lastDay}`);
+  if (ends && !lastOne && !short) parts.push(`last day ${clock.lastDay}`);
   return parts.join(' · ');
 }
 

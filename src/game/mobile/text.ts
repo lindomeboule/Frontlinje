@@ -11,6 +11,8 @@ export const SHEET = {
   cancel: 'Cancel',
   close: 'Close',
   larger: 'Make it larger',
+  look: 'Look at it',
+  here: 'Your armies here',
   smaller: 'Make it smaller',
   myCountry: 'My country',
   target: 'Target',

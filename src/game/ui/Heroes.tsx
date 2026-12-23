@@ -46,20 +46,21 @@ export function HeroSpot({ view, target, order, dark = false, tile = false }: { 
   const { posts, slots } = view.heroes;
   const here = posts.find((p) => ('army' in target ? p.army === target.army : p.province === target.province));
   const btn = `flex min-h-11 items-center justify-center gap-1.5 rounded-sm border px-3 font-display text-[14px] font-semibold ${dark ? 'border-amber-500/40 text-amber-50 hover:bg-wood-light' : 'border-ink/40 hover:bg-ink/10'}`;
+  const small = tile ? 'h-12 w-14 rounded-sm border border-amber-500/40 font-body text-[13px] font-semibold leading-tight text-amber-50 hover:bg-wood-light' : btn;
   const withArmy = here?.army !== undefined ? view.armies.find((a) => a.id === here.army) : undefined;
   // it can step out of a town, or of troops that stand still
   const mayLeave = !!here && here.ready <= view.tick && !here.alone && (withArmy ? !withArmy.path.length && !withArmy.inBattle && !withArmy.composition?.hero : true);
   if (here)
     return (
       <div className={`${tile ? 'col-span-full ' : ''}flex items-center gap-2.5 rounded-sm border px-2 py-1.5 font-body ${dark ? 'border-amber-500/40 bg-black/25' : 'border-ink/20 bg-parchment-light/60'}`}>
-        <Portrait hero={here.hero} size={52} />
+        <Portrait hero={here.hero} size={tile ? 42 : 52} />
         <div className="min-w-0 flex-1 leading-tight">
           <div className="text-[16px] font-bold">{HERO_NAME[here.hero]}</div>
           <div className="copy text-[13px] opacity-80">{here.ready > view.tick ? `There in ${hoursTo(view, here.ready)} h` : HERO_BONUS[here.hero]}</div>
         </div>
-        <div className="flex shrink-0 flex-col gap-1">
-          {mayLeave && <button type="button" className={btn} title="The hero marches and fights as a troop of one" onClick={() => order({ type: 'hero', nation: view.me, hero: here.hero, alone: true })}>Go alone</button>}
-          <button type="button" className={btn} onClick={() => order({ type: 'hero', nation: view.me, hero: here.hero })}>Call home</button>
+        <div className={`flex shrink-0 gap-1 ${tile ? '' : 'flex-col'}`}>
+          {mayLeave && <button type="button" className={small} title="The hero marches and fights as a troop of one" onClick={() => order({ type: 'hero', nation: view.me, hero: here.hero, alone: true })}>Go alone</button>}
+          <button type="button" className={small} onClick={() => order({ type: 'hero', nation: view.me, hero: here.hero })}>Call home</button>
         </div>
       </div>
     );

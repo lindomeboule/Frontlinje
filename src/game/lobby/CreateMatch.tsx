@@ -96,7 +96,7 @@ export function CreateMatch() {
                 }}
               />
             )}
-            {step === 1 && <NationPicker map={map} choice={nation} onChoose={setNation} taken={NOBODY} />}
+            {step === 1 && <NationPicker full map={map} choice={nation} onChoose={setNation} taken={NOBODY} />}
             {step === 2 && me && (
               <>
                 <p className="flex items-center gap-3 rounded-sm bg-ink/[0.07] px-3 py-2 font-body text-[16px]">

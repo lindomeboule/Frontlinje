@@ -5,7 +5,7 @@ import type { Selection } from '../input';
 import type { SheetStop } from './sheet';
 import { etaLabel, hoursLeft } from '../map/marks';
 import type { ArmyAction } from '../map/armyActions';
-import { targetStep, type TargetMode } from './rules';
+import { canEnter, targetStep, type TargetMode } from './rules';
 
 /** The words for what an army is doing; the army list compares against these, so use the constants. */
 export const ARMY_STATUS = { marching: 'Marching', battle: 'In battle', holding: 'Holding a road', still: 'Standing still', dugIn: 'Dug in' } as const;
@@ -57,12 +57,16 @@ export type MapTap = { kind: 'province'; province: ProvinceId } | { kind: 'army'
 
 /**
  * Where a map tap goes. With target mode off a tap selects what was tapped and opens the card at peek
- * (sea lets go and closes it); with target mode on every tap goes through targetStep.
+ * (sea lets go and closes it); with target mode on every tap goes through targetStep. With an own army chosen (`chosen`: one that may be
+ * sent), a tap on a place it can go to, or on an enemy there, asks at once whether it should march there.
  */
 export function routeTap(
-  mode: TargetMode, tap: MapTap, view: NationView,
+  mode: TargetMode, tap: MapTap, view: NationView, chosen: ArmyView | null = null,
 ): { mode: TargetMode; select?: Selection; order?: Order; sheet?: SheetStop } {
   if (mode.kind === 'off') {
+    const foe = tap.kind === 'army' ? view.armies.find((a) => a.id === tap.army) : undefined;
+    const to = tap.kind === 'province' ? tap.province : foe && view.nations[foe.owner]?.relation === 'war' ? foe.at : undefined;
+    if (chosen && to !== undefined && to !== chosen.at && canEnter(view, chosen.id, to)) return { mode: { kind: 'confirm', army: chosen.id, to }, sheet: 'peek' };
     if (tap.kind === 'province') return { mode, select: { army: null, province: tap.province }, sheet: 'peek' };
     if (tap.kind === 'army') return { mode, select: { army: tap.army, province: null }, sheet: 'peek' };
     return { mode, select: { army: null, province: null }, sheet: 'closed' };
@@ -88,11 +92,16 @@ export function armyButtonCount(view: NationView, army: ArmyView, actions: ArmyA
  * The sheet height in px that shows the whole army card at peek, its buttons too, so no order sits behind a scroll:
  * handle row, header (a line more for work or a bombardment under way), the figures, and 56 px a row of buttons.
  */
+/** the player's armies that stand in the same place, the given one too, in id order: they lie on each other on the map */
+export const armiesHere = (view: NationView, army: ArmyView): ArmyView[] =>
+  army.owner !== view.me ? [] : view.armies.filter((a) => a.owner === view.me && a.at === army.at && !a.path.length === !army.path.length).sort((a, b) => a.id - b.id);
+
 export function armyPeekNeed(view: NationView, army: ArmyView, actions: ArmyAction[]): number {
   const buttons = armyButtonCount(view, army, actions), own = army.owner === view.me;
-  const rows = Math.ceil((buttons + (own && !army.hero ? 1 : 0)) / 4), hero = own && army.hero ? 110 : 0; // a hero with it has a row of its own
+  const rows = Math.ceil((buttons + (own && !army.hero ? 1 : 0)) / 4), hero = own && army.hero ? 72 : 0; // a hero with it has a row of its own
   const lines = (army.work ? 1 : 0) + (army.bombard !== undefined ? 1 : 0);
   const stars = Object.values(army.xp ?? {}).some((xp) => rankOf(xp) > 0) ? 14 : 0;
   const heading = actions.length ? 26 : 0;
-  return 44 + 8 + 48 + lines * 20 + stars + heading + 46 + rows * 56 + hero + 14;
+  const others = armiesHere(view, army).length > 1 ? 50 : 0;
+  return 44 + 8 + 48 + others + lines * 20 + stars + heading + 46 + rows * 56 + hero + 14;
 }

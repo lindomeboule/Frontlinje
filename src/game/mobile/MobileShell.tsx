@@ -1,6 +1,6 @@
 // The phone layout: the map between a slim top bar and a tab bar, with a sheet that slides up from below.
 // It owns only what is on screen (tab, sheet stop, target mode); the game, the selection and orders stay with the caller.
-import { Crosshair, Home, Search, Settings } from 'lucide-react';
+import { Crosshair, Eye, Home, Layers, Search, Settings } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { ArmyId, ArmyView, NationView, Order, Trade } from '../../sim';
 import type { World } from '../../world/world';
@@ -19,6 +19,7 @@ import { marchOdds } from '../map/odds';
 import type { Odds } from '../../sim';
 import { InfoDot } from '../ui/InfoDot';
 import { isFresh, type Jump } from '../ui/jump';
+import { unitsText } from '../words';
 import { ToDoBody } from '../ui/ToDo';
 import { readyCount } from '../toDo';
 import { MAP_MODE_LABEL, MAP_MODES, type MapMode } from '../map/relations';
@@ -30,7 +31,8 @@ import { goodsStatus } from '../goods';
 import { MobileTopBar, topBarHeight, type MobileTopBarProps } from './MobileTopBar';
 import { lowGoods, preferTracksChoice, routeChoices, targetStep, type TargetMode } from './rules';
 import { CHOOSING_PEEK_H, peekFor, PROVINCE_PEEK_H, sheetHeights, TARGET_PEEK_H, type SheetStop } from './sheet';
-import { armyPeekNeed, homeProvince, mayChooseTarget, routeTap, type MapTap } from './shell';
+import { useBackCloses } from './useBackCloses';
+import { armiesHere, armyPeekNeed, homeProvince, mayChooseTarget, routeTap, type MapTap } from './shell';
 import { TAB_BAR_H, TabBar, type MobileTab } from './TabBar';
 import { SHEET, TAB_LABEL } from './text';
 
@@ -62,7 +64,7 @@ export interface MobileShellProps {
   topBar: MobileTopBarProps;
   tabs: MobileTab[];
   /** what a match adds: the newspaper tab, more tabs under Realm, and extra content under Post */
-  extraTabs?: { paper?: ReactNode; realmTabs?: ExtraTab[]; /** the first thing under Post */ postTop?: ReactNode; postExtra?: ReactNode };
+  extraTabs?: { paper?: ReactNode; /** no paper has come yet */ noPaper?: boolean; realmTabs?: ExtraTab[]; /** the first thing under Post */ postTop?: ReactNode; postExtra?: ReactNode };
   /** hint, ribbon, toasts and end dialog: laid between the bars, above the sheet. The wrapper is a Tailwind
    *  `group` with data-sheet set to the sheet stop, so a part can hide under a full sheet. */
   overlay?: ReactNode;
@@ -140,7 +142,7 @@ export function MobileShell(p: MobileShellProps) {
 
   const tap = (t: MapTap) => {
     setModeMenu(false);
-    const r = routeTap(target, t, view);
+    const r = routeTap(target, t, view, selectedArmy && mayChooseTarget(view, selectedArmy, canOrder) ? selectedArmy : null);
     setTarget(r.mode);
     if (r.order) order(r.order);
     if (r.select) onSelection(r.select);
@@ -162,7 +164,7 @@ export function MobileShell(p: MobileShellProps) {
     }
     setModeMenu(false);
     setTab(t);
-    setStop(t === 'paper' ? 'full' : 'half'); // the paper is read; over a list the map stays in view
+    setStop(t === 'paper' && !p.extraTabs?.noPaper ? 'full' : 'half'); // the paper is read; over a list the map stays in view
   };
 
   // asked for from outside: a letter is to be written
@@ -309,6 +311,11 @@ export function MobileShell(p: MobileShellProps) {
               </button>
             ))
           )}
+          {!target.action && (
+            <button type="button" aria-label={SHEET.look} title={SHEET.look} onClick={() => { const { to } = target; setTarget(OFF); onSelection({ army: null, province: to }); }} className="flex h-12 w-12 shrink-0 items-center justify-center rounded-sm border border-ink/40 hover:bg-ink/10">
+              <Eye className="h-5 w-5" aria-hidden />
+            </button>
+          )}
           <button type="button" onClick={() => setTarget(targetStep(target, { kind: 'cancel' }, view).mode)} className={`${btn} h-12 max-w-[88px] border border-ink/40 hover:bg-ink/10`}>
             {SHEET.cancel}
           </button>
@@ -354,7 +361,16 @@ export function MobileShell(p: MobileShellProps) {
         </button>
       );
     }
+    const here = armiesHere(view, selectedArmy);
     body = (
+      <>
+      {here.length > 1 && (
+        <div role="group" aria-label={SHEET.here} className="mb-1.5 flex gap-1.5 overflow-x-auto">
+          {here.map((a) => (
+            <button key={a.id} type="button" aria-pressed={a.id === selectedArmy.id} onClick={() => onSelection({ army: a.id, province: null })} className={`h-11 shrink-0 rounded-sm border px-3 text-[15px] font-semibold ${a.id === selectedArmy.id ? 'border-[#c98f2b] bg-wood text-amber-50' : 'border-ink/35 hover:bg-ink/10'}`}>{a.name ?? unitsText(a.units ?? 0)}</button>
+          ))}
+        </div>
+      )}
       <div className="rounded-sm bg-wood p-2 font-body text-amber-50">
         <ArmyCardBody
           view={view}
@@ -371,6 +387,7 @@ export function MobileShell(p: MobileShellProps) {
           }}
         />
       </div>
+      </>
     );
   } else if (provinceInfo) {
     head = provinceInfo;
@@ -378,6 +395,7 @@ export function MobileShell(p: MobileShellProps) {
     body = panel(provinceInfo);
   }
   const heights = sheetHeights(viewportH, TOP_BAR_H, tabH);
+  useBackCloses(body !== null && stop !== 'closed' || modeMenu || searching, () => (searching ? setSearching(false) : (setModeMenu(false), close())));
   // a phone on its side has no half way
   const shown: SheetStop = body === null ? 'closed' : stop === 'half' && heights.half === undefined ? 'full' : stop;
 
@@ -433,7 +451,7 @@ export function MobileShell(p: MobileShellProps) {
         <div
           role="group"
           aria-label={SHEET.mapMode}
-          className="wood-bar fixed left-2 z-30 flex flex-col overflow-hidden rounded-sm border border-amber-500/50 shadow-lg"
+          className="wood-bar fixed right-[62px] z-30 flex flex-col overflow-hidden rounded-sm border border-amber-500/50 shadow-lg"
           style={{ bottom: tabH + 8 }}
         >
           {MAP_MODES.map((m) => (
@@ -467,6 +485,16 @@ export function MobileShell(p: MobileShellProps) {
           style={{ bottom: tabH + sheetH + 10, transition: 'bottom 160ms ease-out' }}
         >
           <Home className="h-5 w-5" aria-hidden />
+        </button>
+      )}
+      {shown === 'closed' && (
+        <button
+          type="button" aria-label={SHEET.mapMode} title={SHEET.mapMode} aria-expanded={modeMenu}
+          onClick={() => { setTarget(OFF); setModeMenu((o) => !o); }}
+          className="wood-bar fixed right-3 z-30 flex h-11 w-11 items-center justify-center rounded-full border border-amber-500/60 text-amber-200 shadow-lg"
+          style={{ bottom: tabH + 114 }}
+        >
+          <Layers className="h-5 w-5" aria-hidden />
         </button>
       )}
       {shown !== 'full' && !searching && (

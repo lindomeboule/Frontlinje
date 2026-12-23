@@ -62,13 +62,13 @@ function socketUrl(): string {
 }
 
 /** The clock text, ticking every second on its own so the map is not redrawn with it. */
-function MatchClock({ clock }: { clock: Clock }) {
+function MatchClock({ clock, short }: { clock: Clock; short?: boolean }) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(timer);
   }, []);
-  return <>{clockText(clock, now)}</>;
+  return <>{clockText(clock, now, short)}</>;
 }
 
 /** Runs `onShow` when the phone's Paper tab opens and `onHide` when it closes; the callbacks are read fresh. */
@@ -594,7 +594,7 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
           date: calendarDate(view.tick, view.map),
           dayProgress: (view.tick % STEPS_PER_DAY) / STEPS_PER_DAY,
           gold: view.stock.money,
-          clock: clock ? <MatchClock clock={clock} /> : CONNECTING,
+          clock: clock ? <MatchClock clock={clock} short /> : CONNECTING,
           onMenu: () => window.location.assign('/'),
           onFocusHome,
         }}
@@ -603,7 +603,7 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
         unread={letters.unread}
         showPost={showPost}
         extraTabs={{
-          paper: paperTab,
+          paper: paperTab, noPaper: !shownOrLatest,
           realmTabs: [
             { id: 'heroes', label: 'Heroes', body: <HeroesBody view={view} order={canOrder ? order : undefined} /> },
             { id: 'score', label: 'Score', body: <ScoreBody view={view} /> },

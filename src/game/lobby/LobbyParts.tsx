@@ -103,18 +103,33 @@ export function Field({ label, children }: { label: string; children: ReactNode 
 }
 
 /** A searchable list of the countries that are still free, each with its outline and flag. */
-export function NationPicker({ choice, onChoose, taken, map }: { choice: number; onChoose(nation: number): void; taken: ReadonlySet<number>; map?: MapId }) {
+export function NationPicker({ choice, onChoose, taken, map, full = false }: { /** the list is all there is on the screen: it is open on a phone too */ full?: boolean; choice: number; onChoose(nation: number): void; taken: ReadonlySet<number>; map?: MapId }) {
   const phone = useIsPhone();
+  // on a phone the chosen country stands alone until another is wanted: a list in a list is hard to scroll
+  const [open, setOpen] = useState(full), closed = phone && !full && !open;
   const list = useRef<HTMLUListElement>(null);
   // the country already chosen is in view when the list opens
   useEffect(() => {
     const ul = list.current, on = ul?.querySelector<HTMLElement>('[aria-selected=true]');
     if (ul && on) ul.scrollTop = on.offsetTop - ul.offsetTop - ul.clientHeight / 2 + on.clientHeight / 2;
-  }, [map]);
+  }, [map, closed]);
   const [query, setQuery] = useState('');
   const sorted = useMemo(() => freeOn(taken, map), [taken, map]);
   const { flags, sizes } = layoutOf(map), colors = useMemo(() => colorNations(worldOf(map), layoutOf(map).owners), [map]);
   const shown = sorted.filter((n) => n.name.toLowerCase().includes(query.trim().toLowerCase()));
+  const mine = sorted.find((n) => n.id === choice);
+  if (closed && mine)
+    return (
+      <button type="button" onClick={() => setOpen(true)} className="flex w-full shrink-0 items-center gap-3 rounded-sm border-2 border-[#c98f2b] bg-wood p-1.5 text-left font-body text-amber-50">
+        <CountryShape nation={mine.id} map={map} color={colors[mine.id]} />
+        <span className="min-w-0 flex-1 leading-tight">
+          <span className="block truncate text-[17px] font-semibold">{mine.name}</span>
+          <span className="text-[14px] text-amber-50/80">{sizes[mine.id]} provinces</span>
+        </span>
+        <Flag nation={flags[mine.id]} width={36} />
+        <span className="flex h-11 shrink-0 items-center rounded-sm border border-amber-500/50 px-2.5 text-[15px] font-semibold">Change</span>
+      </button>
+    );
   return (
     <div className="flex shrink-0 flex-col gap-2">
       <label className="flex items-center gap-2 rounded-sm border border-ink/30 bg-parchment-light px-2">
@@ -128,7 +143,7 @@ export function NationPicker({ choice, onChoose, taken, map }: { choice: number;
           className="h-11 min-w-0 flex-1 bg-transparent font-body text-[16px] outline-none"
         />
       </label>
-      <ul ref={list} role="listbox" aria-label={PICKER.list} className="space-y-1.5 overflow-y-auto pr-1" style={{ maxHeight: phone ? 'max(34vh, 200px)' : '44vh' }}>
+      <ul ref={list} role="listbox" aria-label={PICKER.list} className="space-y-1.5 overflow-y-auto pr-1" style={{ maxHeight: phone ? '50vh' : '44vh' }}>
         {shown.map((n) => {
           const on = n.id === choice;
           return (
@@ -137,7 +152,7 @@ export function NationPicker({ choice, onChoose, taken, map }: { choice: number;
                 type="button"
                 role="option"
                 aria-selected={on}
-                onClick={() => onChoose(n.id)}
+                onClick={() => { onChoose(n.id); setQuery(''); if (!full) setOpen(false); }}
                 className={`flex w-full items-center gap-3 rounded-sm border-2 p-1.5 text-left font-body ${on ? 'border-[#c98f2b] bg-wood text-amber-50' : 'border-ink/15 bg-parchment-light/70 hover:border-ink/45'}`}
               >
                 <CountryShape nation={n.id} map={map} color={colors[n.id]} />

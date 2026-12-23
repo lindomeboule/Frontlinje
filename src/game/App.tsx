@@ -570,6 +570,7 @@ export function App() {
         }}
         tabs={['map', 'armies', 'realm', 'paper', 'post']}
         extraTabs={{
+          noPaper: !paperProps,
           paper: paperProps ? <div className="-mx-3 flex flex-col text-ink"><NewspaperBody {...paperProps} /></div> : <p className="pt-1 font-body text-[15px] italic text-ink/75">{FIRST_PAPER_COMES}</p>,
           realmTabs: [
             { id: 'heroes', label: 'Heroes', body: <HeroesBody view={view} order={canOrder ? order : undefined} /> },
