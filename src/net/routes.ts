@@ -35,8 +35,31 @@ function keyFromHash(hash: string): string | null {
   return k !== null && KEY_PATTERN.test(k) ? k : null;
 }
 
-export function inviteLink(origin: string, code: string): string {
-  return `${origin}/m/${code}`;
+/** the invitation to a match; with `from`, the code of whoever sends it, which stays after '#' */
+export function inviteLink(origin: string, code: string, from?: string): string {
+  return `${origin}/m/${code}${from ? `#from=${from}` : ''}`;
+}
+/** the invitation to the game itself */
+export const friendLink = (origin: string, from: string): string => `${origin}/#from=${from}`;
+
+const INVITER = 'frontlinje.from';
+/** who sent the link in an address, or null */
+export const inviterIn = (hash: string): string | null => /^#from=([A-Z2-9]{8})$/.exec(hash)?.[1] ?? null;
+/** remembers (or forgets) who invited this browser, until it makes an account */
+export function keepInviter(code: string | null): void {
+  try {
+    if (code) localStorage.setItem(INVITER, code);
+    else localStorage.removeItem(INVITER);
+  } catch {
+    // no storage: the account is made without it
+  }
+}
+export function inviter(): string | null {
+  try {
+    return localStorage.getItem(INVITER);
+  } catch {
+    return null;
+  }
 }
 
 /** The player's own link: whoever has it plays that player's country. */

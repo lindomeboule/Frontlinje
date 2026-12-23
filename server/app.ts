@@ -17,6 +17,8 @@ import { hashKey, newKey } from './keys';
 import { createMatch, Match, type MatchStatus, type Player } from './match';
 import { sendPush, type PushResult } from './push';
 import { Accounts, type Account, type MailSender } from './accounts';
+import { Club } from './club';
+import { isEarned, TIER_GIVES, TIER_NAME, TIERS, type Tier } from '../src/match/tiers';
 
 export type PushSender = (subscription: string, payload: { text: string; url: string }) => Promise<PushResult>;
 
@@ -233,11 +235,65 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
   const push: PushSender = opts.push ?? ((sub, payload) => sendPush(sub, payload));
   const maxWaiting = opts.maxWaiting ?? MAX_WAITING;
   const maxLive = opts.maxLive ?? MAX_LIVE;
-  const accounts = new Accounts(db.raw, now);
+  const accounts = new Accounts(db.raw, now), club = new Club(db.raw, now);
   const lives = new Map<string, Live>();
   const throttle = new Throttle();
   const pending = new Set<Promise<void>>();
   let closing = false;
+
+  // ---- memberships ----
+
+  /** what the membership of whoever leads a country gives there; nothing in a fair game */
+  function setPerks(m: Match, p: Player): void {
+    const nation = m.state.nations[p.nation], account = m.settings.fair ? null : accounts.accountOf(p.id);
+    const gives = TIER_GIVES[account === null ? 'free' : club.tier(account).tier];
+    if (gives === TIER_GIVES.free) delete nation.perks;
+    else nation.perks = { queue: gives.queue, faster: gives.faster };
+  }
+  /** after a membership has changed: in every game the account plays */
+  function refreshPerks(account: number): void {
+    for (const { id, code } of accounts.playersOf(account)) {
+      const m = lives.get(code)?.match, p = m?.player(id);
+      if (m && p && !m.oldMap) setPerks(m, p);
+    }
+  }
+  /** the games of an account that take up room: not over, and its country still stands */
+  function gamesOf(account: number): Match[] {
+    return accounts.playersOf(account).flatMap(({ id, code }) => {
+      const m = lives.get(code)?.match, p = m?.player(id);
+      return m && p && m.status !== 'over' && m.state.nations[p.nation]?.alive ? [m] : [];
+    });
+  }
+  /** why the account may not be in one more game, or have one more of its own; null when it may */
+  function noRoom(account: number, own: boolean): string | null {
+    const tier = club.tier(account).tier, gives = TIER_GIVES[tier], games = gamesOf(account);
+    const ids = new Set(accounts.playersOf(account).map((p) => p.id)), mine = games.filter((m) => ids.has(m.creator)).length;
+    const above = (has: number, limit: (t: Tier) => number | null): string => {
+      const next = TIERS.slice(TIERS.indexOf(tier) + 1).find((t) => (limit(t) ?? Infinity) > has);
+      return next ? ` ${TIER_NAME[next]} gives room for ${limit(next) ?? 'as many as you like'}.` : '';
+    };
+    if (gives.games !== null && games.length >= gives.games) return `You are in ${games.length} games, as many as you can be in at once.${above(games.length, (t) => TIER_GIVES[t].games)}`;
+    if (own && gives.own !== null && mine >= gives.own) return `You have ${mine === 1 ? 'a game' : `${mine} games`} of your own going already.${above(mine, (t) => TIER_GIVES[t].own)}`;
+    return null;
+  }
+  /** a game has ended: medals for whoever won, and for the best */
+  function giveMedals(m: Match): void {
+    if (!m.settings.open || m.oldMap || m.status !== 'over') return;
+    const won = new Set<NationId>(m.state.winner === null ? [] : [m.state.winner, ...winnersAllies(m)]);
+    club.finished(m.code, m.players.flatMap((p) => {
+      const account = accounts.accountOf(p.id);
+      return account === null ? [] : [{ account, points: m.state.scores[p.nation]?.total ?? 0, alive: m.state.nations[p.nation]?.alive ?? false, won: won.has(p.nation) }];
+    }));
+  }
+  /** player id -> the day it was last noted as playing, so that not every order asks the database */
+  const notedDay = new Map<number, number>();
+  function notePlay(m: Match, player: number): void {
+    const day = Math.floor(now() / (24 * 3600 * 1000));
+    if (m.status !== 'running' || notedDay.get(player) === day) return;
+    notedDay.set(player, day);
+    const account = accounts.accountOf(player);
+    if (account !== null) club.played(account, m.code);
+  }
 
   // ---- matches from the database ----
 
@@ -260,6 +316,9 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
       // a match from an older map is ended: it stays visible as ended, with the reason, and is never stepped
       if (old) match.closeAsOldMap();
       const live = addLive(match);
+      if (!old) for (const p of match.players) setPerks(match, p);
+      // the server may have stopped between the last step and the medals: they are given only once
+      giveMedals(match);
       if (match.status === 'over' && m.status !== 'finished') db.setStatus(m.code, 'finished', now());
       for (const p of match.players) if (match.isAway(p, now())) live.away.add(p.id);
       // no catch-up: the first step comes a whole step after the start
@@ -315,6 +374,9 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
     }
 
     try {
+      // memberships run out, and new ones are bought: looked at once a game day
+      if (paper) for (const p of m.players) setPerks(m, p);
+      if (r.over) giveMedals(m);
       for (const conn of live.conns.values()) {
         try {
           sendView(conn);
@@ -508,6 +570,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
         const result = live.match.submit(p.id, msg.order, t);
         send(conn.ws, { t: 'result', id: msg.id, result });
         viewSoon(conn);
+        if (result.ok) notePlay(live.match, p.id);
         return;
       }
       case 'paper': {
@@ -669,11 +732,14 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
       for (const id of players) live.conns.get(id)?.ws.close(CLOSE_UNKNOWN, 'Unknown key.');
   }
 
+  /** the account as its own page shows it */
+  const meOf = (a: Account) => ({ name: a.name, email: a.email, ...club.standing(a.id) });
+
   async function accountRoute(req: IncomingMessage, res: ServerResponse, action: string): Promise<void> {
     const token = sessionToken(req);
     if (req.method === 'GET') {
       const a = accounts.bySession(token);
-      if (action === '') return json(res, 200, { account: a && { name: a.name, email: a.email }, mail: !!opts.mail });
+      if (action === '') return json(res, 200, { account: a && meOf(a), mail: !!opts.mail });
       if (action === 'matches') {
         if (!a) return json(res, 401, { error: SIGN_IN });
         const mine = accounts.playersOf(a.id).flatMap((p) => { const live = lives.get(p.code); return live ? [matchInfo(live, p.id)] : []; });
@@ -689,8 +755,18 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
     if (action === 'create' || action === 'login') {
       const r = action === 'create' ? await accounts.create(body.name, body.email, body.password) : await accounts.logIn(body.email, body.password);
       if (!r.ok) return json(res, r.status, { error: r.reason });
+      if (action === 'create') club.invitedBy(r.account.id, body.invite);
       setSession(res, r.token);
-      return json(res, 200, { account: { name: r.account.name, email: r.account.email } });
+      return json(res, 200, { account: meOf(r.account) });
+    }
+    if (action === 'tier') {
+      const a = accounts.bySession(token);
+      if (!a) return json(res, 401, { error: SIGN_IN });
+      if (!isEarned(body.tier)) return json(res, 400, { error: 'Invalid request.' });
+      const why = club.buy(a.id, body.tier);
+      if (why) return json(res, 400, { error: why });
+      refreshPerks(a.id);
+      return json(res, 200, { account: meOf(a) });
     }
     if (action === 'logout') {
       accounts.logOut(token);
@@ -713,13 +789,14 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
       if (!r.ok) return json(res, r.status, { error: r.reason });
       hangUp(r.players);
       setSession(res, r.token);
-      return json(res, 200, { account: { name: r.account.name, email: r.account.email } });
+      return json(res, 200, { account: meOf(r.account) });
     }
     if (action === 'remove') {
       const a = accounts.bySession(token);
       if (!a) return json(res, 401, { error: SIGN_IN });
       const r = await accounts.remove(a, body.password);
       if (!r.ok) return json(res, r.status, { error: r.reason });
+      club.forget(a.id);
       for (const live of lives.values()) for (const p of live.match.players) if (r.players.includes(p.id)) p.name = 'Former player';
       hangUp(r.players);
       setSession(res, null);
@@ -743,7 +820,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
     for (const live of lives.values()) {
       const m = live.match;
       if (!m.settings.open || m.oldMap || m.status === 'over') continue;
-      out.push({ code: m.code, name: m.name, status: m.status, players: m.players.length, maxPlayers: m.settings.maxPlayers, map: m.state.map ?? 'world', day: m.day, dayMs: pace(live) * STEPS_PER_DAY, joinable: m.joinable });
+      out.push({ code: m.code, name: m.name, status: m.status, players: m.players.length, maxPlayers: m.settings.maxPlayers, map: m.state.map ?? 'world', day: m.day, dayMs: pace(live) * STEPS_PER_DAY, joinable: m.joinable, ...(m.settings.fair ? { fair: true as const } : {}) });
     }
     return out.reverse().sort((a, b) => Number(b.joinable) - Number(a.joinable)).slice(0, LISTED_MAX);
   }
@@ -766,12 +843,21 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
     }
   }
 
+  /** the account takes its place as this player, with what its membership gives */
+  function enterGame(m: Match, p: Player, account: Account): void {
+    accounts.setPlayer(p.id, account.id);
+    club.joinedGame(account.id);
+    setPerks(m, p);
+  }
+
   async function createRoute(req: IncomingMessage, res: ServerResponse): Promise<void> {
     if (!allowRequest(req, 'creates')) return json(res, 429, { error: TOO_MANY_TRIES });
     const body = await readJson(req, res);
     if (body === FAILED) return;
     const who = playerName(req, body);
     if (!who) return json(res, 401, { error: SIGN_IN });
+    const full = who.account && noRoom(who.account.id, true);
+    if (full) return json(res, 403, { error: full });
     const chosen = readSettings(body);
     if (!chosen.ok) return json(res, 400, { error: chosen.reason });
     let waiting = 0;
@@ -792,7 +878,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
       try {
         storeNewPlayer(m, r.player, key, t, () => {
           m.creator = r.player.id;
-          if (who.account) accounts.setPlayer(r.player.id, who.account.id);
+          if (who.account) enterGame(m, r.player, who.account);
           db.createMatch({ code: m.code, name: m.name, creator: m.creator, status: 'waiting', state: m.state, created: t, papersFrom: 0, settings: m.settings });
         });
       } catch (e) {
@@ -826,11 +912,13 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
       const who = playerName(req, body);
       if (!who) return json(res, 401, { error: SIGN_IN });
       if (who.account && accounts.playerIn(who.account.id, code) !== null) return json(res, 400, { error: 'You are already in this match.' });
+      const full = who.account && noRoom(who.account.id, false);
+      if (full) return json(res, 403, { error: full });
       const r = m.join(who.name, body.nation as NationId, t);
       if (!r.ok) return json(res, 400, { error: r.reason });
       const key = newKey();
       storeNewPlayer(m, r.player, key, t, () => {
-        if (who.account) accounts.setPlayer(r.player.id, who.account.id);
+        if (who.account) enterGame(m, r.player, who.account);
         db.saveState(m.code, m.state);
       });
       return json(res, 200, { key });
@@ -862,8 +950,10 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
     }
 
     // rejoin
+    delete m.state.nations[who.player.nation]?.perks;
     const r = m.rejoin(who.player.id, body.nation as NationId, t);
     if (!r.ok) return json(res, 400, { error: r.reason });
+    setPerks(m, r.player);
     db.transaction(() => {
       db.setNation(who.player.id, r.player.nation);
       db.touch(who.player.id, t, r.player.lastSeenTick);

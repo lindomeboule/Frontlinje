@@ -9,6 +9,8 @@ import { dayLength, PACE_NAMES, PACES } from '../../match/settings';
 import { heroSprite, buildingSprite, goodsSprite, Sprite, unitSprite, type SpriteName } from '../art/sprites';
 import { UnitCard } from '../ui/UnitCards';
 import { HERO_BONUS, HERO_NAME, BUILDING_NAME, buildingHelp, STOCK_NAME } from '../words';
+import { MedalRules, TierTable } from './Membership';
+import { TIER_DAYS } from '../../match/tiers';
 import { Sheet, SitePage } from './SitePage';
 import { CREATE } from './text';
 
@@ -102,6 +104,14 @@ export function Help() {
         <div className="space-y-2 font-body text-[16px] leading-snug">
           <p>Two or three neighbouring countries form a region. Own every province of one and all of them give {regionPercent(1)}–{regionPercent(99)}% more goods and money, for as long as you hold them all.</p>
           <p>Click a country to propose peace, right of passage, an alliance or a trade. Breaking a treaty makes others trust you less.</p>
+        </div>
+      </Sheet>
+      <Sheet title="Medals and memberships">
+        <div className="space-y-3 font-body text-[16px] leading-snug">
+          <p>You earn medals by playing, and can change them for a membership for {TIER_DAYS} days on your account page. A membership lets you play more games and plan further ahead. Money, goods and troops can never be bought.</p>
+          <MedalRules />
+          <TierTable />
+          <p>Whoever creates a game can make it a fair game. Then memberships give no advantage in it.</p>
         </div>
       </Sheet>
       <Sheet title="Questions and answers">

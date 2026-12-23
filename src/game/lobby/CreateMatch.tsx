@@ -39,6 +39,7 @@ export function CreateMatch() {
   const [pace, setPace] = useState<Pace>('normal');
   const [map, setMap] = useState<MapId>('world');
   const [open, setOpen] = useState<'open' | 'private'>('open');
+  const [fair, setFair] = useState<'on' | 'off'>('off');
   const [name, setName] = useState('');
   const session = useSession(), me = session?.account;
   const [nation, setNation] = useState(() => firstFree(NOBODY));
@@ -51,7 +52,7 @@ export function CreateMatch() {
     setBusy(true);
     setError(null);
     try {
-      const r = await createMatch(name, nation, { pace, map, open: open === 'open' });
+      const r = await createMatch(name, nation, { pace, map, open: open === 'open', fair: fair === 'on' });
       storeKey(r.code, r.key);
       window.location.assign(personalLink(window.location.origin, r.code, r.key));
     } catch (err) {
@@ -103,6 +104,7 @@ export function CreateMatch() {
                 </Field>
                 <Pick<Pace> label={CREATE.pace} value={pace} onChange={setPace} options={PACE_NAMES.map((p) => ({ value: p, name: CREATE.paceName[p], detail: CREATE.dayIs(dayLength(PACES[p])) }))} note={CREATE.paceNote(matchDays(PACES[pace]))} />
                 <Pick<'open' | 'private'> label={CREATE.who} value={open} onChange={setOpen} options={[{ value: 'open', ...CREATE.openGame }, { value: 'private', ...CREATE.privateGame }]} />
+                <Pick<'on' | 'off'> label={CREATE.fair} value={fair} onChange={setFair} options={[{ value: 'off', ...CREATE.fairOff }, { value: 'on', ...CREATE.fairOn }]} />
               </>
             )}
             {error && <ErrorText>{error}</ErrorText>}

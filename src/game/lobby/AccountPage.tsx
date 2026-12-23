@@ -4,6 +4,7 @@ import { useState, type FormEvent } from 'react';
 import { logOut, removeAccount, resetPassword, useSession } from '../../net/account';
 import { ApiError } from '../../net/api';
 import { AccountForm } from './AccountForm';
+import { Membership } from './Membership';
 import { ErrorText, Field, inputClass, primaryButton, secondaryButton } from './LobbyParts';
 import { Sheet, SitePage } from './SitePage';
 import { ACCOUNT, SENDING_ERROR } from './text';
@@ -46,7 +47,7 @@ export function AccountPage({ resetToken }: { resetToken: string | null }) {
   };
   return (
     <SitePage here="account">
-      <div className="mx-auto w-full max-w-[460px]">
+      <div className="mx-auto flex w-full max-w-[560px] flex-col gap-4">
         {token ? (
           <Sheet title={ACCOUNT.newPasswordTitle}>
             <PasswordForm isNew label={ACCOUNT.newPassword} button={ACCOUNT.savePassword} action={(p) => resetPassword(token, p).then(done)} />
@@ -56,6 +57,7 @@ export function AccountPage({ resetToken }: { resetToken: string | null }) {
             <AccountForm start="login" mail={session.mail} onDone={() => window.location.assign('/')} />
           </Sheet>
         ) : (
+          <>
           <Sheet title={me.name}>
             <p className="font-body text-[16px]">{me.email}</p>
             <button type="button" onClick={() => void logOut()} className={secondaryButton}><LogOut className="h-4 w-4" aria-hidden /> {ACCOUNT.logout}</button>
@@ -65,6 +67,8 @@ export function AccountPage({ resetToken }: { resetToken: string | null }) {
               <PasswordForm isNew={false} label={ACCOUNT.password} button={ACCOUNT.removeButton} action={removeAccount} />
             </details>
           </Sheet>
+          <Membership standing={me} />
+          </>
         )}
       </div>
     </SitePage>

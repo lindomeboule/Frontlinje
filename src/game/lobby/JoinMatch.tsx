@@ -8,7 +8,7 @@ import { STEPS_PER_DAY } from '../../sim/balance';
 import { loadKey, personalLink, storeKey } from '../../net/routes';
 import { useSession } from '../../net/account';
 import { AccountForm } from './AccountForm';
-import { ACCOUNT, CLOSED_TEXT, FULL_TEXT, JOIN, LOAD_ERROR, playPath, SENDING_ERROR, TO_START } from './text';
+import { FAIR_TAG, ACCOUNT, CLOSED_TEXT, FULL_TEXT, JOIN, LOAD_ERROR, playPath, SENDING_ERROR, TO_START } from './text';
 import { ErrorText, firstFree, LobbyMap, LobbyPanel, NationPicker, nationName, primaryButton, secondaryButton } from './LobbyParts';
 
 export function JoinMatch({ code }: { code: string }) {
@@ -56,7 +56,7 @@ export function JoinMatch({ code }: { code: string }) {
     <div className="flex h-full flex-col">
       <main className="relative min-h-0 flex-1">
         <LobbyMap map={info?.map} choice={info ? choice : null} onChoose={closed ? undefined : setNation} taken={taken} />
-        <LobbyPanel label={JOIN.label} title={info ? info.name : JOIN.title} lead={info ? JOIN.lead(code, info.map, info.players.length, info.maxPlayers, dayLength(info.dayMs)) : `Match ${code}`}>
+        <LobbyPanel label={JOIN.label} title={info ? info.name : JOIN.title} lead={info ? JOIN.lead(code, info.map, info.players.length, info.maxPlayers, dayLength(info.dayMs)) + (info.fair ? ` · ${FAIR_TAG}` : '') : `Match ${code}`}>
           {loadError && <ErrorText>{loadError}</ErrorText>}
           {!info && !loadError && <p className="font-body italic text-ink/70">{JOIN.fetching}</p>}
           {mine && (

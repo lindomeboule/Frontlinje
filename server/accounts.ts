@@ -238,6 +238,11 @@ export class Accounts {
     return this.raw.prepare('SELECT id, code FROM players WHERE account = ? ORDER BY id DESC').all(account) as unknown as { id: number; code: string }[];
   }
 
+  /** the account that plays as this player; null for a player without one */
+  accountOf(player: number): number | null {
+    return this.one<{ account: number | null }>('SELECT account FROM players WHERE id = ?', player)?.account ?? null;
+  }
+
   playerIn(account: number, code: string): number | null {
     return this.one<{ id: number }>('SELECT id FROM players WHERE account = ? AND code = ?', account, code)?.id ?? null;
   }

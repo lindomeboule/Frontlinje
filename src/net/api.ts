@@ -21,6 +21,7 @@ export interface MatchChoices {
   pace: Pace;
   map: MapId;
   open: boolean;
+  fair: boolean;
 }
 
 const NO_SERVER = "Can't reach the server. Try again.";

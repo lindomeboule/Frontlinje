@@ -1,6 +1,6 @@
 import { StrictMode, useCallback, useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { loadKey, parseRoute, storeKey } from '../net/routes';
+import { inviterIn, keepInviter, loadKey, parseRoute, storeKey } from '../net/routes';
 import { App } from './App';
 import { enterMatch } from '../net/account';
 import { AccountPage } from './lobby/AccountPage';
@@ -58,6 +58,10 @@ function PlayRoute({ code, hashKey }: { code: string; hashKey: string | null }) 
 
 function Root() {
   const route = useMemo(() => parseRoute(window.location.pathname, window.location.hash), []);
+  useMemo(() => {
+    const from = inviterIn(window.location.hash);
+    if (from) keepInviter(from);
+  }, []);
   if (route.kind === 'invite') return <JoinMatch code={route.code} />;
   if (route.kind === 'play') return <PlayRoute code={route.code} hashKey={route.key} />;
   if (route.kind === 'create') return <CreateMatch />;

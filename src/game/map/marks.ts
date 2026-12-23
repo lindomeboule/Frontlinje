@@ -272,7 +272,7 @@ export function provinceMarks(view: NationView): ProvinceMark[] {
       y: p.center[1],
       resource: p.resource,
       buildings: p.buildings,
-      construction: c ? { building: c.building, progress: Math.max(0, Math.min(1, 1 - (c.done - view.tick) / workSteps(p, c.building))) } : undefined,
+      construction: c ? { building: c.building, progress: Math.max(0, Math.min(1, 1 - (c.done - view.tick) / workSteps(p, c.building, undefined, view.perks?.faster))) } : undefined,
       bonus: p.owner === view.me ? goodsPercent(p) : 0,
       fieldworks: p.fieldworks === true,
     };
@@ -284,7 +284,7 @@ export function provinceMarksKey(view: NationView): string {
   let k = '';
   for (const p of view.provinces) {
     const c = p.construction;
-    k += `${p.owner === view.me ? 1 : 0}${p.fieldworks ? 'w' : ''}${p.buildings.join(',')}${p.owner === view.me ? goodsPercent(p) : ''}${c ? `+${c.building}${Math.floor((1 - (c.done - view.tick) / workSteps(p, c.building)) * 8)}` : ''}|`;
+    k += `${p.owner === view.me ? 1 : 0}${p.fieldworks ? 'w' : ''}${p.buildings.join(',')}${p.owner === view.me ? goodsPercent(p) : ''}${c ? `+${c.building}${Math.floor((1 - (c.done - view.tick) / workSteps(p, c.building, undefined, view.perks?.faster)) * 8)}` : ''}|`;
   }
   return k;
 }

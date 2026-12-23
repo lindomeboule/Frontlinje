@@ -21,6 +21,8 @@ export interface MatchInfo {
   maxPlayers: number;
   /** listed for anyone to join */
   open: boolean;
+  /** memberships give no advantage in it */
+  fair?: true;
   /** why the match is closed, when it is (a match from an older map) */
   note?: string;
 }

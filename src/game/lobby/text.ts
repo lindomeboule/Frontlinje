@@ -18,6 +18,8 @@ export const NO_FREE_COUNTRY = 'No free country goes by that name.';
 export const PICKER = { placeholder: SEARCH_COUNTRIES, label: SEARCH_LABEL, list: COUNTRIES_LABEL };
 
 export const BACK = 'Back';
+/** a game where memberships give no advantage */
+export const FAIR_TAG = 'fair game';
 
 export const ACCOUNT = {
   title: 'Account',
@@ -57,6 +59,9 @@ export const CREATE = {
   paceNote: (days: number): string => `Runs day and night and cannot be changed later. A whole game takes at most about ${days} days.`,
   who: 'Who can join',
   openGame: { name: 'Anyone', detail: 'listed on the home page' },
+  fair: 'Memberships',
+  fairOff: { name: 'Count', detail: 'longer queues, quicker buildings' },
+  fairOn: { name: 'Fair game', detail: 'the same for everyone' },
   privateGame: { name: 'Invited only', detail: 'needs your link' },
 };
 
@@ -119,8 +124,8 @@ export const HOME = {
 };
 
 export const paceTag = (dayMs: number): string => `A day is ${dayLength(dayMs)}`;
-export const openLine = (m: Pick<OpenMatch, 'status' | 'day' | 'players' | 'maxPlayers'>): string =>
-  `${m.players} of ${m.maxPlayers} players · ${m.status === 'waiting' ? 'not started' : `day ${m.day + 1}`}`;
+export const openLine = (m: Pick<OpenMatch, 'status' | 'day' | 'players' | 'maxPlayers' | 'fair'>): string =>
+  `${m.players} of ${m.maxPlayers} players · ${m.status === 'waiting' ? 'not started' : `day ${m.day + 1}`}${m.fair ? ` · ${FAIR_TAG}` : ''}`;
 /** why an open game cannot be joined */
 export const cannotJoin = (m: Pick<OpenMatch, 'players' | 'maxPlayers'>): string => (m.players >= m.maxPlayers ? 'Full' : 'Under way');
 export function myLine(m: { status: 'waiting' | 'running' | 'over'; day: number; you?: { points: number; alive: boolean } }, nation: string): string {

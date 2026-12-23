@@ -90,7 +90,8 @@ CREATE TABLE IF NOT EXISTS matches (
   papers_from INTEGER NOT NULL,
   step_ms INTEGER,
   max_players INTEGER,
-  open INTEGER
+  open INTEGER,
+  fair INTEGER
 );
 CREATE TABLE IF NOT EXISTS players (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -128,7 +129,7 @@ CREATE TABLE IF NOT EXISTS papers (
 /** how long the key hashes of a deleted match's players are kept */
 const GONE_KEYS_MS = 365 * 24 * 3600 * 1000;
 
-interface MatchRow { code: string; name: string; creator: number; status: MatchStatus; state: string; created: number; ended: number | null; papers_from: number; step_ms: number | null; max_players: number | null; open: number | null }
+interface MatchRow { code: string; name: string; creator: number; status: MatchStatus; state: string; created: number; ended: number | null; papers_from: number; step_ms: number | null; max_players: number | null; open: number | null; fair: number | null }
 interface PlayerRow { id: number; code: string; nation: number; name: string; key_hash: string; last_seen: number; push: string | null; last_seen_tick: number | null }
 
 const toPlayer = (r: PlayerRow): StoredPlayer => ({
@@ -141,7 +142,7 @@ function migrate(raw: DatabaseSync): void {
   if (!columns('players').includes('last_seen_tick')) raw.exec('ALTER TABLE players ADD COLUMN last_seen_tick INTEGER');
   // null in all three: a match from before the settings, private and at the server's own pace
   const has = columns('matches');
-  for (const c of ['step_ms', 'max_players', 'open']) if (!has.includes(c)) raw.exec(`ALTER TABLE matches ADD COLUMN ${c} INTEGER`);
+  for (const c of ['step_ms', 'max_players', 'open', 'fair']) if (!has.includes(c)) raw.exec(`ALTER TABLE matches ADD COLUMN ${c} INTEGER`);
 }
 
 export function openDb(path: string): Db {
@@ -151,7 +152,7 @@ export function openDb(path: string): Db {
   migrate(raw);
 
   const q = {
-    createMatch: raw.prepare('INSERT INTO matches (code, name, creator, status, state, created, ended, papers_from, step_ms, max_players, open) VALUES (?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?)'),
+    createMatch: raw.prepare('INSERT INTO matches (code, name, creator, status, state, created, ended, papers_from, step_ms, max_players, open, fair) VALUES (?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?)'),
     saveState: raw.prepare('UPDATE matches SET state = ? WHERE code = ?'),
     byStatus: raw.prepare('SELECT * FROM matches WHERE status = ? ORDER BY created, code'),
     setStatus: raw.prepare('UPDATE matches SET status = ?, ended = ? WHERE code = ?'),
@@ -202,7 +203,7 @@ export function openDb(path: string): Db {
     raw,
     createMatch(m) {
       const s = m.settings ?? DEFAULT_SETTINGS;
-      q.createMatch.run(m.code, m.name, m.creator, m.status, serialize(m.state), m.created, m.papersFrom, s.stepMs, s.maxPlayers, s.open ? 1 : 0);
+      q.createMatch.run(m.code, m.name, m.creator, m.status, serialize(m.state), m.created, m.papersFrom, s.stepMs, s.maxPlayers, s.open ? 1 : 0, s.fair ? 1 : 0);
     },
     saveState(code, state) {
       q.saveState.run(serialize(state), code);
@@ -225,7 +226,7 @@ export function openDb(path: string): Db {
           matches.push({
             code: r.code, name: r.name, creator: r.creator, status: r.status, state: deserializeStored(r.state),
             created: r.created, ended: r.ended, papersFrom: r.papers_from,
-            settings: { stepMs: r.step_ms, maxPlayers: r.max_players ?? DEFAULT_SETTINGS.maxPlayers, open: r.open === 1 },
+            settings: { stepMs: r.step_ms, maxPlayers: r.max_players ?? DEFAULT_SETTINGS.maxPlayers, open: r.open === 1, ...(r.fair === 1 ? { fair: true as const } : {}) },
           });
         } catch {
           skipped.push(r.code);

@@ -107,7 +107,7 @@ export function applyOrder(state: GameState, order: Order): OrderResult {
       if (waits && (province.buildQueue?.length ?? 0) >= queuePlaces(nation)) return no(MSG.queueFull(queuePlaces(nation)));
       if (!settle(state, nation, buildCost(order.building, level), order.buyMissing)) return no(MSG.cantAfford);
       if (waits) province.buildQueue = [...(province.buildQueue ?? []), { building: order.building, level }];
-      else province.construction = { building: order.building, done: state.tick + workSteps(province, order.building) };
+      else province.construction = { building: order.building, done: state.tick + workSteps(province, order.building, undefined, nation.perks?.faster) };
       return OK;
     }
     if (order.unit !== 'drone' && !isPlane(order.unit) && !UNIT_TYPES.includes(order.unit)) return no(MSG.unknownUnit);

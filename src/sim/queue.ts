@@ -5,7 +5,7 @@ import { QUEUE_PLACES } from './balance';
 import { STOCK_KEYS, type Building, type GameState, type Nation, type Province, type Stock } from './types';
 
 /** how many may wait in each list of a province, besides the one being made */
-export const queuePlaces = (_nation: Pick<Nation, 'id'>): number => QUEUE_PLACES;
+export const queuePlaces = (nation: Pick<Nation, 'perks'> | undefined): number => nation?.perks?.queue ?? QUEUE_PLACES;
 
 /** the level a building will have when everything ordered here is done; 0 when it is neither there nor ordered */
 export const plannedLevel = (p: Pick<Province, 'buildings' | 'levels' | 'construction' | 'buildQueue'>, b: Building): number =>
@@ -42,7 +42,7 @@ export function startNext(state: GameState, p: Province): void {
     if (p.buildQueue.length > 1) p.buildQueue = p.buildQueue.slice(1);
     else delete p.buildQueue;
     if (levelOf(p, building) >= MAX_LEVEL) giveBack(nation, buildCost(building, level));
-    else p.construction = { building, done: state.tick + workSteps(p, building) };
+    else p.construction = { building, done: state.tick + workSteps(p, building, undefined, nation?.perks?.faster) };
   }
   while (p.recruitQueue && !p.recruiting) {
     const unit = p.recruitQueue[0];

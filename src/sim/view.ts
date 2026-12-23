@@ -15,7 +15,7 @@ import { dailyProjection } from './score';
 import { armyPosition, atSea, onPatrol, submerged, within } from './sea';
 import { type ArmyWork } from './types';
 import { type Projection, type Statecraft } from './statecraft';
-import { noUnits, STOCK_KEYS, UNIT_TYPES, unitCount, type Stock, type UnitType, type ArmyId, type Flight, type HeroId, type HeroPost, type GameEvent, type GameState, type MatchRules, type NationId, type Proposal, type Province, type ProvinceId, type Relation, type Resource, type ScoreCard } from './types';
+import { noUnits, STOCK_KEYS, UNIT_TYPES, unitCount, type Stock, type UnitType, type ArmyId, type Flight, type HeroId, type HeroPost, type Perks, type GameEvent, type GameState, type MatchRules, type NationId, type Proposal, type Province, type ProvinceId, type Relation, type Resource, type ScoreCard } from './types';
 
 export interface ProvinceView extends Omit<Province, 'morale'> {
   /** null when the province is out of sight */
@@ -132,6 +132,8 @@ export interface NationView {
   needs: Needs;
   /** percent more goods its factories give the whole country */
   factoryBonus: number;
+  /** what the viewer's membership gives in this game; missing: the usual */
+  perks?: Perks;
   /** its heroes that are out or away, and how many may be out */
   heroes: { posts: HeroPost[]; slots: number };
   /** its own drones in the air, and those on their way to its land */
@@ -348,6 +350,7 @@ export function viewFor(state: GameState, nation: NationId, readOnly = false): N
     upkeep,
     needs,
     factoryBonus,
+    ...(self?.perks ? { perks: { ...self.perks } } : {}),
     heroes: { posts: (self?.heroes ?? []).map((p) => ({ ...p })), slots: self ? heroSlots(self) : 1 },
     // its own drones, and those on their way to its land
     flights: (state.flights ?? []).filter((f) => f.owner === nation || (state.provinces[f.target].owner === nation && relationOf(state, f.owner, nation) === 'war')).map((f) => ({ ...f, ...(f.planes ? { planes: { ...f.planes } } : {}) })),

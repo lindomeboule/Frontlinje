@@ -50,7 +50,8 @@ export function buildCost(b: Building, level: number): Partial<Stock> {
 }
 export const buildSteps = (b: Building, level: number): number => Math.ceil((BUILDING_STEPS[b] * LEVEL_TIME_PERCENT[level - 1]) / 100);
 /** the time the work now under way, or the next on this building, takes from the start */
-export const workSteps = (p: Built, b: Building, level = Math.min(MAX_LEVEL, levelOf(p, b) + 1)): number => Math.ceil((buildSteps(b, level) * (p.hero === 'okoye' ? HERO_PERCENT.okoye : 100)) / 100);
+export const workSteps = (p: Built, b: Building, level = Math.min(MAX_LEVEL, levelOf(p, b) + 1), faster = 0): number =>
+  Math.ceil((buildSteps(b, level) * (p.hero === 'okoye' ? HERO_PERCENT.okoye : 100) * (100 - faster)) / 10000);
 
 export const recruitSteps = (p: Built, u: Recruit): number =>
   Math.ceil(((u === 'drone' ? DRONE_STEPS : u in PLANES ? PLANES[u as PlaneType].steps : UNIT_STEPS[u as UnitType]) * given(p, neededFor(u).building, RECRUIT_PERCENT, 100) * (p.hero === 'ruiz' ? HERO_PERCENT.ruiz : 100)) / 10000);

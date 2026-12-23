@@ -1,8 +1,8 @@
 import { X } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import {
-  BUILDINGS, buildCost, canRecruit, levelOf, plannedLevel, QUEUE_PLACES, MAX_LEVEL, recruitCost, recruitSteps, STEPS_PER_HOUR, SEA_UNIT_TYPES, UNIT_TYPES, PLANE_TYPES, dailyYield, workSteps,
-  normalPrices, purchasesFor, type Building, type Prices, type ProvinceView, type Purchase, type Recruit, type Stock,
+  BUILDINGS, buildCost, canRecruit, levelOf, plannedLevel, queuePlaces, MAX_LEVEL, recruitCost, recruitSteps, STEPS_PER_HOUR, SEA_UNIT_TYPES, UNIT_TYPES, PLANE_TYPES, dailyYield, workSteps,
+  normalPrices, purchasesFor, type Building, type Perks, type Prices, type ProvinceView, type Purchase, type Recruit, type Stock,
 } from '../../sim';
 import { buildingSprite, goodsSprite, Sprite, unitSprite, type SpriteName } from '../art/sprites';
 import { missingFor, missingText, unlockText } from '../costText';
@@ -23,6 +23,8 @@ export interface ProvinceSectionProps {
   tick: number;
   /** the world market, for buying what is lacking along with the order */
   prices?: Prices;
+  /** what the player's membership gives in this game */
+  perks?: Perks;
   /** the region it lies in, as the owner stands there */
   region?: RegionProgress;
   marketStep?: number;
@@ -126,7 +128,7 @@ function Waiting({ list, onOff }: { list: { sprite: SpriteName; name: string }[]
       {list.map((w, i) => (
         <li key={i} className="flex items-center gap-2.5 pl-2">
           <Sprite name={w.sprite} size={30} />
-          <span className="min-w-0 flex-1 text-[15px] leading-tight">{cap(w.name)} <span className="text-[13px] text-ink/65">{i === 0 ? 'next' : 'after that'}</span></span>
+          <span className="min-w-0 flex-1 text-[15px] leading-tight">{cap(w.name)} <span className="text-[13px] text-ink/65">{i === 0 ? 'next' : i === 1 ? 'after that' : ''}</span></span>
           {onOff && (
             <button type="button" onClick={() => onOff(i)} aria-label={`Take off the list: ${w.name}`} title="Take off the list and get the price back" className="flex h-11 w-11 shrink-0 items-center justify-center hover:bg-ink/10">
               <X className="h-4 w-4" aria-hidden />
@@ -224,7 +226,7 @@ function Units({ list, verb, busy }: { list: Choice[]; verb: string; busy?: stri
 }
 
 /** A province: what it gives and has, what is under way, and for the player's own one list at a time of what it can build or recruit. */
-export function ProvinceSection({ province: p, ownerName, isCapital, stock, tick, region, prices = normalPrices(), marketStep = 5, factoryBonus = 0, drones = null, airBases = [], hero, onUnqueue, onFly, onAirPatrol, onBuild, onRecruit, onDrone }: ProvinceSectionProps) {
+export function ProvinceSection({ province: p, ownerName, isCapital, stock, tick, perks, region, prices = normalPrices(), marketStep = 5, factoryBonus = 0, drones = null, airBases = [], hero, onUnqueue, onFly, onAirPatrol, onBuild, onRecruit, onDrone }: ProvinceSectionProps) {
   const buyFor = (cost: Partial<Stock>) => (stock ? purchasesFor(cost, stock, prices, marketStep) : null);
   const [shown, setShown] = useState<'build' | 'upgrade' | 'recruit'>('build');
   const mine = stock !== null;
@@ -237,11 +239,12 @@ export function ProvinceSection({ province: p, ownerName, isCapital, stock, tick
   const work = (b: Building): Choice => {
     const level = plannedLevel(p, b) + 1, cost = buildCost(b, level), lack = missingFor(cost, stock!);
     return {
-      key: b, sprite: buildingSprite(b, false), name: cap(buildingName(b, p.resource)), level: level > 1 ? level : undefined, help: buildingHelp(b, level), cost, hours: hoursFor(workSteps(p, b, level)),
+      key: b, sprite: buildingSprite(b, false), name: cap(buildingName(b, p.resource)), level: level > 1 ? level : undefined, help: buildingHelp(b, level), cost, hours: hoursFor(workSteps(p, b, level, perks?.faster)),
       lack, buy: buyFor(cost), order: () => onBuild(b, lack.length > 0),
     };
   };
-  const buildFull = (p.buildQueue?.length ?? 0) >= QUEUE_PLACES ? queueFull(QUEUE_PLACES) : undefined;
+  const places = queuePlaces({ perks });
+  const buildFull = (p.buildQueue?.length ?? 0) >= places ? queueFull(places) : undefined;
   const buildings = !mine ? [] : BUILDINGS.filter((b) => (b !== 'harbour' || sails) && plannedLevel(p, b) === 0).map(work);
   const upgrades = !mine ? [] : BUILDINGS.filter((b) => plannedLevel(p, b) > 0 && plannedLevel(p, b) < MAX_LEVEL).map(work);
   const units = !mine ? [] : ([...UNIT_TYPES, 'drone', ...PLANE_TYPES] as Recruit[]).filter((u) => sails || !(SEA_UNIT_TYPES as Recruit[]).includes(u)).map((u): Choice => ({
@@ -275,7 +278,7 @@ export function ProvinceSection({ province: p, ownerName, isCapital, stock, tick
       )}
 
       {mine && p.construction && (
-        <UnderWay sprite={buildingSprite(p.construction.building, true)} name={`${buildingName(p.construction.building, p.resource)}${levelOf(p, p.construction.building) ? `, level ${levelOf(p, p.construction.building) + 1}` : ''}`} hours={hours(p.construction.done)} share={1 - (p.construction.done - tick) / workSteps(p, p.construction.building)} />
+        <UnderWay sprite={buildingSprite(p.construction.building, true)} name={`${buildingName(p.construction.building, p.resource)}${levelOf(p, p.construction.building) ? `, level ${levelOf(p, p.construction.building) + 1}` : ''}`} hours={hours(p.construction.done)} share={1 - (p.construction.done - tick) / workSteps(p, p.construction.building, undefined, perks?.faster)} />
       )}
       {mine && p.buildQueue && <Waiting list={p.buildQueue.map((q) => ({ sprite: buildingSprite(q.building, false), name: `${buildingName(q.building, p.resource)}${q.level > 1 ? `, level ${q.level}` : ''}` }))} onOff={onUnqueue && ((i) => onUnqueue('build', i))} />}
       {mine && p.recruiting && (
@@ -314,7 +317,7 @@ export function ProvinceSection({ province: p, ownerName, isCapital, stock, tick
             <Choices list={upgrades} verb={p.construction ? QUEUE : UPGRADE} busy={buildFull} done={NO_UPGRADES} />
           </div>
           <div role="tabpanel" hidden={shown !== 'recruit'}>
-            <Units list={units} verb={p.recruiting ? QUEUE : RECRUIT} busy={(p.recruitQueue?.length ?? 0) >= QUEUE_PLACES ? queueFull(QUEUE_PLACES) : undefined} />
+            <Units list={units} verb={p.recruiting ? QUEUE : RECRUIT} busy={(p.recruitQueue?.length ?? 0) >= places ? queueFull(places) : undefined} />
           </div>
         </div>
       )}

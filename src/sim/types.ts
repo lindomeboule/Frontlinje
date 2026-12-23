@@ -122,6 +122,11 @@ export interface Province {
   region?: number;
 }
 
+export interface Perks {
+  queue: number;
+  faster: number;
+}
+
 export interface Nation {
   id: NationId;
   name: string;
@@ -138,6 +143,8 @@ export interface Nation {
   heroes?: HeroPost[];
   /** how many may be out at once; missing: 1 */
   heroSlots?: number;
+  /** what its player's membership gives here: places in the queues, and percent less time for buildings */
+  perks?: Perks;
 }
 
 /** a standing work order of engineers: dig in where they stand, or pave the track to a neighbour; `done` is the tick it is finished */

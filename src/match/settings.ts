@@ -21,19 +21,21 @@ export interface MatchSettings {
   maxPlayers: number;
   /** listed on the home page for anyone to join; otherwise only those with the link find it */
   open: boolean;
+  /** memberships give no advantage in this game */
+  fair?: true;
 }
 
 export const DEFAULT_SETTINGS: MatchSettings = { stepMs: null, maxPlayers: MAX_PLAYERS, open: false };
 
 /** The settings in a request; whatever is left out is as it was before there were any. A reason when something is wrong. */
-export function readSettings(body: { pace?: unknown; map?: unknown; open?: unknown }): { ok: true; settings: MatchSettings } | { ok: false; reason: string } {
-  const { pace, map, open } = body;
+export function readSettings(body: { pace?: unknown; map?: unknown; open?: unknown; fair?: unknown }): { ok: true; settings: MatchSettings } | { ok: false; reason: string } {
+  const { pace, map, open, fair } = body;
   if (pace !== undefined && !PACE_NAMES.includes(pace as Pace)) return { ok: false, reason: 'No such pace.' };
   if (map !== undefined && !isMapId(map)) return { ok: false, reason: 'No such map.' };
-  if (open !== undefined && typeof open !== 'boolean') return { ok: false, reason: 'Invalid request.' };
+  if ((open !== undefined && typeof open !== 'boolean') || (fair !== undefined && typeof fair !== 'boolean')) return { ok: false, reason: 'Invalid request.' };
   return {
     ok: true,
-    settings: { stepMs: pace === undefined ? null : paceStepMs(pace as Pace), maxPlayers: mapInfo(map as MapId | undefined).maxPlayers, map: (map as MapId | undefined) ?? 'world', open: open ?? false },
+    settings: { stepMs: pace === undefined ? null : paceStepMs(pace as Pace), maxPlayers: mapInfo(map as MapId | undefined).maxPlayers, map: (map as MapId | undefined) ?? 'world', open: open ?? false, ...(fair ? { fair: true as const } : {}) },
   };
 }
 
@@ -51,6 +53,8 @@ export interface OpenMatch {
   /** game day, counted from 0 */
   day: number;
   dayMs: number;
+  /** memberships give no advantage in it */
+  fair?: true;
   /** false once it is full or too far gone */
   joinable: boolean;
 }

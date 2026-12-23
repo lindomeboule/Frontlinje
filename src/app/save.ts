@@ -132,6 +132,7 @@ function read(json: string, versions: number[]): GameState {
     check(isObj(n.stock) && STOCK.every((k) => isNat(n.stock[k])), 'stock');
     check(n.heroSlots === undefined || (isNat(n.heroSlots) && n.heroSlots >= 1 && n.heroSlots <= HEROES_MOST), 'hero places');
     check(n.heroes === undefined || (Array.isArray(n.heroes) && n.heroes.every((h: unknown) => isObj(h) && h.hero !== undefined && isHero(h.hero) && isNat(h.ready) && (h.army === undefined || isNat(h.army)) && (h.province === undefined || isProvince(h.province)))), 'heroes');
+    check(n.perks === undefined || (isObj(n.perks) && isNat(n.perks.queue) && n.perks.queue <= 20 && isNat(n.perks.faster) && n.perks.faster <= 50), 'membership');
     const sc = n.statecraft;
     check(isObj(sc) && checkPolicy({ tax: sc.tax as number }) === null, 'policy');
     // games from before politics was dropped still carry a budget, a government and a mood

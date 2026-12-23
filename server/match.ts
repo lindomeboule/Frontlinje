@@ -217,6 +217,7 @@ export class Match {
       map: this.state.map ?? 'world',
       maxPlayers: this.settings.maxPlayers,
       open: this.settings.open,
+      ...(this.settings.fair ? { fair: true as const } : {}),
       ...(this.oldMap ? { note: OLD_MAP_TEXT } : {}),
     };
   }

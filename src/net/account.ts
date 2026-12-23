@@ -1,9 +1,10 @@
 // The account behind this browser: who is signed in, signing in and out. The session itself is a cookie no script sees.
 import { useEffect, useState } from 'react';
 import { call, type LobbyInfo } from './api';
-import { forgetKeys } from './routes';
+import type { EarnedTier, Standing } from '../match/tiers';
+import { forgetKeys, inviter, keepInviter } from './routes';
 
-export interface Me {
+export interface Me extends Standing {
   name: string;
   email: string;
 }
@@ -37,7 +38,9 @@ async function signedIn(p: Promise<{ account: Me }>): Promise<Me> {
   return account;
 }
 
-export const createAccount = (name: string, email: string, password: string): Promise<Me> => signedIn(post('create', { name, email, password }));
+export const createAccount = (name: string, email: string, password: string): Promise<Me> => signedIn(post<{ account: Me }>('create', { name, email, password, invite: inviter() ?? undefined })).then((me) => (keepInviter(null), me));
+/** a membership for medals, or more days of it */
+export const buyTier = (tier: EarnedTier): Promise<Me> => signedIn(post('tier', { tier }));
 export const logIn = (email: string, password: string): Promise<Me> => signedIn(post('login', { email, password }));
 export const resetPassword = (token: string, password: string): Promise<Me> => signedIn(post('reset', { token, password }));
 export const forgotPassword = (email: string): Promise<unknown> => post('forgot', { email });
