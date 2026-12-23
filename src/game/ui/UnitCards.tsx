@@ -3,13 +3,14 @@ import { Heart, Lock, Shield, Swords, type LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { ATTACK_PER_UNIT, DEFENSE_PER_UNIT, UNIT_HP } from '../../sim/balance';
 import { STRONG_AGAINST } from '../../sim/power';
-import { LAND_UNIT_TYPES, type Recruit, type Resource, type UnitType } from '../../sim/types';
+import { LAND_UNIT_TYPES, WARSHIPS, type Recruit, type Resource, type UnitType } from '../../sim/types';
 import { unitKeep } from '../../sim/upkeep';
 import { goodsSprite, Sprite, unitSprite } from '../art/sprites';
 import { STOCK_NAME, UNIT_NAME, UNIT_NOTE } from '../words';
 
-const MOST = Math.max(...LAND_UNIT_TYPES.flatMap((t) => [ATTACK_PER_UNIT[t], DEFENSE_PER_UNIT[t]]));
-const MOST_HP = Math.max(...LAND_UNIT_TYPES.map((t) => UNIT_HP[t]));
+/** the bars compare a unit with its own kind: troops with troops, warships with warships */
+const most = (kinds: readonly UnitType[]) => ({ power: Math.max(...kinds.flatMap((t) => [ATTACK_PER_UNIT[t], DEFENSE_PER_UNIT[t]])), hp: Math.max(...kinds.map((t) => UNIT_HP[t])) });
+const LAND = most(LAND_UNIT_TYPES), SEA = most(WARSHIPS);
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 function Value({ icon: Icon, label, value, of, color }: { icon: LucideIcon; label: string; value: number; of: number; color: string }) {
@@ -28,11 +29,12 @@ function Value({ icon: Icon, label, value, of, color }: { icon: LucideIcon; labe
 /** attack, defence and hp; nothing for what does not fight on land */
 export function UnitValues({ unit }: { unit: Recruit }) {
   if (unit === 'drone' || unit === 'ship') return null;
+  const of = WARSHIPS.includes(unit) ? SEA : LAND;
   return (
     <div className="flex gap-3">
-      <Value icon={Swords} label="Attack" value={ATTACK_PER_UNIT[unit]} of={MOST} color="#b23a2b" />
-      <Value icon={Shield} label="Defence" value={DEFENSE_PER_UNIT[unit]} of={MOST} color="#35688c" />
-      <Value icon={Heart} label="HP" value={UNIT_HP[unit]} of={MOST_HP} color="#55752f" />
+      <Value icon={Swords} label="Attack" value={ATTACK_PER_UNIT[unit]} of={of.power} color="#b23a2b" />
+      <Value icon={Shield} label="Defence" value={DEFENSE_PER_UNIT[unit]} of={of.power} color="#35688c" />
+      <Value icon={Heart} label="HP" value={UNIT_HP[unit]} of={of.hp} color="#55752f" />
     </div>
   );
 }

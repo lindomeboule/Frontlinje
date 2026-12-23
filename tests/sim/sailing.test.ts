@@ -106,8 +106,9 @@ test('a ships-only army can sail but never march', () => {
   g.armies[0].hp = { ...noUnits(), ship: 30 };
   expect(applyOrder(g, { type: 'move', nation: 0, army: 0, to: 1 })).toEqual({ ok: false, reason: MSG.shipsCannotMarch });
   expect(applyOrder(g, { type: 'sail', nation: 0, army: 0, to: 2 })).toEqual({ ok: true });
-  expect(stepsToArrive(g, g.armies[0])).toBe(Math.ceil(600000 / SHIP));
-  expect(g.armies[0].at).toBe(2);
+  // off the enemy port it turns, and comes home
+  expect(stepsToArrive(g, g.armies[0])).toBe(2 * Math.ceil(600000 / SHIP));
+  expect(g.armies[0].at).toBe(0);
 });
 
 test('a ships-only army left on a march stops cleanly where it left', () => {
@@ -186,7 +187,7 @@ test('fleets of nations at peace do not fight', () => {
   expect(g.armies.map((a) => a.inBattle)).toEqual([false, false]);
 });
 
-test('ships win at sea', () => {
+test('troops hardly fight at sea, warships do', () => {
   const g = seaMap();
   addLand(g, 0, 3, 900, { sea: true });
   const [a, b] = g.armies;
@@ -194,15 +195,15 @@ test('ships win at sea', () => {
   b.hp = { ...noUnits(), infantry: 200 };
   const battle: Battle = { province: 0, inProvince: false, atSea: true, armies: [a, b] };
   expect(armyStrength(g, battle, a, false)).toBe(Math.floor((20 * SHIP_SEA_PERCENT) / 100));
-  expect(armyStrength(g, battle, a, false)).toBe(30);
+  expect(armyStrength(g, battle, a, false)).toBe(2);
   expect(armyStrength(g, battle, b, true)).toBe(10); // no home advantage at sea
   // no terrain, river or mountain effects at sea
   a.hp = { ...noUnits(), mountain: 100, ship: 10 };
   g.provinces[0].terrain = 'forest';
   a.riverRounds = 3;
-  expect(armyStrength(g, battle, a, false)).toBe(30);
-  // the same two armies, met on a sea crossing, fight at sea
-  a.hp = { ...noUnits(), infantry: 100, ship: 10 };
+  expect(armyStrength(g, battle, a, false)).toBe(2);
+  // the same two armies, met on a sea crossing, fight at sea: a warship decides it
+  a.hp = { ...noUnits(), infantry: 100, ship: 10, battleship: 40 };
   delete a.riverRounds;
   a.path = [3];
   a.routes = undefined;
@@ -212,7 +213,7 @@ test('ships win at sea', () => {
   a.progressM = 450000;
   b.progressM = 450000;
   expect(atSea(g, a)).toBe(true);
-  const hit = (x: Army) => x.hp.infantry + x.hp.ship;
+  const hit = (x: Army) => x.hp.infantry + x.hp.ship + x.hp.battleship;
   const start = [hit(a), hit(b)];
   for (let t = 0; t < 6 * 5; t++) {
     g.tick = t;
@@ -239,11 +240,12 @@ test('an army of ships alone survives at sea and an army without ships fights at
   expect(g.armies).toContain(a);
   expect(a.hp.ship).toBeLessThan(500);
   expect(a.hp.ship).toBeGreaterThan(0);
-  // a ships-only army is hit when it has no land units: ships last, never skipped
-  expect(b.hp.ship).toBe(10);
+  // ships are hit before the troops they carry
+  expect(b.hp.ship).toBeLessThan(10);
+  expect(b.hp.infantry).toBe(100);
 });
 
-test('land units are hit before ships at sea; an army with no hit points left sinks', () => {
+test('ships are hit before the troops at sea; an army with no hit points left sinks', () => {
   const g = seaMap();
   addLand(g, 0, 3, 900, { sea: true });
   const [a, b] = g.armies;
@@ -254,7 +256,7 @@ test('land units are hit before ships at sea; an army with no hit points left si
   for (let t = 0; t < 600 && g.armies.includes(a); t += 6) {
     g.tick = t;
     resolveCombat(g);
-    if (g.armies.includes(a) && a.hp.infantry > 0) expect(a.hp.ship).toBe(10);
+    if (g.armies.includes(a) && a.hp.ship > 0) expect(a.hp.infantry).toBe(10);
   }
   expect(g.armies).not.toContain(a);
   expect(g.events.some((e) => e.type === 'armyDestroyed' && e.nation === 0)).toBe(true);

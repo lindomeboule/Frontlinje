@@ -1,7 +1,7 @@
 // Which units go to the new army when one is split: minus and plus for every kind, with half of it as a shortcut.
 import { Minus, Plus } from 'lucide-react';
 import { useState } from 'react';
-import { LAND_UNIT_TYPES, noUnits, UNIT_TYPES, type UnitType } from '../../sim';
+import { LAND_UNIT_TYPES, noUnits, UNIT_TYPES, WARSHIPS, type UnitType } from '../../sim';
 import { ATTACK_PER_UNIT, DEFENSE_PER_UNIT } from '../../sim/balance';
 import { armyDefence, armyPower } from '../../sim/power';
 import { Sprite, unitSprite } from '../art/sprites';
@@ -26,12 +26,12 @@ export function halfOf(all: UnitPick): UnitPick {
 
 /**
  * The half of an army that attacks best, or defends best, while the units left behind are the best for the other task:
- * the kinds are taken in the order of how much better they are at the one than at the other. Ships stay in port.
+ * the kinds are taken in the order of how much better they are at the one than at the other. Ships stay in port, but a fleet without troops shares out its warships.
  */
 export function bestHalf(all: UnitPick, task: 'attack' | 'defence'): UnitPick {
   const sign = task === 'attack' ? 1 : -1, lead = (t: UnitType) => sign * (ATTACK_PER_UNIT[t] - DEFENSE_PER_UNIT[t]);
   const own = task === 'attack' ? ATTACK_PER_UNIT : DEFENSE_PER_UNIT;
-  const kinds = LAND_UNIT_TYPES.filter((t) => all[t]).sort((a, b) => lead(b) - lead(a) || own[b] - own[a]);
+  const kinds = (LAND_UNIT_TYPES.some((t) => all[t]) ? LAND_UNIT_TYPES : WARSHIPS).filter((t) => all[t]).sort((a, b) => lead(b) - lead(a) || own[b] - own[a]);
   let left = Math.floor(kinds.reduce((n, t) => n + all[t]!, 0) / 2);
   const out: UnitPick = {};
   for (const t of kinds) left -= out[t] = Math.min(left, all[t]!);

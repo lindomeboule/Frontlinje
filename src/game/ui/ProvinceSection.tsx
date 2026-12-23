@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import {
-  BUILDINGS, buildCost, buildSteps, canRecruit, levelOf, MAX_LEVEL, recruitCost, recruitSteps, STEPS_PER_HOUR, UNIT_TYPES, dailyYield, workSteps,
+  BUILDINGS, buildCost, buildSteps, canRecruit, levelOf, MAX_LEVEL, recruitCost, recruitSteps, STEPS_PER_HOUR, SEA_UNIT_TYPES, UNIT_TYPES, dailyYield, workSteps,
   normalPrices, purchasesFor, type Building, type Prices, type ProvinceView, type Purchase, type Recruit, type Stock,
 } from '../../sim';
 import { buildingSprite, goodsSprite, Sprite, unitSprite, type SpriteName } from '../art/sprites';
@@ -213,7 +213,7 @@ export function ProvinceSection({ province: p, ownerName, isCapital, stock, tick
   };
   const buildings = !mine ? [] : BUILDINGS.filter((b) => (b !== 'harbour' || sails) && !p.buildings.includes(b)).map(work);
   const upgrades = !mine ? [] : p.buildings.filter((b) => levelOf(p, b) < MAX_LEVEL).map(work);
-  const units = !mine ? [] : ([...UNIT_TYPES, 'drone'] as Recruit[]).filter((u) => u !== 'ship' || sails).map((u): Choice => ({
+  const units = !mine ? [] : ([...UNIT_TYPES, 'drone'] as Recruit[]).filter((u) => u === 'drone' || sails || !SEA_UNIT_TYPES.includes(u)).map((u): Choice => ({
     key: u, sprite: unitSprite(u), name: cap(UNIT_NAME[u]), help: `${UNIT_HELP[u]} ${strengthText(u)}.`, cost: recruitCost(u), hours: hoursFor(recruitSteps(p, u)),
     first: canRecruit(p, u) ? undefined : unlockText(u), lack: missingFor(recruitCost(u), stock), buy: buyFor(recruitCost(u)), order: () => onRecruit(u, missingFor(recruitCost(u), stock).length > 0),
   }));

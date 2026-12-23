@@ -25,9 +25,9 @@ const RESOURCES = ['food', 'wood', 'iron', 'coal', 'oil'];
 const STOCK = [...RESOURCES, 'money'];
 const BUILDINGS = ['barracks', 'factory', 'fortress', 'railway', 'harbour', 'works', 'trade', 'hospital', 'airdefence'];
 const SCORE_PARTS = ['land', 'building', 'army', 'morale', 'economy'] as const;
-const UNITS = ['infantry', 'cavalry', 'artillery', 'armored', 'engineer', 'mountain', 'machinegun', 'tank', 'storm', 'train', 'ship'];
+const UNITS = ['infantry', 'cavalry', 'artillery', 'armored', 'engineer', 'mountain', 'machinegun', 'tank', 'storm', 'train', 'ship', 'destroyer', 'submarine', 'battleship'];
 /** unit types added after the first saves: an army without them has none */
-const NEW_UNITS = ['engineer', 'mountain', 'machinegun', 'tank', 'storm', 'train', 'ship'];
+const NEW_UNITS = UNITS.slice(4);
 
 function check(ok: boolean, what: string): asserts ok {
   if (!ok) throw new Error(`saved game is damaged: ${what}`);
@@ -135,7 +135,7 @@ function read(json: string, versions: number[]): GameState {
     check(a.routes === undefined || (Array.isArray(a.routes) && a.routes.length === a.path.length && a.routes.every((r: unknown) => r === 'road' || r === 'track' || r === 'sail')), 'army routes');
     check(a.surprise === undefined || a.surprise === true, 'army surprise');
     check(a.riverRounds === undefined || (Number.isInteger(a.riverRounds) && a.riverRounds >= 1 && a.riverRounds <= 3), 'army river rounds');
-    check((a.dugIn === undefined || a.dugIn === true) && (a.forced === undefined || a.forced === true), 'army orders');
+    check((a.dugIn === undefined || a.dugIn === true) && (a.forced === undefined || a.forced === true) && (a.patrol === undefined || a.patrol === true), 'army orders');
     check([a.forcedSteps, a.xp, a.met].every((v) => v === undefined || isNat(v)), 'army experience');
     check(a.bombard === undefined || isProvince(a.bombard), 'army bombard');
     check(a.stopM === undefined || (isNat(a.stopM) && a.stopM > 0), 'army stop');

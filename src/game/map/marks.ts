@@ -2,10 +2,10 @@
 // Sizes and offsets are in screen pixels (the layers keep them fixed at any zoom); only `armyMarker` and `provinceMarks` read a view.
 import { armyPower } from '../../sim/power';
 import { goodsPercent, railPercent, workSteps } from '../../sim/buildings';
-import { DIG_STEPS, RIVER_STEP_PERCENT, SPEED_M_PER_STEP, STEPS_PER_HOUR } from '../../sim/balance';
-import { sailKm } from '../../sim/sea';
+import { DIG_STEPS, RIVER_STEP_PERCENT, STEPS_PER_HOUR } from '../../sim/balance';
+import { fleetSpeed, sailKm } from '../../sim/sea';
 import { isPaved } from '../../sim/tracks';
-import { UNIT_TYPES, type Building, type Resource, type UnitType } from '../../sim/types';
+import { noUnits, SEA_UNIT_TYPES, UNIT_TYPES, type Building, type Resource, type UnitType } from '../../sim/types';
 import type { ArmyView, NationView } from '../../sim';
 import type { ArmyMarker } from '../mapModel';
 import { armyTitle } from '../screenText';
@@ -14,7 +14,7 @@ import { sideOf, type MapMode } from './relations';
 import { isHolding } from '../../sim/march';
 import { rankOf } from '../../sim/veterans';
 import { legPoint } from './roads';
-import { marchStart, routeLegs } from './routeOrders';
+import { isFleet, marchStart, routeLegs } from './routeOrders';
 
 // ---- pieces ----
 
@@ -31,6 +31,9 @@ export function leadType(composition: Record<UnitType, number> | undefined, _uni
   return best;
 }
 
+/** the ship drawn for an army on the water: its own kind of warship, or the transport that carries it */
+export const boatOf = (lead: UnitType): UnitType => (SEA_UNIT_TYPES.includes(lead) ? lead : 'ship');
+
 /** "5 h", or "under 1 h" */
 export function etaLabel(hours: number): string {
   return hours < 1 ? 'under 1 h' : `${Math.round(hours)} h`;
@@ -43,7 +46,7 @@ export function etaLabel(hours: number): string {
  */
 export function hoursLeft(
   view: Pick<NationView, 'provinces'> & Partial<Pick<NationView, 'paved'>>,
-  army: Pick<ArmyView, 'owner' | 'at' | 'path' | 'routes' | 'progressM' | 'speedM' | 'trackSpeedM' | 'bridged' | 'stopM'>,
+  army: Pick<ArmyView, 'owner' | 'at' | 'path' | 'routes' | 'progressM' | 'speedM' | 'trackSpeedM' | 'bridged' | 'stopM' | 'composition'>,
 ): number | null {
   const speed = army.speedM;
   if (!army.path.length || speed === undefined) return null;
@@ -56,7 +59,7 @@ export function hoursLeft(
       // a voyage: the straight line between the two centres at the ships' pace
       const length = sailKm(view.provinces[from].center, view.provinces[to].center) * 1000;
       const left = length - (i === 0 ? army.progressM : 0);
-      if (left > 0) steps += Math.ceil(left / SPEED_M_PER_STEP.ship);
+      if (left > 0) steps += Math.ceil(left / fleetSpeed(army.composition ?? noUnits()));
       from = to;
       return;
     }
@@ -129,7 +132,7 @@ export function armyMarker(view: NationView, a: ArmyView, ctx: { selected: boole
   }
   if (mine && ctx.selected && marching) m.route = [[x, y], ...a.path.map((p) => view.provinces[p].center as [number, number])];
   // the next new step starts where the step under way ends (a step being walked cannot change its way)
-  if (mine && ctx.canOrder && !a.inBattle) m.movable = true;
+  if (mine && ctx.canOrder && !a.inBattle && !isFleet(a)) m.movable = true;
   if (mine && ctx.selected && ctx.canOrder && !a.inBattle) m.orderFrom = marchStart(a).from;
   return m;
 }

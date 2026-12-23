@@ -8,7 +8,7 @@ export type NationId = number;
 export type ProvinceId = number;
 export type ArmyId = number;
 export type Terrain = 'plain' | 'forest' | 'mountain' | 'coast';
-export type UnitType = 'infantry' | 'cavalry' | 'artillery' | 'armored' | 'engineer' | 'mountain' | 'machinegun' | 'tank' | 'storm' | 'train' | 'ship';
+export type UnitType = 'infantry' | 'cavalry' | 'artillery' | 'armored' | 'engineer' | 'mountain' | 'machinegun' | 'tank' | 'storm' | 'train' | 'ship' | 'destroyer' | 'submarine' | 'battleship';
 /** what a province can be told to make: a unit, or a drone, which joins no army (see drones.ts) */
 export type Recruit = UnitType | 'drone';
 export type Resource = 'food' | 'wood' | 'iron' | 'coal' | 'oil';
@@ -42,15 +42,18 @@ export interface Proposal {
   rejected: boolean;
 }
 
-export const UNIT_TYPES: UnitType[] = ['infantry', 'cavalry', 'artillery', 'armored', 'engineer', 'mountain', 'machinegun', 'tank', 'storm', 'train', 'ship'];
+export const UNIT_TYPES: UnitType[] = ['infantry', 'cavalry', 'artillery', 'armored', 'engineer', 'mountain', 'machinegun', 'tank', 'storm', 'train', 'ship', 'destroyer', 'submarine', 'battleship'];
+/** the ones that fight at sea; a transport ship (`ship`) only carries */
+export const WARSHIPS: UnitType[] = ['destroyer', 'submarine', 'battleship'];
+export const SEA_UNIT_TYPES: UnitType[] = ['ship', ...WARSHIPS];
 /** every unit type that can march: ships only sail */
-export const LAND_UNIT_TYPES: UnitType[] = UNIT_TYPES.filter((t) => t !== 'ship');
+export const LAND_UNIT_TYPES: UnitType[] = UNIT_TYPES.filter((t) => !SEA_UNIT_TYPES.includes(t));
 export const RESOURCES: Resource[] = ['food', 'wood', 'iron', 'coal', 'oil'];
 export const BUILDINGS: Building[] = ['barracks', 'factory', 'fortress', 'railway', 'harbour', 'works', 'trade', 'hospital', 'airdefence'];
 export const STOCK_KEYS: (Resource | 'money')[] = [...RESOURCES, 'money'];
 
 export function noUnits(): Record<UnitType, number> {
-  return { infantry: 0, cavalry: 0, artillery: 0, armored: 0, engineer: 0, mountain: 0, machinegun: 0, tank: 0, storm: 0, train: 0, ship: 0 };
+  return { infantry: 0, cavalry: 0, artillery: 0, armored: 0, engineer: 0, mountain: 0, machinegun: 0, tank: 0, storm: 0, train: 0, ship: 0, destroyer: 0, submarine: 0, battleship: 0 };
 }
 
 export interface Edge {
@@ -142,6 +145,8 @@ export interface Army {
   work?: ArmyWork;
   /** a coast this fleet shells once per game hour while the order holds */
   bombard?: ProvinceId;
+  /** warships on watch from the port they lie in: they meet every enemy at sea within reach (see sea.ts) */
+  patrol?: true;
   /** it has dug itself in where it stands (any army can); gone when it moves */
   dugIn?: true;
   /** ordered to march by force: faster, but it wears the army down */
@@ -260,6 +265,7 @@ export type Order =
   | { type: 'split'; nation: NationId; army: ArmyId; units: number | Partial<Record<UnitType, number>> }
   | { type: 'sail'; nation: NationId; army: ArmyId; to: ProvinceId }
   | { type: 'bombard'; nation: NationId; army: ArmyId; target: ProvinceId | null }
+  | { type: 'patrol'; nation: NationId; army: ArmyId; on: boolean }
   | { type: 'dig'; nation: NationId; army: ArmyId }
   /** the army digs itself in where it stands */
   | { type: 'entrench'; nation: NationId; army: ArmyId }
@@ -295,7 +301,14 @@ export function landUnits(army: Pick<Army, 'hp'>): number {
   return n;
 }
 
-/** Ships in an army. */
+/** Warships in an army. */
+export function warshipCount(army: Pick<Army, 'hp'>): number {
+  let n = 0;
+  for (const t of WARSHIPS) n += Math.ceil(army.hp[t] / UNIT_HP[t]);
+  return n;
+}
+
+/** Transport ships in an army. */
 export function shipCount(army: Pick<Army, 'hp'>): number {
   return Math.ceil(army.hp.ship / UNIT_HP.ship);
 }

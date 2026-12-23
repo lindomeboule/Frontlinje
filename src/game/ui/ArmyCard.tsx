@@ -1,17 +1,19 @@
-import { Anchor, Ban, Bomb, ChevronsRight, Footprints, Shield, Construction, Crosshair, Merge, Shovel, Split, Square, X, type LucideIcon } from 'lucide-react';
+import { Anchor, Ban, Radar, Bomb, ChevronsRight, Footprints, Shield, Construction, Crosshair, Merge, Shovel, Split, Square, X, type LucideIcon } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { isHolding, RANK_PERCENT, rankOf, winsToNext, STEPS_PER_HOUR, UNIT_TYPES, unitsAtLeast, type ArmyView, type NationView } from '../../sim';
-import { ENTRENCH_PERCENT, FORCED_LOSS_PERCENT } from '../../sim/balance';
+import { ENTRENCH_PERCENT, FORCED_LOSS_PERCENT, PATROL_KM } from '../../sim/balance';
 import { ACTION_LABEL, ACTION_TIP, PICK_HINT, type ArmyAction, type PickAction } from '../map/armyActions';
 import { hoursLeft } from '../map/marks';
+import { isFleet } from '../map/routeOrders';
 import { theNation } from '../../sim/names';
 import { PREFER_TRACKS, sizeText, UNKNOWN_NATION } from '../screenText';
 import { Sprite, unitSprite } from '../art/sprites';
 import { SplitPicker, type UnitPick } from './SplitPicker';
 import { unitNamed, unitsText } from '../words';
 
-const YOUR_ARMY = 'Your army';
+const YOUR_ARMY = 'Your army', YOUR_FLEET = 'Your fleet';
 const HINT_BATTLE = "The army can't take orders in the middle of a battle.";
+const HINT_FLEET = 'Click a coast to sail there.';
 const HINT_ORDERS = 'Drag it along a road or to a town, or click a province to march there.';
 const CHOOSE_TARGET = 'Choose target';
 const HALT = 'Halt at next province';
@@ -26,12 +28,13 @@ const marchingTo = (goal: string, hours: number | null): string => `Marching to 
 const wholeHours = (h: number | null): number | null => (h === null ? null : Math.max(1, Math.ceil(h)));
 const holdingRoad = (from: string, to: string): string => `Holding the road between ${from} and ${to}.`;
 const standingIn = (where: string): string => `Standing in ${where}.`;
-const ACTION_ICON: Record<ArmyAction, LucideIcon> = { sail: Anchor, bombard: Bomb, stopBombard: Ban, dig: Shovel, pave: Construction, entrench: Shield, force: ChevronsRight, calm: Footprints };
+const ACTION_ICON: Record<ArmyAction, LucideIcon> = { sail: Anchor, bombard: Bomb, stopBombard: Ban, dig: Shovel, pave: Construction, entrench: Shield, force: ChevronsRight, calm: Footprints, patrol: Radar, stopPatrol: Ban };
 /** whole hours until a work falls due, at least 1 */
 const hoursTo = (view: Pick<NationView, 'tick'>, done: number): number => Math.max(1, Math.ceil((done - view.tick) / STEPS_PER_HOUR));
 const digging = (hours: number): string => `Digging trenches, done in ${hours} h.`;
 const entrenching = (hours: number): string => `Digging in, done in ${hours} h.`;
 const DUG_IN = `Dug in: takes ${ENTRENCH_PERCENT}% less damage.`;
+const PATROL = `On patrol: fights enemies at sea within ${PATROL_KM} km.`;
 const FORCED = `Forced march: loses ${FORCED_LOSS_PERCENT}% hp a day while it marches.`;
 const paving = (to: string, hours: number): string => `Building a road to ${to}, done in ${hours} h.`;
 const bombarding = (target: string): string => `Bombarding ${target}.`;
@@ -84,7 +87,7 @@ function Rank({ xp, mine }: { xp?: number; mine: boolean }) {
 
 /** The army's content without a frame or close button: owner, status, composition and orders. */
 export function ArmyCardBody({ view, army, onHalt, onSplit, onMerge, onChooseTarget, preferTracks, onPreferTracks, trailing, hint, actions, onAction, picking }: ArmyCardBodyProps) {
-  const mine = army.owner === view.me;
+  const mine = army.owner === view.me, fleet = isFleet(army);
   // which army is being split: choosing another closes the picker
   const [splitting, setSplitting] = useState<number | null>(null);
   // enemies and neutrals show only the total, in the header
@@ -103,7 +106,7 @@ export function ArmyCardBody({ view, army, onHalt, onSplit, onMerge, onChooseTar
         <span className="mt-1 h-4 w-5 shrink-0 border border-black/60" style={{ background: owner?.color }} aria-hidden />
         <div className="min-w-0 flex-1">
           <h3 className="font-display break-words text-[16px] font-semibold leading-tight text-amber-200">
-            {mine ? YOUR_ARMY : armyOf(owner?.name ?? UNKNOWN_NATION)}{army.units === undefined ? '' : ` · ${unitsText(army.units)}`}
+            {mine ? (fleet ? YOUR_FLEET : YOUR_ARMY) : armyOf(owner?.name ?? UNKNOWN_NATION)}{army.units === undefined ? '' : ` · ${unitsText(army.units)}`}
           </h3>
           <p className="copy text-[14px] text-amber-50/80">
             {army.inBattle ? inBattleAt(where) : isHolding(army) ? holdingRoad(where, goal!) : goal ? marchingTo(goal, mine ? wholeHours(hoursLeft(view, army)) : null) : standingIn(where)}
@@ -116,6 +119,7 @@ export function ArmyCardBody({ view, army, onHalt, onSplit, onMerge, onChooseTar
           <Rank xp={army.xp} mine={mine} />
           {army.dugIn && <p className="copy text-[14px] text-amber-50/80">{DUG_IN}</p>}
           {army.forced && <p className="copy text-[14px] text-amber-50/80">{FORCED}</p>}
+          {army.patrol && <p className="copy text-[14px] text-amber-50/80">{PATROL}</p>}
           {army.bombard !== undefined && <p className="copy text-[14px] text-amber-50/80">{bombarding(view.provinces[army.bombard]?.name ?? '')}</p>}
         </div>
         {trailing}
@@ -142,10 +146,10 @@ export function ArmyCardBody({ view, army, onHalt, onSplit, onMerge, onChooseTar
         <>
           {hint !== null && (
             <p className="copy mb-2 text-[13px] italic text-amber-50/65">
-              {hint ?? (picking ? PICK_HINT[picking].click : army.inBattle ? HINT_BATTLE : HINT_ORDERS)}
+              {hint ?? (picking ? PICK_HINT[picking].click : army.inBattle ? HINT_BATTLE : fleet ? HINT_FLEET : HINT_ORDERS)}
             </p>
           )}
-          {onPreferTracks && !army.inBattle && (
+          {onPreferTracks && !army.inBattle && !fleet && (
             <label className="mb-2 flex min-h-11 cursor-pointer items-center gap-2 font-display text-[13px] font-semibold tracking-wide text-amber-50">
               <input type="checkbox" className="h-4 w-4 accent-amber-500" checked={!!preferTracks} onChange={(e) => onPreferTracks(e.target.checked)} />
               {PREFER_TRACKS}

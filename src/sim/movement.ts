@@ -3,9 +3,9 @@ import { EVENTS_PER_NATION, MAX_EVENTS, RIVER_ROUNDS, RIVER_STEP_PERCENT, SPEED_
 import { areAtWar, canEnter, trainMayEnter } from './relations';
 import { isHolding } from './march';
 import { bridged, crossesRiver } from './rivers';
-import { sailKm } from './sea';
+import { fleetSpeed, sailKm } from './sea';
 import { isPaved, type Route } from './tracks';
-import { LAND_UNIT_TYPES, type Army, type GameEvent, type GameState } from './types';
+import { LAND_UNIT_TYPES, landUnits, type Army, type GameEvent, type GameState } from './types';
 
 export function pushEvent(state: GameState, e: GameEvent): void {
   state.events.push(e);
@@ -65,7 +65,7 @@ export function trackSpeed(army: Army): number {
 /** Metres an army covers per step on a route: a track is half the pace (mountain troops keep theirs) and no railway helps it. */
 export function stepSpeed(state: GameState, army: Army, route: Route): number {
   // ships sail at their own pace, whatever walks aboard
-  if (route === 'sail') return SPEED_M_PER_STEP.ship;
+  if (route === 'sail') return fleetSpeed(army.hp);
   // a paved track is a road in all but name: road pace, and still no railway
   if (route === 'track') return isPaved(state.paved, army.at, army.path[0]) ? armySpeed(army) : trackSpeed(army);
   // a return goes at the pace of its road, whatever railway lies behind it
@@ -94,6 +94,7 @@ export function moveArmies(state: GameState): void {
     delete army.surprise; // it has moved on
     delete army.work; // and left its work
     delete army.dugIn; // and its cover
+    delete army.patrol;
     delete army.riverRounds;
     const route = routeAt(army, 0);
     // nothing in it can march (its land units are gone, ships alone cannot): it stops where it left, not stuck on the way
@@ -118,9 +119,17 @@ export function moveArmies(state: GameState): void {
     delete army.returning;
     const crossed = route !== 'sail' && crossesRiver(state, army.at, army.path[0]);
     const paved = route === 'track' && isPaved(state.paved, army.at, army.path[0]);
+    const left = army.at;
     army.at = army.path.shift()!;
     army.routes?.shift();
     army.progressM = 0;
+    // ships without troops have no business in an enemy port: they have shown the flag, and turn for home
+    if (route === 'sail' && landUnits(army) === 0 && areAtWar(state, army.owner, state.provinces[army.at].owner)) {
+      const own = (id: number) => state.provinces[id].owner === army.owner;
+      army.path = [own(left) ? left : (state.provinces[army.at].sails ?? []).find(own) ?? left];
+      army.routes = ['sail'];
+      continue;
+    }
     // an enemy army standing here blocks the way: stop and fight
     if (state.armies.some((o) => o.at === army.at && o.path.length === 0 && areAtWar(state, o.owner, army.owner)))
       army.path = [];

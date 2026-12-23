@@ -58,6 +58,16 @@ function unitGlyph(c: CanvasRenderingContext2D, unit: UnitType): void {
     case 'ship': // a hull with a funnel
       fill('M1 10H15L13 14.500H3ZM4 9V6H12V9Z');
       return line('M8 5.500V2', 2.6);
+    case 'destroyer': // a low, sharp hull with one gun
+      fill('M0 9H16L13 13H3ZM5 8V5H9V8Z');
+      line('M7 5V2M10.500 7L15 5', 1.6);
+      return;
+    case 'submarine': // a hull with a tower, under the waves
+      fill('M0 10Q0 7 4 7H12Q16 7 16 10T12 13H4Q0 13 0 10ZM6 7V4H10V7Z');
+      return line('M8 4V1.500H11', 1.6);
+    case 'battleship': // a heavy hull with guns fore and aft
+      fill('M0 9H16L14 14.500H2ZM5.500 8.500V3.500H10.500V8.500Z');
+      return line('M8 3.500V1M4 7L0.500 5M12 7L15.500 5', 2);
     case 'machinegun': // a barrel on a tripod
       line('M1 5H9', 4.4);
       line('M9 5H15', 2);

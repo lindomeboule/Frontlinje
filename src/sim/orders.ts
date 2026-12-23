@@ -8,7 +8,7 @@ import { MSG } from './messages';
 import { routeAt, stepM } from './movement';
 import { findPath } from './path';
 import { areAtWar, canEnter, trainMayEnter } from './relations';
-import { bombardReason, canCarry } from './sea';
+import { bombardReason, canCarry, mayPatrol, onPatrol } from './sea';
 import { planMarch } from './march';
 import { checkPolicy } from './statecraft';
 import { hasTrack, isPaved, type Route } from './tracks';
@@ -236,6 +236,7 @@ export function applyOrder(state: GameState, order: Order): OrderResult {
       if (!army.dugIn) delete into.dugIn;
       mixIn(into, unitCount(army), army.xp);
       for (const t of UNIT_TYPES) into.hp[t] += army.hp[t];
+      if (!onPatrol(state, into)) delete into.patrol;
       state.armies.splice(state.armies.indexOf(army), 1);
       return OK;
     }
@@ -259,6 +260,10 @@ export function applyOrder(state: GameState, order: Order): OrderResult {
         army.hp[t] -= take[t];
         fresh.hp[t] = take[t];
       }
+      if (army.patrol) {
+        if (mayPatrol(state, fresh)) fresh.patrol = true;
+        if (!mayPatrol(state, army)) delete army.patrol;
+      }
       state.armies.push(fresh);
       return OK;
     }
@@ -272,6 +277,7 @@ export function applyOrder(state: GameState, order: Order): OrderResult {
       if (!port.sails?.includes(order.to)) return no(MSG.cantSailThere);
       if (!canEnter(state, nation.id, order.to)) return no(MSG.noAccess);
       delete army.work;
+      delete army.patrol;
       delete army.returning;
       delete army.surprise;
       delete army.riverRounds;
@@ -287,6 +293,11 @@ export function applyOrder(state: GameState, order: Order): OrderResult {
       army.bombard = order.target;
       return OK;
     }
+    case 'patrol':
+      if (order.on !== true) delete army.patrol;
+      else if (mayPatrol(state, army)) army.patrol = true;
+      else return no(MSG.cantPatrol);
+      return OK;
     case 'entrench': {
       if (army.path.length) return no(MSG.armyMustStand);
       if (landUnits(army) === 0) return no(MSG.shipsCannotMarch);

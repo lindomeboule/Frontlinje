@@ -39,7 +39,7 @@ function seaMap(): GameState {
   g.opinion = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
   g.width = 500;
   g.armies = [
-    { id: 0, owner: 0, hp: { ...noUnits(), infantry: 100, ship: 20 }, at: 0, path: [], progressM: 0, inBattle: false },
+    { id: 0, owner: 0, hp: { ...noUnits(), infantry: 100, ship: 20, battleship: 80 }, at: 0, path: [], progressM: 0, inBattle: false },
     { id: 1, owner: 1, hp: { ...noUnits(), infantry: 100 }, at: A, path: [], progressM: 0, inBattle: false },
   ];
   g.nextArmyId = 2;
@@ -51,9 +51,9 @@ const hp = (g: GameState, id: number) => g.armies.find((a) => a.id === id)?.hp.i
 
 test('bombard refusals', () => {
   const g = seaMap();
-  g.armies[0].hp = { ...noUnits(), infantry: 100 };
-  expect(bombard(g, A)).toEqual({ ok: false, reason: MSG.noShips });
-  g.armies[0].hp = { ...noUnits(), infantry: 100, ship: 20 };
+  g.armies[0].hp = { ...noUnits(), infantry: 100, ship: 20, destroyer: 14 };
+  expect(bombard(g, A)).toEqual({ ok: false, reason: MSG.noBattleships });
+  g.armies[0].hp = { ...noUnits(), infantry: 100, ship: 20, battleship: 80 };
   expect(bombardReason(g, g.armies[0], A)).toBeNull();
   for (const t of [INLAND, PEACE, B, OUT, 0]) expect(bombard(g, t)).toEqual({ ok: false, reason: MSG.cantBombard });
   expect(bombard(g, 99)).toEqual({ ok: false, reason: MSG.unknownProvince });
@@ -63,7 +63,7 @@ test('bombard refusals', () => {
 });
 
 test('an hour of bombarding', () => {
-  const lo = Math.floor((2 * 5 * 80) / 100), hi = Math.floor((2 * 5 * 120) / 100);
+  const lo = Math.floor((2 * 9 * 80) / 100), hi = Math.floor((2 * 9 * 120) / 100);
   const g = seaMap();
   bombard(g, A);
   resolveBombard(g);
@@ -178,7 +178,7 @@ test('bombard ends when it no longer holds', () => {
     expect(JSON.stringify({ p: g.provinces, a: g.armies.filter((a) => a.id === 1), r: g.rng })).toBe(before);
   };
   run((g) => setRelation(g, 0, 1, 'peace'));
-  run((g) => { g.armies[0].hp.ship = 0; });
+  run((g) => { g.armies[0].hp.battleship = 0; });
   run((g) => { g.provinces[A].owner = 2; setRelation(g, 0, 2, 'alliance'); });
   run((g) => { g.provinces[A].terrain = 'plain'; });
   // sailed out of range: the fleet at the far port

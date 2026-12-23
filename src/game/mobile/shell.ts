@@ -1,4 +1,5 @@
 // Pure helpers for the phone shell: army list rows, the home province, and where a map tap goes.
+import { isFleet } from '../map/routeOrders';
 import { isHolding, unitsAtLeast, type ArmyId, type ArmyView, type NationView, type Order, type ProvinceId } from '../../sim';
 import type { Selection } from '../input';
 import type { SheetStop } from './sheet';
@@ -47,9 +48,9 @@ export function homeProvince(view: NationView): ProvinceId {
   return first ? first.id : capital;
 }
 
-/** 'Choose target' is offered only for an own army that is not in battle, while orders are allowed. */
+/** 'Choose target' is offered only for an own army that is not in battle (a fleet has `Sail to…`), while orders are allowed. */
 export const mayChooseTarget = (view: NationView, army: ArmyView, canOrder: boolean): boolean =>
-  canOrder && army.owner === view.me && !army.inBattle;
+  canOrder && army.owner === view.me && !army.inBattle && !isFleet(army);
 
 export type MapTap = { kind: 'province'; province: ProvinceId } | { kind: 'army'; army: ArmyId } | { kind: 'sea' };
 

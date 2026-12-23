@@ -1,10 +1,10 @@
 // Which special orders an army can be given, and the provinces they can be aimed at. Pure, and shared by the desktop card
 // and the phone sheet. It mirrors the sim's checks (orders.ts, sea.ts, works.ts) on what a view shows, like mobile/rules.ts `canEnter`.
-import { BOMBARD_KM, ENTRENCH_PERCENT, ENTRENCH_STEPS, FIELDWORKS_DEFENSE, FORCED_LOSS_PERCENT, FORCED_PACE_PERCENT, SHIP_CAPACITY, STEPS_PER_HOUR } from '../../sim/balance';
+import { PATROL_KM, BOMBARD_KM, ENTRENCH_PERCENT, ENTRENCH_STEPS, FIELDWORKS_DEFENSE, FORCED_LOSS_PERCENT, FORCED_PACE_PERCENT, SHIP_CAPACITY, STEPS_PER_HOUR } from '../../sim/balance';
 import { isPaved } from '../../sim/tracks';
-import { UNIT_TYPES, type ArmyView, type NationView, type Order, type ProvinceId } from '../../sim';
+import { LAND_UNIT_TYPES, WARSHIPS, UNIT_TYPES, type ArmyView, type NationView, type Order, type ProvinceId } from '../../sim';
 
-export type ArmyAction = 'sail' | 'bombard' | 'stopBombard' | 'dig' | 'pave' | 'entrench' | 'force' | 'calm';
+export type ArmyAction = 'sail' | 'bombard' | 'stopBombard' | 'dig' | 'pave' | 'entrench' | 'force' | 'calm' | 'patrol' | 'stopPatrol';
 
 /** the orders given at once, without a target */
 export type PlainAction = Exclude<ArmyAction, PickAction>;
@@ -16,6 +16,8 @@ export const ACTION_TIP: Partial<Record<ArmyAction, string>> = {
   entrench: `Takes ${ENTRENCH_STEPS / STEPS_PER_HOUR} h. The army takes ${ENTRENCH_PERCENT}% less damage until it moves.`,
   force: `${FORCED_PACE_PERCENT - 100}% faster, but the army loses ${FORCED_LOSS_PERCENT}% of its hp for every day on the march.`,
   calm: 'Marches at its usual pace again.',
+  patrol: `The warships stay in port and fight every enemy at sea within ${PATROL_KM} km. Submarines are found only by destroyers.`,
+  stopPatrol: 'The warships rest in port and fight nobody at sea.',
 };
 
 /** the orders that need a province picked on the map */
@@ -29,6 +31,8 @@ export const ACTION_LABEL: Record<ArmyAction, string> = {
   entrench: 'Dig in',
   force: 'Forced march',
   calm: 'Usual pace',
+  patrol: 'Patrol',
+  stopPatrol: 'Stop patrol',
   pave: 'Build road',
 };
 
@@ -50,7 +54,9 @@ type Pt = [number, number];
 
 const owns = (view: NationView, army: ArmyView): boolean => army.owner === view.me;
 const count = (army: ArmyView, type: (typeof UNIT_TYPES)[number]): number => army.composition?.[type] ?? 0;
-const landUnits = (army: ArmyView): number => UNIT_TYPES.filter((t) => t !== 'ship').reduce((n, t) => n + count(army, t), 0);
+const landUnits = (army: ArmyView): number => LAND_UNIT_TYPES.reduce((n, t) => n + count(army, t), 0);
+
+const warships = (army: ArmyView): number => WARSHIPS.reduce((n, t) => n + count(army, t), 0);
 
 /** the sim's `canEnter`: own land, or the land of a nation that is not at peace with us */
 function mayEnter(view: NationView, to: ProvinceId): boolean {
@@ -91,7 +97,7 @@ export function sailTargets(view: NationView, army: ArmyView): ProvinceId[] {
   if (!owns(view, army) || army.inBattle || army.path.length) return [];
   const ships = count(army, 'ship');
   if (count(army, 'train') > 0) return []; // a train goes nowhere by sea
-  if (ships < 1 || ships * SHIP_CAPACITY < landUnits(army)) return [];
+  if (ships + warships(army) < 1 || ships * SHIP_CAPACITY < landUnits(army)) return [];
   const port = view.provinces[army.at];
   if (port.terrain !== 'coast') return [];
   return (port.sails ?? []).filter((to) => view.provinces[to] && mayEnter(view, to));
@@ -99,7 +105,7 @@ export function sailTargets(view: NationView, army: ArmyView): ProvinceId[] {
 
 /** the enemy coasts the fleet can shell from where it is: on its sea, within BOMBARD_KM */
 export function bombardTargets(view: NationView, army: ArmyView): ProvinceId[] {
-  if (!owns(view, army) || army.inBattle || count(army, 'ship') < 1) return [];
+  if (!owns(view, army) || army.inBattle || count(army, 'battleship') < 1) return [];
   const at = position(view, army);
   return [...reach(view, army)]
     .filter((id) => {
@@ -124,6 +130,7 @@ export function armyActions(view: NationView, army: ArmyView): ArmyAction[] {
   if (sailTargets(view, army).length) out.push('sail');
   if (bombardTargets(view, army).length) out.push('bombard');
   const here = view.provinces[army.at];
+  if (!army.path.length && here.terrain === 'coast' && !landUnits(army) && warships(army)) out.push(army.patrol ? 'stopPatrol' : 'patrol');
   const friendly = here.owner === view.me || view.nations[here.owner]?.relation === 'alliance';
   // the work under way is not offered again: a second order would restart its clock
   if (!army.path.length && count(army, 'engineer') > 0 && friendly && !here.fieldworks && army.work?.kind !== 'dig') out.push('dig');
@@ -149,6 +156,7 @@ export function pickOrder(view: NationView, army: ArmyView, action: PickAction, 
 export function plainOrder(view: NationView, army: ArmyView, action: PlainAction): Order {
   const base = { nation: view.me, army: army.id };
   if (action === 'force' || action === 'calm') return { type: 'pace', ...base, forced: action === 'force' };
+  if (action === 'patrol' || action === 'stopPatrol') return { type: 'patrol', ...base, on: action === 'patrol' };
   if (action === 'entrench') return { type: 'entrench', ...base };
   return action === 'dig' ? { type: 'dig', ...base } : { type: 'bombard', ...base, target: null };
 }

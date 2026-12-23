@@ -1,16 +1,16 @@
 import { defensePercent } from './buildings';
 import {
   ATTACK_PER_UNIT, DAMAGE_ROLL_MAX, DAMAGE_ROLL_MIN, DEFENSE_PER_UNIT, MOUNTAIN_STRENGTH_PERCENT,
-  MOUNTAIN_TERRAIN_PERCENT, NO_SHIP_SEA_PERCENT, RIVER_ATTACK_PERCENT, SHIP_SEA_PERCENT, STEPS_PER_HOUR, TERRAIN_DEFENSE, UNIT_HP, ENTRENCH_PERCENT, STORM_PERCENT,
+  MOUNTAIN_TERRAIN_PERCENT, NO_SHIP_SEA_PERCENT, RIVER_ATTACK_PERCENT, SHIP_SEA_PERCENT, SUBMARINES_FOUND, STEPS_PER_HOUR, TERRAIN_DEFENSE, UNIT_HP, ENTRENCH_PERCENT, STORM_PERCENT,
 } from './balance';
 import { isHolding } from './march';
 import { pushEvent, routeAt, stepM, stepSpeed } from './movement';
 import { areAtWar } from './relations';
 import { randInt } from './rng';
-import { seaBattles } from './sea';
+import { drown, onPatrol, seaBattles } from './sea';
 import { edgePercent } from './power';
 import { afterRound, rankPercent } from './veterans';
-import { LAND_UNIT_TYPES, noUnits, UNIT_TYPES, unitCount, type Army, type GameState, type NationId, type ProvinceId } from './types';
+import { LAND_UNIT_TYPES, landUnits, noUnits, SEA_UNIT_TYPES, UNIT_TYPES, unitCount, type Army, type GameState, type NationId, type ProvinceId, type UnitType } from './types';
 
 export interface Battle {
   /** the province, or for a road battle the lower province id of the road */
@@ -50,7 +50,10 @@ function findBattles(state: GameState): Battle[] {
     const armies = standing.get(province)!;
     // only armies with an enemy here take part; a nation at peace with everyone present stands aside
     const fighters = armies.filter((x) => armies.some((y) => areAtWar(state, x.owner, y.owner)));
-    if (fighters.length) battles.push({ province, inProvince: true, armies: fighters });
+    if (!fighters.length) continue;
+    // ships alone, on both sides: a fight at sea
+    if (fighters.every((x) => landUnits(x) === 0)) battles.push({ province, inProvince: false, atSea: true, armies: fighters });
+    else battles.push({ province, inProvince: true, armies: fighters });
   }
   const roads = [...onRoad.values()].sort((x, y) => x.a - y.a || x.b - y.b);
   for (const road of roads) {
@@ -91,18 +94,40 @@ function allHp(army: Army): number {
   return hp;
 }
 
+/** who is hit first at sea: the escort shields the transports, and the troops come last (they go down with their ships) */
+const SEA_HIT_ORDER: readonly UnitType[] = ['battleship', 'destroyer', 'submarine', 'ship', ...LAND_UNIT_TYPES];
+
+/**
+ * Strength at sea. Warships fight with their attack, or on patrol with their defence; a submarine strikes from hiding, but one that a
+ * destroyer has found has only its defence left. Troops hardly count: least aboard ships, a quarter when they cross a strait without any.
+ */
+function seaStrength(state: GameState, battle: Battle, army: Army): number {
+  const count = (a: Army, t: UnitType) => Math.ceil(a.hp[t] / UNIT_HP[t]);
+  const foes = noUnits();
+  let hunters = 0;
+  for (const other of battle.armies)
+    if (areAtWar(state, army.owner, other.owner)) {
+      for (const t of SEA_UNIT_TYPES) foes[t] += other.hp[t];
+      hunters += count(other, 'destroyer');
+    }
+  const patrol = onPatrol(state, army);
+  let sum = 0; // in hundredths
+  for (const t of LAND_UNIT_TYPES) sum += count(army, t) * ATTACK_PER_UNIT[t] * (army.hp.ship > 0 ? SHIP_SEA_PERCENT : NO_SHIP_SEA_PERCENT);
+  for (const t of SEA_UNIT_TYPES) {
+    const n = count(army, t);
+    const defending = t === 'submarine' ? Math.min(n, hunters * SUBMARINES_FOUND) : patrol ? n : 0;
+    sum += (defending * DEFENSE_PER_UNIT[t] + (n - defending) * ATTACK_PER_UNIT[t]) * edgePercent(t, foes, null);
+  }
+  return Math.floor((sum * (100 + rankPercent(army.xp))) / 10000);
+}
+
 /**
  * One army's fighting strength in a round, before the defender's morale and the nation's spending: the unit powers, mountain
  * troops stronger (and stronger or weaker with the ground, inside a province), each kind more against what it is good against, then the surprise of a track and the river
  * penalty of a crossing. Summed in hundredths and floored once, so small armies do not lose to rounding. Ships add nothing.
  */
 export function armyStrength(state: GameState, battle: Battle, army: Army, atHome: boolean): number {
-  if (battle.atSea) {
-    // at sea only the numbers and the ships count: an army with a ship fights at +50 %, one without at a quarter
-    let sum = 0;
-    for (const t of LAND_UNIT_TYPES) sum += Math.ceil(army.hp[t] / UNIT_HP[t]) * ATTACK_PER_UNIT[t];
-    return Math.floor((sum * (army.hp.ship > 0 ? SHIP_SEA_PERCENT : NO_SHIP_SEA_PERCENT) * (100 + rankPercent(army.xp))) / 10000);
-  }
+  if (battle.atSea) return seaStrength(state, battle, army);
   const power = atHome ? DEFENSE_PER_UNIT : ATTACK_PER_UNIT;
   const terrain = battle.inProvince ? MOUNTAIN_TERRAIN_PERCENT[state.provinces[battle.province].terrain] : 100;
   const ground = battle.inProvince ? state.provinces[battle.province].terrain : null;
@@ -164,12 +189,12 @@ function fightRound(state: GameState, battle: Battle): void {
     }
     for (const army of battle.armies) {
       if (army.owner !== nation || damage <= 0) continue;
-      // on land ships are not hit, and go down with the army if its land units are gone; at sea every unit can be hit, the
-      // land units first and the ships last (ships alone are an army still)
+      // on land ships are not hit, and go down with the army if its land units are gone; at sea every unit can be hit,
+      // the ships first (ships alone are an army still)
       // an army that has dug itself in takes less; field works by engineers are better cover, and the two do not add up
       const cover = army.dugIn && battle.inProvince && !(province.owner === nation && province.fieldworks) ? 100 - Math.floor((ENTRENCH_PERCENT * (100 - stormed(state, battle, nation))) / 100) : 100;
       let own = Math.max(1, Math.floor((damage * cover) / 100));
-      for (const t of sea ? UNIT_TYPES : LAND_UNIT_TYPES) {
+      for (const t of sea ? SEA_HIT_ORDER : LAND_UNIT_TYPES) {
         const hit = Math.min(own, army.hp[t]);
         army.hp[t] -= hit;
         own -= hit;
@@ -179,6 +204,7 @@ function fightRound(state: GameState, battle: Battle): void {
   }
 
   for (const army of battle.armies) {
+    if (sea && army.path.length && routeAt(army, 0) === 'sail') drown(army);
     // a river penalty runs three rounds of the fighting, whoever is hit
     if (army.riverRounds) {
       army.riverRounds -= 1;

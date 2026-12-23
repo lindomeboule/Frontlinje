@@ -2,14 +2,14 @@
 // An army is "at sea" while it marches a `'sail'` step, or a link marked `sea`; a fleet in port is an ordinary standing army.
 import { buildSteps, levelOf, setLevel, workSteps } from './buildings';
 import {
-  ATTACK_PER_UNIT, BOMBARD_BUILDING_CHANCE, BOMBARD_KM, BOMBARD_MORALE, DAMAGE_ROLL_MAX, DAMAGE_ROLL_MIN, SEA_FIGHT_KM,
+  ATTACK_PER_UNIT, PATROL_KM, SPEED_M_PER_STEP, UNIT_HP, BOMBARD_BUILDING_CHANCE, BOMBARD_KM, BOMBARD_MORALE, DAMAGE_ROLL_MAX, DAMAGE_ROLL_MIN, SEA_FIGHT_KM,
   SHIP_CAPACITY, STEPS_PER_HOUR,
 } from './balance';
 import { MSG } from './messages';
 import { pushEvent, routeAt, stepM } from './movement';
 import { areAtWar } from './relations';
 import { randInt } from './rng';
-import { landUnits, shipCount, UNIT_TYPES, type Army, type GameState, type ProvinceId } from './types';
+import { LAND_UNIT_TYPES, landUnits, SEA_UNIT_TYPES, shipCount, UNIT_TYPES, warshipCount, type Army, type GameState, type ProvinceId, type UnitType } from './types';
 
 type Pt = [number, number];
 
@@ -19,10 +19,41 @@ export function sailKm(a: Pt, b: Pt): number {
   return Math.max(1, Math.round(Math.sqrt(dx * dx + dy * dy))); // no Math.hypot: its last digit differs between engines
 }
 
-/** True when the army has at least one ship and enough of them to carry all its land units. */
+/** Metres a step at sea: the pace of the slowest ship (hit points or numbers of each kind). */
+export function fleetSpeed(units: Readonly<Record<UnitType, number>>): number {
+  let speed = Infinity;
+  for (const t of SEA_UNIT_TYPES) if (units[t] > 0) speed = Math.min(speed, SPEED_M_PER_STEP[t]);
+  return speed === Infinity ? SPEED_M_PER_STEP.ship : speed;
+}
+
+/** True when the army has ships, and transports enough to carry all its land units. */
 export function canCarry(army: Pick<Army, 'hp'>): boolean {
   const ships = shipCount(army);
-  return ships >= 1 && ships * SHIP_CAPACITY >= landUnits(army);
+  return ships + warshipCount(army) >= 1 && ships * SHIP_CAPACITY >= landUnits(army);
+}
+
+/** Troops whose ships have been sunk under them on a voyage go down too: only as many are left as the ships still carry. */
+export function drown(army: Army): void {
+  let over = landUnits(army) - shipCount(army) * SHIP_CAPACITY;
+  for (const t of LAND_UNIT_TYPES)
+    while (over > 0 && army.hp[t] > 0) {
+      army.hp[t] -= army.hp[t] % UNIT_HP[t] || UNIT_HP[t];
+      over--;
+    }
+}
+
+/** True when the army is warships, with no troops aboard, lying in a coastal province: it may go on patrol. */
+export const mayPatrol = (state: GameState, army: Army): boolean =>
+  army.path.length === 0 && landUnits(army) === 0 && warshipCount(army) > 0 && state.provinces[army.at].terrain === 'coast';
+export const onPatrol = (state: GameState, army: Army): boolean => army.patrol === true && mayPatrol(state, army);
+
+/** Nothing but submarines: hidden under water. */
+export const submerged = (army: Pick<Army, 'hp'>): boolean => army.hp.submarine > 0 && UNIT_TYPES.every((t) => t === 'submarine' || army.hp[t] <= 0);
+
+/** How near a fleet must come to another for the two to fight, in km; submarines are only met close by, unless a destroyer hunts them. */
+function reachOf(state: GameState, army: Army, foe: Army): number {
+  if (!onPatrol(state, army) || submerged(army) || (submerged(foe) && army.hp.destroyer <= 0)) return SEA_FIGHT_KM;
+  return PATROL_KM;
 }
 
 /** True when the army is marching and the step it is on is a sailing or a sea crossing. */
@@ -52,20 +83,23 @@ export function within(a: Pt, b: Pt, km: number): boolean {
 
 /**
  * The fights at sea. Every army at sea is linked to every army at sea of a nation it is at war with that is within SEA_FIGHT_KM;
- * each connected group is one battle. Adds every army at sea to `taken`, so the caller keeps them out of its road groups.
+ * each connected group is one battle. Warships on patrol reach farther from their port, and take part unless an enemy stands in the port itself.
+ * Adds every army at sea, and every patrol that fights, to `taken`, so the caller keeps them out of its other groups.
  * Armies go by id and groups by their lowest id; the battle's province is the lowest-id army's `at`.
  */
 export function seaBattles(state: GameState, taken: Set<Army>): { province: number; armies: Army[] }[] {
-  const fleet = state.armies.filter((a) => atSea(state, a)).sort((x, y) => x.id - y.id);
-  for (const a of fleet) taken.add(a);
+  const patrols = state.armies.filter((a) => onPatrol(state, a) && !state.armies.some((b) => b.at === a.at && b.path.length === 0 && areAtWar(state, a.owner, b.owner)));
+  const fleet = [...state.armies.filter((a) => atSea(state, a)), ...patrols].sort((x, y) => x.id - y.id);
+  for (const a of fleet) if (a.path.length) taken.add(a);
   const pos = fleet.map((a) => armyPosition(state, a));
   const group = fleet.map((_, i) => i); // union-find, the lowest index is the root
   const root = (i: number): number => (group[i] === i ? i : (group[i] = root(group[i])));
   const linked = new Array<boolean>(fleet.length).fill(false);
   for (let i = 0; i < fleet.length; i++)
     for (let j = i + 1; j < fleet.length; j++) {
-      if (!areAtWar(state, fleet[i].owner, fleet[j].owner) || !within(pos[i], pos[j], SEA_FIGHT_KM)) continue;
+      if (!areAtWar(state, fleet[i].owner, fleet[j].owner) || !within(pos[i], pos[j], Math.max(reachOf(state, fleet[i], fleet[j]), reachOf(state, fleet[j], fleet[i])))) continue;
       linked[i] = linked[j] = true;
+      taken.add(fleet[i]).add(fleet[j]);
       const [a, b] = [root(i), root(j)];
       if (a !== b) group[Math.max(a, b)] = Math.min(a, b);
     }
@@ -99,7 +133,7 @@ export function seaReach(state: GameState, army: Army): Set<ProvinceId> {
 
 /** Why the army cannot shell `target`, or null when it can. */
 export function bombardReason(state: GameState, army: Army, target: ProvinceId): string | null {
-  if (shipCount(army) === 0) return MSG.noShips;
+  if (army.hp.battleship <= 0) return MSG.noBattleships;
   const province = state.provinces[target];
   if (!province || province.terrain !== 'coast' || !areAtWar(state, army.owner, province.owner)) return MSG.cantBombard;
   if (!seaReach(state, army).has(target) || !within(province.center, armyPosition(state, army), BOMBARD_KM)) return MSG.cantBombard;
@@ -116,7 +150,7 @@ export function resolveBombard(state: GameState): void {
       continue;
     }
     const province = state.provinces[army.bombard];
-    let damage = Math.floor((shipCount(army) * ATTACK_PER_UNIT.artillery * randInt(state, DAMAGE_ROLL_MIN, DAMAGE_ROLL_MAX)) / 100);
+    let damage = Math.floor((Math.ceil(army.hp.battleship / UNIT_HP.battleship) * ATTACK_PER_UNIT.battleship * randInt(state, DAMAGE_ROLL_MIN, DAMAGE_ROLL_MAX)) / 100);
     if (province.buildings.includes('fortress')) damage = Math.floor(damage / 2);
     const targets = state.armies
       .filter((a) => a.path.length === 0 && a.at === province.id && areAtWar(state, army.owner, a.owner))

@@ -12,7 +12,7 @@ import { dailyNeeds, dailyPay } from './upkeep';
 import { mixIn } from './veterans';
 import { DRONES_MAX } from './drones';
 import { countryBonuses, goodsPercent, levelOf, MAX_LEVEL, moneyPercent, moraleCap, setLevel, type Built } from './buildings';
-import { BUILDINGS, noUnits, RESOURCES, STOCK_KEYS, UNIT_TYPES, type GameState, type NationId, type Resource, type Stock } from './types';
+import { BUILDINGS, landUnits, WARSHIPS, noUnits, RESOURCES, STOCK_KEYS, UNIT_TYPES, type GameState, type NationId, type Resource, type Stock } from './types';
 
 export function canAfford(stock: Stock, cost: Partial<Stock>): boolean {
   for (const k of STOCK_KEYS) if ((cost[k] ?? 0) > stock[k]) return false;
@@ -42,7 +42,9 @@ export function finishWork(state: GameState): void {
         pushEvent(state, { tick: state.tick, type: 'recruited', nation: p.owner, province: p.id, unit });
         continue;
       }
-      const home = state.armies.find((a) => a.owner === p.owner && a.at === p.id && a.path.length === 0 && !a.inBattle);
+      // warships gather in a fleet of their own, and no troops go aboard one on patrol
+      const war = WARSHIPS.includes(unit);
+      const home = state.armies.find((a) => a.owner === p.owner && a.at === p.id && a.path.length === 0 && !a.inBattle && (war ? landUnits(a) === 0 : unit === 'ship' || !a.patrol));
       if (home) {
         mixIn(home, 1, 0); // recruits know nothing yet
         home.hp[unit] += UNIT_HP[unit];

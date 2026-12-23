@@ -4,7 +4,7 @@ import { INK, PAPER } from '../art/palette';
 import type { ArmyMarker } from '../mapModel';
 import { pillLabel } from '../screenText';
 import { legPath } from './roads';
-import { badgeWidth, BADGE_H, BADGE_TOP_GAP, closeBoost, ETA_H, pieceX, PIECE_PX } from './marks';
+import { boatOf, badgeWidth, BADGE_H, BADGE_TOP_GAP, closeBoost, ETA_H, pieceX, PIECE_PX } from './marks';
 import { SIDE_COLOR } from './relations';
 import { kmPerPxOfBucket, NAMES_FROM_KM_PER_PX } from './lod';
 
@@ -134,7 +134,7 @@ const ArmyPiece = memo(function ArmyPiece({ a, fan, boost, sel, touch, ratio, on
       )}
       {sel && <ellipse cx={0} cy={-S * 0.45} rx={S * 0.62} ry={S * 0.62} fill="none" stroke="#fff3cf" strokeWidth={2.4} />}
       {/* a boat at sea whoever it is (a distant army too); otherwise the figure, or the unknown one for a distant army */}
-      <image href={spriteUrl(unitSprite(a.boat ? 'ship' : a.far ? 'unknown' : a.lead), S, ratio)} x={-S / 2} y={-S} width={S} height={S} />
+      <image href={spriteUrl(unitSprite(a.boat ? boatOf(a.lead) : a.far ? 'unknown' : a.lead), S, ratio)} x={-S / 2} y={-S} width={S} height={S} />
       {a.digging !== undefined && (
         <g pointerEvents="none">
           <rect x={-S * 0.3} y={1.5} width={S * 0.6} height={3.4} rx={1.7} fill="#fff" fillOpacity={0.85} stroke={PENCIL} strokeWidth={0.7} />

@@ -23,7 +23,7 @@ function seaMap(): GameState {
   g.opinion = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
   g.width = 500;
   g.armies = [
-    { id: 0, owner: 0, hp: { ...noUnits(), infantry: 100, ship: 20 }, at: 0, path: [], progressM: 0, inBattle: false },
+    { id: 0, owner: 0, hp: { ...noUnits(), infantry: 100, ship: 20, battleship: 40 }, at: 0, path: [], progressM: 0, inBattle: false },
     { id: 1, owner: 1, hp: { ...noUnits(), infantry: 100 }, at: A, path: [], progressM: 0, inBattle: false },
   ];
   g.nextArmyId = 2;
@@ -35,7 +35,7 @@ const actions = (g: GameState, id = 0) => { const v = viewFor(g, 0); return army
 const army0 = (g: GameState) => { const v = viewFor(g, 0); return { v, a: v.armies.find((a) => a.id === 0)! }; };
 
 test('labels are the exact copy', () => {
-  expect(ACTION_LABEL).toEqual({ sail: 'Sail to…', bombard: 'Bombard', stopBombard: 'Stop bombarding', dig: 'Dig trenches', entrench: 'Dig in', force: 'Forced march', calm: 'Usual pace', pave: 'Build road' });
+  expect(ACTION_LABEL).toEqual({ sail: 'Sail to…', bombard: 'Bombard', stopBombard: 'Stop bombarding', dig: 'Dig trenches', entrench: 'Dig in', force: 'Forced march', calm: 'Usual pace', pave: 'Build road', patrol: 'Patrol', stopPatrol: 'Stop patrol' });
 });
 
 test('sail needs ships enough, a port with a sailing reach and a way in', () => {
@@ -65,13 +65,16 @@ test('sail needs ships enough, a port with a sailing reach and a way in', () => 
   expect(actions(g)).toEqual([]);
 });
 
-test('bombard needs a ship and an enemy coast on the same sea within 300 km', () => {
+test('bombard needs a battleship and an enemy coast on the same sea within 300 km', () => {
   const g = seaMap();
   expect(actions(g)).toContain('bombard');
   expect(bombardTargets(army0(g).v, army0(g).a)).toEqual([A]); // B is 400 km off, the rest are not at war, inland or out of reach
   fleet(g, { infantry: 100 });
   expect(actions(g)).not.toContain('bombard');
-  fleet(g, { ship: 10 });
+  fleet(g, { ship: 10, destroyer: 14 });
+  expect(actions(g)).not.toContain('bombard');
+  fleet(g, { battleship: 40 });
+  expect(actions(g)).toContain('bombard');
   g.relations = ['peace', 'peace', 'war'];
   expect(actions(g)).not.toContain('bombard');
 });
@@ -153,7 +156,7 @@ function mirror(g: GameState, picks: PickAction[]): number {
 test('pickOrder is the sim order for a target and null for another province', () => {
   const g = seaMap();
   const { v, a } = army0(g);
-  fleet(g, { infantry: 100, ship: 20 });
+  fleet(g, { infantry: 100, ship: 20, battleship: 40 });
   expect(pickOrder(viewFor(g, 0), army0(g).a, 'sail', A)).toEqual({ type: 'sail', nation: 0, army: 0, to: A });
   expect(pickOrder(v, a, 'bombard', A)).toEqual({ type: 'bombard', nation: 0, army: 0, target: A });
   expect(pickOrder(v, a, 'bombard', B)).toBeNull();
@@ -163,7 +166,7 @@ test('pickOrder is the sim order for a target and null for another province', ()
 
 test('every pick mirrors the sim, on land and at sea', () => {
   const g = seaMap();
-  fleet(g, { infantry: 100, ship: 20 });
+  fleet(g, { infantry: 100, ship: 20, battleship: 40 });
   expect(mirror(g, ['sail', 'bombard', 'pave'])).toBeGreaterThan(2);
   // a track and engineers
   const t = tiny();
@@ -173,7 +176,7 @@ test('every pick mirrors the sim, on land and at sea', () => {
   expect(mirror(t, ['sail', 'bombard', 'pave'])).toBe(1);
   // a fleet under way shells what is within 300 km of where it is
   const s = seaMap();
-  fleet(s, { ship: 20 });
+  fleet(s, { battleship: 40 });
   expect(applyOrder(s, { type: 'sail', nation: 0, army: 0, to: B }).ok).toBe(true);
   s.relations = ['war', 'war', 'war'];
   for (let i = 0; i < STEPS_PER_HOUR * 6; i++) step(s);

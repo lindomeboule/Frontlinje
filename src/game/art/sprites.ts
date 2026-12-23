@@ -11,6 +11,7 @@ export const SPRITE_NAMES = [
   'engineer', 'mountain', 'harbour', 'harbour_build', 'fieldworks', 'pontoon',
   'works', 'trade', 'hospital', 'works_build', 'trade_build', 'hospital_build',
   'machinegun', 'tank', 'stormtrooper', 'train', 'drone', 'airdefence', 'airdefence_build',
+  'destroyer', 'submarine', 'battleship',
 ] as const;
 
 export type SpriteName = (typeof SPRITE_NAMES)[number];
@@ -28,6 +29,9 @@ const UNIT_SPRITE: Record<Recruit | 'unknown', SpriteName> = {
   engineer: 'engineer',
   mountain: 'mountain',
   ship: 'ship',
+  destroyer: 'destroyer',
+  submarine: 'submarine',
+  battleship: 'battleship',
   unknown: 'unknown',
 };
 

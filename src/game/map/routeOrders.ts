@@ -1,6 +1,6 @@
 // What a click on a track line means, and how a march is drawn. Pure; shared by both apps.
 import type { World } from '../../world/world';
-import type { Order } from '../../sim';
+import { LAND_UNIT_TYPES, type Order, type UnitType } from '../../sim';
 import { sailKm } from '../../sim/sea';
 import type { Route } from '../../sim/tracks';
 
@@ -61,8 +61,12 @@ export function marchStart(army: { at: number; path: number[]; routes?: Route[];
   return walking ? { from: army.path[0], step: 1 } : { from: army.at, step: 0 };
 }
 
-/** the march order; with `preferTracks` the sim takes the track on every new step that has one (the step under way keeps its way) */
-export function marchOrders(me: number, army: { id: number }, to: number, preferTracks: boolean): Order[] {
+/** ships and no troops: it sails where an army would march */
+export const isFleet = (army: { composition?: Record<UnitType, number> }): boolean => !!army.composition && LAND_UNIT_TYPES.every((t) => !army.composition![t]);
+
+/** the march order (a fleet's voyage); with `preferTracks` the sim takes the track on every new step that has one (the step under way keeps its way) */
+export function marchOrders(me: number, army: { id: number; composition?: Record<UnitType, number> }, to: number, preferTracks: boolean): Order[] {
+  if (isFleet(army)) return [{ type: 'sail', nation: me, army: army.id, to }];
   return [preferTracks ? { type: 'move', nation: me, army: army.id, to, tracks: true } : { type: 'move', nation: me, army: army.id, to }];
 }
 

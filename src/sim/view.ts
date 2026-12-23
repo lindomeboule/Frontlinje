@@ -1,4 +1,4 @@
-import { SAIL_SIGHT_KM, UNIT_HP } from './balance';
+import { SAIL_SIGHT_KM, PATROL_KM, SUBMARINE_SEEN_KM, UNIT_HP } from './balance';
 import type { MapId } from '../world/scenarios';
 import { marketStep, pricesOf, type Prices } from './market';
 import { dailyYield } from './economy';
@@ -10,7 +10,7 @@ import { bridged, crossesRiver } from './rivers';
 import { isPaved, type Route } from './tracks';
 import { peaceMadeAt, relationOf } from './relations';
 import { dailyProjection } from './score';
-import { armyPosition, atSea, within } from './sea';
+import { armyPosition, atSea, onPatrol, submerged, within } from './sea';
 import { type ArmyWork } from './types';
 import { type Projection, type Statecraft } from './statecraft';
 import { noUnits, STOCK_KEYS, UNIT_TYPES, unitCount, type Stock, type UnitType, type ArmyId, type Flight, type GameEvent, type GameState, type MatchRules, type NationId, type Proposal, type Province, type ProvinceId, type Relation, type Resource, type ScoreCard } from './types';
@@ -70,6 +70,8 @@ export interface ArmyView {
   forced?: true;
   /** the coast the fleet is shelling; own and allied armies only */
   bombard?: ProvinceId;
+  /** warships on patrol; own and allied armies only */
+  patrol?: true;
   /** the step it is on goes by a track */
   onTrack: boolean;
   progressM: number;
@@ -218,6 +220,11 @@ function eventSeer(nation: NationId, visible: boolean[]): (e: GameEvent) => bool
 function armySeen(state: GameState, a: GameState['armies'][number], seers: boolean[], visible: boolean[]): boolean {
   if (seers[a.owner]) return true;
   if (a.path.length > 0 && routeAt(a, 0) === 'sail') {
+    const fleetWithin = (km: number, destroyers: boolean) =>
+      state.armies.some((f) => seers[f.owner] && (!destroyers || f.hp.destroyer > 0) && (atSea(state, f) || onPatrol(state, f)) && within(armyPosition(state, f), armyPosition(state, a), km));
+    // who is fighting it sees it; submarines are seen by nobody else until they are close to a fleet, or a destroyer is near
+    if (a.inBattle && fleetWithin(PATROL_KM, false)) return true;
+    if (submerged(a)) return fleetWithin(SUBMARINE_SEEN_KM, false) || fleetWithin(SAIL_SIGHT_KM, true);
     // a fleet is seen from either port, and from any coast the viewer sees within sight of it
     if (visible[a.at] || visible[a.path[0]]) return true;
     const at = armyPosition(state, a);
@@ -375,6 +382,7 @@ export function viewFor(state: GameState, nation: NationId, readOnly = false): N
       if (friend && a.routes) army.routes = [...a.routes];
       if (friend && a.stopM !== undefined && a.path.length) army.stopM = a.stopM;
       if (friend && a.forced) army.forced = true;
+      if (friend && a.patrol) army.patrol = true;
       if (friend && a.work) army.work = { ...a.work };
       if (friend && a.bombard !== undefined) army.bombard = a.bombard;
       return army;
