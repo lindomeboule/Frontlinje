@@ -4,11 +4,17 @@ import { SCORE_RULES, STEPS_PER_DAY } from '../sim/balance';
 
 const HOUR = 3600 * 1000;
 
-/** real time a game day takes; a match runs at its pace day and night */
-export const PACES = { fast: HOUR, normal: 4 * HOUR, calm: 8 * HOUR } as const;
+/** real time a game day takes at each speed; a match runs at its speed day and night, and never changes it */
+export const PACES = { '1x': 4 * HOUR, '2x': 2 * HOUR, '4x': HOUR, '6x': (2 * HOUR) / 3, '8x': HOUR / 2 } as const;
 export type Pace = keyof typeof PACES;
 export const PACE_NAMES = Object.keys(PACES) as Pace[];
-export const paceStepMs = (pace: Pace): number => PACES[pace] / STEPS_PER_DAY;
+export const paceStepMs = (pace: Pace): number => Math.round(PACES[pace] / STEPS_PER_DAY);
+export const paceLabel = (pace: Pace): string => pace.replace('x', '×');
+/** "4×" for a game day of an hour; null for a match from before there were speeds, with a day of another length */
+export function speedOf(dayMs: number): string | null {
+  const pace = PACE_NAMES.find((p) => paceStepMs(p) * STEPS_PER_DAY === dayMs);
+  return pace ? paceLabel(pace) : null;
+}
 
 /** the most players on the whole world; each map has its own number. The computer leads every other country */
 export const MAX_PLAYERS = 60; // with two neighbours of each kept for the computer, at least 66 find room

@@ -1,5 +1,5 @@
 // The words of the lobby screens: create, join and the waiting room. No React.
-import { dayLength, type OpenMatch, type Pace } from '../../match/settings';
+import { dayLength, speedOf, type OpenMatch } from '../../match/settings';
 import { mapInfo, type MapId } from '../../world/scenarios';
 import { joinNames, theNation } from '../../sim/names';
 import { COUNTRIES_LABEL, SEARCH_COUNTRIES, SEARCH_LABEL } from '../screenText';
@@ -54,10 +54,8 @@ export const CREATE = {
   button: (nation: string): string => `Create game as ${theNation(nation)}`,
   next: 'Choose country',
   nextAs: (nation: string): string => `Lead ${theNation(nation)}`,
-  pace: 'Pace',
-  paceName: { fast: 'Fast', normal: 'Normal', calm: 'Calm' } as Record<Pace, string>,
-  dayIs: (length: string): string => `a day is ${length}`,
-  paceNote: (days: number): string => `Runs day and night and cannot be changed later. A whole game takes at most about ${days} days.`,
+  pace: 'Speed, and the length of a game day',
+  paceNote: (day: string, days: number): string => `The game runs day and night. A game day is ${day}, and a whole game takes at most about ${days} ${days === 1 ? 'day' : 'days'}. The speed cannot be changed later.`,
   who: 'Who can join',
   openGame: { name: 'Anyone', detail: 'listed on the home page' },
   fair: 'Memberships',
@@ -69,7 +67,7 @@ export const CREATE = {
 export const JOIN = {
   label: 'Join a match',
   title: 'Join',
-  lead: (code: string, map: MapId, players: number, max: number, day: string): string => `${mapTitle(map)} · match ${code} · ${players} of ${max} players · a game day is ${day}`,
+  lead: (code: string, map: MapId, players: number, max: number, dayMs: number): string => `${mapTitle(map)} · match ${code} · ${players} of ${max} players · ${paceTag(dayMs)}`,
   fetching: 'Fetching the match…',
   already: "You're already in – keep playing",
   inMatch: (players: { name: string; nation: string }[]): string =>
@@ -95,7 +93,7 @@ export const WAITING = {
   fetching: 'Fetching…',
   start: 'Start the match',
   openNote: 'Others can find the game on the home page and join until day 20, also after it has started.',
-  about: (map: MapId, open: boolean, players: number, max: number, day: string): string => `${mapTitle(map)} · ${open ? 'Open to anyone' : 'Invited only'} · ${players} of ${max} players · a game day is ${day}`,
+  about: (map: MapId, open: boolean, players: number, max: number, dayMs: number): string => `${mapTitle(map)} · ${open ? 'Open to anyone' : 'Invited only'} · ${players} of ${max} players · ${paceTag(dayMs)}`,
   waitForCreator: 'Waiting for whoever created the match to start it.',
   copy: 'Copy',
   copyLabel: (label: string): string => `Copy ${label.toLowerCase()}`,
@@ -124,7 +122,11 @@ export const HOME = {
   fetching: 'Fetching…',
 };
 
-export const paceTag = (dayMs: number): string => `A day is ${dayLength(dayMs)}`;
+/** "4× speed, a day is 1 h" */
+export const paceTag = (dayMs: number): string => {
+  const speed = speedOf(dayMs), day = `day is ${dayLength(dayMs)}`;
+  return speed ? `${speed} speed, a ${day}` : `a ${day}`;
+};
 export const openLine = (m: Pick<OpenMatch, 'status' | 'day' | 'players' | 'maxPlayers' | 'fair'>): string =>
   `${m.players} of ${m.maxPlayers} players · ${m.status === 'waiting' ? 'not started' : `day ${m.day + 1}`}${m.fair ? ` · ${FAIR_TAG}` : ''}`;
 /** why an open game cannot be joined */
@@ -133,3 +135,5 @@ export function myLine(m: { status: 'waiting' | 'running' | 'over'; day: number;
   const when = m.status === 'waiting' ? 'waiting to start' : m.status === 'over' ? HOME.ended.toLowerCase() : `day ${m.day + 1}`;
   return `${nation} · ${when}${m.status !== 'waiting' && m.you ? ` · ${m.you.alive ? `${m.you.points} points` : 'eliminated'}` : ''}`;
 }
+/** the same, short enough for the corner of a card: "4× · a day is 1 h" */
+export const cardTag = (dayMs: number): string => paceTag(dayMs).replace(' speed,', ' ·');

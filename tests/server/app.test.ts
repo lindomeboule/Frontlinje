@@ -657,7 +657,7 @@ describe('the settings of a match and the list of open ones', () => {
   test('onlyOpenMatchesAreListedWithoutPlayersOrKeys', async () => {
     const { base } = await serve({ stepMs: 5000 });
     const priv = await make(base);
-    const open = await make(base, { name: 'For all', pace: 'normal', map: 'america', nation: AM[0], open: true });
+    const open = await make(base, { name: 'For all', pace: '1x', map: 'america', nation: AM[0], open: true });
     expect([priv.status, open.status]).toEqual([200, 200]);
     const list = await api(base, 'GET', '/api/matches');
     expect(list.json).toEqual({ matches: [{ code: open.json.code, name: 'For all', status: 'waiting', players: 1, maxPlayers: 8, map: 'america', day: 0, dayMs: 4 * 3600 * 1000, joinable: true }] });
@@ -668,7 +668,7 @@ describe('the settings of a match and the list of open ones', () => {
 
   test('aMatchKeepsItsPaceAndSettingsThroughARestart', async () => {
     const { server, db, base } = await serve({ stepMs: 5000 });
-    const { code, key } = (await make(base, { pace: 'fast', map: 'asia', nation: ASIA, open: true })).json;
+    const { code, key } = (await make(base, { pace: '4x', map: 'asia', nation: ASIA, open: true })).json;
     // an open match may start with its creator alone
     expect((await api(base, 'POST', `/api/matches/${code}/start`, {}, key)).status).toBe(200);
     servers.splice(servers.indexOf(server), 1);

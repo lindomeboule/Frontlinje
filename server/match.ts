@@ -18,7 +18,10 @@ import { newCode } from './keys';
 /** the last displayed game day a player may join (day 20 yes, day 21 no) */
 export { JOIN_LAST_DAY, MAX_PLAYERS };
 /** a player unseen this long is played by the computer */
+/** a player not seen for this long is away: a day and a night, or in a quick game after so many game days, since much happens there in a night */
 export const AWAY_MS = 24 * 3600 * 1000;
+export const AWAY_GAME_DAYS = 6;
+export const awayAfter = (stepMs: number | null): number => (stepMs === null ? AWAY_MS : Math.min(AWAY_MS, AWAY_GAME_DAYS * STEPS_PER_DAY * stepMs));
 export const NAME_MAX = 24;
 const MATCH_NAME_MAX = 40;
 
@@ -160,7 +163,7 @@ export class Match {
   }
 
   isAway(p: Player, now: number): boolean {
-    return now - p.lastSeen >= AWAY_MS;
+    return now - p.lastSeen >= awayAfter(this.settings.stepMs);
   }
 
   /** One step of game time: the computer's orders, the step itself, and the newspaper at a day change. */

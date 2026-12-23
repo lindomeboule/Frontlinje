@@ -5,14 +5,13 @@ import {
 import { ENTRENCH_PERCENT, FORCED_LOSS_PERCENT, FORCED_PACE_PERCENT, CONQUERED_MORALE, DESERTING_PERCENT, FIELDWORKS_DEFENSE, MORALE_CAP, MORALE_PER_DAY, SCORE_RULES, TERRAIN_DEFENSE, UPRISING_BELOW_MORALE, GUARD_RISK, SPIES_FROM_DAY, SPIES_MOST, SPY_COST, SPY_PAY, SPY_RISK, QUEUE_PLACES, DAYS_HERO_AWAY, PLANES, SCOUTED_HOURS, SCOUTED_KM, BOMBARD_KM, PATROL_KM, SUBMARINES_FOUND } from '../../sim/balance';
 import { AUTO_FOOD_BELOW_DAYS } from '../../sim/market';
 import { JOIN_LAST_DAY } from '../../match/joinWindow';
-import { dayLength, PACE_NAMES, PACES } from '../../match/settings';
+import { dayLength, PACE_NAMES, PACES, paceLabel } from '../../match/settings';
 import { heroSprite, buildingSprite, goodsSprite, Sprite, unitSprite, type SpriteName } from '../art/sprites';
 import { UnitCard } from '../ui/UnitCards';
 import { MISSION_HELP, MISSION_NAME, HERO_BONUS, HERO_NAME, BUILDING_NAME, buildingHelp, STOCK_NAME } from '../words';
 import { MedalRules, TierTable } from './Membership';
 import { TIER_DAYS } from '../../match/tiers';
 import { Sheet, SitePage } from './SitePage';
-import { CREATE } from './text';
 
 const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -39,8 +38,8 @@ const STEPS = [
 const QUESTIONS: [string, string][] = [
   ['Why can I not choose every country?', 'The smallest countries always belong to the computer. Two neighbours of every player do too, so that whoever is quick has land to take from the first day.'],
   ['Where is that town?', 'Click the magnifying glass and write the name of a country or a town. The map goes there.'],
-  ['Do I have to be online all the time?', 'No. Orders are carried out while you are away. If you are away for a whole day and night, the computer looks after your country until you come back.'],
-  ['How fast does a game go?', `Whoever creates it chooses, and it never changes: ${PACE_NAMES.map((p) => `${CREATE.paceName[p].toLowerCase()} (a game day is ${dayLength(PACES[p])})`).join(', ')}.`],
+  ['Do I have to be online all the time?', 'No. Orders are carried out while you are away. If you are away for a whole day and night, or six game days in a quicker game, the computer looks after your country until you come back.'],
+  ['How fast does a game go?', `Whoever creates it chooses a speed, and it can never be changed: ${PACE_NAMES.map((p) => `${paceLabel(p)} (a game day is ${dayLength(PACES[p])})`).join(', ')}.`],
   ['Can I join a game that has started?', `Yes, until day ${JOIN_LAST_DAY}, if it is not full.`],
   ['What if my country is conquered?', `Until day ${JOIN_LAST_DAY} you can take over another country that the computer leads. After that you can follow the game to its end.`],
   ['How do I get back to my game?', 'Log in with your account, on any device. Your games are listed under "My games".'],

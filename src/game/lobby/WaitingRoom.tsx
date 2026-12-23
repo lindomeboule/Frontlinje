@@ -2,7 +2,7 @@
 import { Check, Copy, Play } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { ApiError, getMatch, startMatch, type LobbyInfo } from '../../net/api';
-import { dayLength, playersToStart } from '../../match/settings';
+import { playersToStart } from '../../match/settings';
 import { inviteLink } from '../../net/routes';
 import { useSession } from '../../net/account';
 import { FAIR_TAG, NEED_TWO, SENDING_ERROR, LOAD_ERROR, TO_START, takenText, WAITING } from './text';
@@ -120,7 +120,7 @@ export function WaitingRoom({ code, playerKey, onStarted }: { code: string; play
         <LobbyMap map={info?.map} choice={null} taken={new Set(info?.taken ?? [])} />
         <LobbyPanel label={WAITING.label} title={info?.name ?? WAITING.title} lead={WAITING.lead(code)}>
           {error && <ErrorText>{error}</ErrorText>}
-          {info && <p className="font-body text-[14px] text-ink/75">{WAITING.about(info.map, info.open, info.players.length, info.maxPlayers, dayLength(info.dayMs))}{info.fair ? ` · ${FAIR_TAG}` : ''}</p>}
+          {info && <p className="font-body text-[14px] text-ink/75">{WAITING.about(info.map, info.open, info.players.length, info.maxPlayers, info.dayMs)}{info.fair ? ` · ${FAIR_TAG}` : ''}</p>}
           <LinkRow label={WAITING.inviteLink} link={inviteLink(origin, code, me?.invite)} note={WAITING.inviteNote} />
           <div>
             <h2 className="font-display text-[15px] font-semibold tracking-wide">{WAITING.players}</h2>

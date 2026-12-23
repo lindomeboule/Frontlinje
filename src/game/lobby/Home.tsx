@@ -8,7 +8,7 @@ import { accountMatches } from '../../net/account';
 import { CREATE_PATH, myMatches } from '../../net/routes';
 import { ErrorText, nationName } from './LobbyParts';
 import { Sheet, SitePage } from './SitePage';
-import { cannotJoin, HOME, LOAD_ERROR, mapTitle, myLine, openLine, paceTag, playPath } from './text';
+import { cannotJoin, cardTag, HOME, LOAD_ERROR, mapTitle, myLine, openLine, playPath } from './text';
 import { worldPicture } from './worldPicture';
 
 /** how often the lists are fetched again while the page is looked at */
@@ -124,7 +124,7 @@ export function Home() {
               <Card
                 key={m.code}
                 name={m.info?.name ?? `Match ${m.code}`}
-                tag={m.info ? paceTag(m.info.dayMs) : undefined}
+                tag={m.info ? cardTag(m.info.dayMs) : undefined}
                 line={m.info?.you ? myLine(m.info, nationName(m.info.you.nation, m.info.map)) : HOME.notNow}
                 nation={m.info?.you?.nation}
                 map={m.info?.map}
@@ -156,7 +156,7 @@ export function Home() {
               <Card
                 key={m.code}
                 name={m.name}
-                tag={paceTag(m.dayMs)}
+                tag={cardTag(m.dayMs)}
                 line={openLine(m)}
                 map={m.map}
                 action={

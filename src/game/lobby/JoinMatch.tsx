@@ -3,7 +3,6 @@ import { LogIn, Play } from 'lucide-react';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { joinOpen } from '../../match/joinWindow';
 import { ApiError, getMatch, joinMatch, type LobbyInfo } from '../../net/api';
-import { dayLength } from '../../match/settings';
 import { STEPS_PER_DAY } from '../../sim/balance';
 import { loadKey, personalLink, storeKey } from '../../net/routes';
 import { useSession } from '../../net/account';
@@ -56,7 +55,7 @@ export function JoinMatch({ code }: { code: string }) {
     <div className="flex h-full flex-col">
       <main className="relative min-h-0 flex-1">
         <LobbyMap map={info?.map} choice={info ? choice : null} onChoose={closed ? undefined : setNation} taken={taken} />
-        <LobbyPanel label={JOIN.label} title={info ? info.name : JOIN.title} lead={info ? JOIN.lead(code, info.map, info.players.length, info.maxPlayers, dayLength(info.dayMs)) + (info.fair ? ` · ${FAIR_TAG}` : '') : `Match ${code}`}>
+        <LobbyPanel label={JOIN.label} title={info ? info.name : JOIN.title} lead={info ? JOIN.lead(code, info.map, info.players.length, info.maxPlayers, info.dayMs) + (info.fair ? ` · ${FAIR_TAG}` : '') : `Match ${code}`}>
           {loadError && <ErrorText>{loadError}</ErrorText>}
           {!info && !loadError && <p className="font-body italic text-ink/70">{JOIN.fetching}</p>}
           {mine && (

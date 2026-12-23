@@ -2,7 +2,7 @@
 import { ArrowLeft, ArrowRight, Flag } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { ApiError, createMatch } from '../../net/api';
-import { matchDays, PACE_NAMES, PACES, dayLength, type Pace } from '../../match/settings';
+import { matchDays, PACE_NAMES, PACES, dayLength, paceLabel, type Pace } from '../../match/settings';
 import { personalLink, storeKey } from '../../net/routes';
 import { layoutOf, type MapId } from '../../world/scenarios';
 import { Flag as NationFlag } from '../art/flags';
@@ -36,7 +36,7 @@ function Pick<T extends string | number>({ label, options, value, onChange, note
 
 export function CreateMatch() {
   const [step, setStep] = useState(0);
-  const [pace, setPace] = useState<Pace>('normal');
+  const [pace, setPace] = useState<Pace>('1x');
   const [map, setMap] = useState<MapId>('world');
   const [open, setOpen] = useState<'open' | 'private'>('open');
   const [fair, setFair] = useState<'on' | 'off'>('off');
@@ -102,7 +102,7 @@ export function CreateMatch() {
                 <Field label={CREATE.matchName}>
                   <input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} required className={inputClass} placeholder={CREATE.placeholder} />
                 </Field>
-                <Pick<Pace> label={CREATE.pace} value={pace} onChange={setPace} options={PACE_NAMES.map((p) => ({ value: p, name: CREATE.paceName[p], detail: CREATE.dayIs(dayLength(PACES[p])) }))} note={CREATE.paceNote(matchDays(PACES[pace]))} />
+                <Pick<Pace> label={CREATE.pace} value={pace} onChange={setPace} options={PACE_NAMES.map((p) => ({ value: p, name: paceLabel(p), detail: dayLength(PACES[p]) }))} note={CREATE.paceNote(dayLength(PACES[pace]), matchDays(PACES[pace]))} />
                 <Pick<'open' | 'private'> label={CREATE.who} value={open} onChange={setOpen} options={[{ value: 'open', ...CREATE.openGame }, { value: 'private', ...CREATE.privateGame }]} />
                 <Pick<'on' | 'off'> label={CREATE.fair} value={fair} onChange={setFair} options={[{ value: 'off', ...CREATE.fairOff }, { value: 'on', ...CREATE.fairOn }]} />
               </>
