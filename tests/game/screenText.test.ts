@@ -80,7 +80,7 @@ test('the waiting room lists taken countries and counts players', () => {
 });
 
 test('the phone shell copy is exactly the agreed words', () => {
-  expect(TAB_LABEL).toEqual({ map: 'Map', armies: 'Armies', realm: 'Realm', paper: 'Paper', post: 'Post' });
+  expect(TAB_LABEL).toEqual({ map: 'Map', armies: 'To do', realm: 'Realm', paper: 'Paper', post: 'Post' });
   expect(SHEET.chooseTarget).toBe('Choose target');
   expect(SHEET.march).toBe('March');
   expect(SHEET.cancel).toBe('Cancel');

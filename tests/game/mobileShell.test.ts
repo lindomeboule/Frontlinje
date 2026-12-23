@@ -12,6 +12,7 @@ test('army status words', () => {
   const v = mine();
   const a = v.armies.find((x) => x.id === 0)!;
   expect(armyStatus(a)).toBe('Standing still');
+  expect(armyStatus({ ...a, dugIn: true })).toBe('Dug in');
   expect(armyStatus({ ...a, path: [1] })).toBe('Marching');
   expect(armyStatus({ ...a, path: [1], inBattle: true })).toBe('In battle');
 });

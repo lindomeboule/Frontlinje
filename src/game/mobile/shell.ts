@@ -8,16 +8,16 @@ import type { ArmyAction } from '../map/armyActions';
 import { targetStep, type TargetMode } from './rules';
 
 /** The words for what an army is doing; the army list compares against these, so use the constants. */
-export const ARMY_STATUS = { marching: 'Marching', battle: 'In battle', holding: 'Holding a road', still: 'Standing still' } as const;
+export const ARMY_STATUS = { marching: 'Marching', battle: 'In battle', holding: 'Holding a road', still: 'Standing still', dugIn: 'Dug in' } as const;
 export type ArmyStatus = (typeof ARMY_STATUS)[keyof typeof ARMY_STATUS];
 
-export const armyStatus = (a: ArmyView): ArmyStatus => (a.inBattle ? ARMY_STATUS.battle : isHolding(a) ? ARMY_STATUS.holding : a.path.length ? ARMY_STATUS.marching : ARMY_STATUS.still);
+export const armyStatus = (a: ArmyView): ArmyStatus => (a.inBattle ? ARMY_STATUS.battle : isHolding(a) ? ARMY_STATUS.holding : a.path.length ? ARMY_STATUS.marching : a.dugIn ? ARMY_STATUS.dugIn : ARMY_STATUS.still);
 
 export interface ArmyRow { id: ArmyId; units: number; color: string; place: string; status: ArmyStatus;
   /** a marching army: the province it is bound for, and the time left ("5 h") */
   goal?: string; eta?: string; name?: string }
 
-/** The player's own armies, in id order, as the Armies tab lists them. */
+/** The player's own armies, in id order, for the To do tab. */
 export function armyRows(view: NationView): ArmyRow[] {
   return view.armies
     .filter((a) => a.owner === view.me)

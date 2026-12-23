@@ -14,6 +14,7 @@ import { Sprite, type SpriteName } from '../art/sprites';
 import { RELATION_NAME, STOCK_NAME, unitsText } from '../words';
 import type { GoodMade, GoodStatus } from '../goods';
 import { GoodsMade, StoresTable } from './Goods';
+import { isFresh, JumpContext, type Jump } from './jump';
 import { Market, rescue, type OnMarket } from './Market';
 import { RegionRow, type RegionProgress } from './Regions';
 import { TAB_SPRITE } from './panelArt';
@@ -97,6 +98,8 @@ export interface CountryInfo {
   letter?: ReactNode;
   /** the player's own secret mission, drawn by the caller */
   mission?: ReactNode;
+  /** the name of the selected province */
+  place?: string;
   /** the selected province, drawn by the caller */
   province?: ReactNode;
 }
@@ -111,6 +114,8 @@ export interface CountryPanelProps {
   onAutoFood?(on: boolean): void;
   /** a counter: when it changes the economy tab is brought up */
   showEconomy?: number;
+  /** a part of the overview to bring into view at once */
+  jump?: Jump | null;
 }
 
 export type Tab = 'overview' | 'economy' | 'diplomacy';
@@ -155,7 +160,7 @@ const ACTION_ICON: Record<DiplomacyAction, ReactNode> = {
 };
 
 /** The panel's content without a frame: the three tabs and what each shows. */
-export function CountryPanelBody({ info, onPolicy, onDiplomacy, onMarket, onAutoFood, tab: controlled, onTab }: Omit<CountryPanelProps, 'onClose'> & {
+export function CountryPanelBody({ info, onPolicy, onDiplomacy, onMarket, onAutoFood, jump = null, tab: controlled, onTab }: Omit<CountryPanelProps, 'onClose'> & {
   /** Pass both to keep the chosen tab outside the body (the desktop frame does); otherwise the body keeps it. */
   tab?: Tab;
   onTab?(tab: Tab): void;
@@ -163,9 +168,12 @@ export function CountryPanelBody({ info, onPolicy, onDiplomacy, onMarket, onAuto
   const [own, setOwn] = useState<Tab>('overview');
   const tab = controlled ?? own;
   const setTab = onTab ?? setOwn;
+  useEffect(() => {
+    if (isFresh(jump)) setTab('overview');
+  }, [jump]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!info) return null;
   return (
-    <>
+    <JumpContext.Provider value={jump}>
       {/* the nation's colour is a soft band behind the little pictures */}
       <nav className="flex border-b border-ink/25 px-2" role="tablist" aria-label={TAB_LABEL} style={{ background: `linear-gradient(${bandColour(info.color)}, transparent)` }}>
         {TABS.map((t) => (
@@ -191,17 +199,17 @@ export function CountryPanelBody({ info, onPolicy, onDiplomacy, onMarket, onAuto
         {tab === 'diplomacy' && <Diplomacy info={info} onDiplomacy={onDiplomacy} />}
         {tab === 'diplomacy' && info.spies}
       </div>
-    </>
+    </JumpContext.Provider>
   );
 }
 
 /** The line under the country's name: what it is to the player. */
 export function countrySubtitle(info: CountryInfo): string {
   if (!info.alive) return ELIMINATED;
-  return [info.isPlayer ? YOUR_NATION : info.relationToPlayer ? withYou(RELATION_NAME[info.relationToPlayer]) : '', info.standing].filter(Boolean).join(' · ');
+  return [info.isPlayer ? YOUR_NATION : info.relationToPlayer ? withYou(RELATION_NAME[info.relationToPlayer]) : '', info.standing, info.place].filter(Boolean).join(' · ');
 }
 
-export function CountryPanel({ info, onClose, onPolicy, onDiplomacy, onMarket, onAutoFood, showEconomy }: CountryPanelProps) {
+export function CountryPanel({ info, onClose, onPolicy, onDiplomacy, onMarket, onAutoFood, showEconomy, jump }: CountryPanelProps) {
   const [tab, setTab] = useState<Tab>('overview');
   useEffect(() => {
     if (showEconomy) setTab('economy');
@@ -237,7 +245,7 @@ export function CountryPanel({ info, onClose, onPolicy, onDiplomacy, onMarket, o
               </button>
             </header>
 
-            <CountryPanelBody info={info} onPolicy={onPolicy} onDiplomacy={onDiplomacy} onMarket={onMarket} onAutoFood={onAutoFood} tab={tab} onTab={setTab} />
+            <CountryPanelBody info={info} onPolicy={onPolicy} onDiplomacy={onDiplomacy} onMarket={onMarket} onAutoFood={onAutoFood} jump={jump} tab={tab} onTab={setTab} />
           </div>
         </div>
       )}
@@ -254,8 +262,9 @@ function Overview({ info }: { info: CountryInfo }) {
           <GoodsMade goods={info.goods} />
         </Section>
       )}
-      {info.mission}
+      {/* what was clicked comes first */}
       {info.province}
+      {info.mission}
       {info.regions.length > 1 && (
         <Section title="Regions" info="regions">
           <div className="space-y-1.5">

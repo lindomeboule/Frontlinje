@@ -9,6 +9,8 @@ import type { Newspaper } from '../match/newspaper';
 import { Newspaper as PaperPage, NewspaperBody } from './ui/Newspaper';
 import { FinalePage } from './ui/FinalePage';
 import { FirstSteps, type Step } from './ui/FirstSteps';
+import type { Jump } from './ui/jump';
+import { ToDoButton, ToDoPanel } from './ui/ToDo';
 import { missedSteps, readClock, saveClock } from '../app/soloClock';
 import type { AwaySummary } from '../match/protocol';
 import { AwaySummary as AwayDialog } from './ui/AwaySummary';
@@ -122,6 +124,8 @@ export function App() {
   const [endSeen, setEndSeen] = useState(false);
   const [scoreOpen, setScoreOpen] = useState(false);
   const [heroesOpen, setHeroesOpen] = useState(false);
+  const [toDoOpen, setToDoOpen] = useState(false);
+  const [jump, setJump] = useState<Jump | null>(null);
   const [preferTracks, setPreferTracks] = useState(false);
   const phone = useIsPhone();
   const [papers, setPapers] = useState<Newspaper[]>([]);
@@ -320,7 +324,7 @@ export function App() {
       return;
     }
     setSelection(p === null ? NONE : { army: null, province: p });
-    if (p !== null) setScoreOpen(false), setHeroesOpen(false);
+    if (p !== null) setScoreOpen(false), setHeroesOpen(false), setToDoOpen(false);
   };
 
   /** a click on a track line: march to the province at its far end, the first new step by the track */
@@ -359,8 +363,24 @@ export function App() {
     pick.end();
     setScoreOpen(false);
     setHeroesOpen(false);
+    setToDoOpen(false);
     setSelection({ army: null, province: f.province });
     setPlace((p) => ({ province: f.province, country: f.kind === 'country', n: (p?.n ?? 0) + 1 }));
+  };
+
+  /** a province chosen in the list of what waits: the map goes there and its orders are shown. The list stays behind the panel. */
+  const onToDo = (province: number, to: 'build' | 'recruit') => {
+    pick.end();
+    setSelection({ army: null, province });
+    setPlace((p) => ({ province, country: false, n: (p?.n ?? 0) + 1 }));
+    setJump({ to, at: Date.now() });
+  };
+  const onToDoArmy = (army: number) => {
+    const at = view?.armies.find((a) => a.id === army)?.at;
+    if (at === undefined) return;
+    pick.end();
+    setSelection({ army, province: null });
+    setPlace((p) => ({ province: at, country: false, n: (p?.n ?? 0) + 1 }));
   };
 
   const onArmyDrop = (o: Order) => {
@@ -482,9 +502,12 @@ export function App() {
   const onStep = (s: Step) => {
     if (s === 'mission') setMissionSeen(true);
     if (s === 'march') setSelection(NONE), setFocus((f) => f + 1);
-    else onFocusHome();
+    else {
+      onFocusHome();
+      setJump({ to: s, at: Date.now() });
+    }
   };
-  const firstSteps = canOrder && <FirstSteps view={view} looked={missionSeen || scoreOpen} onStep={onStep} />;
+  const firstSteps = canOrder && <FirstSteps view={view} looked={missionSeen || scoreOpen} onStep={onStep} compact={phone} />;
   const endDialog = finale ?? (over && !endSeen && !view.finale && (
     <div className="pointer-events-auto absolute inset-0 z-40 flex items-center justify-center bg-black/45 p-4">
       <section role="dialog" aria-label={END_LABEL} className="wood-frame max-h-full w-[min(92vw,420px)] overflow-y-auto rounded-sm border border-amber-500/50 p-1.5 shadow-2xl">
@@ -526,6 +549,8 @@ export function App() {
         selection={selection}
         onSelection={setSelection}
         onFind={onFind}
+        onToDo={onToDo}
+        jump={jump}
         onSettings={() => setSettingsOpen(true)}
         order={order}
         canOrder={canOrder}
@@ -595,11 +620,18 @@ export function App() {
         right={
           <>
             <SearchButton open={searching} onClick={() => setSearching((o) => !o)} />
+            {canOrder && <ToDoButton view={view} open={toDoOpen} onClick={() => {
+              setToDoOpen((o) => !o || selection.province !== null);
+              setScoreOpen(false);
+              setHeroesOpen(false);
+              setSelection(NONE);
+            }} />}
             <HeroesButton
               view={view}
               open={heroesOpen}
               onClick={() => {
                 setHeroesOpen((o) => !o);
+                setToDoOpen(false);
                 setScoreOpen(false);
                 setSelection(NONE);
               }}
@@ -608,6 +640,7 @@ export function App() {
               type="button"
               onClick={() => {
                 setScoreOpen((o) => !o);
+                setToDoOpen(false);
                 setHeroesOpen(false);
                 setSelection(NONE);
               }}
@@ -639,8 +672,10 @@ export function App() {
           onMarket={onMarket}
           onAutoFood={onAutoFood}
           showEconomy={economy}
+          jump={jump}
           onDiplomacy={onDiplomacy}
         />
+        {toDoOpen && canOrder && selection.province === null && <ToDoPanel view={view} onProvince={onToDo} onArmy={onToDoArmy} onClose={() => setToDoOpen(false)} />}
         {heroesOpen && selection.province === null && <HeroesPanel view={view} order={canOrder ? order : () => undefined} onClose={() => setHeroesOpen(false)} />}
         {scoreOpen && selection.province === null && <ScorePanel view={view} onClose={() => setScoreOpen(false)} />}
         {selectedArmy && (

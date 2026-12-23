@@ -46,7 +46,7 @@ function Change({ value }: { value: number }) {
 /** One store: its picture, the amount, a day's change under it, and a line in the colour of how it stands. */
 function Store(props: { icon: ReactNode; value: number; delta: number; tone?: Tone; title: string }) {
   return (
-    <span className="relative flex items-center gap-1 px-1 pb-1 xl:px-1.5" title={props.title} aria-label={props.title}>
+    <span className="relative flex items-center gap-1 px-1 pb-1 min-[1400px]:px-1.5" title={props.title} aria-label={props.title}>
       {props.icon}
       <span className="min-w-[1.9rem] text-left font-body">
         <span className="block text-[17px] font-bold leading-[1.1] text-amber-50">{props.value.toLocaleString('en-GB')}</span>
@@ -69,8 +69,8 @@ export function TopBar(p: TopBarProps) {
       >
         <Crown className="h-6 w-6 text-amber-400" aria-hidden />
         <span className="text-left leading-tight">
-          <span className="block font-display text-[17px] font-bold tracking-[0.12em] text-amber-100">FRONTLINJE</span>
-          {p.nationName && <span className="block max-w-[14rem] truncate font-body text-[13px] italic text-amber-100/70" title={p.nationName}>{p.nationName}</span>}
+          <span className={`font-display text-[17px] font-bold tracking-[0.12em] text-amber-100 ${p.nationName ? 'hidden min-[1400px]:block' : 'block'}`}>FRONTLINJE</span>
+          {p.nationName && <span className="block max-w-[7rem] truncate font-body text-[15px] italic text-amber-100/85 min-[1400px]:max-w-[14rem] min-[1400px]:text-[13px] min-[1400px]:text-amber-100/70" title={p.nationName}>{p.nationName}</span>}
         </span>
       </button>
 
@@ -126,7 +126,7 @@ export function TopBar(p: TopBarProps) {
             ))}
           </div>
         )}
-        {p.right}
+        {p.right && <div className="-ml-1 flex items-center min-[1400px]:gap-1">{p.right}</div>}
       </div>
     </header>
   );

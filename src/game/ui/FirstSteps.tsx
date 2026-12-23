@@ -38,8 +38,8 @@ export function stepsDone(view: NationView): Step[] {
 }
 
 /** `onStep`: shows where it is done. `looked`: the mission has been on the screen. */
-export function FirstSteps({ view, looked, onStep }: { view: NationView; looked: boolean; onStep(s: Step): void }) {
-  const [kept, setKept] = useState(read), [open, setOpen] = useState(true), [hint, setHint] = useState<Step | null>(null);
+export function FirstSteps({ view, looked, onStep, compact = false }: { view: NationView; looked: boolean; /** the phone: one line with the next step until it is opened */ compact?: boolean; onStep(s: Step): void }) {
+  const [kept, setKept] = useState(read), [open, setOpen] = useState(!compact), [hint, setHint] = useState<Step | null>(null);
   const steps = STEPS.filter((s) => s.key !== 'mission' || view.mission);
   const done = kept === 'closed' ? [] : steps.map((s) => s.key).filter((k) => kept.includes(k) || (k === 'mission' ? looked : stepsDone(view).includes(k)));
   const key = done.join();
@@ -53,12 +53,20 @@ export function FirstSteps({ view, looked, onStep }: { view: NationView; looked:
     return () => window.clearTimeout(t);
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
   if (kept === 'closed') return null;
+  const next = steps.find((s) => !done.includes(s.key));
+  const take = (s: Step) => (setHint(s), onStep(s));
   const close = () => (write('closed'), setKept('closed'));
   return (
     <section aria-label="First steps" className="parchment pointer-events-auto w-full rounded-sm border border-amber-600/60 font-body text-ink shadow-xl">
       <div className="flex items-center">
-        <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="flex h-11 min-w-0 flex-1 items-center gap-2 px-3 text-left font-display text-[15px] font-semibold">
-          First steps <span className="font-body text-[14px] font-normal text-ink/70">{done.length} of {steps.length}</span>
+        {compact && !open && (
+          <button type="button" disabled={!next} onClick={() => next && take(next.key)} className="flex min-h-11 min-w-0 flex-1 items-center gap-2 py-1 pl-3 text-left text-[16px] leading-tight">
+            <span className="shrink-0 text-[14px] text-ink/70">{done.length} of {steps.length}</span>
+            <span className="min-w-0 font-semibold">{next ? next.text : 'All done'}{next && hint === next.key && <span className="block text-[13px] font-normal italic text-ink/75">{next.how}</span>}</span>
+          </button>
+        )}
+        <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label={compact && !open ? 'Show all the first steps' : undefined} className={`flex h-11 items-center gap-2 px-3 text-left font-display text-[15px] font-semibold ${compact && !open ? 'shrink-0' : 'min-w-0 flex-1'}`}>
+          {!(compact && !open) && <>First steps <span className="font-body text-[14px] font-normal text-ink/70">{done.length} of {steps.length}</span></>}
           {open ? <ChevronUp className="ml-auto h-4 w-4" aria-hidden /> : <ChevronDown className="ml-auto h-4 w-4" aria-hidden />}
         </button>
         <button type="button" onClick={close} aria-label="Close the first steps" className="flex h-11 w-11 items-center justify-center rounded-sm hover:bg-ink/10"><X className="h-4 w-4" aria-hidden /></button>
@@ -67,7 +75,7 @@ export function FirstSteps({ view, looked, onStep }: { view: NationView; looked:
         <ol className="px-1.5 pb-1.5">
           {steps.map((s) => (
             <li key={s.key}>
-              <button type="button" disabled={done.includes(s.key)} onClick={() => { setHint(s.key); onStep(s.key); }} className="flex min-h-10 w-full items-center gap-2.5 rounded-sm px-1.5 py-1 text-left text-[15px] leading-tight enabled:hover:bg-ink/10">
+              <button type="button" disabled={done.includes(s.key)} onClick={() => { take(s.key); if (compact) setOpen(false); }} className="flex min-h-10 w-full items-center gap-2.5 rounded-sm px-1.5 py-1 text-left text-[15px] leading-tight enabled:hover:bg-ink/10">
                 <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${done.includes(s.key) ? 'border-[#4b5a22] bg-[#4b5a22] text-amber-50' : 'border-ink/50'}`}>{done.includes(s.key) && <Check className="h-3.5 w-3.5" aria-hidden />}</span>
                 <span className={done.includes(s.key) ? 'text-ink/60 line-through' : ''}>{s.text}{hint === s.key && !done.includes(s.key) && <span className="block text-[13px] italic text-ink/75">{s.how}</span>}</span>
               </button>

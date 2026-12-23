@@ -18,16 +18,18 @@ import { etaLabel } from '../map/marks';
 import { marchOdds } from '../map/odds';
 import type { Odds } from '../../sim';
 import { InfoDot } from '../ui/InfoDot';
+import { isFresh, type Jump } from '../ui/jump';
+import { ToDoBody } from '../ui/ToDo';
+import { readyCount } from '../toDo';
 import { MAP_MODE_LABEL, MAP_MODES, type MapMode } from '../map/relations';
 import { marchOrders, trackMarchOrders } from '../map/routeOrders';
 import { PREFER_TRACKS } from '../screenText';
 import { WorldMap, type WorldMapProps } from '../WorldMap';
-import { ArmyList } from './ArmyList';
 import { BottomSheet } from './BottomSheet';
 import { goodsStatus } from '../goods';
 import { MobileTopBar, topBarHeight, type MobileTopBarProps } from './MobileTopBar';
 import { lowGoods, preferTracksChoice, routeChoices, targetStep, type TargetMode } from './rules';
-import { peekFor, sheetHeights, TARGET_PEEK_H, type SheetStop } from './sheet';
+import { peekFor, PROVINCE_PEEK_H, sheetHeights, TARGET_PEEK_H, type SheetStop } from './sheet';
 import { armyPeekNeed, homeProvince, mayChooseTarget, routeTap, type MapTap } from './shell';
 import { TAB_BAR_H, TabBar, type MobileTab } from './TabBar';
 import { SHEET, TAB_LABEL } from './text';
@@ -68,6 +70,10 @@ export interface MobileShellProps {
   awayPending?: boolean;
   /** a match: letters not opened yet, counted on the same badge */
   unread?: number;
+  /** the selected province is to be shown with one part of it in view */
+  jump?: Jump | null;
+  /** a province chosen in the To do tab */
+  onToDo(id: number, to: 'build' | 'recruit'): void;
   /** goes up to bring the Post tab forward */
   showPost?: number;
 }
@@ -167,6 +173,15 @@ export function MobileShell(p: MobileShellProps) {
     setStop('full');
   }, [p.showPost]);
 
+  // asked for from outside: the province, with its orders in view
+  useEffect(() => {
+    if (!isFresh(p.jump)) return;
+    setTarget(OFF);
+    setModeMenu(false);
+    setTab('map');
+    setStop('full');
+  }, [p.jump]);
+
   const pickArmy = (id: ArmyId) => {
     setModeMenu(false);
     onSelection({ army: id, province: null });
@@ -212,10 +227,10 @@ export function MobileShell(p: MobileShellProps) {
         <div className="flex items-center gap-2 px-3 pb-1">
           <Flag nation={info.flag} own={info.banner} width={36} />
           <span className="h-5 w-1.5 shrink-0 rounded-full border border-ink/50" style={{ background: info.color }} aria-hidden />
-          <p className="min-w-0 font-body text-[15px] italic text-ink/75">{countrySubtitle(info)}</p>
+          <p className="min-w-0 font-body text-[15px] italic text-ink/75">{countrySubtitle({ ...info, place: undefined })}</p>
         </div>
       )}
-      <CountryPanelBody info={info} onPolicy={p.onPolicy} onMarket={p.onMarket} onAutoFood={p.onAutoFood} onDiplomacy={p.onDiplomacy} />
+      <CountryPanelBody info={info} onPolicy={p.onPolicy} onMarket={p.onMarket} onAutoFood={p.onAutoFood} onDiplomacy={p.onDiplomacy} jump={p.jump} />
     </div>
   );
 
@@ -310,7 +325,7 @@ export function MobileShell(p: MobileShellProps) {
     );
   } else if (tab === 'armies') {
     title = TITLE.armies;
-    body = <ArmyList view={view} onPick={pickArmy} />;
+    body = <ToDoBody view={view} onProvince={p.onToDo} onArmy={pickArmy} />;
   } else if (tab === 'realm') {
     title = view.nations[view.me]?.name ?? TITLE.realm;
     body = (
@@ -369,14 +384,14 @@ export function MobileShell(p: MobileShellProps) {
       </div>
     );
   } else if (provinceInfo) {
-    title = provinceInfo.name;
+    title = `${provinceInfo.name}${provinceInfo.place ? ` · ${provinceInfo.place}` : ''}`; // in view however far down the list is
     body = panel(provinceInfo);
   }
   const shown: SheetStop = body === null ? 'closed' : stop;
 
   // the target being confirmed is drawn as the selected province
   const mapSel = target.kind === 'confirm' ? target.to : p.mapProps.selectedProvince;
-  const minPeek = target.kind !== 'off' ? TARGET_PEEK_H : armyNeed;
+  const minPeek = target.kind !== 'off' ? TARGET_PEEK_H : armyNeed ?? (tab === 'map' && provinceInfo ? Math.min(PROVINCE_PEEK_H, Math.floor((viewportH - TOP_BAR_H - tabH) * 0.45)) : undefined);
   const peekH = peekFor(sheetHeights(viewportH, TOP_BAR_H, tabH), minPeek);
 
   return (
@@ -489,7 +504,7 @@ export function MobileShell(p: MobileShellProps) {
         </div>
       )}
       {safeProbe}
-      <TabBar tabs={p.tabs} active={tab} onTab={onTab} postCount={postBadgeCount(view, !!p.awayPending) + (p.unread ?? 0)} />
+      <TabBar tabs={p.tabs} active={tab} onTab={onTab} ready={canOrder ? readyCount(view) : 0} postCount={postBadgeCount(view, !!p.awayPending) + (p.unread ?? 0)} />
     </div>
   );
 }

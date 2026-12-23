@@ -1,5 +1,5 @@
 import { X } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import {
   BUILDINGS, buildCost, dayPercent, canRecruit, levelOf, plannedLevel, opensOn, type MatchRules, queuePlaces, MAX_LEVEL, recruitCost, recruitSteps, STEPS_PER_HOUR, SEA_UNIT_TYPES, TROOP_TYPES, PLANE_TYPES, dailyYield, workSteps,
   normalPrices, purchasesFor, type Building, type Perks, type Prices, type ProvinceView, type Purchase, type Recruit, type Stock,
@@ -12,6 +12,7 @@ import { Section } from './parts';
 import { Bar, GoodsCost } from './panelArt';
 import { UnitCard } from './UnitCards';
 import { PlanesHere, SendPlanes, type AirBase, type PlanePick } from './AirPanel';
+import { useJump } from './jump';
 import { RegionRow, type RegionProgress } from './Regions';
 
 export interface ProvinceSectionProps {
@@ -232,6 +233,8 @@ export function ProvinceSection({ rules, province: p, ownerName, isCapital, stoc
   const buyFor = (cost: Partial<Stock>) => (stock ? purchasesFor(cost, stock, prices, marketStep) : null);
   const [shown, setShown] = useState<'build' | 'upgrade' | 'recruit'>('build');
   const mine = stock !== null;
+  const orders = useRef<HTMLDivElement>(null);
+  useJump(orders, (to) => mine && to !== 'mission', (to) => setShown(to === 'recruit' ? 'recruit' : 'build'));
   const hours = (done: number) => Math.max(1, Math.ceil((done - tick) / STEPS_PER_HOUR));
   // a harbour is for the coast, and ships (like the harbour) only where a fleet has water to sail: not inland, not on a closed coast
   const sails = p.terrain === 'coast' && (p.sails?.length ?? 0) > 0;
@@ -304,7 +307,7 @@ export function ProvinceSection({ rules, province: p, ownerName, isCapital, stoc
       )}
 
       {mine && (
-        <div className="space-y-2">
+        <div ref={orders} className="space-y-2">
           <div role="tablist" aria-label="Orders" className="flex overflow-hidden rounded-sm border border-ink/35 font-display text-[15px] font-semibold">
             {([['build', BUILD, 'barracks'], ['upgrade', UPGRADE, 'factory'], ['recruit', RECRUIT, 'soldier']] as const).map(([id, label, sprite]) => (
               <button key={id} type="button" role="tab" aria-selected={shown === id} onClick={() => setShown(id)} className={`flex h-11 flex-1 items-center justify-center gap-2 ${shown === id ? 'bg-wood text-amber-50' : 'hover:bg-ink/10'}`}>

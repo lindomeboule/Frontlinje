@@ -1,14 +1,18 @@
 // The player's secret mission: what it is, how far it has come and what it gives.
 import { Lock, Trophy } from 'lucide-react';
+import { useRef } from 'react';
 import { missionText } from '../../match/cards';
 import { MISSION_POINTS, type NationView } from '../../sim';
+import { useJump } from './jump';
 import { Section } from './parts';
 
 export function MissionCard({ view }: { view: NationView }) {
+  const top = useRef<HTMLDivElement>(null);
+  useJump(top, (to) => to === 'mission');
   if (!view.mission) return null;
   const { mission, has, needs, done } = view.mission, Icon = done ? Trophy : Lock;
   return (
-    <Section title="Secret mission" info="mission">
+    <div ref={top}><Section title="Secret mission" info="mission">
       <div className={`rounded-sm border px-3 py-2 font-body ${done ? 'border-amber-600 bg-amber-200/45' : 'border-ink/20 bg-parchment-light/60'}`}>
         <div className="flex items-center gap-2 text-[16px] font-semibold leading-tight">
           <Icon className="h-4 w-4 shrink-0 text-[#7a5a1d]" aria-hidden />
@@ -22,6 +26,6 @@ export function MissionCard({ view }: { view: NationView }) {
         )}
         <p className="copy mt-1 text-[13px] leading-snug text-ink/75">{done ? `Done: +${MISSION_POINTS} points` : has >= needs ? `Done when the day ends: +${MISSION_POINTS} points` : `Gives ${MISSION_POINTS} points. Nobody else knows.`}</p>
       </div>
-    </Section>
+    </Section></div>
   );
 }

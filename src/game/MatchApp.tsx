@@ -27,6 +27,8 @@ import { ArmyCard } from './ui/ArmyCard';
 import { HeroesBody, HeroesButton, HeroesPanel } from './ui/Heroes';
 import { FinalePage } from './ui/FinalePage';
 import { FirstSteps, type Step } from './ui/FirstSteps';
+import type { Jump } from './ui/jump';
+import { ToDoButton, ToDoPanel } from './ui/ToDo';
 import { LettersBody, LettersButton, LettersPanel } from './ui/Letters';
 import { useLetters } from './useLetters';
 import { usePick } from './map/usePick';
@@ -107,6 +109,8 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
   const [away, setAway] = useState<AwaySummary | null>(null);
   const [scoreOpen, setScoreOpen] = useState(false);
   const [heroesOpen, setHeroesOpen] = useState(false);
+  const [toDoOpen, setToDoOpen] = useState(false);
+  const [jump, setJump] = useState<Jump | null>(null);
   const [preferTracks, setPreferTracks] = useState(false);
   const [finaleSeen, setFinaleSeen] = useState(false);
   const closeFinale = useCallback(() => setFinaleSeen(true), []);
@@ -339,7 +343,7 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
       return;
     }
     setSelection(p === null ? NONE : { army: null, province: p });
-    if (p !== null) setScoreOpen(false), setHeroesOpen(false);
+    if (p !== null) setScoreOpen(false), setHeroesOpen(false), setToDoOpen(false);
   };
 
   /** a click on a track line: march to the province at its far end, the first new step by the track */
@@ -382,8 +386,24 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
     pick.end();
     setScoreOpen(false);
     setHeroesOpen(false);
+    setToDoOpen(false);
     setSelection({ army: null, province: f.province });
     setPlace((p) => ({ province: f.province, country: f.kind === 'country', n: (p?.n ?? 0) + 1 }));
+  };
+
+  /** a province chosen in the list of what waits: the map goes there and its orders are shown. The list stays behind the panel. */
+  const onToDo = (province: number, to: 'build' | 'recruit') => {
+    pick.end();
+    setSelection({ army: null, province });
+    setPlace((p) => ({ province, country: false, n: (p?.n ?? 0) + 1 }));
+    setJump({ to, at: Date.now() });
+  };
+  const onToDoArmy = (army: number) => {
+    const at = view?.armies.find((a) => a.id === army)?.at;
+    if (at === undefined) return;
+    pick.end();
+    setSelection({ army, province: null });
+    setPlace((p) => ({ province: at, country: false, n: (p?.n ?? 0) + 1 }));
   };
 
   const onArmyDrop = (o: Order) => {
@@ -511,9 +531,12 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
   const onStep = (s: Step) => {
     if (s === 'mission') setMissionSeen(true);
     if (s === 'march') setSelection(NONE), setFocus((f) => f + 1);
-    else goHome();
+    else {
+      goHome();
+      setJump({ to: s, at: Date.now() });
+    }
   };
-  const firstSteps = view && canOrder && <FirstSteps view={view} looked={missionSeen || scoreOpen} onStep={onStep} />;
+  const firstSteps = view && canOrder && <FirstSteps view={view} looked={missionSeen || scoreOpen} onStep={onStep} compact={phone} />;
   const finale = view?.finale && !finaleSeen && <FinalePage view={view} finale={view.finale} names={new Map((match?.players ?? []).map((p) => [p.nation, p.name]))} onClose={closeFinale} />;
 
   if (phone && view) {
@@ -557,6 +580,8 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
         selection={selection}
         onSelection={setSelection}
         onFind={onFind}
+        onToDo={onToDo}
+        jump={jump}
         onSettings={() => setSettingsOpen(true)}
         order={shellOrder}
         canOrder={canOrder}
@@ -662,11 +687,19 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
         right={
           <>
             {view && <SearchButton open={searching} onClick={() => setSearching((o) => !o)} />}
+            {view && canOrder && <ToDoButton view={view} open={toDoOpen} onClick={() => {
+              setToDoOpen((o) => !o || selection.province !== null);
+              setScoreOpen(false);
+              setHeroesOpen(false);
+              letters.setShown(false);
+              setSelection(NONE);
+            }} />}
             {view && <HeroesButton
               view={view}
               open={heroesOpen}
               onClick={() => {
                 setHeroesOpen((o) => !o);
+                setToDoOpen(false);
                 setScoreOpen(false);
                 setSelection(NONE);
               }}
@@ -675,6 +708,7 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
               type="button"
               onClick={() => {
                 setScoreOpen((o) => !o);
+                setToDoOpen(false);
                 setHeroesOpen(false);
                 setSelection(NONE);
               }}
@@ -700,6 +734,7 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
               open={letters.shown}
               onClick={() => {
                 letters.setShown(!letters.shown);
+                setToDoOpen(false);
                 setScoreOpen(false);
                 setHeroesOpen(false);
                 setSelection(NONE);
@@ -728,9 +763,11 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
           onMarket={(good, amount) => view && void order({ type: 'market', nation: view.me, good, amount })}
           onAutoFood={(on) => view && void order({ type: 'autoFood', nation: view.me, on })}
           showEconomy={economy}
+          jump={jump}
           onPolicy={(p) => view && void order({ type: 'setPolicy', nation: view.me, ...p })}
           onDiplomacy={onDiplomacy}
         />
+        {view && toDoOpen && canOrder && selection.province === null && <ToDoPanel view={view} onProvince={onToDo} onArmy={onToDoArmy} onClose={() => setToDoOpen(false)} />}
         {view && heroesOpen && selection.province === null && <HeroesPanel view={view} order={canOrder ? order : () => undefined} onClose={() => setHeroesOpen(false)} />}
         {view && letters.shown && selection.province === null && <LettersPanel view={view} players={match?.players ?? []} {...letters.props} onClose={() => letters.setShown(false)} />}
         {view && scoreOpen && selection.province === null && <ScorePanel view={view} onClose={() => setScoreOpen(false)} />}

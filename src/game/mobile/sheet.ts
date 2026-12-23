@@ -16,6 +16,9 @@ export function sheetHeights(viewportH: number, topBarH: number, tabBarH: number
 /** Peek height that shows target mode whole: handle row, a line of text and the button row. */
 export const TARGET_PEEK_H = 172;
 
+/** Peek height that shows what a tapped province is, on a phone tall enough for it. */
+export const PROVINCE_PEEK_H = 300;
+
 /** The peek stop raised to `need` px when the content asks for more, never past the full height. */
 export function peekFor(h: SheetHeights, need = 0): number {
   return Math.min(h.full, Math.max(h.peek, need));

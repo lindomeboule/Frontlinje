@@ -1,10 +1,12 @@
 import type { ArmyId, NationView } from '../../sim';
+import { idleArmies } from '../toDo';
 import { ARMY_STATUS, armyRows } from './shell';
 import { unitsText } from '../words';
 
-/** The player's armies, one 44 px row each: units, where it stands and what it is doing. */
+/** The player's armies, one 44 px row each, those waiting for orders first: units, where it stands and what it is doing. */
 export function ArmyList({ view, onPick }: { view: NationView; onPick(id: ArmyId): void }) {
-  const rows = armyRows(view);
+  const idle = new Set(idleArmies(view));
+  const rows = armyRows(view).sort((a, b) => Number(idle.has(b.id)) - Number(idle.has(a.id)));
   if (!rows.length) return <p className="py-2 font-body text-[15px] italic text-ink/75">You have no armies.</p>;
   return (
     <ul className="divide-y divide-ink/15">

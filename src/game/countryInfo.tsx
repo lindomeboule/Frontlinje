@@ -94,6 +94,7 @@ export function countryInfo(view: NationView, province: number, canOrder: boolea
     actions: canOrder ? actionsFor(view, n.id) : [],
     diplomacy: rows,
     mission: isPlayer ? <MissionCard view={view} /> : undefined,
+    place: pv.name,
     province: (
       <ProvinceSection
         province={pv}

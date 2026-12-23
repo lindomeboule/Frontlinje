@@ -1,5 +1,6 @@
-import { Crown, Mail, Map as MapIcon, Newspaper, Shield } from 'lucide-react';
+import { Crown, ListChecks, Mail, Map as MapIcon, Newspaper } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { ReadyBadge } from '../ui/ToDo';
 import { postBadgeLabel, TAB_LABEL, TABS_LABEL } from './text';
 
 export type MobileTab = 'map' | 'armies' | 'realm' | 'paper' | 'post';
@@ -9,14 +10,14 @@ export const TAB_BAR_H = 56;
 
 const TAB: Record<MobileTab, { label: string; icon: ReactNode }> = {
   map: { label: TAB_LABEL.map, icon: <MapIcon className="h-5 w-5" aria-hidden /> },
-  armies: { label: TAB_LABEL.armies, icon: <Shield className="h-5 w-5" aria-hidden /> },
+  armies: { label: TAB_LABEL.armies, icon: <ListChecks className="h-5 w-5" aria-hidden /> },
   realm: { label: TAB_LABEL.realm, icon: <Crown className="h-5 w-5" aria-hidden /> },
   paper: { label: TAB_LABEL.paper, icon: <Newspaper className="h-5 w-5" aria-hidden /> },
   post: { label: TAB_LABEL.post, icon: <Mail className="h-5 w-5" aria-hidden /> },
 };
 
-/** The phone's tabs along the bottom edge. Post carries a badge with the number of waiting proposals. */
-export function TabBar({ tabs, active, onTab, postCount }: { tabs: MobileTab[]; active: MobileTab; onTab(t: MobileTab): void; postCount: number }) {
+/** The phone's tabs along the bottom edge. Post carries a badge with the number of waiting proposals, To do one with the provinces that can build. */
+export function TabBar({ tabs, active, onTab, postCount, ready }: { tabs: MobileTab[]; active: MobileTab; onTab(t: MobileTab): void; postCount: number; ready: number }) {
   return (
     <nav
       aria-label={TABS_LABEL}
@@ -34,6 +35,7 @@ export function TabBar({ tabs, active, onTab, postCount }: { tabs: MobileTab[]; 
         >
           <span className="relative">
             {TAB[t].icon}
+            {t === 'armies' && <ReadyBadge n={ready} className="-right-3.5 -top-2" />}
             {t === 'post' && postCount > 0 && (
               <span className="absolute -right-3 -top-2 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#9b2a20] px-1 font-body text-[12px] font-bold text-amber-50" aria-label={postBadgeLabel(postCount)}>
                 {postCount}

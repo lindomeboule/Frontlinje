@@ -1,5 +1,5 @@
 // The words of the phone shell: tabs, sheet titles, the target buttons and the top bar. No React.
-export const TAB_LABEL = { map: 'Map', armies: 'Armies', realm: 'Realm', paper: 'Paper', post: 'Post' } as const;
+export const TAB_LABEL = { map: 'Map', armies: 'To do', realm: 'Realm', paper: 'Paper', post: 'Post' } as const;
 export const TABS_LABEL = 'Tabs';
 
 export const SHEET = {
