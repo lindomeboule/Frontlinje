@@ -1,4 +1,5 @@
 // The words of the lobby screens: create, join and the waiting room. No React.
+import type { GameNews } from '../../match/news';
 import { dayLength, speedOf, type OpenMatch } from '../../match/settings';
 import { mapInfo, type MapId } from '../../world/scenarios';
 import { joinNames, theNation } from '../../sim/names';
@@ -100,6 +101,8 @@ export const WAITING = {
   start: 'Start the match',
   openNote: 'Others can find the game on the home page and join until day 20, also after it has started.',
   terms: 'The terms of the game',
+  startsBy: (s: { players: number; at: number | null }, joined: number, now: number): string =>
+    `Nobody has to start this game: it starts by itself when ${s.players} have joined${joined ? ` (${joined} so far)` : ''}${s.at === null ? ', or a day after the first one' : `, or in ${dayLength(Math.max(60_000, s.at - now))} at the latest`}.`,
   waitForCreator: 'Waiting for whoever created the match to start it.',
   copy: 'Copy',
   copyLabel: (label: string): string => `Copy ${label.toLowerCase()}`,
@@ -113,6 +116,19 @@ export const NEED_TWO = 'At least two players are needed. Send the invitation li
 
 export const SITE = { nav: 'Pages', games: 'Games', create: 'New game', solo: 'Practise', help: 'Guide', privacy: 'How we handle your information' };
 
+export const WELCOME = {
+  title: 'Lead a country. Shape the world.',
+  lead: 'Frontlinje is a strategy game of nations and armies around 1910, played by many at the same time on real maps.',
+  picture: 'A part of the map in the game, with flags, towns and armies',
+  play: 'Play now',
+  practise: 'Practise against the computer',
+  points: [
+    ['Real countries', 'Choose among countries on six maps, from the whole world to the Russian Civil War. The computer leads those without a player.'],
+    ['A game goes on for days', 'It runs day and night. You give orders, and your armies carry them out while you are away.'],
+    ['A few visits a day', 'Look in, build, march and make allies. It costs nothing, on a computer or a phone.'],
+  ],
+};
+
 export const HOME = {
   mine: 'My games',
   noneMine: 'You are not in any game yet. Join one below, or create your own. New here? Practise against the computer first.',
@@ -124,6 +140,7 @@ export const HOME = {
   noneFound: 'No open game matches that.',
   join: 'Join',
   play: 'Play',
+  news: 'What waits in the game',
   ended: 'Ended',
   notNow: 'Could not be fetched right now',
   fetching: 'Fetching…',
@@ -138,6 +155,14 @@ export const openLine = (m: Pick<OpenMatch, 'status' | 'day' | 'players' | 'maxP
   `${m.players} of ${m.maxPlayers} players · ${m.status === 'waiting' ? 'not started' : `day ${m.day + 1}`}${m.fair ? ` · ${FAIR_TAG}` : ''}`;
 /** why an open game cannot be joined */
 export const cannotJoin = (m: Pick<OpenMatch, 'players' | 'maxPlayers'>): string => (m.players >= m.maxPlayers ? 'Full' : 'Under way');
+/** what waits in a game, the most urgent first; `now` tells it is urgent */
+export function newsLines(n: GameNews): { text: string; now: boolean }[] {
+  const out: { text: string; now: boolean }[] = [];
+  if (n.battles.length) out.push({ text: n.battles.length === 1 ? `Battle in ${n.battles[0]}` : `${n.battles.length} battles`, now: true });
+  if (n.proposals) out.push({ text: n.proposals === 1 ? 'A proposal waits' : `${n.proposals} proposals wait`, now: true });
+  out.push({ text: `New day in ${dayLength(n.nextDayMs)}`, now: false });
+  return out;
+}
 export function myLine(m: { status: 'waiting' | 'running' | 'over'; day: number; you?: { points: number; alive: boolean } }, nation: string): string {
   const when = m.status === 'waiting' ? 'waiting to start' : m.status === 'over' ? HOME.ended.toLowerCase() : `day ${m.day + 1}`;
   return `${nation} · ${when}${m.status !== 'waiting' && m.you ? ` · ${m.you.alive ? `${m.you.points} points` : 'eliminated'}` : ''}`;

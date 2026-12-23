@@ -1,6 +1,7 @@
 // The lobby's HTTP calls to the game server. A key is only ever sent in the x-player-key header.
 import type { SavedReport } from '../match/history';
 import type { MatchInfo } from '../match/protocol';
+import type { GameNews } from '../match/news';
 import type { OpenMatch, Pace, PeaceDays } from '../match/settings';
 import type { MapId } from '../world/scenarios';
 import type { NationId } from '../sim/types';
@@ -14,7 +15,7 @@ export interface LobbyInfo extends MatchInfo {
   /** real ms a game day takes */
   dayMs: number;
   /** how the asking player stands, when a key was sent */
-  you?: { nation: NationId; points: number; alive: boolean };
+  you?: { nation: NationId; points: number; alive: boolean; news?: GameNews };
 }
 
 /** what the creator chooses for a match */

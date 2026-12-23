@@ -157,7 +157,7 @@ export function WaitingRoom({ code, playerKey, onStarted }: { code: string; play
               {info.open && <p className="font-body text-[14px] italic text-ink/75">{WAITING.openNote}</p>}
             </>
           ) : (
-            info && <p className="font-body text-[14px] italic text-ink/75">{WAITING.waitForCreator}</p>
+            info && <p className="font-body text-[14px] italic text-ink/75">{info.startsBy ? WAITING.startsBy(info.startsBy, info.players.length, Date.now()) : WAITING.waitForCreator}</p>
           )}
         </LobbyPanel>
       </main>

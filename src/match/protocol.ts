@@ -23,6 +23,8 @@ export interface MatchInfo {
   open: boolean;
   /** memberships give no advantage in it */
   fair?: true;
+  /** a waiting match nobody made starts by itself: with so many players, or at the latest then (epoch ms; null before anyone has joined) */
+  startsBy?: { players: number; at: number | null };
   /** game days of peace for the players from the start; absent: none */
   peace?: number;
   /** why the match is closed, when it is (a match from an older map) */

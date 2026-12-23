@@ -1,11 +1,12 @@
 import { randomInt } from 'node:crypto';
-import { createReadStream, statSync } from 'node:fs';
+import { createReadStream, readFileSync, statSync } from 'node:fs';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { extname, resolve, sep } from 'node:path';
 import { WebSocket, WebSocketServer } from 'ws';
 import { compactView } from '../src/match/compact';
-import { playersToStart, readSettings, type OpenMatch } from '../src/match/settings';
+import { newsFor } from '../src/match/news';
+import { playersToStart, readSettings, speedOf, type OpenMatch } from '../src/match/settings';
 import { STEPS_PER_DAY } from '../src/sim/balance';
 import { endedNotice, nearWinKeys, noticesFor, Throttle, type Notice } from '../src/match/notices';
 import { parseClientMessage, type ClientMessage, type ServerMessage } from '../src/match/protocol';
@@ -14,9 +15,10 @@ import { viewFor } from '../src/sim/view';
 import { isOldMap, refreshFromWorld } from '../src/sim/worldSetup';
 import type { Db, MatchStatus as DbStatus, StoredPlayer } from './db';
 import { hashKey, newKey } from './keys';
-import { createMatch, Match, type MatchStatus, type Player } from './match';
+import { createMatch, createOwnMatch, Match, OWN_STARTS_AFTER_MS, OWN_STARTS_WITH, type MatchStatus, type Player } from './match';
 import { sendPush, type PushResult } from './push';
 import { Accounts, type Account, type MailSender } from './accounts';
+import { originOf, pageFor } from './page';
 import { Club } from './club';
 import { History } from './history';
 import { COUNTRY_COLORS, readLook } from '../src/sim/looks';
@@ -51,6 +53,8 @@ export interface ServerOptions {
   mail?: MailSender | null;
   /** the site's own address, for the links in emails (never taken from a request) */
   siteUrl?: string;
+  /** keep one open match of the server's own waiting, so that there is always one to join */
+  ownMatch?: boolean;
   /** how often silent connections are looked for, in real ms (default 15 s) */
   idleCheckMs?: number;
 }
@@ -337,6 +341,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
         id: p.id, nation: p.nation, name: p.name, lastSeen: p.lastSeen, lastSeenTick: p.lastSeenTick ?? undefined,
       }));
       const match = new Match({ code: m.code, name: m.name, state: m.state, players, creator: m.creator, status: fromDbStatus(m.status), settings: m.settings });
+      match.startsAt = m.startsAt ?? null;
       // a match from an older map is ended: it stays visible as ended, with the reason, and is never stepped
       if (old) match.closeAsOldMap();
       const live = addLive(match);
@@ -362,6 +367,38 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
     live.nextStepAt = now() + ms;
     live.timer = setTimeout(() => runStep(live), ms);
   }
+
+  function begin(live: Live): void {
+    live.match.start();
+    db.setStatus(live.match.code, 'running');
+    schedule(live);
+    for (const conn of live.conns.values()) sendView(conn);
+  }
+
+  /** The server's own matches: those with players enough, or whose time has come, start; and one is always there to join. */
+  function tendOwnMatches(): void {
+    if (closing) return;
+    const t = now();
+    let waiting = 0, active = 0;
+    for (const live of lives.values()) {
+      const m = live.match;
+      if (m.own && m.status === 'waiting' && !m.oldMap && (m.players.length >= OWN_STARTS_WITH || (m.startsAt !== null && t >= m.startsAt))) begin(live);
+      if (m.status !== 'over') active++;
+      if (m.own && m.status === 'waiting') waiting++;
+    }
+    if (!opts.ownMatch || waiting || active >= maxLive) return;
+    const m = createOwnMatch(randomInt(2 ** 31), t);
+    if (lives.has(m.code)) return; // the code is taken: the next round tries again
+    db.createMatch({ code: m.code, name: m.name, creator: m.creator, status: 'waiting', state: m.state, created: t, papersFrom: 0, settings: m.settings });
+    addLive(m);
+  }
+  const tend = (): void => {
+    try {
+      tendOwnMatches();
+    } catch (e) {
+      console.error('Tending the open match failed', e);
+    }
+  };
 
   function runStep(live: Live): void {
     live.timer = null;
@@ -892,7 +929,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
     const you = viewer === null ? undefined : m.player(viewer);
     return {
       ...m.info(viewer), taken: m.players.map((p) => p.nation), day: m.day, dayMs: pace(live) * STEPS_PER_DAY,
-      ...(you ? { you: { nation: you.nation, points: m.state.scores[you.nation]?.total ?? 0, alive: m.state.nations[you.nation]?.alive ?? false } } : {}),
+      ...(you ? { you: { nation: you.nation, points: m.state.scores[you.nation]?.total ?? 0, alive: m.state.nations[you.nation]?.alive ?? false, ...(m.status === 'running' ? { news: newsFor(m.state, you.nation, pace(live), live.nextStepAt - now()) } : {}) } } : {}),
     };
   }
 
@@ -1003,11 +1040,14 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
       if (full) return json(res, 403, { error: full });
       const r = m.join(who.name, body.nation as NationId, t);
       if (!r.ok) return json(res, 400, { error: r.reason });
-      const key = newKey();
+      const key = newKey(), first = m.own && m.status === 'waiting' && m.startsAt === null;
       storeNewPlayer(m, r.player, key, t, () => {
         if (who.account) enterGame(m, r.player, who.account);
         db.saveState(m.code, m.state);
+        if (first) db.setStartsAt(m.code, t + OWN_STARTS_AFTER_MS);
       });
+      if (first) m.startsAt = t + OWN_STARTS_AFTER_MS;
+      tend();
       return json(res, 200, { key });
     }
 
@@ -1029,10 +1069,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
       if (m.creator !== who.player.id) return json(res, 403, { error: 'Only the one who created the match can start it.' });
       if (m.status !== 'waiting') return json(res, 400, { error: 'The match has already started.' });
       if (m.players.length < playersToStart(m.settings.open)) return json(res, 400, { error: TOO_FEW_PLAYERS });
-      m.start();
-      db.setStatus(m.code, 'running');
-      schedule(live);
-      for (const conn of live.conns.values()) sendView(conn);
+      begin(live);
       return json(res, 200, { ok: true });
     }
 
@@ -1073,6 +1110,21 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
     return json(res, 200, { ok: true });
   }
 
+  /** the app's own page, which says what it is to whoever only reads it: a chat that shows a shared link */
+  function servePage(req: IncomingMessage, res: ServerResponse, index: string, pathname: string): void {
+    let html: string;
+    try {
+      html = readFileSync(index, 'utf8');
+    } catch {
+      return json(res, 404, { error: 'Not found.' });
+    }
+    const live = lives.get(/^\/m\/([A-Za-z0-9]{1,16})\/?$/.exec(pathname)?.[1].toUpperCase() ?? ''), m = live?.match;
+    const game = live && m && !m.oldMap ? { code: m.code, name: m.name, map: m.state.map ?? 'world', players: m.players.length, maxPlayers: m.settings.maxPlayers, speed: speedOf(pace(live) * STEPS_PER_DAY) } : null;
+    const body = Buffer.from(pageFor(html, originOf(opts.siteUrl, req.headers.host, !!opts.trustProxy), game));
+    res.writeHead(200, { ...SECURITY_HEADERS, 'content-type': CONTENT_TYPES['.html'], 'content-length': String(body.length), 'cache-control': 'no-cache' });
+    res.end(req.method === 'HEAD' ? undefined : body);
+  }
+
   function serveStatic(req: IncomingMessage, res: ServerResponse, pathname: string): void {
     const root = resolve(opts.staticDir!);
     const index = resolve(root, 'index.html');
@@ -1083,6 +1135,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
     } catch {
       // unknown, odd or outside the folder: the app's own page
     }
+    if (file === index) return servePage(req, res, index, pathname);
     let size: number;
     try {
       size = statSync(file).size;
@@ -1093,7 +1146,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
       ...SECURITY_HEADERS,
       'content-type': CONTENT_TYPES[extname(file).toLowerCase()] ?? 'application/octet-stream',
       'content-length': String(size),
-      'cache-control': file === index ? 'no-cache' : 'public, max-age=3600',
+      'cache-control': 'public, max-age=3600',
     });
     if (req.method === 'HEAD') return void res.end();
     createReadStream(file).on('error', () => res.destroy()).pipe(res);
@@ -1132,6 +1185,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
   const idleTimer = setInterval(() => {
     const t = now();
     for (const conn of allConns) if (t - conn.lastHeard > SILENT_MS) conn.ws.terminate();
+    tend();
   }, opts.idleCheckMs ?? IDLE_CHECK_MS);
   idleTimer.unref();
 
@@ -1191,6 +1245,8 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
       done();
     });
   });
+
+  tend();
 
   return {
     port: (http.address() as AddressInfo).port,

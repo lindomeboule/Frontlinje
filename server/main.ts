@@ -45,6 +45,7 @@ const server = await startServer({
   staticDir,
   trustProxy,
   needAccount: true,
+  ownMatch: true,
   mail: mailOn ? resendMail(mailKey, mailFrom) : null,
   siteUrl,
   push: (subscription, payload) => sendPush(subscription, payload),

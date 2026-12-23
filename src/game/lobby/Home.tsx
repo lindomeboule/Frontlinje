@@ -2,13 +2,15 @@
 import { Info, Plus, Search } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import type { MapId } from '../../world/scenarios';
+import type { GameNews } from '../../match/news';
 import type { OpenMatch } from '../../match/settings';
 import { ApiError, getMatch, listMatches, type LobbyInfo } from '../../net/api';
-import { accountMatches } from '../../net/account';
+import { accountMatches, useSession } from '../../net/account';
 import { CREATE_PATH, myMatches } from '../../net/routes';
 import { ErrorText, nationName } from './LobbyParts';
 import { Sheet, SitePage } from './SitePage';
-import { cannotJoin, cardTag, HOME, LOAD_ERROR, mapTitle, myLine, openLine, playPath } from './text';
+import { cannotJoin, cardTag, HOME, LOAD_ERROR, mapTitle, myLine, newsLines, openLine, playPath } from './text';
+import { Welcome } from './Welcome';
 import { worldPicture } from './worldPicture';
 
 /** how often the lists are fetched again while the page is looked at */
@@ -42,7 +44,7 @@ async function fetchMine(): Promise<Mine[]> {
 }
 
 /** One game: a picture of its map, its name and how it stands, and the way in. */
-function Card({ code, name, tag, line, nation, map, action }: { code: string; name: string; tag?: string; line: string; nation?: number; map?: MapId; action: ReactNode }) {
+function Card({ code, name, tag, line, news, nation, map, action }: { code: string; name: string; tag?: string; line: string; news?: GameNews; nation?: number; map?: MapId; action: ReactNode }) {
   return (
     <li className="flex flex-col overflow-hidden rounded-sm border border-ink/35 bg-parchment-light shadow-[0_2px_6px_rgba(42,29,18,0.25)]">
       <div className="relative">
@@ -60,6 +62,11 @@ function Card({ code, name, tag, line, nation, map, action }: { code: string; na
         </div>
         {action}
       </div>
+      {news && (
+        <ul aria-label={HOME.news} className="flex flex-wrap gap-x-3 gap-y-1 border-t border-ink/20 px-3 py-1.5 font-body text-[14px]">
+          {newsLines(news).map((n) => <li key={n.text} className={n.now ? 'font-semibold text-[#8e2a22]' : 'text-ink/70'}>{n.text}</li>)}
+        </ul>
+      )}
     </li>
   );
 }
@@ -74,6 +81,7 @@ export function Home() {
   const [mine, setMine] = useState<Mine[] | null>(null);
   const [open, setOpen] = useState<OpenMatch[] | null>(null);
   const [query, setQuery] = useState('');
+  const session = useSession();
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -109,9 +117,12 @@ export function Home() {
   const others = open?.filter((m) => !inThem.has(m.code));
   const q = query.trim().toLowerCase();
   const shown = others?.filter((m) => !q || m.name.toLowerCase().includes(q) || m.code.toLowerCase().includes(q));
+  // someone new sees what the game is, and not an empty list of games of their own
+  const visitor = !!session && !session.account && mine?.length === 0;
+  const first = open?.find((m) => m.joinable);
   return (
     <SitePage here="games">
-      <Sheet
+      {visitor ? <Welcome play={first ? `/m/${first.code}` : CREATE_PATH} /> : session && <Sheet
         title={HOME.mine}
         aside={
           <a href={CREATE_PATH} className="seal flex min-h-11 items-center gap-2 rounded-sm px-4 font-display text-[15px] font-semibold tracking-wide text-amber-50">
@@ -130,6 +141,7 @@ export function Home() {
                 name={m.info?.name ?? `Match ${m.code}`}
                 tag={m.info ? cardTag(m.info.dayMs) : undefined}
                 line={m.info?.you ? myLine(m.info, nationName(m.info.you.nation, m.info.map)) : HOME.notNow}
+                news={m.info?.you?.alive ? m.info.you.news : undefined}
                 nation={m.info?.you?.nation}
                 map={m.info?.map}
                 action={<a href={playPath(m.code)} aria-label={`${HOME.play}: ${m.info?.name ?? m.code}`} className={`${rowButton} seal-green`}>{HOME.play}</a>}
@@ -139,7 +151,7 @@ export function Home() {
         ) : (
           <p className={quiet}>{HOME.noneMine}</p>
         )}
-      </Sheet>
+      </Sheet>}
       <Sheet
         title={HOME.open}
         aside={

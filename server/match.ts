@@ -13,7 +13,8 @@ import { layoutOf } from '../src/world/scenarios';
 import { seatOf } from '../src/world/seats';
 import { OLD_MAP_TEXT, WORLD } from '../src/world/world';
 import { JOIN_LAST_DAY, joinOpen } from '../src/match/joinWindow';
-import { AWAY_MS, awayAfter, DEFAULT_SETTINGS, MAX_PLAYERS, type MatchSettings } from '../src/match/settings';
+import { mapInfo } from '../src/world/scenarios';
+import { AWAY_MS, awayAfter, paceStepMs, DEFAULT_SETTINGS, MAX_PLAYERS, type MatchSettings } from '../src/match/settings';
 import { newCode } from './keys';
 
 /** the last displayed game day a player may join (day 20 yes, day 21 no) */
@@ -65,6 +66,8 @@ export class Match {
   readonly settings: MatchSettings;
   /** a match from an older map: ended, shown with a notice, never stepped or played */
   oldMap = false;
+  /** a match of the server's own: epoch ms when it starts at the latest, once somebody has joined */
+  startsAt: number | null = null;
   private nextPlayerId: number;
   /** the newest event seen at the end of the last step; what comes after it is new */
   private lastEvent: GameEvent | undefined;
@@ -100,6 +103,11 @@ export class Match {
 
   player(id: number): Player | undefined {
     return this.players.find((p) => p.id === id);
+  }
+
+  /** nobody made this match: the server keeps it open for anyone, and it starts by itself */
+  get own(): boolean {
+    return this.creator === OWN;
   }
 
   start(): void {
@@ -221,6 +229,7 @@ export class Match {
       maxPlayers: this.settings.maxPlayers,
       open: this.settings.open,
       ...(this.settings.fair ? { fair: true as const } : {}),
+      ...(this.own && this.status === 'waiting' ? { startsBy: { players: OWN_STARTS_WITH, at: this.startsAt } } : {}),
       ...(this.state.rules.peaceDays ? { peace: this.state.rules.peaceDays } : {}),
       ...(this.oldMap ? { note: OLD_MAP_TEXT } : {}),
     };
@@ -255,6 +264,20 @@ export class Match {
     // no earlier event, or it was trimmed away by the cap
     return this.lastEvent ? all.filter((e) => e.tick >= tickBefore) : all.slice();
   }
+}
+
+/** the creator of the server's own matches: no player has this id */
+export const OWN = 0;
+/** they start with so many players, or so long after the first one joined */
+export const OWN_STARTS_WITH = 4;
+export const OWN_STARTS_AFTER_MS = 24 * 3600 * 1000;
+
+/** A match nobody made, which waits for players: the whole world at an even pace, the same for everyone. */
+export function createOwnMatch(seed: number, now: number): Match {
+  const settings: MatchSettings = { stepMs: paceStepMs('4x'), maxPlayers: mapInfo('world').maxPlayers, open: true, fair: true, peace: 2 };
+  const state = createWorldGame(WORLD, { seed, human: null, rules: { ...SCORE_RULES, peaceDays: settings.peace }, map: 'world' });
+  const day = new Date(now).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' });
+  return new Match({ code: newCode(), name: `Open world, ${day}`, state, players: [], creator: OWN, settings });
 }
 
 /** Starts a new waiting match on the real world map, with its creator on `nation`. */

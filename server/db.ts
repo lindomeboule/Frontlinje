@@ -18,6 +18,8 @@ export interface StoredMatch {
   /** first game day that has a newspaper */
   papersFrom: number;
   settings: MatchSettings;
+  /** when a match of the server's own starts by itself, epoch ms; null or absent when that is not decided */
+  startsAt?: number | null;
 }
 
 export type NewMatch = Omit<StoredMatch, 'ended' | 'settings'> & { settings?: MatchSettings };
@@ -43,6 +45,8 @@ export interface Db {
   raw: DatabaseSync;
   createMatch(m: NewMatch): void;
   saveState(code: string, state: GameState): void;
+  /** when a match of the server's own starts by itself */
+  setStartsAt(code: string, at: number): void;
   /** the state after a step and that step's events, in one transaction */
   saveStep(code: string, state: GameState, events: GameEvent[]): void;
   /** runs `fn` in a transaction; an error rolls everything back and is rethrown */
@@ -91,7 +95,8 @@ CREATE TABLE IF NOT EXISTS matches (
   step_ms INTEGER,
   max_players INTEGER,
   open INTEGER,
-  fair INTEGER
+  fair INTEGER,
+  starts_at INTEGER
 );
 CREATE TABLE IF NOT EXISTS players (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -129,7 +134,7 @@ CREATE TABLE IF NOT EXISTS papers (
 /** how long the key hashes of a deleted match's players are kept */
 const GONE_KEYS_MS = 365 * 24 * 3600 * 1000;
 
-interface MatchRow { code: string; name: string; creator: number; status: MatchStatus; state: string; created: number; ended: number | null; papers_from: number; step_ms: number | null; max_players: number | null; open: number | null; fair: number | null }
+interface MatchRow { code: string; name: string; creator: number; status: MatchStatus; state: string; created: number; ended: number | null; papers_from: number; step_ms: number | null; max_players: number | null; open: number | null; fair: number | null; starts_at: number | null }
 interface PlayerRow { id: number; code: string; nation: number; name: string; key_hash: string; last_seen: number; push: string | null; last_seen_tick: number | null }
 
 const toPlayer = (r: PlayerRow): StoredPlayer => ({
@@ -142,7 +147,7 @@ function migrate(raw: DatabaseSync): void {
   if (!columns('players').includes('last_seen_tick')) raw.exec('ALTER TABLE players ADD COLUMN last_seen_tick INTEGER');
   // null in all three: a match from before the settings, private and at the server's own pace
   const has = columns('matches');
-  for (const c of ['step_ms', 'max_players', 'open', 'fair']) if (!has.includes(c)) raw.exec(`ALTER TABLE matches ADD COLUMN ${c} INTEGER`);
+  for (const c of ['step_ms', 'max_players', 'open', 'fair', 'starts_at']) if (!has.includes(c)) raw.exec(`ALTER TABLE matches ADD COLUMN ${c} INTEGER`);
 }
 
 export function openDb(path: string): Db {
@@ -157,7 +162,8 @@ export function openDb(path: string): Db {
     byStatus: raw.prepare('SELECT * FROM matches WHERE status = ? ORDER BY created, code'),
     setStatus: raw.prepare('UPDATE matches SET status = ?, ended = ? WHERE code = ?'),
     endedBefore: raw.prepare("SELECT code FROM matches WHERE status = 'finished' AND ended IS NOT NULL AND ended < ? ORDER BY ended, code"),
-    waitingBefore: raw.prepare("SELECT code FROM matches WHERE status = 'waiting' AND created < ? ORDER BY created, code"),
+    waitingBefore: raw.prepare("SELECT code FROM matches WHERE status = 'waiting' AND created < ? AND starts_at IS NULL ORDER BY created, code"),
+    setStartsAt: raw.prepare('UPDATE matches SET starts_at = ? WHERE code = ?'),
     addPlayer: raw.prepare('INSERT INTO players (code, nation, name, key_hash, last_seen, push, last_seen_tick) VALUES (?, ?, ?, ?, ?, ?, ?)'),
     byHash: raw.prepare('SELECT * FROM players WHERE key_hash = ? OR id = (SELECT player FROM extra_keys WHERE key_hash = ?)'),
     playersOf: raw.prepare('SELECT * FROM players WHERE code = ? ORDER BY id'),
@@ -225,7 +231,7 @@ export function openDb(path: string): Db {
         try {
           matches.push({
             code: r.code, name: r.name, creator: r.creator, status: r.status, state: deserializeStored(r.state),
-            created: r.created, ended: r.ended, papersFrom: r.papers_from,
+            created: r.created, ended: r.ended, papersFrom: r.papers_from, startsAt: r.starts_at,
             settings: { stepMs: r.step_ms, maxPlayers: r.max_players ?? DEFAULT_SETTINGS.maxPlayers, open: r.open === 1, ...(r.fair === 1 ? { fair: true as const } : {}) },
           });
         } catch {
@@ -236,6 +242,9 @@ export function openDb(path: string): Db {
     },
     setStatus(code, status, ended) {
       q.setStatus.run(status, ended ?? null, code);
+    },
+    setStartsAt(code, at) {
+      q.setStartsAt.run(at, code);
     },
     waitingCreatedBefore(time) {
       return (q.waitingBefore.all(time) as unknown as { code: string }[]).map((r) => r.code);

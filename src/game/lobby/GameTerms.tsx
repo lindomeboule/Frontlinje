@@ -8,14 +8,14 @@ import { ALLIANCE_WIN, SOLO_WIN } from '../../sim';
 import { SCORE_RULES, STEPS_PER_DAY } from '../../sim/balance';
 import { KEPT_NEIGHBOURS } from '../../world/seats';
 
-export type Terms = Pick<LobbyInfo, 'status' | 'day' | 'dayMs' | 'players' | 'maxPlayers' | 'open' | 'fair' | 'peace'>;
+export type Terms = Pick<LobbyInfo, 'status' | 'day' | 'dayMs' | 'players' | 'maxPlayers' | 'open' | 'fair' | 'peace' | 'startsBy'>;
 export interface Term { Icon: LucideIcon; name: string; value: string }
 
 export function gameTerms(g: Terms): Term[] {
   const speed = speedOf(g.dayMs), days = matchDays(g.dayMs), last = SCORE_RULES.lastDay;
   const away = awayAfter(g.dayMs / STEPS_PER_DAY);
   return [
-    { Icon: CalendarDays, name: 'Day', value: g.status === 'waiting' ? 'Has not started yet' : g.status === 'over' ? 'The game is over' : `${g.day + 1} of ${last}` },
+    { Icon: CalendarDays, name: 'Day', value: g.status === 'waiting' ? (g.startsBy ? `Starts when ${g.startsBy.players} have joined, or ${g.startsBy.at === null ? 'a day after the first one' : `in ${dayLength(Math.max(60_000, g.startsBy.at - Date.now()))}`}` : 'Has not started yet') : g.status === 'over' ? 'The game is over' : `${g.day + 1} of ${last}` },
     { Icon: Users, name: 'Players', value: `${g.players.length} of ${g.maxPlayers}` },
     { Icon: DoorOpen, name: 'Who can join', value: `${g.open ? 'Anyone' : 'Those with the link'}, until day ${JOIN_LAST_DAY}` },
     { Icon: Gauge, name: 'Speed', value: speed ? `${speed}, never changes` : 'Never changes' },

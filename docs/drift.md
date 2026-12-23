@@ -90,6 +90,12 @@ Amsterdam (`europe-west4-drams3a`) sedan 2026-12-23.
    Ta bort eventuella `frontlinje.db-wal` och `frontlinje.db-shm` i samma mapp först.
 3. Starta tjänsten. Matcherna fortsätter från det steg som sparades i kopian.
 
+## Det öppna spelet
+
+Servern håller alltid ett eget öppet spel väntande ("Open world" och datum: världskartan, 4×, rättvist, 2 speldagars fred). Det startar när
+4 har gått med, eller ett dygn efter den första, och då skapas ett nytt. Har ingen gått med på 3 dagar byts det ut. Gränserna står i
+`server/match.ts`, och `ownMatch` i `server/main.ts` stänger av det.
+
 ## Publicera en ny version
 
 Railway bygger från grenen `master` sedan 2026-12-23. En push dit kan publiceras direkt, så pusha bara det som ska ut. Första gången
