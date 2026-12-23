@@ -1,5 +1,6 @@
 import { HEROES_MOST } from '../sim/balance';
 import { HERO_IDS } from '../sim/heroes';
+import { cleanArmyName, COUNTRY_COLORS, readFlag } from '../sim/looks';
 import { UNIT_HP } from '../sim/balance';
 import type { UnitType } from '../sim/types';
 import { isMapId } from '../world/scenarios';
@@ -134,6 +135,7 @@ function read(json: string, versions: number[]): GameState {
     check(n.heroSlots === undefined || (isNat(n.heroSlots) && n.heroSlots >= 1 && n.heroSlots <= HEROES_MOST), 'hero places');
     check(n.heroes === undefined || (Array.isArray(n.heroes) && n.heroes.every((h: unknown) => isObj(h) && h.hero !== undefined && isHero(h.hero) && isNat(h.ready) && (h.army === undefined || isNat(h.army)) && (h.province === undefined || isProvince(h.province)))), 'heroes');
     check(n.spies === undefined || (Array.isArray(n.spies) && n.spies.length > 0 && n.spies.every((v: unknown) => isObj(v) && isNat(v.id) && isNation(v.at) && MISSIONS.includes(v.mission) && isNat(v.ready))), 'spies');
+    check(n.look === undefined || (isObj(n.look) && (n.look.color === undefined || (COUNTRY_COLORS as readonly unknown[]).includes(n.look.color)) && (n.look.flag === undefined || readFlag(n.look.flag) !== null)), 'look');
     check(n.perks === undefined || (isObj(n.perks) && isNat(n.perks.queue) && n.perks.queue <= 20 && isNat(n.perks.faster) && n.perks.faster <= 50), 'membership');
     const sc = n.statecraft;
     check(isObj(sc) && checkPolicy({ tax: sc.tax as number }) === null, 'policy');
@@ -151,7 +153,7 @@ function read(json: string, versions: number[]): GameState {
     check(a.routes === undefined || (Array.isArray(a.routes) && a.routes.length === a.path.length && a.routes.every((r: unknown) => r === 'road' || r === 'track' || r === 'sail')), 'army routes');
     check(a.surprise === undefined || a.surprise === true, 'army surprise');
     check(a.riverRounds === undefined || (Number.isInteger(a.riverRounds) && a.riverRounds >= 1 && a.riverRounds <= 3), 'army river rounds');
-    check((a.dugIn === undefined || a.dugIn === true) && (a.forced === undefined || a.forced === true) && (a.patrol === undefined || a.patrol === true) && isHero(a.hero), 'army orders');
+    check((a.dugIn === undefined || a.dugIn === true) && (a.forced === undefined || a.forced === true) && (a.patrol === undefined || a.patrol === true) && isHero(a.hero) && (a.name === undefined || !!cleanArmyName(a.name)), 'army orders');
     check([a.forcedSteps, a.xp, a.met].every((v) => v === undefined || isNat(v)), 'army experience');
     check(a.bombard === undefined || isProvince(a.bombard), 'army bombard');
     check(a.stopM === undefined || (isNat(a.stopM) && a.stopM > 0), 'army stop');

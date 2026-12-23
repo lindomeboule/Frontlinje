@@ -238,7 +238,8 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
   const worldColors = useMemo(() => colorNations(WORLD), []);
   const ownerKey = view ? view.provinces.map((p) => p.owner).join(',') : '';
   const owners = useMemo(() => (view ? view.provinces.map((p) => p.owner) : WORLD.provinces.map((p) => p.nation)), [ownerKey]); // eslint-disable-line react-hooks/exhaustive-deps
-  const colors = useMemo(() => (view ? view.nations.map((n) => n.color) : worldColors), [view?.nations.length, worldColors]); // eslint-disable-line react-hooks/exhaustive-deps
+  const colorKey = view?.nations.map((n) => n.color).join();
+  const colors = useMemo(() => (view ? view.nations.map((n) => n.color) : worldColors), [colorKey, worldColors]); // eslint-disable-line react-hooks/exhaustive-deps
   const sideKey = view ? view.nations.map((n) => n.relation ?? '-').join(',') + '/' + view.me : '';
   const sides = useMemo(() => (view ? nationSides(view) : undefined), [sideKey]); // eslint-disable-line react-hooks/exhaustive-deps
   // the land never changes in a match: the terrain decoration is made once

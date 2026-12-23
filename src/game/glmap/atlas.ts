@@ -99,7 +99,7 @@ const keyOf = (p: Pic): string => {
     case 'goal': return `g${p.color}|${p.text}`;
     case 'bar': return `r${p.width}|${p.share}`;
     case 'dot': return `d${p.color}`;
-    case 'flag': return `f${p.nation}`;
+    case 'flag': return `f${p.own ? JSON.stringify(p.own) : p.nation}`;
     default: return `*${p.kind}`;
   }
 };
@@ -235,7 +235,7 @@ export class Atlas {
           w: 112, h: 112, unit: true,
           paint: (c) => {
             c.scale(112 / FLAG_BOX, 112 / FLAG_BOX);
-            paintFlag(c, this.flags, p.nation, p.color);
+            paintFlag(c, this.flags, p.nation, p.color, p.own);
           },
         };
       case 'place':

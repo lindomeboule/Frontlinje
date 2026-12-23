@@ -1,6 +1,8 @@
 // The kinds of membership, what each gives, and the medals earned by playing. Shared by the server and the pages.
 // Nothing here is money, goods or troops: a member may play more games and plan further ahead, not buy a victory.
 
+import type { Look } from '../sim/looks';
+
 export type Tier = 'free' | 'bronze' | 'silver' | 'gold';
 export const TIERS: readonly Tier[] = ['free', 'bronze', 'silver', 'gold'];
 export const TIER_NAME: Record<Tier, string> = { free: 'Free', bronze: 'Bronze', silver: 'Silver', gold: 'Gold' };
@@ -17,12 +19,14 @@ export interface TierGives {
   /** finished games day by day, and the reports of one's spies kept from day to day */
   curves: boolean;
   reports: boolean;
+  /** a colour and a flag of one's own, and names for armies */
+  looks: boolean;
 }
 export const TIER_GIVES: Record<Tier, TierGives> = {
-  free: { games: 2, own: 1, queue: 2, faster: 0, curves: false, reports: false },
-  bronze: { games: 4, own: 4, queue: 4, faster: 5, curves: true, reports: false },
-  silver: { games: 8, own: 8, queue: 6, faster: 10, curves: true, reports: true },
-  gold: { games: null, own: null, queue: 10, faster: 15, curves: true, reports: true },
+  free: { games: 2, own: 1, queue: 2, faster: 0, curves: false, reports: false, looks: false },
+  bronze: { games: 4, own: 4, queue: 4, faster: 5, curves: true, reports: false, looks: false },
+  silver: { games: 8, own: 8, queue: 6, faster: 10, curves: true, reports: true, looks: true },
+  gold: { games: null, own: null, queue: 10, faster: 15, curves: true, reports: true, looks: true },
 };
 
 /** medals for a day with at least one order given, for a place among the best, and for winning */
@@ -50,4 +54,6 @@ export interface Standing {
   medals: number;
   /** the code in the link to invite friends with */
   invite: string;
+  /** the colour and flag chosen; they are carried while the membership gives them */
+  look: Look;
 }

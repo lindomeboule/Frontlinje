@@ -5,6 +5,7 @@ import { logOut, removeAccount, resetPassword, useSession } from '../../net/acco
 import { ApiError } from '../../net/api';
 import { AccountForm } from './AccountForm';
 import { FinishedGames } from './FinishedGames';
+import { LookEditor } from './LookEditor';
 import { Membership } from './Membership';
 import { ErrorText, Field, inputClass, primaryButton, secondaryButton } from './LobbyParts';
 import { Sheet, SitePage } from './SitePage';
@@ -69,6 +70,7 @@ export function AccountPage({ resetToken }: { resetToken: string | null }) {
             </details>
           </Sheet>
           <FinishedGames tier={me.tier} />
+          <LookEditor look={me.look} tier={me.tier} />
           <Membership standing={me} />
           </>
         )}

@@ -65,6 +65,8 @@ export const MSG = {
   noSuchSpy: 'No such spy.',
   spiesFromDay: (day: number) => `Spies can be sent abroad from day ${day}.`,
   missionNeedsWar: 'That mission is only for a country you are at war with.',
+  namesForMembers: 'Naming armies comes with Silver and Gold.',
+  badArmyName: 'Use up to 20 letters, digits and spaces.',
   armyNotYours: 'No such army, or not yours.',
   armyInBattle: 'The army is in battle.',
   noRoute: 'There is no way there.',

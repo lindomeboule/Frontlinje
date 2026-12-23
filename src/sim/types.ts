@@ -1,4 +1,5 @@
 import { UNIT_HP } from './balance';
+import type { NationLook } from './looks';
 import type { MapId } from '../world/scenarios';
 import type { MarchStop } from './march';
 import type { Statecraft } from './statecraft';
@@ -153,6 +154,8 @@ export interface Nation {
   /** how many may be out at once; missing: 1 */
   heroSlots?: number;
   spies?: Spy[];
+  /** a colour and a flag of its player's own; there (perhaps empty) also means the player may name armies */
+  look?: NationLook;
   /** what its player's membership gives here: places in the queues, and percent less time for buildings */
   perks?: Perks;
 }
@@ -196,6 +199,8 @@ export interface Army {
   forcedSteps?: number;
   /** experience, in hundredths of a won battle (see veterans.ts); missing: none */
   xp?: number;
+  /** what its player calls it; only allies are told */
+  name?: string;
   /** the hero who is with it (see heroes.ts) */
   hero?: HeroId;
   /** the most enemy units met in the battle it is in */
@@ -354,6 +359,7 @@ export type Order =
   /** hires a spy, or gives the one named another country or mission; sent to one's own country it stands guard */
   | { type: 'spy'; nation: NationId; spy?: number; target: NationId; mission: SpyMission }
   | { type: 'dismissSpy'; nation: NationId; spy: number }
+  | { type: 'nameArmy'; nation: NationId; army: ArmyId; name: string }
   | { type: 'declareWar'; nation: NationId; target: NationId }
   | { type: 'propose'; nation: NationId; target: NationId; kind: ProposalKind; trade?: Trade }
   | { type: 'respond'; nation: NationId; proposal: number; accept: boolean }

@@ -6,6 +6,7 @@ import { SPIES_FROM_DAY, SPIES_MOST, SPY_COST, HERO_PERCENT, DIG_STEPS, ENTRENCH
 import { applyDiplomacy } from './diplomacy';
 import { canAfford, pay } from './economy';
 import { carryOut, MARKET_LOT, MARKET_MAX, marketStep, nationsTrading, pricesOf, purchasesFor, quote } from './market';
+import { cleanArmyName } from './looks';
 import { MSG } from './messages';
 import { isHostile, MISSIONS, placeSpy, setSpies } from './spies';
 import { plannedLevel, queuePlaces, takeOff } from './queue';
@@ -211,6 +212,14 @@ export function applyOrder(state: GameState, order: Order): OrderResult {
   if (!isId(order.army)) return no(MSG.invalidOrder);
   const army = state.armies.find((a) => a.id === order.army);
   if (!army || army.owner !== nation.id) return no(MSG.armyNotYours);
+  if (order.type === 'nameArmy') {
+    if (!nation.look) return no(MSG.namesForMembers);
+    const name = cleanArmyName(order.name);
+    if (name === null) return no(MSG.badArmyName);
+    if (name) army.name = name;
+    else delete army.name;
+    return OK;
+  }
   // stopping a bombardment is always allowed, in battle too
   if (order.type === 'bombard' && order.target === null) {
     delete army.bombard;
@@ -321,6 +330,7 @@ export function applyOrder(state: GameState, order: Order): OrderResult {
       for (const t of UNIT_TYPES) into.hp[t] += army.hp[t];
       if (!onPatrol(state, into)) delete into.patrol;
       heroFollows(state, nation.id, army.id, into.id);
+      if (!into.name && army.name) into.name = army.name;
       state.armies.splice(state.armies.indexOf(army), 1);
       return OK;
     }

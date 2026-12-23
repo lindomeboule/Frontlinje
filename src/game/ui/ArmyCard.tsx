@@ -1,4 +1,4 @@
-import { Anchor, Ban, Radar, Bomb, ChevronsRight, Footprints, Shield, Construction, Crosshair, Merge, Shovel, Split, Square, X, type LucideIcon } from 'lucide-react';
+import { Anchor, Pencil, Ban, Radar, Bomb, ChevronsRight, Footprints, Shield, Construction, Crosshair, Merge, Shovel, Split, Square, X, type LucideIcon } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { isHolding, RANK_PERCENT, rankOf, winsToNext, STEPS_PER_HOUR, UNIT_TYPES, unitsAtLeast, type ArmyView, type NationView, type Order } from '../../sim';
 import { ENTRENCH_PERCENT, FORCED_LOSS_PERCENT, PATROL_KM } from '../../sim/balance';
@@ -9,6 +9,7 @@ import { theNation } from '../../sim/names';
 import { PREFER_TRACKS, sizeText, UNKNOWN_NATION } from '../screenText';
 import { Sprite, unitSprite } from '../art/sprites';
 import { HeroHere, HeroSpot } from './Heroes';
+import { ARMY_NAME_MAX } from '../../sim/looks';
 import { SplitPicker, type UnitPick } from './SplitPicker';
 import { unitNamed, unitsText } from '../words';
 
@@ -88,6 +89,30 @@ function Rank({ xp, mine }: { xp?: number; mine: boolean }) {
   );
 }
 
+/** Naming the army: a line that opens into a field. */
+function ArmyName({ view, army, order }: { view: NationView; army: ArmyView; order(o: Order): unknown }) {
+  const [text, setText] = useState<string | null>(null);
+  if (text === null)
+    return (
+      <button type="button" onClick={() => setText(army.name ?? '')} className="-mt-1 mb-1 flex min-h-9 items-center gap-1.5 text-[13px] text-amber-50/75 underline">
+        <Pencil className="h-3.5 w-3.5" aria-hidden /> {army.name ? 'Change name' : 'Give it a name'}
+      </button>
+    );
+  return (
+    <form
+      className="mb-2 flex gap-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        order({ type: 'nameArmy', nation: view.me, army: army.id, name: text });
+        setText(null);
+      }}
+    >
+      <input autoFocus value={text} maxLength={ARMY_NAME_MAX} onChange={(e) => setText(e.target.value)} aria-label="Name of the army" className="h-11 min-w-0 flex-1 rounded-sm border border-amber-500/40 bg-black/25 px-2 text-[16px] text-amber-50 outline-none" />
+      <button type="submit" className="h-11 rounded-sm border border-amber-500/40 px-3 font-display text-[13px] font-semibold hover:bg-wood-light">Save</button>
+    </form>
+  );
+}
+
 /** The army's content without a frame or close button: owner, status, composition and orders. */
 export function ArmyCardBody({ view, army, onHalt, onSplit, onMerge, onChooseTarget, preferTracks, onPreferTracks, trailing, hint, actions, onAction, picking, order }: ArmyCardBodyProps) {
   const mine = army.owner === view.me, fleet = isFleet(army);
@@ -109,7 +134,7 @@ export function ArmyCardBody({ view, army, onHalt, onSplit, onMerge, onChooseTar
         <span className="mt-1 h-4 w-5 shrink-0 border border-black/60" style={{ background: owner?.color }} aria-hidden />
         <div className="min-w-0 flex-1">
           <h3 className="font-display break-words text-[16px] font-semibold leading-tight text-amber-200">
-            {mine ? (fleet ? YOUR_FLEET : YOUR_ARMY) : armyOf(owner?.name ?? UNKNOWN_NATION)}{army.units === undefined ? '' : ` · ${unitsText(army.units)}`}
+            {army.name ? army.name : mine ? (fleet ? YOUR_FLEET : YOUR_ARMY) : armyOf(owner?.name ?? UNKNOWN_NATION)}{army.units === undefined ? '' : ` · ${unitsText(army.units)}`}
           </h3>
           <p className="copy text-[14px] text-amber-50/80">
             {army.inBattle ? inBattleAt(where) : isHolding(army) ? holdingRoad(where, goal!) : goal ? marchingTo(goal, mine ? wholeHours(hoursLeft(view, army)) : null) : standingIn(where)}
@@ -127,6 +152,7 @@ export function ArmyCardBody({ view, army, onHalt, onSplit, onMerge, onChooseTar
         </div>
         {trailing}
       </header>
+      {mine && view.naming && order && <ArmyName key={army.id} view={view} army={army} order={order} />}
       {army.units === undefined && <p className="copy mb-2 text-[14px] text-amber-50/85">{sizeText(army.size ?? 'small')}</p>}
       {composition ? (
         <ul className="mb-2 flex flex-wrap gap-2" aria-label={UNIT_TYPES.filter((t) => composition[t] > 0).map((t) => unitNamed(t, composition[t])).join(', ')}>

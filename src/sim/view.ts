@@ -3,6 +3,7 @@ import type { MapId } from '../world/scenarios';
 import { marketStep, pricesOf, type Prices } from './market';
 import { dailyYield } from './economy';
 import { heroSlots } from './heroes';
+import type { FlagDesign } from './looks';
 import { isHolding } from './march';
 import { regionBonuses } from './regions';
 import { countryBonuses } from './buildings';
@@ -72,6 +73,8 @@ export interface ArmyView {
   forced?: true;
   /** the coast the fleet is shelling; own and allied armies only */
   bombard?: ProvinceId;
+  /** what its player calls it; own and allied armies only */
+  name?: string;
   /** the hero with it, where its make-up is known */
   hero?: HeroId;
   /** warships on patrol; own and allied armies only */
@@ -86,6 +89,8 @@ export interface NationSummary {
   id: NationId;
   name: string;
   color: string;
+  /** a flag of its player's own, instead of the country's */
+  flag?: FlagDesign;
   capital: ProvinceId;
   alive: boolean;
   isHuman: boolean;
@@ -146,6 +151,8 @@ export interface NationView {
   /** the viewer's own spies, and what those who read the books of other countries have found */
   spies: Spy[];
   books: Book[];
+  /** the viewer may name armies */
+  naming?: true;
   /** what the viewer's membership gives in this game; missing: the usual */
   perks?: Perks;
   /** its heroes that are out or away, and how many may be out */
@@ -396,6 +403,7 @@ export function viewFor(state: GameState, nation: NationId, readOnly = false): N
     factoryBonus,
     spies: (self?.spies ?? []).map((s) => ({ ...s })),
     books: [...new Set(atWork.filter((s) => s.mission === 'books').map((s) => s.at))].map((n) => bookOf(state, n)),
+    ...(self?.look ? { naming: true as const } : {}),
     ...(self?.perks ? { perks: { ...self.perks } } : {}),
     heroes: { posts: (self?.heroes ?? []).map((p) => ({ ...p })), slots: self ? heroSlots(self) : 1 },
     // its own drones, and those on their way to its land
@@ -412,7 +420,8 @@ export function viewFor(state: GameState, nation: NationId, readOnly = false): N
     nations: state.nations.map((n) => ({
       id: n.id,
       name: n.name,
-      color: n.color,
+      color: n.look?.color ?? n.color,
+      ...(n.look?.flag ? { flag: n.look.flag } : {}),
       capital: n.capital,
       alive: n.alive,
       isHuman: n.isHuman,
@@ -488,6 +497,7 @@ export function viewFor(state: GameState, nation: NationId, readOnly = false): N
       if (friend && a.routes) army.routes = [...a.routes];
       if (friend && a.stopM !== undefined && a.path.length) army.stopM = a.stopM;
       if (friend && a.forced) army.forced = true;
+      if (friend && a.name) army.name = a.name;
       if (friend && a.patrol) army.patrol = true;
       if (friend && a.work) army.work = { ...a.work };
       if (friend && a.bombard !== undefined) army.bombard = a.bombard;

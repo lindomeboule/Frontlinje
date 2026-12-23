@@ -19,6 +19,7 @@ const ROWS: [string, (t: Tier) => string][] = [
   ['Buildings finished sooner', (t) => (TIER_GIVES[t].faster ? `${TIER_GIVES[t].faster}%` : '–')],
   ['Finished games day by day', (t) => (TIER_GIVES[t].curves ? 'Yes' : '–')],
   ['Old spy reports kept', (t) => (TIER_GIVES[t].reports ? 'Yes' : '–')],
+  ['Own colour, flag and army names', (t) => (TIER_GIVES[t].looks ? 'Yes' : '–')],
 ];
 
 export function TierTable({ mine }: { mine?: Tier }) {

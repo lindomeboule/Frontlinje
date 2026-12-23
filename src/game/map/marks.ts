@@ -105,7 +105,7 @@ export function armyMarker(view: NationView, a: ArmyView, ctx: { selected: boole
     // an army on the water is drawn as a boat, whoever it is (a distant one too: the figure gives nothing away)
     boat: a.atSea === true,
     far: a.composition === undefined,
-    title: armyTitle(mine, owner?.name, a.units, a.size),
+    title: armyTitle(mine, owner?.name, a.units, a.size, a.name),
   };
   if (a.composition) {
     m.plate = UNIT_TYPES.filter((t) => a.composition![t] > 0).map((t): [UnitType, number] => [t, a.composition![t]]).sort((x, y) => y[1] - x[1]);

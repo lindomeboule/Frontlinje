@@ -68,6 +68,7 @@ export function countryInfo(view: NationView, province: number, canOrder: boolea
     id: n.id,
     name: n.name,
     flag: layoutOf(view.map).flags[n.id],
+    banner: n.flag,
     color: n.color,
     isPlayer,
     alive: n.alive,

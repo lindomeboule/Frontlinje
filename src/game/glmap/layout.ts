@@ -11,6 +11,7 @@ import {
 } from '../map/marks';
 import type { UnitType } from '../../sim/types';
 import { FLAG_FOOT } from '../art/flags';
+import type { FlagDesign } from '../../sim/looks';
 import { PAPER } from '../art/palette';
 import { goodsPx, SIDE_COLOR, type MapMode, type Side } from '../map/relations';
 import type { Box } from '../map/TownLayer';
@@ -25,7 +26,7 @@ export type Pic =
   | { kind: 'goal'; text: string; color: string }
   | { kind: 'bar'; width: number; share: number }
   | { kind: 'dot'; color: string }
-  | { kind: 'flag'; nation: number; color: string }
+  | { kind: 'flag'; nation: number; color: string; /** a flag of its player's own */ own?: FlagDesign }
   | { kind: 'place' | 'arrow' | 'pontoon' | 'shadow' | 'ring' | 'fortRing' };
 
 export interface Item {
@@ -72,7 +73,7 @@ export interface TownInput {
   capitals: ReadonlySet<number>;
   harbours?: ReadonlySet<number>;
   /** who holds a province, and their colour: a taken capital flies the flag of its new master */
-  holderOf?(province: number): { nation: number; color: string };
+  holderOf?(province: number): { nation: number; color: string; own?: FlagDesign };
   /** capitals with an army on them: the flag moves aside so both are seen */
   occupied?: ReadonlySet<number>;
   /** the names of the towns are left out (the regions map has names of its own) */

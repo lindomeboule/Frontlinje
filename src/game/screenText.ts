@@ -22,8 +22,8 @@ export const TRACK_TITLE = 'Click to march by the track.';
 export const sizeText = (size: ArmySize): string => `A ${size} army`;
 
 /** an army marker's tooltip: "Your army: 3 units", "France: 12 units", "France: a small army" */
-export const armyTitle = (mine: boolean, ownerName: string | undefined, units: number | undefined, size?: ArmySize): string => {
-  const who = mine ? 'Your army' : (ownerName ?? UNKNOWN_NATION);
+export const armyTitle = (mine: boolean, ownerName: string | undefined, units: number | undefined, size?: ArmySize, name?: string): string => {
+  const who = name ? name : mine ? 'Your army' : (ownerName ?? UNKNOWN_NATION);
   return units === undefined ? `${who}: ${sizeText(size ?? 'small').toLowerCase()}` : `${who}: ${unitsText(units)}`;
 };
 

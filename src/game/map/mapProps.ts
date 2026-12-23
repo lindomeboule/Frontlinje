@@ -52,6 +52,7 @@ export function gameMapProps(view: NationView | null, p: GameMapParts): WorldMap
     focusPlayer: p.focus,
     describe: p.describe,
     nationNames: view?.nations.map((n) => n.name),
+    banners: view?.nations.map((n) => n.flag),
     armies: p.markers,
     selectedArmy: p.selection.army,
     onArmyClick: p.onArmyClick,

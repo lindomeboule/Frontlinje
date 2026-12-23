@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { call, type LobbyInfo } from './api';
 import type { Curve, FinishedGame } from '../match/history';
+import type { Look } from '../sim/looks';
 import type { EarnedTier, Standing } from '../match/tiers';
 import { forgetKeys, inviter, keepInviter } from './routes';
 
@@ -49,6 +50,7 @@ export async function accountMatches(): Promise<LobbyInfo[]> {
   return (await call<{ matches: LobbyInfo[] }>('/api/account/matches')).matches;
 }
 
+export const saveLook = (look: Look): Promise<Me> => signedIn(post('look', { look }));
 /** the games the account has finished, and one of them day by day */
 export const finishedGames = async (): Promise<FinishedGame[]> => (await call<{ games: FinishedGame[] }>('/api/account/history')).games;
 export const gameCurves = async (code: string): Promise<Curve[]> => (await call<{ curves: Curve[] }>(`/api/account/history/${encodeURIComponent(code)}`)).curves;

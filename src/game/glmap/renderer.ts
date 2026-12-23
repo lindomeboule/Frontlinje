@@ -3,6 +3,7 @@
 import type { Terrain } from '../../sim/types';
 import type { World } from '../../world/world';
 import { loadFlags } from '../art/flags';
+import type { FlagDesign } from '../../sim/looks';
 import { loadSprites, SPRITE_NAMES, type SpriteName } from '../art/sprites';
 import { mix } from '../art/palette';
 import { visibleLabels, type ArmyMarker } from '../mapModel';
@@ -36,6 +37,8 @@ export interface Scene {
   paved?: readonly (readonly [number, number])[];
   harbours?: ReadonlySet<number>;
   capitals: ReadonlySet<number>;
+  /** flags of players' own, by nation */
+  banners?: readonly (FlagDesign | undefined)[];
   labels: readonly NationLabel[];
   names: readonly string[];
   marks?: readonly ProvinceMark[];
@@ -341,7 +344,7 @@ export class MapRenderer {
     if (changed('terrain', 'mode')) this.dirty.decor = true;
     if (!old || key(old.paved) !== key(next.paved)) this.layRoads(next.paved);
     if (changed('labels', 'names')) this.dirty.names = true;
-    if (changed('capitals', 'harbours', 'mode', 'owners', 'colors', 'map')) this.dirty.towns = true;
+    if (changed('capitals', 'harbours', 'mode', 'owners', 'colors', 'map') || JSON.stringify(old?.banners) !== JSON.stringify(next.banners)) this.dirty.towns = true;
     if (changed('marks', 'mode', 'armies')) this.dirty.marks = true;
     if (changed('capitals', 'armies')) {
       const here = new Set(next.armies.flatMap((a) => (a.anchor !== undefined && next.capitals.has(a.anchor) ? [a.anchor] : [])));
@@ -691,7 +694,7 @@ export class MapRenderer {
       if (d.decor) this.fill(this.meshes.decor, this.layDecor(s));
       if (d.towns) {
         const data: number[] = [];
-        this.pack(data, layoutTowns({ world: this.world, capitals: s.capitals, harbours: s.harbours, holderOf: (p) => ({ nation: this.layout.flags[s.owners[p]], color: s.colors[s.owners[p]] }), occupied: this.occupied, quiet: s.mode === 'regions' }, bucket, this.cull));
+        this.pack(data, layoutTowns({ world: this.world, capitals: s.capitals, harbours: s.harbours, holderOf: (p) => ({ nation: this.layout.flags[s.owners[p]], color: s.colors[s.owners[p]], own: s.banners?.[s.owners[p]] }), occupied: this.occupied, quiet: s.mode === 'regions' }, bucket, this.cull));
         this.fill(this.meshes.towns, data);
       }
       if (d.marks) {

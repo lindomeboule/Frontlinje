@@ -4,6 +4,8 @@ import { randomInt } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { BEST_SHARE, FRIEND, MEDALS, RANKED_DAYS, RANKED_PLAYERS, TIER_DAYS, TIER_NAME, TIER_PRICE, TIERS, type EarnedTier, type Standing, type Tier } from '../src/match/tiers';
 
+import { readLook, type Look } from '../src/sim/looks';
+
 const DAY = 24 * 3600 * 1000;
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS medals (
@@ -19,6 +21,10 @@ CREATE TABLE IF NOT EXISTS members (
   tier TEXT NOT NULL,
   until INTEGER NOT NULL,
   PRIMARY KEY (account, tier)
+);
+CREATE TABLE IF NOT EXISTS looks (
+  account INTEGER PRIMARY KEY,
+  json TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS plays (
   account INTEGER NOT NULL,
@@ -80,7 +86,15 @@ export class Club {
   }
 
   standing(account: number): Standing {
-    return { ...this.tier(account), medals: this.medals(account), invite: this.inviteCode(account) };
+    return { ...this.tier(account), medals: this.medals(account), invite: this.inviteCode(account), look: this.look(account) };
+  }
+
+  look(account: number): Look {
+    const r = this.one<{ json: string }>('SELECT json FROM looks WHERE account = ?', account);
+    return (r && readLook(JSON.parse(r.json))) ?? {};
+  }
+  setLook(account: number, look: Look): void {
+    this.run('INSERT OR REPLACE INTO looks (account, json) VALUES (?, ?)', account, JSON.stringify(look));
   }
 
   /** a membership until then at least; one that already lasts longer is left as it is */
@@ -170,7 +184,7 @@ export class Club {
 
   /** nothing of a removed account is left */
   forget(account: number): void {
-    for (const table of ['medals', 'members', 'plays', 'invite_codes']) this.run(`DELETE FROM ${table} WHERE account = ?`, account);
+    for (const table of ['medals', 'members', 'plays', 'looks', 'invite_codes']) this.run(`DELETE FROM ${table} WHERE account = ?`, account);
     this.run('DELETE FROM friends WHERE friend = ? OR inviter = ?', account, account);
   }
 }

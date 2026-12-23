@@ -170,7 +170,7 @@ export function GlWorldMap(props: WorldMapProps & { onFail(): void }) {
   const tracks = useMemo(() => (orderFrom === undefined || touch ? null : { from: orderFrom, to: trackNeighbours(world, orderFrom) }), [world, orderFrom, touch]);
   const scene: Scene = {
     owners: heldOwners, colors, player, sides: props.sides, mode, terrain: props.terrain, fogged: props.fogged, candidates: props.candidates, paved: props.paved,
-    harbours: props.harbours, capitals, labels, names: regionNames?.names ?? names, marks: props.marks, flights: props.flights, armies: props.armies ?? NO_ARMIES, selectedArmy: props.selectedArmy ?? null,
+    harbours: props.harbours, capitals, banners: props.banners, labels, names: regionNames?.names ?? names, marks: props.marks, flights: props.flights, armies: props.armies ?? NO_ARMIES, selectedArmy: props.selectedArmy ?? null,
     selectedNation: props.selectedNation, selectedProvince: props.selectedProvince, tracks, touch,
     map: props.map, ordering: drag !== null || orderFrom !== undefined,
   };

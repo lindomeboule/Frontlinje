@@ -2,6 +2,7 @@
 import type { Terrain } from '../../sim/types';
 import type { World } from '../../world/world';
 import type { Order } from '../../sim';
+import type { FlagDesign } from '../../sim/looks';
 import type { DragPlan } from './dragMarch';
 import type { MapId } from '../../world/scenarios';
 import type { ArmyMarker } from '../mapModel';
@@ -28,6 +29,8 @@ export interface WorldMapProps {
   onMapMode?(mode: MapMode): void;
   selectedNation: number | null;
   selectedProvince: number | null;
+  /** flags of players' own, by nation */
+  banners?: (FlagDesign | undefined)[];
   /** names to show for each nation (defaults to the world's names) */
   nationNames?: string[];
   onSelect(province: number | null): void;

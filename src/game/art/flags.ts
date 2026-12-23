@@ -1,5 +1,6 @@
 // The countries' flags: one sheet with all of them flat (scripts/make-flags.mjs), and how one is drawn as cloth in the wind.
 import { createElement } from 'react';
+import { flagShapes, type FlagDesign } from '../../sim/looks';
 
 export const FLAG_COLS = 14, FLAG_W = 120, FLAG_H = 80;
 const SHEET = 'art/flags.png';
@@ -27,8 +28,23 @@ export const FLAG_BOX = 48;
 export const FLAG_FOOT: [number, number] = [5 / FLAG_BOX, 46.5 / FLAG_BOX];
 const DARK = '#2a1d12';
 
+/** a flag of a player's own, flat, as large as those on the sheet */
+function ownCloth(design: FlagDesign): HTMLCanvasElement {
+  const k = document.createElement('canvas');
+  [k.width, k.height] = [FLAG_W, FLAG_H];
+  const c = k.getContext('2d')!;
+  for (const s of flagShapes(design)) {
+    c.save();
+    if (s.at) c.translate(s.at[0], s.at[1]), c.scale(s.at[2], s.at[2]);
+    c.fillStyle = s.fill;
+    c.fill(new Path2D(s.d));
+    c.restore();
+  }
+  return k;
+}
+
 /** A flag on a brass pole, waving: narrow strips of it moved up and down along a wave, and lit by the slope. Without a sheet the cloth is `plain`. */
-export function paintFlag(c: CanvasRenderingContext2D, flags: ImageBitmap | null, nation: number, plain: string): void {
+export function paintFlag(c: CanvasRenderingContext2D, flags: ImageBitmap | null, nation: number, plain: string, own?: FlagDesign): void {
   const x0 = 6.5, y0 = 6, w = 38, h = 25, phase = (t: number) => t * 6.6 + 0.5;
   const wave = (t: number) => Math.sin(phase(t)) * h * 0.1 * (0.25 + 0.75 * t);
   c.lineCap = c.lineJoin = 'round';
@@ -48,11 +64,12 @@ export function paintFlag(c: CanvasRenderingContext2D, flags: ImageBitmap | null
   edge.closePath();
   c.save();
   c.clip(edge);
-  const [sx, sy] = flagCell(nation), strips = 114;
+  const cloth = own ? ownCloth(own) : flags;
+  const [sx, sy] = own ? [0, 0] : flagCell(nation), strips = 114;
   for (let i = 0; i < strips; i++) {
     const t = i / strips, x = x0 + w * t, y = y0 + wave(t), slope = Math.cos(phase(t));
     // strips overlap a little, so no seam shows
-    if (flags) c.drawImage(flags, sx + FLAG_W * t, sy, FLAG_W / strips, FLAG_H, x, y, (w / strips) * 1.8, h);
+    if (cloth) c.drawImage(cloth, sx + FLAG_W * t, sy, FLAG_W / strips, FLAG_H, x, y, (w / strips) * 1.8, h);
     else {
       c.fillStyle = plain;
       c.fillRect(x, y, (w / strips) * 1.8, h);
@@ -72,8 +89,18 @@ export function paintFlag(c: CanvasRenderingContext2D, flags: ImageBitmap | null
   c.stroke();
 }
 
-/** A country's flag, flat, for panels and lists. */
-export function Flag({ nation, width, className = '' }: { nation: number; width: number; className?: string }) {
+/** A flag of a player's own, flat. */
+export function OwnFlag({ design, width, className = '' }: { design: FlagDesign; width: number; className?: string }) {
+  return createElement(
+    'svg',
+    { 'aria-hidden': true, viewBox: `0 0 ${FLAG_W} ${FLAG_H}`, width, height: (width * FLAG_H) / FLAG_W, className: `inline-block shrink-0 rounded-[2px] border border-[#2a1d12] shadow-sm ${className}`, style: { boxSizing: 'content-box' } },
+    ...flagShapes(design).map((s, i) => createElement('path', { key: i, d: s.d, fill: s.fill, transform: s.at && `translate(${s.at[0]} ${s.at[1]}) scale(${s.at[2]})` })),
+  );
+}
+
+/** A country's flag, flat, for panels and lists; its player's own when there is one. */
+export function Flag({ nation, own, width, className = '' }: { nation: number; own?: FlagDesign; width: number; className?: string }) {
+  if (own) return createElement(OwnFlag, { design: own, width, className });
   const k = width / FLAG_W, [x, y] = flagCell(nation);
   return createElement('span', {
     'aria-hidden': true,

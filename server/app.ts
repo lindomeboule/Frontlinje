@@ -19,6 +19,7 @@ import { sendPush, type PushResult } from './push';
 import { Accounts, type Account, type MailSender } from './accounts';
 import { Club } from './club';
 import { History } from './history';
+import { COUNTRY_COLORS, readLook } from '../src/sim/looks';
 import { isEarned, TIER_GIVES, TIER_NAME, TIERS, type Tier } from '../src/match/tiers';
 
 export type PushSender = (subscription: string, payload: { text: string; url: string }) => Promise<PushResult>;
@@ -251,6 +252,15 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
     const gives = TIER_GIVES[account === null ? 'free' : club.tier(account).tier];
     if (gives === TIER_GIVES.free) delete nation.perks;
     else nation.perks = { queue: gives.queue, faster: gives.faster };
+    setLook(m, p);
+  }
+  /** the colour and flag of a member's own, in fair games too; whoever had a colour first in a game keeps it */
+  function setLook(m: Match, p: Player): void {
+    const nation = m.state.nations[p.nation], account = accounts.accountOf(p.id);
+    if (account === null || !TIER_GIVES[club.tier(account).tier].looks) return void delete nation.look;
+    const { color, flag } = club.look(account), hex = color === undefined ? undefined : COUNTRY_COLORS[color];
+    const taken = hex !== undefined && m.players.some((o) => o.id !== p.id && m.state.nations[o.nation]?.look?.color === hex);
+    nation.look = { ...(hex !== undefined && !taken ? { color: hex } : {}), ...(flag ? { flag } : {}) };
   }
   /** after a membership has changed: in every game the account plays */
   function refreshPerks(account: number): void {
@@ -785,6 +795,16 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
       refreshPerks(a.id);
       return json(res, 200, { account: meOf(a) });
     }
+    if (action === 'look') {
+      const a = accounts.bySession(token);
+      if (!a) return json(res, 401, { error: SIGN_IN });
+      if (!TIER_GIVES[club.tier(a.id).tier].looks) return json(res, 403, { error: 'A colour and a flag of your own come with Silver and Gold.' });
+      const look = readLook(body.look);
+      if (!look) return json(res, 400, { error: 'Invalid request.' });
+      club.setLook(a.id, look);
+      refreshPerks(a.id);
+      return json(res, 200, { account: meOf(a) });
+    }
     if (action === 'logout') {
       accounts.logOut(token);
       setSession(res, null);
@@ -974,6 +994,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
 
     // rejoin
     delete m.state.nations[who.player.nation]?.perks;
+    delete m.state.nations[who.player.nation]?.look;
     const r = m.rejoin(who.player.id, body.nation as NationId, t);
     if (!r.ok) return json(res, 400, { error: r.reason });
     setPerks(m, r.player);

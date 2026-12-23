@@ -7,6 +7,7 @@ import {
 } from '../../sim';
 import { attitude, type ActionChoice, type DiplomacyAction } from '../diplomacy';
 import { theNation } from '../../sim/names';
+import type { FlagDesign } from '../../sim/looks';
 import { Flag } from '../art/flags';
 import { Sprite, type SpriteName } from '../art/sprites';
 import { RELATION_NAME, STOCK_NAME, unitsText } from '../words';
@@ -60,6 +61,8 @@ export interface CountryInfo {
   name: string;
   /** its place on the flag sheet: its own, or that of its time on a map of another year */
   flag: number;
+  /** or a flag of its player's own */
+  banner?: FlagDesign;
   color: string;
   isPlayer: boolean;
   alive: boolean;
@@ -211,7 +214,7 @@ export function CountryPanel({ info, onClose, onPolicy, onDiplomacy, onMarket, o
           <div className="parchment flex min-h-0 flex-1 flex-col rounded-[2px] border border-amber-600/40 text-ink">
             <header className="flex items-start gap-3 border-b border-ink/20 px-4 pb-3 pt-4">
               <span className="mt-1 flex shrink-0 flex-col items-center gap-1">
-                <Flag nation={info.flag} width={54} />
+                <Flag nation={info.flag} own={info.banner} width={54} />
                 {/* and its colour on the map */}
                 <span className="h-1.5 w-full rounded-full border border-ink/50" style={{ background: info.color }} aria-hidden />
               </span>

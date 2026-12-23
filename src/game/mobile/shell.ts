@@ -15,7 +15,7 @@ export const armyStatus = (a: ArmyView): ArmyStatus => (a.inBattle ? ARMY_STATUS
 
 export interface ArmyRow { id: ArmyId; units: number; color: string; place: string; status: ArmyStatus;
   /** a marching army: the province it is bound for, and the time left ("5 h") */
-  goal?: string; eta?: string }
+  goal?: string; eta?: string; name?: string }
 
 /** The player's own armies, in id order, as the Armies tab lists them. */
 export function armyRows(view: NationView): ArmyRow[] {
@@ -29,6 +29,7 @@ export function armyRows(view: NationView): ArmyRow[] {
         color: view.nations[a.owner]?.color ?? '#888',
         place: view.provinces[a.at]?.name ?? '',
         status: armyStatus(a),
+        ...(a.name ? { name: a.name } : {}),
       };
       if (a.path.length && !a.inBattle) {
         if (isHolding(a)) return { ...row, status: ARMY_STATUS.holding };
