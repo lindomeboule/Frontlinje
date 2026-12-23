@@ -1,0 +1,167 @@
+# Integritetstext för Frontlinje – UTKAST
+
+> **Inte publicerad.** Skriven 2026-12-23 efter hur spelet fungerar i version 97f3aa6. Det är ett utkast, inte juridisk rådgivning:
+> låt någon som kan dataskydd läsa den innan den läggs ut. Allt inom **[hakparentes]** måste fyllas i eller bestämmas.
+> Först kommer det som behöver bestämmas, sedan texten på svenska och sist samma text på engelska (spelet är på engelska).
+
+## Att bestämma eller ordna först
+
+1. **Vem som ansvarar.** Företagsnamn, organisationsnummer, adress och en mejladress som någon läser.
+2. **Var servern står.** Den står i dag i San Francisco, USA. Railway har också Amsterdam. Flyttas den dit lagras uppgifterna inom EU,
+   men Railway är fortfarande ett amerikanskt bolag, så stycket om överföring behövs ändå i kortare form.
+3. **Avtal med Railway.** Railway har ett färdigt personuppgiftsbiträdesavtal på railway.com/legal/dpa. Kontrollera att det gäller för
+   kontot, och vilken grund för överföring till USA som gäller (standardavtalsklausuler eller Data Privacy Framework).
+4. **Typsnitten.** De hämtas i dag från Google, som då får besökarens IP-adress. Läggs de på den egna servern kan hela det stycket strykas.
+5. **Åldersgräns.** Texten föreslår 13 år. Det behöver bestämmas, och i så fall också stå där man skapar konto.
+6. **Gamla konton.** De ligger i dag kvar tills ägaren tar bort dem. Överväg att ta bort konton som inte har använts på till exempel två år.
+7. **Mejl.** När Resend kopplas in ska det stycket vara med. Fram till dess ska det strykas.
+8. **Betalningar.** Texten säger inget om dem. Den måste utökas innan något säljs.
+
+---
+
+## Så hanterar Frontlinje dina uppgifter
+
+Senast ändrad: [datum]
+
+**I korthet:** Vi sparar det som behövs för att du ska kunna logga in och spela. Vi visar ingen reklam, spårar dig inte och säljer inga
+uppgifter. Du kan ta bort ditt konto när du vill, på kontosidan.
+
+### Vem som ansvarar
+
+[Företagsnamn], org.nr [nummer], [adress], ansvarar för uppgifterna. Frågor: [mejladress].
+
+### Vad vi sparar, varför och hur länge
+
+| Uppgift | Varför | Rättslig grund | Hur länge |
+|---|---|---|---|
+| Namn, mejladress och lösenord. Lösenordet sparas bara i en form som inte går att läsa ut | För att du ska kunna ha ett konto och logga in | Avtal: vi kan inte ge dig ett konto annars | Tills du tar bort kontot |
+| Inloggningar på dina enheter | För att du ska slippa logga in varje gång | Avtal | Tills du loggar ut, eller efter 90 dagar utan användning |
+| Dina spel: land, order, arménamn och när du senast var inne | För att spelet ska fungera, och för att datorn ska kunna ta över när du är borta | Avtal | Spelet tas bort en vecka efter att det är slut |
+| Resultat från avslutade spel, medaljer, medlemskap, vilka dagar du har spelat, och din valda färg och flagga | För att visa din historik och ge dig det du har tjänat ihop | Avtal | Tills du tar bort kontot |
+| Vem som bjöd in dig, om du kom via en väns länk | För att vännen ska få sin belöning | Berättigat intresse: att kunna belöna den som bjuder in, utan att det går att fuska | Tills du eller vännen tar bort kontot |
+| Adress till din webbläsare för notiser | För att skicka de notiser du själv har slagit på | Samtycke, som du kan ta tillbaka genom att stänga av notiserna | Tills du stänger av dem eller spelet tas bort |
+| Din IP-adress | För att stoppa den som försöker gissa lösenord eller överbelasta servern | Berättigat intresse: att skydda spelet och kontona | Högst ungefär en timme i vår server. Vårt webbhotell kan ha egna loggar: [kontrollera hur länge] |
+
+När ett spel har tagits bort sparar vi i ett år en kod som inte går att koppla till ditt namn, så att en gammal länk kan svara att
+spelet är borttaget.
+
+Vi gör en säkerhetskopia varje dygn och sparar de sju senaste. Det du tar bort kan därför finnas kvar där i ungefär en vecka.
+
+### Vad andra spelare ser
+
+Andra ser ditt namn och vilket land du leder. De ser aldrig din mejladress. Arménamn ser bara du och dina allierade. Välj ett annat namn
+än ditt riktiga om du inte vill bli igenkänd.
+
+### Vilka som får uppgifterna
+
+- **Railway** driver servern där allt lagras. Servern står i [USA / Nederländerna].
+- **Google, Mozilla, Microsoft eller Apple** förmedlar notiser, om du har slagit på dem. Vilket det blir beror på din webbläsare.
+- **Google Fonts** levererar typsnitten och får då din IP-adress. [Stryks om typsnitten flyttas till vår server.]
+- **Resend** skickar mejl när du har glömt ditt lösenord, och får då din mejladress. [Tas med först när det används.]
+
+Vi lämnar inte ut uppgifter till någon annan, om inte lagen kräver det.
+
+### Uppgifter utanför EU
+
+Några av bolagen ovan finns i USA. Överföringen skyddas av [EU-kommissionens standardavtalsklausuler / EU-US Data Privacy Framework –
+kontrollera för varje bolag]. Hör av dig om du vill se avtalen.
+
+### Kakor och lagring i din webbläsare
+
+Vi använder en enda kaka. Den håller dig inloggad och är nödvändig. I webbläsaren sparas också nycklar till dina spel, ditt övningsspel
+och några inställningar. Inget av det används för reklam eller för att följa dig på andra sidor.
+
+### Dina rättigheter
+
+Du kan
+- ta bort ditt konto själv på kontosidan. Då försvinner namn, mejladress, lösenord, medaljer, medlemskap och resultat. I pågående spel
+  heter du "Former player" och datorn tar över landet
+- be om en kopia av dina uppgifter, även i ett format som går att flytta till någon annan
+- be oss rätta det som är fel
+- be oss begränsa användningen, eller invända mot det vi gör med stöd av berättigat intresse
+- ta tillbaka ditt samtycke till notiser.
+
+Skriv till [mejladress] så svarar vi inom en månad. Är du inte nöjd kan du klaga hos Integritetsskyddsmyndigheten, imy.se.
+
+### Ålder
+
+Du behöver ha fyllt [13] år för att ha ett konto.
+
+### Ändringar
+
+Ändrar vi något viktigt berättar vi det på sidan innan det börjar gälla.
+
+---
+
+## How Frontlinje handles your information
+
+Last changed: [date]
+
+**In short:** We keep what is needed for you to log in and play. We show no advertising, do not track you and sell no information. You can
+delete your account whenever you like, on the account page.
+
+### Who is responsible
+
+[Company name], reg. no. [number], [address], is responsible for the information. Questions: [email address].
+
+### What we keep, why and for how long
+
+| Information | Why | Legal basis | How long |
+|---|---|---|---|
+| Name, email address and password. The password is only kept in a form that cannot be read | So that you can have an account and log in | Contract: we cannot give you an account otherwise | Until you delete the account |
+| Logins on your devices | So that you do not have to log in every time | Contract | Until you log out, or after 90 days without use |
+| Your games: country, orders, names of armies and when you were last there | For the game to work, and for the computer to take over while you are away | Contract | The game is deleted a week after it has ended |
+| Results of finished games, medals, memberships, the days you have played, and the colour and flag you have chosen | To show your history and give you what you have earned | Contract | Until you delete the account |
+| Who invited you, if you came by a friend's link | To give your friend the reward | Legitimate interest: rewarding those who invite others, without cheating | Until you or your friend delete the account |
+| Your browser's address for notices | To send the notices you have switched on yourself | Consent, which you take back by switching them off | Until you switch them off or the game is deleted |
+| Your IP address | To stop anyone who tries to guess passwords or overload the server | Legitimate interest: protecting the game and the accounts | About an hour at most in our server. Our hosting company may have logs of its own: [check how long] |
+
+When a game has been deleted we keep, for a year, a code that cannot be linked to your name, so that an old link can answer that the game
+is gone.
+
+We make a backup every day and keep the latest seven. What you delete may therefore remain there for about a week.
+
+### What other players see
+
+Others see your name and which country you lead. They never see your email address. Names of armies are seen only by you and your allies.
+Choose another name than your real one if you do not want to be recognised.
+
+### Who receives the information
+
+- **Railway** runs the server where everything is stored. The server is in [the USA / the Netherlands].
+- **Google, Mozilla, Microsoft or Apple** deliver notices, if you have switched them on. Which one depends on your browser.
+- **Google Fonts** delivers the typefaces and then receives your IP address. [To be removed if the typefaces are moved to our server.]
+- **Resend** sends an email when you have forgotten your password, and then receives your email address. [To be included once it is used.]
+
+We give the information to nobody else, unless the law requires it.
+
+### Information outside the EU
+
+Some of the companies above are in the USA. The transfer is protected by [the European Commission's standard contractual clauses / the
+EU-US Data Privacy Framework – check for each company]. Contact us if you would like to see the agreements.
+
+### Cookies and storage in your browser
+
+We use a single cookie. It keeps you logged in and is necessary. Your browser also stores keys to your games, your practice game and a few
+settings. None of it is used for advertising or to follow you on other sites.
+
+### Your rights
+
+You can
+- delete your account yourself on the account page. Your name, email address, password, medals, memberships and results are then removed.
+  In games under way you are called "Former player" and the computer takes over the country
+- ask for a copy of your information, also in a form that can be moved elsewhere
+- ask us to correct what is wrong
+- ask us to restrict the use, or object to what we do on the basis of legitimate interest
+- take back your consent to notices.
+
+Write to [email address] and we will answer within a month. If you are not satisfied you can complain to the Swedish Authority for Privacy
+Protection, imy.se, or to the authority in your own country.
+
+### Age
+
+You must be at least [13] years old to have an account.
+
+### Changes
+
+If we change anything important we will say so on the site before it takes effect.
