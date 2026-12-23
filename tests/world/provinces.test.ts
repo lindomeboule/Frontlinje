@@ -91,13 +91,16 @@ test('tracksAboutHalfOnNewMap: exactly half the land links carry a track, never 
       expect(!!provinces[l.to].links.find((b) => b.to === p.id)!.track).toBe(!!l.track);
     }
   expect(tracks).toBe(Math.round(land / 2));
-  expect([land, tracks]).toEqual([2559, 1280]);
+  expect([land, tracks]).toEqual([2717, 1359]);
 });
 
 test('noPlaceHasMoreRoadsThanCanBeDefended, and every place can still be reached', () => {
-  expect(Math.max(...provinces.map((p) => p.links.length))).toBe(4);
-  // a capital has three, and a fourth only where a country would lose its way otherwise
-  expect(nations.filter((n) => provinces[n.capital!].links.length > 3).length).toBeLessThan(5);
+  expect(Math.max(...provinces.map((p) => p.links.length))).toBe(5);
+  // Gotaland lies beside Oslo and can march there
+  const id = (name: string) => provinces.find((p) => p.name === name)!;
+  expect(id('Gotaland').links.some((l) => l.to === id('Akershus').id)).toBe(true);
+  // a capital has four at most
+  expect(nations.every((n) => provinces[n.capital!].links.length <= 4)).toBe(true);
   expect(provinces.every((p) => p.links.length >= 1 && p.links.every((l) => provinces[l.to].links.some((b) => b.to === p.id && b.km === l.km)))).toBe(true);
   const seen = new Set([0]), queue = [0];
   while (queue.length) for (const l of provinces[queue.pop()!].links) if (!seen.has(l.to)) seen.add(l.to), queue.push(l.to);

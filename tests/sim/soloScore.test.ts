@@ -35,7 +35,7 @@ function boost(g: GameState, nation: number): void {
 }
 
 test('newSoloGameUsesPoints', () => {
-  expect(SOLO_RULES).toEqual({ victory: 'score', lastDay: null, maxAllies: 3, cards: true, levelDays: [5, 12, 22] });
+  expect(SOLO_RULES).toEqual({ victory: 'score', lastDay: null, maxAllies: 3, cards: true, levelDays: [5, 12, 22], retreat: true, levy: true });
   expect(SCORE_RULES.aiCanWin).toBeUndefined();
 });
 

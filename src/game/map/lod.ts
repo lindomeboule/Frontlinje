@@ -39,9 +39,6 @@ export function capitalAsDot(provincePx: number): boolean {
   return provincePx < CAPITAL_SPRITE_MIN_PROVINCE_PX;
 }
 
-/** the terrain decoration is thinned to about half from here out (middle zoom); closer in it is all there */
-export const DECOR_THIN_ABOVE_KM_PER_PX = 4;
-
 /** zoom steps for redrawing: a quarter of an octave, so symbols stay close to their screen size without a redraw every frame */
 export function zoomBucket(kmPerPx: number): number {
   return Math.round(Math.log2(Math.max(0.05, kmPerPx)) * 4);

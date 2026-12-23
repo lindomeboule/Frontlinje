@@ -70,10 +70,10 @@ test('onDay fires once per game day', () => {
   expect(days).toBe(2);
 });
 
-test('the speeds of the top bar: a game day in 2 hours, 20 minutes, 3 minutes and 12 seconds', async () => {
+test('the speeds of the top bar: a game day in 4 hours, 40 minutes, 6 minutes and 24 seconds', async () => {
   const { UI_SPEEDS } = await import('../../src/app/loop');
   const { STEPS_PER_DAY } = await import('../../src/sim');
-  for (const [gear, seconds] of [[1, 7200], [2, 1200], [3, 180], [4, 12]] as const) {
+  for (const [gear, seconds] of [[1, 14400], [2, 2400], [3, 360], [4, 24]] as const) {
     const l = new GameLoop(createGame({ seed: 1, nations: 2 }));
     l.speed = UI_SPEEDS[gear];
     let steps = 0;

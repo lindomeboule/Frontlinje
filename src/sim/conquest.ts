@@ -82,6 +82,7 @@ export function resolveConquest(state: GameState): void {
     delete province.drones;
     delete province.planes; // what stands on the field is lost
     delete province.airPatrol;
+    delete province.rally;
     delete province.hero;
     sendHomeFrom(state, province.id);
     const bounty = giveBounty(state, army.owner, from, province.id);

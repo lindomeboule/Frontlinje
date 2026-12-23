@@ -51,7 +51,7 @@ export function homeProvince(view: NationView): ProvinceId {
 
 /** 'Choose target' is offered only for an own army that is not in battle (a fleet has `Sail to…`), while orders are allowed. */
 export const mayChooseTarget = (view: NationView, army: ArmyView, canOrder: boolean): boolean =>
-  canOrder && army.owner === view.me && !army.inBattle && !isFleet(army);
+  canOrder && army.owner === view.me && !army.inBattle && !army.retreating && !isFleet(army);
 
 export type MapTap = { kind: 'province'; province: ProvinceId } | { kind: 'army'; army: ArmyId } | { kind: 'sea' };
 
@@ -101,7 +101,7 @@ export function armyPeekNeed(view: NationView, army: ArmyView, actions: ArmyActi
   const rows = Math.ceil((buttons + (own && !army.hero ? 1 : 0)) / 4), hero = own && army.hero ? 72 : 0; // a hero with it has a row of its own
   const lines = (army.work ? 1 : 0) + (army.bombard !== undefined ? 1 : 0);
   const stars = Object.values(army.xp ?? {}).some((xp) => rankOf(xp) > 0) ? 14 : 0;
-  const heading = actions.length ? 26 : 0;
+  const heading = (actions.length ? 26 : 0) + (army.inBattle && own ? 58 : 0);
   const others = armiesHere(view, army).length > 1 ? 50 : 0;
   return 44 + 8 + 48 + others + lines * 20 + stars + heading + 46 + rows * 56 + hero + 14;
 }

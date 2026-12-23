@@ -2,16 +2,16 @@ import { decideOrders } from '../ai/simpleAi';
 import { applyOrder, step, STEPS_PER_DAY, viewFor, type GameEvent, type GameState, type ScoreCard, type Order, type OrderResult } from '../sim';
 
 /** Game time relative to real time. 0 is pause; 600 is one step (10 game minutes) per real second. */
-export const SPEEDS = [0, 1, 10, 12, 60, 72, 480, 600, 3600, 7200, 14400, 20000, 28800] as const;
+export const SPEEDS = [0, 1, 6, 10, 12, 36, 60, 72, 240, 480, 600, 3600, 7200, 14400, 20000, 28800] as const;
 export type Speed = (typeof SPEEDS)[number];
 export type Gear = 1 | 2 | 3 | 4;
-/** the gears of the top bar: a game day in 2 hours, in 20 minutes, in 3 minutes and in 12 seconds of real time */
-export const UI_SPEEDS = { 1: 12, 2: 72, 3: 480, 4: 7200 } as const satisfies Record<Gear, Speed>;
+/** the gears of the top bar: a game day in 4 hours, in 40 minutes, in 6 minutes and in 24 seconds of real time */
+export const UI_SPEEDS = { 1: 6, 2: 36, 3: 240, 4: 3600 } as const satisfies Record<Gear, Speed>;
 export const GEARS: readonly { gear: Gear; label: string; help: string }[] = [
-  { gear: 1, label: '1×', help: 'A game day takes 2 hours. Goes on while you are away' },
-  { gear: 2, label: '6×', help: 'A game day takes 20 minutes. Goes on while you are away' },
-  { gear: 3, label: '40×', help: 'A game day takes 3 minutes' },
-  { gear: 4, label: '600×', help: 'A game day takes 12 seconds' },
+  { gear: 1, label: '1×', help: 'A game day takes 4 hours. Goes on while you are away' },
+  { gear: 2, label: '6×', help: 'A game day takes 40 minutes. Goes on while you are away' },
+  { gear: 3, label: '40×', help: 'A game day takes 6 minutes' },
+  { gear: 4, label: '600×', help: 'A game day takes 24 seconds' },
 ];
 /** Never run more than this many steps in one call, so a long gap cannot freeze the page. */
 export const MAX_STEPS_PER_ADVANCE = 60;
@@ -64,6 +64,11 @@ export class GameLoop {
     }
     if (this.state.winner !== null) this.behind = 0;
     return ran;
+  }
+
+  /** real time until the next game day at `speed`, ms */
+  untilNewDay(speed: Speed): number {
+    return ((STEPS_PER_DAY - (this.state.tick % STEPS_PER_DAY) - Math.min(this.owed, 1)) * REAL_MS_PER_STEP_AT_1X) / speed;
   }
 
   /** Tell the loop how much real time has passed. Returns the number of steps it ran. */

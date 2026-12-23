@@ -7,7 +7,6 @@ import type { Terrain } from '../../sim/types';
 import { mix } from '../art/palette';
 import { insideShapes } from '../mapModel';
 import type { SpriteName } from '../art/sprites';
-import { DECOR_THIN_ABOVE_KM_PER_PX, lodFor } from './lod';
 import { riverPath, type Lines } from './roads';
 import { nationFillOpacity, provinceFills, type MapMode, type Side } from './relations';
 
@@ -26,8 +25,6 @@ export const RIVER_STYLE = { color: '#5b8fb0', width: 1.3, alpha: 0.9 } as const
 export function landColor(c: string): string {
   return mix(c, '#fff6e0', 0.46);
 }
-
-export type DecorSprite = Extract<SpriteName, 'forest' | 'mountains' | 'hills'>;
 
 /** roads and ties at middle zoom and closer; the whole world in view keeps one light line per road */
 export const ROAD_DETAIL_BELOW_KM_PER_PX = 14;
@@ -50,85 +47,16 @@ export type DrawOp =
   | { group: 'base'; kind: 'river'; path: string }
   /** roads, tracks and sea links (see `roadLayerSpec`): `path` is an svg path of all of them */
   | { group: 'base'; kind: 'road' | 'sea'; path: string }
-  | { group: 'roadDetail'; kind: 'ties' | 'track'; path: string }
-  /** terrain decoration: a sprite standing with its feet at (x, y), `w` km wide */
-  | { group: 'symbols'; kind: 'sprite'; sprite: DecorSprite; province: number; x: number; y: number; w: number };
+  | { group: 'roadDetail'; kind: 'ties' | 'track'; path: string };
 
 export interface StaticSpec {
   drawOps: DrawOp[];
 }
 
 export interface StaticOptions {
-  /** terrain of every province (from the match): without it there is no decoration */
-  terrain?: readonly Terrain[];
   mode?: MapMode;
   /** how each nation stands to the viewer: the colours of friends & foes mode */
   sides?: readonly Side[];
-}
-
-// ---- terrain decoration ----
-
-function rngOf(seed: number): () => number {
-  let a = (seed * 2654435761 + 0x9e3779b9) >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-const TERRAIN_SEED: Record<Terrain, number> = { plain: 1, forest: 2, mountain: 3, coast: 4 };
-
-type Sprite = Extract<DrawOp, { kind: 'sprite' }>;
-
-function scatter(world: World, id: number, terrain: Terrain): Sprite[] {
-  if (terrain === 'coast') return [];
-  const p = world.provinces[id];
-  const rnd = rngOf(id * 7919 + TERRAIN_SEED[terrain]);
-  const w = Math.max(14, Math.min(60, Math.sqrt(p.areaKm2) * 0.26));
-  const slots = p.areaKm2 / (w * w);
-  const want: [DecorSprite, number][] =
-    terrain === 'forest'
-      ? [['forest', Math.max(2, Math.min(6, Math.round(slots * 0.2)))]]
-      : terrain === 'mountain'
-        ? [['mountains', Math.max(2, Math.min(5, Math.round(slots * 0.16)))], ['hills', Math.max(1, Math.min(3, Math.round(slots * 0.07)))]]
-        : [['hills', rnd() < 0.4 ? Math.max(1, Math.min(2, Math.round(slots * 0.06))) : 0]];
-  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-  for (const poly of p.shape)
-    for (const [x, y] of poly[0]) (x0 = Math.min(x0, x)), (x1 = Math.max(x1, x)), (y0 = Math.min(y0, y)), (y1 = Math.max(y1, y));
-  const out: Sprite[] = [];
-  for (const [sprite, n] of want) {
-    for (let k = 0; k < n; k++) {
-      for (let tries = 0; tries < 40; tries++) {
-        const size = w * (0.85 + rnd() * 0.35);
-        const x = x0 + rnd() * (x1 - x0), y = y0 + rnd() * (y1 - y0);
-        // the whole sprite stands on this province, and leaves the capital's room clear
-        if (!insideShapes(p.shape, x, y) || !insideShapes(p.shape, x - size * 0.4, y) || !insideShapes(p.shape, x + size * 0.4, y) || !insideShapes(p.shape, x, y - size * 0.6)) continue;
-        if (Math.hypot(x - p.center[0], y - p.center[1]) < w * 1.2) continue;
-        if (out.some((o) => Math.hypot(o.x - x, (o.y - y) * 1.3) < (o.w + size) * 0.45)) continue;
-        out.push({ group: 'symbols', kind: 'sprite', sprite, province: id, x: Math.round(x), y: Math.round(y), w: Math.round(size) });
-        break;
-      }
-    }
-  }
-  return out;
-}
-
-const decorCache = new WeakMap<World, { key: string; ops: Sprite[] }>();
-
-/** the decoration of a whole world: it depends on the terrain only, so it is made once per match */
-function decoration(world: World, terrain: readonly Terrain[]): Sprite[] {
-  const key = terrain.map((t) => t[0]).join('');
-  const hit = decorCache.get(world);
-  if (hit && hit.key === key) return hit.ops;
-  const ops: Sprite[] = [];
-  for (const p of world.provinces) ops.push(...scatter(world, p.id, terrain[p.id] ?? 'coast'));
-  // painter's order: the ones further down the map stand in front
-  ops.sort((a, b) => a.y - b.y || a.x - b.x);
-  decorCache.set(world, { key, ops });
-  return ops;
 }
 
 // ---- the spec ----
@@ -143,8 +71,6 @@ export function staticLayerSpec(world: World, owners: readonly number[], colors:
   ];
   for (const p of world.provinces) ops.push({ group: 'base', kind: 'fill', province: p.id, color: landColor(fills[p.id]), alpha });
   if (world.rivers?.length) ops.push({ group: 'base', kind: 'river', path: riverPath(world.rivers) });
-  // goods mode fades the land so the icons stand out: no decoration to compete with them
-  if (opts.terrain && mode !== 'goods') ops.push(...decoration(world, opts.terrain));
   const held = new Set<number>(owners);
   ops.push({ group: 'base', kind: 'provinceLines', ...PROVINCE_LINE });
   ops.push({ group: 'base', kind: 'nationLines', nations: [...held].sort((a, b) => a - b), color: NATION_LINE.color, width: NATION_LINE.width });
@@ -168,17 +94,10 @@ export function roadLayerSpec(lines: Lines): StaticSpec {
   return { drawOps: ops };
 }
 
-/** what to draw at a zoom: the symbols are left out when the view is too far out for them (see `lodFor`), road detail when the whole world is in view */
+/** what to draw at a zoom: road detail is left out when the whole world is in view */
 export function opsForZoom(spec: StaticSpec, kmPerPx: number): DrawOp[] {
-  const symbols = lodFor(kmPerPx).symbols;
   const detail = kmPerPx < ROAD_DETAIL_BELOW_KM_PER_PX;
-  const thin = kmPerPx > DECOR_THIN_ABOVE_KM_PER_PX;
-  return spec.drawOps.filter((o) => o.group === 'base' || (o.group === 'symbols' ? symbols && (!thin || decorKept(o)) : detail));
-}
-
-/** at middle zoom about every other decoration sprite stays: a fixed pick of the sprite's own place, so a repaint keeps the same ones */
-function decorKept(o: Extract<DrawOp, { group: 'symbols' }>): boolean {
-  return (((Math.imul(o.x, 73856093) ^ Math.imul(o.y, 19349663)) >>> 8) & 1) === 0;
+  return spec.drawOps.filter((o) => o.group === 'base' || detail);
 }
 
 // ---- the painter (browser) ----
@@ -199,7 +118,6 @@ export interface PaintEnv {
     /** minx, miny, maxx, maxy of every province, km */
     boxes: Float64Array;
   };
-  sprites: { 128: ReadonlyMap<SpriteName, ImageBitmap>; 256: ReadonlyMap<SpriteName, ImageBitmap> };
 }
 
 export function provinceBoxes(world: World): Float64Array {
@@ -289,18 +207,6 @@ export function paintStatic(ctx: CanvasRenderingContext2D, spec: StaticSpec, env
         ctx.fillStyle = op.color;
         ctx.fill(env.paths.provinces[op.province]);
         break;
-      case 'sprite': {
-        const px = op.w * s;
-        if (px < 5) break;
-        const x = op.x * s + ox, y = op.y * s + oy;
-        if (x + px < 0 || x - px > width || y < 0 || y - px > height) break;
-        const img = env.sprites[px * dpr <= 128 ? 128 : 256].get(op.sprite);
-        if (!img) break;
-        toScreen();
-        ctx.globalAlpha = 1;
-        ctx.drawImage(img, x - px / 2, y - px, px, px);
-        break;
-      }
       case 'provinceLines':
         toMap();
         ctx.globalAlpha = op.alpha;

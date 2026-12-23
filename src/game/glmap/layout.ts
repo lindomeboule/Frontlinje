@@ -5,6 +5,7 @@ import type { World } from '../../world/world';
 import { buildingSprite, goodsSprite, heroSprite, unitSprite, type SpriteName } from '../art/sprites';
 import type { ArmyMarker } from '../mapModel';
 import { pillLabel } from '../screenText';
+import { legPoint } from '../map/roads';
 import { kmPerPxOfBucket } from '../map/lod';
 import {
   badgeWidth, BADGE_H, BADGE_TOP_GAP, BUILDING_PX, closeBoost, ETA_H, goodsDrawKind, goodsPlacement, markSlots, marksVisible, pieceX, PIECE_PX, rowBuildings, type FlightMark, type ProvinceMark,
@@ -23,6 +24,8 @@ export type Pic =
   | { kind: 'badge'; label: string; side: Side; color: string }
   | { kind: 'plate'; rows: [UnitType, number][]; power: number; /** the stars of each row */ stars?: number[]; side: Side; color: string }
   | { kind: 'eta'; text: string }
+  /** an arrow on the road an army marches */
+  | { kind: 'heading'; side: Side }
   /** what a province gives a day; `extra`: more than by itself */
   | { kind: 'yield'; text: string; extra: boolean }
   | { kind: 'goal'; text: string; color: string }
@@ -234,7 +237,7 @@ const GATHER_FROM = 1.5;
 export function gatherArmies(armies: readonly ArmyMarker[], kmPerPx: number, selected: number | null): ArmyMarker[] {
   if (kmPerPx < GATHER_FROM) return [...armies];
   const near = GATHER_PX * pieceScale(kmPerPx) * kmPerPx;
-  const free = (a: ArmyMarker) => a.id !== selected && !a.inBattle;
+  const free = (a: ArmyMarker) => a.id !== selected && !a.inBattle && !a.chosen;
   // the biggest first: the small ones around it join it, and it is its place and figure that show
   const order = [...armies].sort((a, b) => (b.units ?? 0) - (a.units ?? 0) || a.id - b.id);
   const taken = new Set<number>(), stands = new Map<number, ArmyMarker>();
@@ -273,6 +276,7 @@ export function layoutArmies(armies: readonly ArmyMarker[], bucket: number, sele
   const goalsOf = [...shown].sort((a, b) => Number(b.id === selected) - Number(a.id === selected) || Number(b.side === 'self') - Number(a.side === 'self'));
   for (const a of goalsOf)
     if (a.goal && (kmPerPx <= TAGS_FROM || a.id === selected)) fixed.push(item(a.goal[0], a.goal[1], { kind: 'goal', text: a.eta ? `Goal · ${a.eta}` : 'Goal', color: a.color }, 0, 0, 1, 0, 1));
+  if (kmPerPx <= HEADINGS_FROM) for (const a of armies) headings(fixed, a, kmPerPx, k);
   const pieces = shown.map((a): Piece => {
     if (a.pontoon) fixed.push(item(a.pontoon[0], a.pontoon[1], { kind: 'pontoon' }, 0, 0));
     const spot = spotOf(a), n = seen.get(spot) ?? 0, of = spots.get(spot)!;
@@ -290,7 +294,7 @@ export function layoutArmies(armies: readonly ArmyMarker[], bucket: number, sele
     const S = PIECE_PX * k, x = pieceX(n, of) * k, top = -(PIECE_PX + BADGE_TOP_GAP) * k;
     const items: Item[] = [];
     const add = (pic: Pic, dx: number, dy: number, scale: number, ax = 0.5, ay = 0.5, more: Partial<Item> = {}) => items.push({ ...item(0, 0, pic, dx, dy, scale, ax, ay), ...more });
-    if (a.id === selected) add({ kind: 'ring' }, x, -S * 0.04, S * 1.35, 0.5, 0.5, { squash: 0.46 });
+    if (a.id === selected || a.chosen) add({ kind: 'ring' }, x, -S * 0.04, S * 1.35, 0.5, 0.5, { squash: 0.46 });
     add({ kind: 'shadow' }, x + 2, -S * 0.04, S * 0.95, 0.5, 0.5, { squash: 0.36 });
     if (a.marching) add({ kind: 'arrow' }, x, 0, k, 0, 0.5, { angle: (Math.atan2(a.marching[1] - a.y, a.marching[0] - a.x) * 180) / Math.PI });
     // a boat at sea whoever it is (a distant army too); otherwise the figure, or the unknown one for a distant army
@@ -323,6 +327,20 @@ export function layoutFlights(flights: readonly FlightMark[], bucket: number): I
 
 /** room for the stars of experience, between the unit and its number */
 const STARS_W = 22;
+/** arrows along the whole way of an own or allied army come in from here, so far apart on the screen */
+const HEADINGS_FROM = 9, HEADING_PX = 44;
+function headings(out: Item[], a: ArmyMarker, kmPerPx: number, k: number): void {
+  for (const l of a.legs ?? []) {
+    const kind = l.track ? 'track' : 'road', end = l.to ?? 1, px = (Math.hypot(l.b[0] - l.a[0], l.b[1] - l.a[1]) * (end - l.from)) / kmPerPx;
+    // clear of the figure at its start and of the town at its end
+    const n = Math.floor((px - 26) / HEADING_PX);
+    for (let i = 0; i < Math.max(n, px > 34 ? 1 : 0); i++) {
+      const t = l.from + (end - l.from) * ((i + 0.6) / Math.max(1, n)), at = legPoint(l.a, l.b, t, kind), on = legPoint(l.a, l.b, Math.min(1, t + 0.02), kind);
+      out.push({ ...item(at[0], at[1], { kind: 'heading', side: a.side }, 0, 0, Math.max(0.8, k)), angle: (Math.atan2(on[1] - at[1], on[0] - at[0]) * 180) / Math.PI });
+    }
+  }
+}
+
 /** the plate above an army: a line for each kind of unit (the smallest are left out past the fourth), and its strength below */
 export const PLATE_ROWS = 4;
 export const plateSize = (kinds: number, stars = false): { w: number; h: number } => ({ w: 44 + (stars ? STARS_W : 0), h: 8 + Math.min(PLATE_ROWS, kinds) * 13 + 15 });

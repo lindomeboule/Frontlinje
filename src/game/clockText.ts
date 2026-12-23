@@ -4,17 +4,14 @@ import { STEPS_PER_DAY } from '../sim/balance';
 const MINUTES_PER_STEP = (24 * 60) / STEPS_PER_DAY;
 const pad = (n: number): string => String(n).padStart(2, '0');
 
-/** "1 h 20 min", "3 h", "15 min"; at least 1 min */
-function duration(ms: number): string {
-  const total = Math.max(1, Math.ceil(ms / 60_000));
-  const h = Math.floor(total / 60);
-  const m = total % 60;
-  if (h === 0) return `${m} min`;
-  return m === 0 ? `${h} h` : `${h} h ${m} min`;
+/** "3:59:12", or "4:05" under an hour */
+export function countdown(ms: number): string {
+  const s = Math.max(0, Math.ceil(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
+  return h ? `${h}:${pad(m)}:${pad(s % 60)}` : `${m}:${pad(s % 60)}`;
 }
 
 /**
- * The match clock for the top bar, e.g. 'Day 12, 14:30 · new day in 1 h 20 min · last day 80'.
+ * The match clock for the top bar, e.g. 'Day 12 · new day in 1:20:05 · last day 80': real time runs down, and at zero a day has passed.
  * `short`: for a phone, where the date stands beside it.
  * Days are counted from 1 for people; the match ends when `lastDay` days have run.
  */
@@ -24,15 +21,14 @@ export function clockText(clock: Clock, now: number, short = false): string {
   if (ends && day >= clock.lastDay) return `Day ${clock.lastDay} · match over`;
 
   const inDay = clock.tick % STEPS_PER_DAY;
-  const minutes = inDay * MINUTES_PER_STEP;
-  const parts = [`${short ? '' : `Day ${day + 1}, `}${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`];
+  const parts = short ? [] : [`Day ${day + 1}`];
   const lastOne = ends && day + 1 === clock.lastDay;
 
   if (clock.nextStepAt <= 0) parts.push('clock stopped');
   else {
     const stepsLeft = STEPS_PER_DAY - inDay;
     const left = Math.max(0, clock.nextStepAt - now) + (stepsLeft - 1) * clock.stepMs;
-    parts.push(`${lastOne ? 'ends' : 'new day'} in ${duration(left)}`);
+    parts.push(`${lastOne ? 'ends' : 'new day'} in ${countdown(left)}`);
   }
   if (ends && !lastOne && !short) parts.push(`last day ${clock.lastDay}`);
   return parts.join(' · ');

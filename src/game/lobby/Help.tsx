@@ -1,6 +1,7 @@
 // "How to play": a short walk through the game. The numbers come from the rules, so they cannot fall behind.
+import { LEVY_START, RETREAT_LOSS_PERCENT } from '../../sim/balance';
 import {
-  BUILDINGS, EDGE_PERCENT, FORTRESS_PERCENT, MAX_LEVEL, RESOURCES, SHORTAGE_MORALE_LOSS, TAX_FREE, SOLO_WIN, ALLIANCE_WIN, MISSION_POINTS, TROOP_TYPES, USED_BY, MISSIONS, HERO_IDS, PLANE_TYPES, regionPercent, RANK_PERCENT, type Recruit,
+  BUILDINGS, EDGE_PERCENT, FORTRESS_PERCENT, MAX_LEVEL, RESOURCES, SHORTAGE_MORALE_LOSS, TAX_FREE, SOLO_WIN, ALLIANCE_WIN, MISSION_POINTS, RECRUIT_TYPES, USED_BY, MISSIONS, HERO_IDS, PLANE_TYPES, regionPercent, RANK_PERCENT, type Recruit,
 } from '../../sim';
 import { teamLine } from '../../sim/teams';
 import { BOUNTY_FROM_DAY, BOUNTY_MOST, BOUNTY_POINTS, PACT_BROKEN_MORALE, PACT_DAYS, LEVEL_DAYS, CAPITAL_LOST_MORALE, ENTRENCH_PERCENT, FORCED_LOSS_PERCENT, FORCED_PACE_PERCENT, CONQUERED_MORALE, DESERTING_PERCENT, FIELDWORKS_DEFENSE, MORALE_CAP, MORALE_PER_DAY, SCORE_RULES, TERRAIN_DEFENSE, UPRISING_BELOW_MORALE, GUARD_RISK, SPIES_FROM_DAY, SPIES_MOST, SPY_COST, SPY_PAY, SPY_RISK, QUEUE_PLACES, DAYS_HERO_AWAY, PLANES, SCOUTED_HOURS, SCOUTED_KM, BOMBARD_KM, PATROL_KM, SUBMARINES_FOUND } from '../../sim/balance';
@@ -46,7 +47,7 @@ const QUESTIONS: [string, string][] = [
   ['Can I join a game that has started?', `Yes, until day ${JOIN_LAST_DAY}, if it is not full.`],
   ['What if my country is conquered?', `Until day ${JOIN_LAST_DAY} you can take over another country that the computer leads. After that you can follow the game to its end.`],
   ['How do I get back to my game?', 'Log in with your account, on any device. Your games are listed under "My games".'],
-  ['Can I practise?', 'Yes. Against the computer you choose if it is calm or a challenge, and you can pause and choose the speed yourself. At 1× a game day takes 2 hours and at 6× 20 minutes, and the game goes on while you are away, for at most three game days. The two faster speeds are for watching.'],
+  ['Can I practise?', 'Yes. Against the computer you choose if it is calm or a challenge, and you can pause and choose the speed yourself. At 1× a game day takes 4 hours and at 6× 40 minutes, and the game goes on while you are away, for at most three game days. The two faster speeds are for watching.'],
 ];
 
 export function Help() {
@@ -90,10 +91,13 @@ export function Help() {
       </Sheet>
       <Sheet title="Armies and battles">
         <div className="space-y-3 font-body text-[16px] leading-snug">
-          <ul className="grid gap-2 sm:grid-cols-2">{([...TROOP_TYPES, 'drone', ...PLANE_TYPES] as Recruit[]).map((u) => <UnitCard key={u} unit={u} />)}</ul>
+          <ul className="grid gap-2 sm:grid-cols-2">{([...RECRUIT_TYPES, 'drone', ...PLANE_TYPES] as Recruit[]).map((u) => <UnitCard key={u} unit={u} />)}</ul>
           <p>A unit does {EDGE_PERCENT}% more damage to what it is strong against. The plate above an army shows its units, and by the sword its strength in attack.</p>
-          <p>To enter another country you must be at war with it, or have an alliance or right of passage. You can also march straight into a country at peace: that starts the war without warning and your troops hit harder in the first hour, but every other country trusts you less. If a capital falls, morale drops by {CAPITAL_LOST_MORALE} in the whole country; taking it back gives half of that again. Two countries can also promise each other peace for {PACT_DAYS.join(', ').replace(/, (\d+)$/, ' or $1')} days, under Diplomacy. Whoever breaks such a promise loses {PACT_BROKEN_MORALE} morale in the whole country, and it is in the newspaper. The defender is helped by the land: {TERRAIN_DEFENSE.forest}% less damage in forest and {TERRAIN_DEFENSE.mountain}% in mountains. Field works dug by engineers give {FIELDWORKS_DEFENSE}% and a fortress {FORTRESS_PERCENT[0]}–{FORTRESS_PERCENT[MAX_LEVEL - 1]}%.</p>
+          <p>To enter another country you must be at war with it, or have an alliance or right of passage. You can also march straight into a country at peace: that starts the war without warning and your troops hit harder in the first hour, but every other country trusts you less. If a capital falls, morale drops by {CAPITAL_LOST_MORALE} in the whole country; taking it back gives half of that again. Two countries can also promise each other peace for {PACT_DAYS.join(', ').replace(/, (\d+)$/, ' or $1')} days, under Diplomacy. Whoever breaks such a promise loses {PACT_BROKEN_MORALE} morale in the whole country, and it is in the newspaper. The defender is helped by the land: {TERRAIN_DEFENSE.forest}% less damage in forest and {TERRAIN_DEFENSE.mountain}% in mountains. A fortress gives {FORTRESS_PERCENT[0]}–{FORTRESS_PERCENT[MAX_LEVEL - 1]}%.</p>
           <p>Troops that win battles, or stay long in the field, become veterans. Each kind of unit in an army has its own experience, shown as one to four stars beside it: {RANK_PERCENT[1]}, {RANK_PERCENT[2]}, {RANK_PERCENT[3]} or {RANK_PERCENT[4]}% more strength. A battle counts when the enemy had at least a quarter as many units. New recruits thin out the experience of their own kind only.</p>
+          <p>In new games every province starts with {LEVY_START} infantry and gets one more each game day, at a time of its own. This infantry, and all other, costs nothing to keep. In the points, four infantry count as one unit.</p>
+          <p>In a province, under Recruit, you can choose where its new troops gather: they march there by themselves and join the army that stands there. On a computer you can hold Shift and draw a box round several armies, and send them all with one click.</p>
+          <p>When a battle is over you get a report: what each side lost, and what decided it. If a battle goes badly the army can retreat to friendly land beside it. It loses {RETREAT_LOSS_PERCENT}% of its strength and takes no other orders until it is there.</p>
           <p>An army that stands still can dig in and then takes {ENTRENCH_PERCENT}% less damage until it moves. A forced march is {FORCED_PACE_PERCENT - 100}% faster but costs {FORCED_LOSS_PERCENT}% hp a day.</p>
           <p>Ships sail between coasts. Troops aboard hardly fight, and go down with their transports, so send warships along: they are hit first. Ships without troops turn for home when they reach an enemy port. Guard your harbours: if an enemy army marches in, the ships there are lost.</p>
           <p>Warships in port can patrol, and then meet every enemy at sea within {PATROL_KM} km. Submarines are not seen until they are close, but a destroyer finds {SUBMARINES_FOUND} of them, and those can hardly fight back. Battleships shell coasts within {BOMBARD_KM} km.</p>

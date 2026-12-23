@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import type { AwaySummary as Away } from '../../match/protocol';
 import type { NationView, ProvinceId } from '../../sim';
 import { awayFigures, awayReport, type AwayLine, type AwayPart } from '../awayReport';
+import { showReport } from './BattleReport';
 import { calendarDate } from '../text';
 
 /** the rows of a part shown before the rest is asked for, and the most of the other news */
@@ -32,7 +33,7 @@ function Line({ line, onGo }: { line: AwayLine; onGo: GoTo }) {
   return (
     <li>
       {line.province === undefined ? <div className="flex min-h-11 items-center py-1">{text}</div> : (
-        <button type="button" onClick={() => onGo(line.province!, line.to)} className="flex min-h-11 w-full items-center gap-2 py-1 text-left hover:bg-ink/5">
+        <button type="button" onClick={() => (line.report ? showReport(line.report) : onGo(line.province!, line.to))} className="flex min-h-11 w-full items-center gap-2 py-1 text-left hover:bg-ink/5">
           {text}
           <ChevronRight className="h-4 w-4 shrink-0 text-ink/60" aria-hidden />
         </button>

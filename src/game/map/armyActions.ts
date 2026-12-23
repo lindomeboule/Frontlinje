@@ -127,7 +127,7 @@ export function armyActions(view: NationView, army: ArmyView): ArmyAction[] {
   if (!owns(view, army)) return [];
   const out: ArmyAction[] = [];
   if (army.bombard !== undefined) out.push('stopBombard');
-  if (army.inBattle) return out;
+  if (army.inBattle || army.retreating) return out;
   if (sailTargets(view, army).length) out.push('sail');
   if (bombardTargets(view, army).length) out.push('bombard');
   const here = view.provinces[army.at];

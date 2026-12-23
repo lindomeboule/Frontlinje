@@ -12,18 +12,16 @@ const wait = (g: GameState, steps: number) => {
   for (let i = 0; i < steps; i++) step(g);
 };
 
-test('recruits an engineer and a mountain trooper in barracks', () => {
+test('the engineer is no longer trained', () => {
+  const g = tiny();
+  g.provinces[0].buildings = ['barracks'];
+  expect(applyOrder(g, { type: 'recruit', nation: 0, province: 0, unit: 'engineer' }).ok).toBe(false);
+});
+
+test('recruits a mountain trooper in barracks', () => {
   const g = tiny();
   g.provinces[0].buildings = ['barracks'];
   g.nations[0].stock = { food: 100, wood: 100, iron: 100, coal: 0, oil: 0, money: 1000 };
-  expect(recruit(g, 0, 'engineer')).toEqual({ ok: true });
-  expect(g.nations[0].stock).toEqual({ food: 100, wood: 80, iron: 90, coal: 0, oil: 0, money: 960 });
-  expect(UNIT_STEPS.engineer).toBe(216);
-  wait(g, 215);
-  expect(g.armies[0].hp.engineer).toBe(0);
-  wait(g, 1);
-  expect(g.armies[0].hp.engineer).toBe(8);
-  expect(g.provinces[0].recruiting).toBeNull();
   const before = { ...g.nations[0].stock };
   expect(recruit(g, 0, 'mountain')).toEqual({ ok: true });
   expect(before.food - g.nations[0].stock.food).toBe(15);

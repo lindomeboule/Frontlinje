@@ -8,6 +8,7 @@ import { compactView } from '../src/match/compact';
 import { newsFor } from '../src/match/news';
 import { playersToStart, readSettings, speedOf, type OpenMatch } from '../src/match/settings';
 import { MATCH_RULES, STEPS_PER_DAY } from '../src/sim/balance';
+import { addGarrisons } from '../src/sim/worldSetup';
 import { endedNotice, nearWinKeys, noticesFor, Throttle, type Notice } from '../src/match/notices';
 import { parseClientMessage, type ClientMessage, type ServerMessage } from '../src/match/protocol';
 import type { NationId, Team } from '../src/sim/types';
@@ -392,11 +393,12 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
     let waiting = 0, active = 0;
     for (const live of lives.values()) {
       const m = live.match;
-      // one made before there were missions, events, levels that open day by day and points for the leader's land is played with them, as long as nobody has joined on the old terms
-      if (m.own && m.status === 'waiting' && !m.oldMap && !m.players.length && !(m.state.rules.cards && m.state.rules.levelDays && m.state.rules.bounty)) {
-        const rules = { ...m.state.rules, cards: MATCH_RULES.cards, levelDays: MATCH_RULES.levelDays, bounty: MATCH_RULES.bounty };
-        db.saveState(m.code, { ...m.state, rules });
+      // one made before there were missions, events, levels that open day by day points for the leader's land, retreats and garrisons is played with them, as long as nobody has joined on the old terms
+      if (m.own && m.status === 'waiting' && !m.oldMap && !m.players.length && !(m.state.rules.cards && m.state.rules.levelDays && m.state.rules.bounty && m.state.rules.retreat && m.state.rules.levy)) {
+        const rules = { ...m.state.rules, cards: MATCH_RULES.cards, levelDays: MATCH_RULES.levelDays, bounty: MATCH_RULES.bounty, retreat: MATCH_RULES.retreat };
         m.state.rules = rules;
+        if (!rules.levy) addGarrisons(m.state);
+        db.saveState(m.code, m.state);
       }
       if (m.own && m.status === 'waiting' && !m.oldMap && (m.players.length >= OWN_STARTS_WITH || (m.startsAt !== null && t >= m.startsAt))) begin(live);
       if (m.status !== 'over') active++;

@@ -52,13 +52,15 @@ export interface WorldMapProps {
   /** an own army is being dragged over this point (map km): what letting go there would do */
   onArmyDrag?(id: number, at: [number, number], kmPerPx: number, province: number | null): DragPlan | null;
   onArmyDrop?(order: Order): void;
+  /** a box was drawn with the mouse and Shift: the own armies in it */
+  onBox?(ids: number[]): void;
   /** touch screen: taps go through a TapTracker (pan and pinch stay with d3-zoom), no hover tooltip, no zoom buttons, bigger army hit areas */
   touch?: boolean;
   /** touch only: a tap on sea or outside land */
   onTapEmpty?(): void;
   /** provinces hidden from the player: drawn under a veil of fog */
   fogged?: ReadonlySet<number>;
-  /** terrain of every province in this match (it picks the forest, mountain and hill decoration); without it there is none */
+  /** terrain of every province in this match (light and shade over hills and mountains) */
   terrain?: Terrain[];
   /** the capital province of each nation (defaults to the start capitals) */
   nationCapitals?: number[];

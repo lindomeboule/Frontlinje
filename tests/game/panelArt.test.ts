@@ -102,7 +102,7 @@ test('the harbour and ship tiles are for coasts a fleet can sail from', () => {
   const inland = section(() => undefined);
   expect(inland).not.toContain('Harbour');
   expect(inland).not.toContain('Transport ship');
-  expect(inland).toContain('Engineer');
+  expect(inland).toContain('Mountain trooper');
   expect(inland).toContain('Mountain trooper');
   const coast = section((p) => { p.terrain = 'coast'; p.sails = [1]; });
   expect(coast).toContain('Harbour');
@@ -126,7 +126,7 @@ test('what cannot be afforded is folded away with what it lacks', () => {
 test('locked tiles say what to build first', () => {
   const coast = section((p) => { p.terrain = 'coast'; p.sails = [1]; });
   expect(coast).toContain('Build a harbour'); // the ship tile
-  expect(coast).toContain('Build barracks'); // engineers and mountain troops
+  expect(coast).toContain('Build barracks'); // cavalry and mountain troops
   const built = section((p) => { p.terrain = 'coast'; p.sails = [1]; p.buildings = ['harbour']; });
   expect(built).not.toContain('Build a harbour');
 });

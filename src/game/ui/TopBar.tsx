@@ -20,6 +20,8 @@ export type GameSpeed = 0 | Gear;
 
 export interface TopBarProps {
   date: string;
+  /** single player: the real time left of the game day */
+  countdown?: ReactNode;
   /** 0–1: how far the current day has run, for a thin progress line */
   dayProgress: number;
   nationName: string | null;
@@ -86,7 +88,7 @@ export function TopBar(p: TopBarProps) {
 
       <div className="ml-auto flex items-center gap-3">
         <div className="text-right leading-tight">
-          <div className="font-display text-[15px] font-semibold tracking-wide text-amber-100">{p.date}</div>
+          <div className="font-display text-[15px] font-semibold tracking-wide text-amber-100">{p.date}{p.countdown && <span className="font-body"> · {p.countdown}</span>}</div>
           <div className="mt-1 h-0.5 w-28 overflow-hidden rounded bg-amber-100/15">
             <div className="h-full bg-amber-400/80" style={{ width: `${Math.round(p.dayProgress * 100)}%` }} />
           </div>

@@ -1,7 +1,7 @@
 // What the info dots say. Short, and the numbers come from the rules so they cannot fall behind.
 import { CONQUERED_MORALE, DAYS_HERO_AWAY, ENTRENCH_PERCENT, FORCED_LOSS_PERCENT, FORCED_PACE_PERCENT, QUEUE_PLACES, SCORE_PART_MAX } from '../../sim/balance';
 import { DRONE_RANGE_KM } from '../../sim/drones';
-import { FIELDWORKS_DEFENSE, PATROL_KM, BOMBARD_KM } from '../../sim/balance';
+import { PATROL_KM, BOMBARD_KM } from '../../sim/balance';
 import { ALLIANCE_WIN, BOUNTY_FROM_DAY, BOUNTY_MOST, BOUNTY_POINTS, MISSION_POINTS, MORALE_CAP, MORALE_PER_DAY, RANK_MOST, RANK_PERCENT, RANK_XP, XP_WIN, SHORTAGE_MORALE_LOSS, SOLO_WIN, TEAM_WIN_EACH, SPIES_MOST, TAX_FREE, UPRISING_BELOW_MORALE } from '../../sim';
 
 export const INFO = {
@@ -19,11 +19,11 @@ export const INFO = {
   relations: { title: 'Relations', text: 'Your armies can pass a country that gives you right of passage or is your ally. Marching into a country at peace is an attack without warning: it starts a war, and all others trust you less. A promise of peace lasts for some days, and breaking it costs morale. Allies see what you see, and can win together.' },
   letters: { title: 'Letters', text: 'Only you and the player you write to can read them. Promises are not binding. You can block a player, and report a letter that is wrong. Never tell anyone your address, phone number or password.' },
   odds: { title: 'The odds', text: 'A guess from what you can see now: the units on both sides, the land, fortresses, trenches, rivers, veterans and heroes. More troops may arrive before you do, on either side.' },
-  strength: { title: 'Armies', text: `Drag an army on the map to send it. An army that stands still can dig in and take less damage. Two armies in the same town can join, and a big one can be split.` },
+  strength: { title: 'Armies', text: `On a computer, hold Shift and draw a box to choose several. Drag an army on the map to send it. An army that stands still can dig in and take less damage. Two armies in the same town can join, and a big one can be split.` },
   experience: { title: 'Experience', text: `Stars show what each kind of unit has learned: up to ${RANK_MOST}, and each makes it ${RANK_PERCENT[1]}% stronger. They come after ${RANK_XP.slice(0, -1).map((x) => x / XP_WIN).join(', ')} and ${RANK_XP[RANK_MOST - 1] / XP_WIN} won battles; long service in the field gives the first. New recruits of the same kind thin it out.` },
-  armyOrders: { title: 'Orders', text: `Dig in: ${ENTRENCH_PERCENT}% less damage until the army moves. Forced march: ${FORCED_PACE_PERCENT - 100}% faster, but it costs ${FORCED_LOSS_PERCENT}% hp a day. Engineers can also dig trenches (${FIELDWORKS_DEFENSE}% less damage in the province) and make a track into a road.` },
+  armyOrders: { title: 'Orders', text: `Dig in: ${ENTRENCH_PERCENT}% less damage until the army moves. Forced march: ${FORCED_PACE_PERCENT - 100}% faster, but it costs ${FORCED_LOSS_PERCENT}% hp a day. In a battle the army can retreat.` },
   fleet: { title: 'Fleets', text: `Ships sail from coast to coast. Troops aboard go down with their ships, so send warships along. Warships in port can patrol, and then meet every enemy within ${PATROL_KM} km. Battleships shell coasts within ${BOMBARD_KM} km.` },
-  tracks: { title: 'Tracks', text: 'The dashed lines are tracks: half as fast as a road, but the enemy is taken by surprise and you hit 25% harder in the first round. A track that engineers have made into a road gives no surprise.' },
+  tracks: { title: 'Tracks', text: 'The dashed lines are tracks: half as fast as a road, but the enemy is taken by surprise and you hit 25% harder in the first round.' },
   toDo: { title: 'To do', text: 'What waits for you. Choose a line to go there. The number on the button is how many provinces can build something you can pay for now. An army that has dug in is on guard and is not counted.' },
   production: { title: 'Your provinces', text: 'Every province makes one kind of goods. How much depends on its morale, its buildings, on holding a whole region and on what happens there today. A green figure is what its own buildings add. Below each is what is being built or recruited.' },
   province: { title: 'The province', text: `What it makes a day, what the land is like and its morale. Morale decides how much it gives and how well it is defended. Land you have just taken starts at ${CONQUERED_MORALE}%.` },
@@ -31,6 +31,8 @@ export const INFO = {
   build: { title: 'Building', text: `One building at a time, and ${QUEUE_PLACES} more can wait their turn. You pay when you order, and get it all back if you take it off the list. If something is missing you can buy it along with the order.` },
   upgrade: { title: 'Upgrading', text: 'Buildings have four levels. Each costs more and gives more. In most games the higher levels open day by day; those that are not open yet say when.' },
   recruit: { title: 'Recruiting', text: `The buildings here decide what you can recruit: barracks for most troops, a factory for artillery and armour, a harbour for ships, an airfield for planes. ${QUEUE_PLACES} more units can wait their turn. Every unit is paid and fed each day, so do not take more than you can keep.` },
+  rally: { title: 'Where new troops gather', text: 'Troops recruited here, and the infantry that comes by itself, march to this town and join the army there. They only go through friendly land, and stay here if there is no way. Ships and planes stay where they are built.' },
+  retreat: { title: 'Retreat', text: 'An army in battle can break off and go to friendly land beside it. It loses a tenth of its strength, and takes no other orders until it is there.' },
   planes: { title: 'Planes', text: 'Planes live at an airfield, fly to one province and come home again. Bombers hit troops and buildings, fighters protect them, scouts show the land. Fighters on patrol meet enemy planes and drones.' },
   drones: { title: 'Drones', text: `A drone flies up to ${DRONE_RANGE_KM} km to a province of a country you are at war with, and damages a building or morale there. It is used up. Air defence can shoot it down.` },
   pay: { title: 'Money every day', text: 'Taxes come in once a day, and your armies and spies are paid out of them. If the treasury is empty when it is time to pay, morale falls in the whole country.' },

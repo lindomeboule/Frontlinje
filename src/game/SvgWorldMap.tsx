@@ -122,7 +122,7 @@ export function SvgWorldMap(props: WorldMapProps) {
   const landPath = useMemo(() => svgPath(world.land), [world]);
   // roads, tracks and sea lines: three paths, redrawn only when the fog changes
   const pavedKey = props.paved?.map((p) => p.join('-')).join(',') ?? '';
-  const lines = useMemo(() => buildLines(world, props.fogged, props.paved), [world, props.fogged, pavedKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const lines = useMemo(() => buildLines(world, undefined, props.paved), [world, pavedKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const capKey = props.nationCapitals?.join(',');
   const nationCaps = useMemo(() => new Set(props.nationCapitals ?? worldCapitals(world)), [world, capKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -335,9 +335,9 @@ export function SvgWorldMap(props: WorldMapProps) {
   const colorKey = colors.join(',');
   const sideKey = mode === 'relations' ? (sides ?? []).join(',') : '';
   const spec = useMemo(
-    () => staticLayerSpec(world, owners, colors, { terrain: props.terrain, mode, sides: mode === 'relations' ? sides : undefined }),
+    () => staticLayerSpec(world, owners, colors, { mode, sides: mode === 'relations' ? sides : undefined }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [world, ownerKey, colorKey, mode, sideKey, props.terrain],
+    [world, ownerKey, colorKey, mode, sideKey],
   );
   const orderFrom = props.armies?.find((m) => m.id === props.selectedArmy)?.orderFrom;
   const trackTargets = useMemo(() => (orderFrom === undefined ? [] : trackNeighbours(world, orderFrom)), [world, orderFrom]);

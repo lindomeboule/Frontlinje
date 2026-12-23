@@ -16,6 +16,8 @@ export const DAMAGE_ROLL_MAX = 120;
 /** percent less damage taken by the owner of the province */
 export const TERRAIN_DEFENSE: Record<Terrain, number> = { plain: 0, coast: 0, forest: 25, mountain: 50 };
 export const START_UNITS = 5;
+/** in a game with a levy: the infantry in every province at the start */
+export const LEVY_START = 8;
 export const START_MORALE = 80;
 export const CONQUERED_MORALE = 25;
 export const MORALE_PER_DAY = 5;
@@ -140,6 +142,8 @@ export const FIELDWORKS_DEFENSE = 25;
 export const STORM_PERCENT = 50;
 /** any army can dig itself in where it stands: how long it takes, and the percent less damage it then takes */
 export const ENTRENCH_STEPS = 72;
+/** percent of its hit points an army loses when it breaks off a battle */
+export const RETREAT_LOSS_PERCENT = 10;
 export const ENTRENCH_PERCENT = 15;
 /** a forced march: percent of the usual pace, and the percent of its hit points an army loses for every full day of it */
 export const FORCED_PACE_PERCENT = 150;
@@ -201,9 +205,9 @@ export const SCORE_RULES: MatchRules = { victory: 'score', lastDay: 80, maxAllie
 /** the war grows step by step: level 2 of every building opens on this day, then 3, then 4 */
 export const LEVEL_DAYS: [number, number, number] = [5, 12, 22];
 /** a new match between players: the same, with secret missions and the event of the day */
-export const MATCH_RULES: MatchRules = { ...SCORE_RULES, cards: true, levelDays: LEVEL_DAYS, bounty: true };
+export const MATCH_RULES: MatchRules = { ...SCORE_RULES, cards: true, levelDays: LEVEL_DAYS, bounty: true, retreat: true, levy: true };
 /** single player: points like a match, and no last day */
-export const SOLO_RULES: MatchRules = { victory: 'score', lastDay: null, maxAllies: 3, cards: true, levelDays: LEVEL_DAYS };
+export const SOLO_RULES: MatchRules = { victory: 'score', lastDay: null, maxAllies: 3, cards: true, levelDays: LEVEL_DAYS, retreat: true, levy: true };
 
 /** in a challenge a computer nation can win from this day */
 export const COMPUTER_WINS_FROM_DAY = 80;

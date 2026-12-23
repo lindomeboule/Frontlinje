@@ -1,3 +1,4 @@
+import { closeBattles, countUnits, followBattles, noteCauses, noteLoss } from './battles';
 import { defensePercent } from './buildings';
 import {
   HERO_PERCENT, ATTACK_PER_UNIT, DAMAGE_ROLL_MAX, DAMAGE_ROLL_MIN, DEFENSE_PER_UNIT, MOUNTAIN_STRENGTH_PERCENT,
@@ -234,6 +235,7 @@ export function fightRound(state: GameState, battle: Battle): void {
 /** Marks who is fighting, and once per game hour lets every battle run one round. */
 export function resolveCombat(state: GameState): void {
   const battles = findBattles(state);
+  followBattles(state, battles);
   const fighting = new Set<Army>();
   for (const battle of battles) {
     if (!battle.armies.some((a) => a.inBattle))
@@ -255,7 +257,13 @@ export function resolveCombat(state: GameState): void {
   }
 
   if (state.tick % STEPS_PER_HOUR !== 0) return;
-  for (const battle of battles) fightRound(state, battle);
+  for (const battle of battles) {
+    noteCauses(state, battle);
+    const before = state.battles ? battle.armies.map(countUnits) : [];
+    fightRound(state, battle);
+    if (state.battles) battle.armies.forEach((a, i) => noteLoss(state, a, before[i]));
+  }
+  if (state.battles) closeBattles(state, battles);
   // the surprise is spent with the first round (or was never needed)
   for (const army of state.armies) delete army.surprise;
 }

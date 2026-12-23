@@ -5,7 +5,8 @@ import { pushEvent } from './movement';
 import { alliesOf } from './relations';
 import { regionStandings } from './regions';
 import { randInt } from './rng';
-import { unitCount, type Building, type GameState, type Mission, type NationId, type Province } from './types';
+import { countedUnits } from './levy';
+import { type Building, type GameState, type Mission, type NationId, type Province } from './types';
 
 /** a region with more provinces than this left to take is nobody's mission */
 const REGION_MOST_LEFT = 10;
@@ -31,7 +32,7 @@ export function missionProgress(provinces: readonly Land[], nation: NationId, un
   }
 }
 
-const unitsOf = (state: GameState, nation: NationId): number => state.armies.reduce((n, a) => n + (a.owner === nation ? unitCount(a) : 0), 0);
+const unitsOf = (state: GameState, nation: NationId): number => Math.floor(state.armies.reduce((n, a) => n + (a.owner === nation ? countedUnits(state, a) : 0), 0));
 
 export function missionDone(state: GameState, nation: NationId, m: Mission): boolean {
   const [has, needs] = missionProgress(state.provinces, nation, unitsOf(state, nation), m);

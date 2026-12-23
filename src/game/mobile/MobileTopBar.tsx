@@ -29,6 +29,8 @@ export const topBarHeight = (viewportW: number): number => (viewportW < TOP_BAR_
 
 export interface MobileTopBarProps {
   date: string;
+  /** single player: the real time left of the game day */
+  countdown?: ReactNode;
   /** 0-1: how far the current day has run */
   dayProgress: number;
   gold: number;
@@ -102,7 +104,7 @@ export function MobileTopBar(p: MobileTopBarProps & { height: number }) {
       )}
       <div className="flex h-11 min-w-0 shrink-0 items-center gap-2 min-[600px]:contents">
         <div className="shrink-0 text-left leading-tight min-[600px]:text-right">
-          <div className="truncate font-body text-[15px] font-semibold text-amber-100" aria-label={p.date}>{shortDate(p.date)}</div>
+          <div className="truncate font-body text-[15px] font-semibold text-amber-100" aria-label={p.date}>{shortDate(p.date)}{p.countdown && <> · {p.countdown}</>}</div>
           <div className="mt-0.5 h-0.5 w-16 overflow-hidden rounded bg-amber-100/15 min-[600px]:ml-auto">
             <div className="h-full bg-amber-400/80" style={{ width: `${Math.round(p.dayProgress * 100)}%` }} />
           </div>

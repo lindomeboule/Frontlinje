@@ -15,7 +15,7 @@ const unlocks = (b: 'factory' | 'barracks' | 'harbour' | 'airfield', i: number):
 export function buildingHelp(b: Building, level: number): string {
   const i = level - 1, faster = level > 1 ? `${100 - RECRUIT_PERCENT[i]}% faster` : '';
   switch (b) {
-    case 'barracks': return level === 1 ? 'Lets you recruit infantry, cavalry, engineers and mountain troops here.' : `Its units are recruited ${faster}.${unlocks('barracks', i)}`;
+    case 'barracks': return level === 1 ? 'Lets you recruit infantry, cavalry and mountain troops here.' : `Its units are recruited ${faster}.${unlocks('barracks', i)}`;
     case 'factory': return `${FACTORY_PERCENT[i]}% more goods here and ${FACTORY_COUNTRY_PERCENT * level}% in the whole country.${level === 1 ? ' Lets you recruit artillery here.' : ` Its units are made ${faster}.${unlocks('factory', i)}`}`;
     case 'fortress': return `Your armies here take ${FORTRESS_PERCENT[i]}% less damage.`;
     case 'railway': return `Your armies leave the province ${level === 1 ? 'twice' : `${RAILWAY_PERCENT[i] / 100} times`} as fast.`;
@@ -119,7 +119,7 @@ export const HERO_BONUS: Record<HeroId, string> = {
   orlov: `Cavalry fights ${more(HERO_PERCENT.orlov)}% harder`,
   brandt: `Artillery fights ${more(HERO_PERCENT.brandt)}% harder`,
   moreau: `Infantry fights ${more(HERO_PERCENT.moreau)}% harder`,
-  lindqvist: 'Rivers do not slow the army, and engineers build roads in half the time',
+  lindqvist: 'Rivers neither slow the army nor weaken its attack',
   hale: `The fleet sails ${more(HERO_PERCENT.haleSpeed)}% faster and fights ${more(HERO_PERCENT.hale)}% harder`,
   stahl: `Armoured cars and tanks take ${more(HERO_PERCENT.stahl)}% more damage before they are lost`,
   clara: 'Wounded units are healed every day, in the field too',

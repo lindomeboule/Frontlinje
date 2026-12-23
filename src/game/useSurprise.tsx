@@ -6,25 +6,28 @@ import { SurpriseDialog, type SurpriseOrder } from './ui/SurpriseDialog';
 
 /** `refused`: what an order that has to wait answers with, as if it had not been taken */
 export function useSurprise<T>(view: NationView | null, send: (o: Order) => T, refused: T, onSent: () => void): { order(o: Order): T; dialog: ReactNode } {
-  const [ask, setAsk] = useState<SurpriseOrder | null>(null);
+  const [ask, setAsk] = useState<SurpriseOrder[]>([]);
   const seen = useRef(view);
   seen.current = view;
   const order = useCallback((o: Order): T => {
     const x = seen.current ? withSurprise(seen.current, o) : o;
     if ((x.type === 'move' || x.type === 'sail') && x.surprise?.length) {
-      setAsk(x);
+      setAsk((q) => [...q, x as SurpriseOrder]);
       return refused;
     }
     return send(x);
   }, [send, refused]);
-  const dialog = ask && view && (
+  const first = ask[0], foesOf = (o: SurpriseOrder) => [...(o.surprise ?? [])].sort().join();
+  /** several armies sent at the same countries are asked about once */
+  const same = first ? ask.filter((o) => foesOf(o) === foesOf(first)) : [], rest = ask.filter((o) => !same.includes(o));
+  const dialog = first && view && (
     <SurpriseDialog
       view={view}
-      order={ask}
-      onNo={() => setAsk(null)}
+      order={first}
+      onNo={() => setAsk(rest)}
       onYes={() => {
-        setAsk(null);
-        send(ask);
+        setAsk(rest);
+        for (const o of same) send(o);
         onSent();
       }}
     />

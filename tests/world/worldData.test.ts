@@ -83,7 +83,7 @@ test('nation names are the English names the script produces, and no province na
   for (const p of provinces) expect(p.name).not.toMatch(swedish);
 });
 
-test('the geometry is exactly what gen-world and thin-roads make (the file with every name, track, river and sea reach removed)', () => {
+test('the geometry is exactly what gen-world, thin-roads and add-roads make (the file with every name, track, river and sea reach removed)', () => {
   const { rivers, ...w } = data as { rivers?: unknown; nations: Record<string, unknown>[]; provinces: Record<string, unknown>[] };
   const strip = ({ name, capital, city, ...rest }: Record<string, unknown>) => rest;
   const stripProvince = ({ sails, ...p }: Record<string, unknown>) => ({
@@ -92,7 +92,7 @@ test('the geometry is exactly what gen-world and thin-roads make (the file with 
   });
   const bare = { ...w, nations: w.nations.map(strip), provinces: w.provinces.map(stripProvince) };
   const hash = createHash('sha256').update(JSON.stringify(bare)).digest('hex');
-  expect(hash).toBe('12f18fb274aa67da24e985324b6c0dfec869b81ad13904b8ed4e17dcfa0093e1');
+  expect(hash).toBe('87b16e5d8f6ee83033be2f68c126a8610175261c9f93480f649115e79bd6a12c');
 });
 
 test('the map is wider than tall, like a world map', () => {

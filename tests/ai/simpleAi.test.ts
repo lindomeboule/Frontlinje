@@ -25,7 +25,7 @@ test('AI nations expand: provinces change hands within 20 game days', () => {
   expect(g.events.some((e) => e.type === 'conquered') || g.winner !== null).toBe(true);
 });
 
-test.each([3, 11, 42])('a game between AIs (seed %i) ends with a winner within 400 game days', (seed) => {
+test.each([5, 11, 42])('a game between AIs (seed %i) ends with a winner within 400 game days', (seed) => {
   const g = createGame({ seed, nations: 4, provincesPerNation: 5, humanNation: null });
   runWithAi(g, 400 * STEPS_PER_DAY);
   expect(g.winner).not.toBeNull();

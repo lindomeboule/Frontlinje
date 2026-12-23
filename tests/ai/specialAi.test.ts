@@ -12,31 +12,6 @@ function base(): GameState {
   return g;
 }
 
-test('recruits engineers when a river faces the enemy', () => {
-  const g = base();
-  g.provinces[1].neighbors.find((e) => e.to === 2)!.river = true;
-  expect(recruits(decideOrders(viewFor(g, 0)), 'engineer')).toHaveLength(1);
-});
-
-test('no engineers without a river', () => {
-  const g = base();
-  expect(recruits(decideOrders(viewFor(g, 0)), 'engineer')).toHaveLength(0);
-});
-
-test('no engineers when the river faces a nation at peace', () => {
-  const g = base();
-  g.provinces[1].neighbors.find((e) => e.to === 2)!.river = true;
-  g.relations = ['peace'];
-  expect(recruits(decideOrders(viewFor(g, 0)), 'engineer')).toHaveLength(0);
-});
-
-test('no more engineers once there are enough', () => {
-  const g = base();
-  g.provinces[1].neighbors.find((e) => e.to === 2)!.river = true;
-  g.armies[0].hp.engineer = 10; // 1 engineer for 5 + 1 units: ceil(6 / 10) = 1
-  expect(recruits(decideOrders(viewFor(g, 0)), 'engineer')).toHaveLength(0);
-});
-
 test('mountain nations prefer mountain troops', () => {
   const g = base();
   expect(recruits(decideOrders(viewFor(g, 0)), 'mountain')).toHaveLength(0);

@@ -5,6 +5,7 @@ import type { MarchStop } from './march';
 import type { Statecraft } from './statecraft';
 import type { Route } from './tracks';
 import type { UnitXp } from './veterans';
+import type { BattleCause, BattleLog, BattlePlace, BattleSide } from './battles';
 
 export type NationId = number;
 export type ProvinceId = number;
@@ -64,6 +65,8 @@ export interface Proposal {
 export const UNIT_TYPES: UnitType[] = ['infantry', 'cavalry', 'artillery', 'armored', 'engineer', 'mountain', 'machinegun', 'tank', 'storm', 'train', 'hero', 'ship', 'destroyer', 'submarine', 'battleship'];
 /** every kind that is recruited: a hero on its own is a unit too, but not one of these */
 export const TROOP_TYPES: UnitType[] = UNIT_TYPES.filter((t) => t !== 'hero');
+/** what can still be recruited: the engineer is no longer trained, but those in games from before go on */
+export const RECRUIT_TYPES: UnitType[] = TROOP_TYPES.filter((t) => t !== 'engineer');
 /** the ones that fight at sea; a transport ship (`ship`) only carries */
 export const WARSHIPS: UnitType[] = ['destroyer', 'submarine', 'battleship'];
 export const SEA_UNIT_TYPES: UnitType[] = ['ship', ...WARSHIPS];
@@ -125,6 +128,8 @@ export interface Province {
   sails?: ProvinceId[];
   /** the province has been dug in by engineers */
   fieldworks?: true;
+  /** where the troops recruited here go by themselves (its owner sees it; see rally.ts) */
+  rally?: ProvinceId;
   /** percent of the usual yield, when it is not 100: nations of 8 and 10 provinces start with as much in all as those of 12 */
   rich?: number;
   /** the region it belongs to (world map games only; its number in world/regions.ts): see regions.ts */
@@ -240,6 +245,10 @@ export interface Army {
   name?: string;
   /** the hero who is with it (see heroes.ts) */
   hero?: HeroId;
+  /** it has left a battle and takes no orders until it is there (see retreat.ts) */
+  retreating?: true;
+  /** new troops on their way to the gathering place, where they join the army that stands there */
+  rallying?: true;
   /** the most enemy units met in the battle it is in */
   met?: number;
 }
@@ -247,6 +256,8 @@ export interface Army {
 export type GameEvent =
   | { tick: number; type: 'arrived'; nation: NationId; army: ArmyId; province: ProvinceId }
   | { tick: number; type: 'battle'; nations: NationId[]; province: ProvinceId }
+  /** a battle is over: what each side brought and lost, and what counted; only those who fought it are told */
+  | { tick: number; type: 'report'; province: ProvinceId; place: BattlePlace; hours: number; sides: BattleSide[]; causes: BattleCause[]; won: NationId[] }
   | { tick: number; type: 'armyDestroyed'; nation: NationId; province: ProvinceId }
   | { tick: number; type: 'conquered'; nation: NationId; from: NationId; province: ProvinceId; /** points, when it was the leader's */ bounty?: number }
   | { tick: number; type: 'built'; nation: NationId; province: ProvinceId; building: Building; level?: number }
@@ -307,6 +318,10 @@ export interface MatchRules {
   teams?: 2 | 3;
   /** land taken from the leader gives points */
   bounty?: true;
+  /** an army can leave a battle; absent in games from before that */
+  retreat?: true;
+  /** every province has a garrison from the start and raises an infantry a day (see levy.ts) */
+  levy?: true;
 }
 
 /** A nation's daily score: five parts of 0–500 each and what a mission and the leader's land gave; `total` is their sum. */
@@ -374,6 +389,8 @@ export interface GameState {
   changes?: number[];
   /** armies destroyed at each province */
   fallen?: Record<number, number>;
+  /** the battles going on that a player fights in (see battles.ts) */
+  battles?: BattleLog[];
   /** the event of the day, if any */
   today?: DayEvent;
   /** one entry per pair of nations a < b, in the order (0,1), (0,2) … (1,2) …; see relations.ts */
@@ -404,6 +421,10 @@ export type Order =
   | { type: 'route'; nation: NationId; army: ArmyId; step: number; route: Route }
   | { type: 'turnBack'; nation: NationId; army: ArmyId }
   | { type: 'halt'; nation: NationId; army: ArmyId }
+  /** out of the battle it is in, to the province the view names */
+  | { type: 'retreat'; nation: NationId; army: ArmyId }
+  /** where new troops of a province gather (null: they stay); `all`: the same for every province of the country */
+  | { type: 'rally'; nation: NationId; province: ProvinceId; to: ProvinceId | null; all?: true }
   | { type: 'merge'; nation: NationId; army: ArmyId; into: ArmyId }
   /** `units`: how many of each kind go to the new army, or only how many (the first kinds are taken first) */
   | { type: 'split'; nation: NationId; army: ArmyId; units: number | Partial<Record<UnitType, number>> }

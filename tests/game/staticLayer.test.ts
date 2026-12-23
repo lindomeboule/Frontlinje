@@ -1,90 +1,31 @@
-import { insideShapes } from '../../src/game/mapModel';
 import { canvasBudget, canvasCovers, landColor, needsRepaint, opsForZoom, overscan, roadLayerSpec, RIVER_STYLE, ROAD_STYLE, SEA_COLOR, staticLayerSpec, type DrawOp } from '../../src/game/map/staticLayer';
-import { lodFor, DECOR_THIN_ABOVE_KM_PER_PX } from '../../src/game/map/lod';
 import { WORLD } from '../../src/world/world';
-import type { Terrain } from '../../src/sim/types';
 
 const owners = WORLD.provinces.map((p) => p.nation);
 const colors = WORLD.nations.map((_, i) => `#${((i * 2654435) % 0xffffff).toString(16).padStart(6, '0')}`);
-const mixed: Terrain[] = WORLD.provinces.map((p) => (['plain', 'forest', 'mountain', 'coast'] as Terrain[])[p.id % 4]);
+
+test('the land carries no scenery: only land, rivers and lines', () => {
+  expect(new Set(staticLayerSpec(WORLD, owners, colors).drawOps.map((o) => o.kind))).toEqual(new Set(['sea', 'land', 'fill', 'river', 'provinceLines', 'nationLines', 'coast']));
+});
 
 test('staticSpecDeterministic', () => {
-  const a = staticLayerSpec(WORLD, owners, colors, { terrain: mixed });
-  const b = staticLayerSpec(WORLD, [...owners], [...colors], { terrain: [...mixed] });
+  const a = staticLayerSpec(WORLD, owners, colors);
+  const b = staticLayerSpec(WORLD, [...owners], [...colors]);
   expect(JSON.stringify(a)).toBe(JSON.stringify(b));
 });
 
 test('staticSpecChangesOnlyWithOwners', () => {
-  const base = staticLayerSpec(WORLD, owners, colors, { terrain: mixed });
+  const base = staticLayerSpec(WORLD, owners, colors);
   // the spec takes no view at all: pan and zoom cannot be inputs
   expect(staticLayerSpec.length).toBeLessThanOrEqual(4);
   // a conquest changes the fill of that province and the nation lines
   const moved = [...owners];
   const target = WORLD.provinces.find((p) => p.nation !== owners[0])!.id;
   moved[target] = owners[0];
-  const after = staticLayerSpec(WORLD, moved, colors, { terrain: mixed });
+  const after = staticLayerSpec(WORLD, moved, colors);
   expect(JSON.stringify(after)).not.toBe(JSON.stringify(base));
   const fill = (s: { drawOps: DrawOp[] }) => s.drawOps.find((o) => o.kind === 'fill' && o.province === target);
   expect(fill(after)).not.toEqual(fill(base));
-  // ... but not the decoration, which follows the terrain only
-  const symbols = (s: { drawOps: DrawOp[] }) => JSON.stringify(s.drawOps.filter((o) => o.group === 'symbols'));
-  expect(symbols(after)).toBe(symbols(base));
-});
-
-test('mountainAndTreeSymbolsFollowTerrainOnly', () => {
-  const allowed: Record<Terrain, string[]> = { forest: ['forest'], mountain: ['mountains', 'hills'], plain: ['hills'], coast: [] };
-  const spec = staticLayerSpec(WORLD, owners, colors, { terrain: mixed });
-  const symbols = spec.drawOps.filter((o): o is Extract<DrawOp, { kind: 'sprite' }> => o.kind === 'sprite');
-  expect(symbols.length).toBeGreaterThan(500);
-  const seen = new Set<string>();
-  for (const s of symbols) {
-    expect(allowed[mixed[s.province]], `province ${s.province} is ${mixed[s.province]}`).toContain(s.sprite);
-    seen.add(s.sprite);
-  }
-  expect([...seen].sort()).toEqual(['forest', 'hills', 'mountains']);
-  // a province of the coast gets none
-  expect(symbols.some((s) => mixed[s.province] === 'coast')).toBe(false);
-  // each stands on its own province
-  for (const s of symbols.slice(0, 400)) expect(insideShapes(WORLD.provinces[s.province].shape, s.x, s.y), `sprite of ${s.province}`).toBe(true);
-  // no terrain, no decoration
-  expect(staticLayerSpec(WORLD, owners, colors).drawOps.some((o) => o.group === 'symbols')).toBe(false);
-});
-
-test('goodsModeHasNoDecoration', () => {
-  expect(staticLayerSpec(WORLD, owners, colors, { terrain: mixed, mode: 'goods' }).drawOps.some((o) => o.group === 'symbols')).toBe(false);
-  expect(staticLayerSpec(WORLD, owners, colors, { terrain: mixed, mode: 'relations', sides: WORLD.nations.map(() => 'neutral' as const) }).drawOps.some((o) => o.group === 'symbols')).toBe(true);
-});
-
-test('noDetailOpsAtWorldZoomPass', () => {
-  const spec = staticLayerSpec(WORLD, owners, colors, { terrain: mixed });
-  // every op is in exactly one group: the base, or the symbols the renderer skips under lodFor
-  for (const o of spec.drawOps) expect(['base', 'symbols']).toContain(o.group);
-  const world = opsForZoom(spec, 26); // a desktop world view
-  const phone = opsForZoom(spec, 90);
-  expect(lodFor(26).symbols).toBe(false);
-  expect(world.some((o) => o.group === 'symbols')).toBe(false);
-  expect(phone.some((o) => o.group === 'symbols')).toBe(false);
-  expect(world.length).toBeLessThan(spec.drawOps.length);
-  // the land is still all there
-  expect(world.filter((o) => o.kind === 'fill').length).toBe(WORLD.provinces.length);
-  const close = opsForZoom(spec, 3);
-  expect(close.length).toBe(spec.drawOps.length);
-});
-
-test('middle zoom thins the terrain decoration: about half of it, the same sprites every time, all of it close up', () => {
-  const spec = staticLayerSpec(WORLD, owners, colors, { terrain: mixed });
-  const sprites = (z: number) => opsForZoom(spec, z).filter((o) => o.group === 'symbols');
-  const all = sprites(DECOR_THIN_ABOVE_KM_PER_PX).length;
-  expect(all).toBeGreaterThan(500);
-  const mid = sprites(8);
-  expect(mid.length).toBeLessThan(all * 0.65);
-  expect(mid.length).toBeGreaterThan(all * 0.35);
-  // the kept ones are a subset of the close-up ones, and a repaint keeps the same ones
-  const keys = new Set(sprites(2).map((o) => JSON.stringify(o)));
-  for (const o of mid) expect(keys.has(JSON.stringify(o))).toBe(true);
-  expect(JSON.stringify(sprites(8))).toBe(JSON.stringify(mid));
-  // the road and land ops are untouched by the thinning
-  expect(opsForZoom(spec, 8).filter((o) => o.group === 'base').length).toBe(opsForZoom(spec, 2).filter((o) => o.group === 'base').length);
 });
 
 test('flatLightLandAndSea', () => {

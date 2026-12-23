@@ -1,10 +1,10 @@
 // What happened while the player was away, sorted by what matters: first what calls for an answer, then land, battles and
 // finished work, and the rest of the news last. No React.
 import type { AwaySummary } from '../match/protocol';
-import type { GameEvent, NationView, ProvinceId } from '../sim';
+import { totalOf, type GameEvent, type NationView, type ProvinceId } from '../sim';
 import { joinNames, theNation } from '../sim/names';
 import { calendarDate, describeEvent } from './text';
-import { buildingName, UNIT_NAME } from './words';
+import { buildingName, UNIT_NAME, unitsText } from './words';
 
 export interface AwayLine {
   key: string;
@@ -15,6 +15,8 @@ export interface AwayLine {
   province?: ProvinceId;
   /** and what the player will want to do there */
   to?: 'build' | 'recruit';
+  /** a battle that is over: its report opens instead */
+  report?: Extract<GameEvent, { type: 'report' }>;
 }
 export type AwayPart = 'urgent' | 'lost' | 'won' | 'battles' | 'work';
 export interface AwayReport {
@@ -84,7 +86,20 @@ export function awayReport(view: NationView, away: AwaySummary): AwayReport {
     else lines.lost.push(line(`${nameOf(province)}, taken and lost again`));
   }
 
-  // the player's battles, one line a province
+  // the player's battles that are over, each with its report
+  const told = new Set<ProvinceId>();
+  for (let i = events.length - 1; i >= 0; i--) {
+    const e = events[i];
+    if (e.type !== 'report') continue;
+    used.add(e);
+    told.add(e.province);
+    const mine = e.sides.find((s) => s.nation === me), foes = e.sides.filter((s) => s !== mine);
+    if (!mine) continue;
+    const lost = foes.reduce((n, s) => n + totalOf(s.lost), 0), end = e.won.includes(me) ? 'won' : mine.away ? 'you got away' : e.won.length ? 'lost' : 'nobody won';
+    lines.battles.push({ key: `t${i}`, text: `${nameOf(e.province)}, against ${joinNames(foes.map((s) => theNation(view.nations[s.nation]?.name ?? '')))}: ${end}`, note: `You lost ${unitsText(totalOf(mine.lost))}, they lost ${unitsText(lost)}`, province: e.province, report: e });
+  }
+
+  // and those still going on, or from before there were reports, one line a province
   const fights = new Map<ProvinceId, { foes: Set<number>; mine: number; theirs: number; tick: number }>();
   for (const e of events) {
     if (e.type === 'battle' && e.nations.includes(me)) {
@@ -104,6 +119,7 @@ export function awayReport(view: NationView, away: AwaySummary): AwayReport {
     used.add(e);
   }
   for (const [province, f] of [...fights].sort((a, b) => b[1].tick - a[1].tick)) {
+    if (told.has(province)) continue;
     const foes = joinNames([...f.foes].map((n) => theNation(view.nations[n]?.name ?? '')));
     const outcome = [f.mine && `You lost ${times(f.mine, 'army', 'armies')}`, f.theirs && `${f.mine ? 'they' : 'They'} lost ${times(f.theirs, 'army', 'armies')}`].filter(Boolean).join(', ');
     lines.battles.push({ key: `b${province}`, text: `${nameOf(province)}${foes ? `, against ${foes}` : ''}`, note: outcome || 'No army was wiped out', province });

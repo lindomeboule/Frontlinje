@@ -22,6 +22,8 @@ import { type ArmyWork } from './types';
 import { type Projection, type Statecraft } from './statecraft';
 import { noUnits, STOCK_KEYS, UNIT_TYPES, unitCount, type Stock, type UnitType, type ArmyId, type Flight, type HeroId, type HeroPost, type Perks, type Spy, type Building, type DayEvent, type Mission, type Recruit, type GameEvent, type GameState, type MatchRules, type NationId, type Proposal, type Province, type ProvinceId, type Relation, type Resource, type ScoreCard, type Team } from './types';
 import type { UnitXp } from './veterans';
+import { countedUnits } from './levy';
+import { retreatTo } from './retreat';
 
 export interface ProvinceView extends Omit<Province, 'morale'> {
   /** null when the province is out of sight */
@@ -82,6 +84,11 @@ export interface ArmyView {
   name?: string;
   /** the hero with it, where its make-up is known */
   hero?: HeroId;
+  /** an own army in battle: where it would go if it broke off; missing: it cannot */
+  retreat?: ProvinceId;
+  retreating?: true;
+  /** new troops on their way to where they gather */
+  rallying?: true;
   /** warships on patrol; own and allied armies only */
   patrol?: true;
   /** the step it is on goes by a track */
@@ -255,6 +262,7 @@ function eventSeer(nation: NationId, visible: boolean[]): (e: GameEvent) => bool
     if (e.type === 'eliminated' || e.type === 'region' || e.type === 'today' || e.type === 'mission' || e.type === 'capital' || e.type === 'victory' || e.type === 'warDeclared' || e.type === 'treatyBroken' || e.type === 'pactBroken') return true;
     if (e.type === 'treaty') return e.kind !== 'trade' || e.nation === nation || e.target === nation;
     if (e.type === 'proposed' || e.type === 'rejected') return e.nation === nation || e.target === nation;
+    if (e.type === 'report') return e.sides.some((s) => s.nation === nation);
     if (e.type === 'battle') return e.nations.includes(nation) || visible[e.province];
     if (e.type === 'drone') return e.nation === nation || e.target === nation;
     if (e.type === 'spy') return e.nation === nation || (e.what === 'caught' && e.target === nation);
@@ -306,7 +314,7 @@ export function eventFilterFor(state: GameState, nation: NationId): (event: Game
 }
 
 function missionView(state: GameState, mission: Mission, nation: NationId): NonNullable<NationView['mission']> {
-  const units = state.armies.reduce((n, a) => n + (a.owner === nation ? unitCount(a) : 0), 0);
+  const units = Math.floor(state.armies.reduce((n, a) => n + (a.owner === nation ? countedUnits(state, a) : 0), 0));
   const [has, needs] = missionProgress(state.provinces, nation, units, mission);
   return { mission: { ...mission }, has, needs, done: state.nations[nation].missionDone !== undefined };
 }
@@ -353,6 +361,7 @@ function quickView(p: Province, seen: boolean, own: boolean, spied: boolean): Pr
     recruiting: own ? p.recruiting : null,
     buildQueue: own ? p.buildQueue : undefined,
     recruitQueue: own ? p.recruitQueue : undefined,
+    rally: own ? p.rally : undefined,
     drones: own ? p.drones : undefined,
     airPatrol: own ? p.airPatrol : undefined,
     planes: own || spied ? p.planes : undefined,
@@ -481,6 +490,7 @@ export function viewFor(state: GameState, nation: NationId, readOnly = false): N
         if (view.airPatrol !== undefined) delete view.airPatrol;
         if (view.buildQueue) delete view.buildQueue;
         if (view.recruitQueue) delete view.recruitQueue;
+        if (view.rally !== undefined) delete view.rally;
         if (view.planes && !spied.has(p.id)) delete view.planes; // only scouts see what stands on an airfield
       }
       if (view.planes) view.planes = { ...view.planes };
@@ -522,6 +532,10 @@ export function viewFor(state: GameState, nation: NationId, readOnly = false): N
       if (friend && a.forced) army.forced = true;
       if (friend && a.name) army.name = a.name;
       if (friend && a.patrol) army.patrol = true;
+      if (friend && a.retreating) army.retreating = true;
+      if (friend && a.rallying) army.rallying = true;
+      const out = a.owner === nation && a.inBattle && !readOnly ? retreatTo(state, a) : null;
+      if (out !== null) army.retreat = out;
       if (friend && a.work) army.work = { ...a.work };
       if (friend && a.bombard !== undefined) army.bombard = a.bombard;
       return army;
@@ -529,7 +543,7 @@ export function viewFor(state: GameState, nation: NationId, readOnly = false): N
     paved: (state.paved ?? []).map(([a, b]) => [a, b] as [ProvinceId, ProvinceId]),
     events: state.events
       .filter(sees)
-      .map((e) => (e.type === 'battle' ? { ...e, nations: [...e.nations] } : e.type === 'victory' ? { ...e, allies: [...e.allies] } : e.type === 'air' ? { ...e, foes: [...e.foes], wrecked: [...e.wrecked] } : { ...e })),
+      .map((e) => (e.type === 'report' ? structuredClone(e) : e.type === 'battle' ? { ...e, nations: [...e.nations] } : e.type === 'victory' ? { ...e, allies: [...e.allies] } : e.type === 'air' ? { ...e, foes: [...e.foes], wrecked: [...e.wrecked] } : { ...e })),
     proposals: state.proposals
       .filter((p) => p.from === nation || p.to === nation)
       .filter((p) => !p.rejected || p.from === nation)

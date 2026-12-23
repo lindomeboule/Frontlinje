@@ -8,7 +8,8 @@ import { areAtWar, relationOf, sameTeam } from './relations';
 import { teamLine, TEAMS } from './teams';
 import { project, type Projection } from './statecraft';
 import { planesIn } from './planes';
-import { unitCount, type GameState, type NationId, type Province, type ScoreCard } from './types';
+import { countedUnits } from './levy';
+import { type GameState, type NationId, type Province, type ScoreCard } from './types';
 
 /** provinces that give a full land score: 10 % of all, rounded up */
 export function fullLand(provinceCount: number): number {
@@ -66,7 +67,7 @@ export function scoreNation(state: GameState, nation: NationId, by = measure(sta
       morale += p.morale * by.worth(p);
     }
   let units = 0;
-  for (const a of state.armies) if (a.owner === nation) units += unitCount(a);
+  for (const a of state.armies) if (a.owner === nation) units += countedUnits(state, a);
   for (const p of state.provinces) if (p.owner === nation) units += planesIn(p.planes);
   for (const f of state.flights ?? []) if (f.owner === nation) units += planesIn(f.planes);
   const land = part(owned, m);

@@ -17,6 +17,8 @@ import { bombardReason, canCarry, mayPatrol, onPatrol } from './sea';
 import { planMarch } from './march';
 import { checkPolicy } from './statecraft';
 import { hasTrack, isPaved, type Route } from './tracks';
+import { RECRUIT_TYPES } from './types';
+import { retreat, retreatTo } from './retreat';
 import { takeIn } from './veterans';
 import { isFriendlyLand } from './works';
 import { PLANE_TYPES, BUILDINGS, landUnits, noUnits, RESOURCES, UNIT_TYPES, unitCount, type Army, type GameState, type Nation, type Order, type OrderResult, type Stock, type UnitType } from './types';
@@ -126,7 +128,7 @@ export function applyOrder(state: GameState, order: Order): OrderResult {
       else province.construction = { building: order.building, done: state.tick + workSteps(province, order.building, undefined, nation.perks?.faster) };
       return OK;
     }
-    if (order.unit !== 'drone' && !isPlane(order.unit) && !UNIT_TYPES.includes(order.unit)) return no(MSG.unknownUnit);
+    if (order.unit !== 'drone' && !isPlane(order.unit) && !RECRUIT_TYPES.includes(order.unit)) return no(MSG.unknownUnit);
     if (!canRecruit(province, order.unit)) return no(MSG.buildingMissing);
     if (order.unit === 'drone' && (province.drones ?? 0) + [province.recruiting?.unit, ...(province.recruitQueue ?? [])].filter((u) => u === 'drone').length >= DRONES_MAX) return no(MSG.dronesFull(DRONES_MAX));
     if (province.recruiting && (province.recruitQueue?.length ?? 0) >= queuePlaces(nation)) return no(MSG.queueFull(queuePlaces(nation)));
@@ -134,6 +136,18 @@ export function applyOrder(state: GameState, order: Order): OrderResult {
     if (!settle(state, nation, recruitCost(order.unit), order.buyMissing)) return no(MSG.cantAfford);
     if (province.recruiting) province.recruitQueue = [...(province.recruitQueue ?? []), order.unit];
     else province.recruiting = { unit: order.unit, done: state.tick + recruitSteps(province, order.unit) };
+    return OK;
+  }
+  if (order.type === 'rally') {
+    const province = isId(order.province) ? state.provinces[order.province] : undefined;
+    if (!province) return no(MSG.unknownProvince);
+    if (province.owner !== nation.id) return no(MSG.notYourProvince);
+    if (order.to !== null && (!isId(order.to) || !state.provinces[order.to])) return no(MSG.unknownProvince);
+    if (order.to !== null && state.provinces[order.to].owner !== nation.id) return no(MSG.notYourProvince);
+    for (const p of order.all === true ? state.provinces.filter((q) => q.owner === nation.id) : [province]) {
+      if (order.to === null || order.to === p.id) delete p.rally;
+      else p.rally = order.to;
+    }
     return OK;
   }
   if (order.type === 'unqueue') {
@@ -248,7 +262,17 @@ export function applyOrder(state: GameState, order: Order): OrderResult {
     delete army.bombard;
     return OK;
   }
+  if (order.type === 'retreat') {
+    if (!state.rules.retreat) return no(MSG.noRetreat);
+    if (!army.inBattle) return no(MSG.notInBattle);
+    const to = retreatTo(state, army);
+    if (to === null) return no(MSG.noWayOut);
+    retreat(state, army, to);
+    return OK;
+  }
   if (army.inBattle) return no(MSG.armyInBattle);
+  if (army.retreating) return no(MSG.inRetreat);
+  delete army.rallying; // its player has other plans for it
 
   switch (order.type) {
     case 'move': {

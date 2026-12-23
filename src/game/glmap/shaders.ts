@@ -70,8 +70,8 @@ void main() {
   }
   float reach = clamp(9.0 / cam.z, 14.0, 70.0), rim = 1.0 - smoothstep(0.0, reach, d);
   c = (flags & 4) != 0 ? mix(c, side.rgb, rim * 0.72) : mix(c, c * c * 0.92, rim * 0.75);
-  c *= 1.0 + relief * 0.62;
-  c = mix(c, vec3(1.0, 0.97, 0.88), max(relief - 0.12, 0.0) * 0.55);
+  c *= 1.0 + relief * 0.34;
+  c = mix(c, vec3(1.0, 0.97, 0.88), max(relief - 0.12, 0.0) * 0.3);
   c *= 1.0 + (texture(noiseTex, km / 380.0).r - 0.5) * 0.13 * smoothstep(0.12, 0.6, cam.z);
   c = mix(c, vec3(1.0, 0.90, 0.58), edge * 0.85);
   if ((flags & 1) != 0) c = mix(c, vec3(0.36, 0.42, 0.46), 0.27);

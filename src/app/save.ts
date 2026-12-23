@@ -22,7 +22,7 @@ export function serialize(state: GameState): string {
 }
 
 const TERRAINS = ['plain', 'forest', 'mountain', 'coast'];
-const EVENT_TYPES = ['arrived', 'battle', 'armyDestroyed', 'conquered', 'eliminated', 'region', 'today', 'mission', 'capital', 'victory', 'built', 'recruited', 'starving', 'shortage', 'unpaid', 'drone', 'air', 'hero', 'spy', 'plot', 'uprising', 'warDeclared', 'treatyBroken', 'pactBroken', 'proposed', 'rejected', 'treaty'];
+const EVENT_TYPES = ['arrived', 'battle', 'report', 'armyDestroyed', 'conquered', 'eliminated', 'region', 'today', 'mission', 'capital', 'victory', 'built', 'recruited', 'starving', 'shortage', 'unpaid', 'drone', 'air', 'hero', 'spy', 'plot', 'uprising', 'warDeclared', 'treatyBroken', 'pactBroken', 'proposed', 'rejected', 'treaty'];
 const RELATIONS = ['war', 'peace', 'passage', 'alliance'];
 const KINDS = ['peace', 'passage', 'alliance', 'trade', 'pact'];
 const RESOURCES = ['food', 'wood', 'iron', 'coal', 'oil'];
@@ -118,6 +118,7 @@ function read(json: string, versions: number[]): GameState {
     check(p.out === undefined || p.out === true, 'land outside');
     check(p.fieldworks === undefined || p.fieldworks === true, 'field works');
     check(p.region === undefined || isNat(p.region), 'region');
+    check(p.rally === undefined || isProvince(p.rally), 'gathering place');
     check(p.rich === undefined || (isNat(p.rich) && p.rich <= 200), 'richness');
     check(TERRAINS.includes(p.terrain) && isNation(p.owner) && isInt(p.morale) && p.morale >= 0 && p.morale <= 100, 'province state');
     check(RESOURCES.includes(p.resource) && Array.isArray(p.buildings), 'province economy');
@@ -166,7 +167,7 @@ function read(json: string, versions: number[]): GameState {
     check(a.bombard === undefined || isProvince(a.bombard), 'army bombard');
     check(a.stopM === undefined || (isNat(a.stopM) && a.stopM > 0), 'army stop');
     check(a.sneak === undefined || (Array.isArray(a.sneak) && a.sneak.length > 0 && a.sneak.every(isNation)), 'army attacking');
-    check(a.returning === undefined || a.returning === true, 'army turning back');
+    check([a.returning, a.retreating, a.rallying].every((v) => v === undefined || v === true), 'army turning back');
     check(
       a.work === undefined ||
         (isObj(a.work) && isNat(a.work.done) && (a.work.kind === 'dig' || a.work.kind === 'entrench' || (a.work.kind === 'pave' && isProvince(a.work.to)))),
@@ -181,6 +182,14 @@ function read(json: string, versions: number[]): GameState {
   check(s.changes === undefined || (Array.isArray(s.changes) && s.changes.length % 3 === 0 && s.changes.every((v: unknown, i: number) => (i % 3 === 1 ? isProvince(v) : i % 3 === 2 ? isNation(v) : isNat(v)))), 'changes of owner');
   check(s.bounties === undefined || (Array.isArray(s.bounties) && s.bounties.every(isProvince)), 'land taken from the leader');
   check(s.fallen === undefined || (isObj(s.fallen) && Object.entries(s.fallen).every(([p, n]) => isProvince(Number(p)) && isNat(n))), 'fallen');
+  const isCounts = (v: unknown) => isObj(v) && Object.entries(v).every(([t, n]) => UNITS.includes(t) && isNat(n));
+  const PLACES = ['province', 'road', 'sea'], CAUSES = ['terrain', 'fortress', 'works', 'dugIn', 'river', 'surprise', 'morale', 'stars', 'hero'];
+  /** what a battle going on and one that is over have in common */
+  const isBattle = (b: Record<string, any>) =>
+    isProvince(b.province) && PLACES.includes(b.place) &&
+    Array.isArray(b.sides) && b.sides.every((x: unknown) => isObj(x) && isNation(x.nation) && isCounts(x.brought) && isCounts(x.lost) && (x.away === undefined || isNat(x.away))) &&
+    Array.isArray(b.causes) && b.causes.every((c: unknown) => isObj(c) && CAUSES.includes(c.what) && isNation(c.nation) && (c.value === undefined || isNat(c.value)) && isHero(c.hero));
+  check(s.battles === undefined || (Array.isArray(s.battles) && s.battles.every((b: unknown) => isObj(b) && isBattle(b) && isNat(b.from) && Array.isArray(b.armies) && b.armies.every(isNat))), 'battles');
   check(s.today === undefined || (isObj(s.today) && isDayEvent(s.today)), 'event of the day');
   for (const e of s.events as unknown[]) {
     check(isObj(e) && isNat(e.tick) && EVENT_TYPES.includes(e.type), 'event');
@@ -188,6 +197,7 @@ function read(json: string, versions: number[]): GameState {
     if (e.type === 'capital') check(isNation(e.nation) && isNation(e.by) && isProvince(e.province) && (e.what === 'lost' || e.what === 'back'), 'capital event');
     if (e.type === 'conquered') check(e.bounty === undefined || isNat(e.bounty), 'conquered event');
     if (e.type === 'mission') check(isNation(e.nation) && isMission(e.mission), 'mission event');
+    if (e.type === 'report') check(isBattle(e) && isNat(e.hours) && Array.isArray(e.won) && e.won.every(isNation), 'battle report');
     if (e.type === 'battle') check(Array.isArray(e.nations) && e.nations.every(isNation), 'battle event');
     if (e.type === 'region') check(isNation(e.nation) && isNat(e.region) && typeof e.held === 'boolean', 'region event');
     if (e.type === 'built') check(BUILDINGS.includes(e.building), 'built event');
@@ -245,7 +255,7 @@ function read(json: string, versions: number[]): GameState {
       (r.cards === undefined || r.cards === true) &&
       (r.challenge === undefined || r.challenge === true) &&
       (r.teams === undefined || r.teams === 2 || r.teams === 3) &&
-      (r.bounty === undefined || r.bounty === true) &&
+      [r.bounty, r.retreat, r.levy].every((v) => v === undefined || v === true) &&
       (r.levelDays === undefined || (Array.isArray(r.levelDays) && r.levelDays.length === 3 && r.levelDays.every((d: unknown, i: number) => isInt(d) && d >= 1 && (i === 0 || d >= r.levelDays[i - 1])))),
     'rules',
   );

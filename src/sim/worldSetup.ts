@@ -7,7 +7,7 @@ import { WORLD_MAP_VERSION, type World } from '../world/world';
 const RICH: Record<number, number> = { 8: 150, 10: 125 };
 /** on the other maps countries have anything from six to eighty provinces: what each yields is set so that all begin about equal */
 export const richOn = (provinces: number): number => (provinces < 8 ? 100 : Math.max(20, Math.min(150, Math.round(1200 / provinces))));
-import { CONQUEST_RULES, RESOURCE_ODDS, START_MORALE, START_STOCK, START_UNITS, UNIT_HP } from './balance';
+import { CONQUEST_RULES, LEVY_START, RESOURCE_ODDS, START_MORALE, START_STOCK, START_UNITS, UNIT_HP } from './balance';
 import { giveMission } from './missions';
 import { pairCount } from './relations';
 import { randInt } from './rng';
@@ -195,8 +195,19 @@ export function createWorldGame(world: World, opts: WorldGameOptions): GameState
     rules: { ...(opts.rules ?? CONQUEST_RULES) },
     scores: [],
   };
+  if (state.rules.levy) addGarrisons(state);
   for (const n of state.nations) if (n.isHuman) giveMission(state, n.id);
   return state;
+}
+
+/** a garrison in every province instead of one army in the capital; for a game that has not begun */
+export function addGarrisons(state: GameState): void {
+  state.rules.levy = true;
+  for (const a of state.armies) a.hp.infantry = LEVY_START * UNIT_HP.infantry;
+  for (const p of state.provinces) {
+    if (p.out || !state.nations[p.owner]?.alive || state.armies.some((a) => a.at === p.id)) continue;
+    state.armies.push({ id: state.nextArmyId++, owner: p.owner, hp: { ...noUnits(), infantry: LEVY_START * UNIT_HP.infantry }, at: p.id, path: [], progressM: 0, inBattle: false });
+  }
 }
 
 /**
@@ -218,6 +229,9 @@ export function refreshFromWorld(state: GameState, world: World = worldOf(state.
   const layout = world === worldOf(state.map) ? layoutOf(state.map) : null;
   state.provinces.forEach((p, i) => {
     p.name = world.provinces[i].name;
+    // roads that have been added to the map since the game began
+    for (const l of world.provinces[i].links)
+      if (!p.neighbors.some((e) => e.to === l.to)) p.neighbors.push({ to: l.to, km: Math.max(1, Math.round(l.sea ? l.km * SEA_KM_FACTOR : l.km)) });
     // tracks, rivers and sea links are part of the world map: stored matches predate them
     for (const e of p.neighbors) {
       const link = world.provinces[i].links.find((l) => l.to === e.to);

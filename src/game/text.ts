@@ -74,6 +74,12 @@ export function describeEvent(view: NationView, e: GameEvent): string | null {
       return e.nation === view.me ? `Your army reached ${province(e.province)}.` : null;
     case 'battle':
       return `Battle in ${province(e.province)} between ${list(e.nations)}.`;
+    case 'report': {
+      const mine = e.sides.find((s) => s.nation === view.me), foes = list(e.sides.filter((s) => s !== mine).map((s) => s.nation));
+      if (!mine) return null;
+      const end = e.won.includes(view.me) ? 'You won' : e.won.length ? (mine.away ? 'You got away from' : 'You lost') : 'It is over:';
+      return `${end} the battle in ${province(e.province)} against ${foes}.`;
+    }
     case 'armyDestroyed':
       return e.nation === view.me
         ? `Your army was wiped out at ${province(e.province)}.`
@@ -183,7 +189,7 @@ export function distanceFrom(view: NationView): (nation: number) => number {
 
 /** Whether a piece of news belongs in the player's chronicle: it is about the player or a neighbour, or someone has won. */
 export function concernsMe(view: NationView, e: GameEvent, near: ReadonlySet<number>): boolean {
-  if (e.type === 'victory' || e.type === 'mission') return true;
+  if (e.type === 'victory' || e.type === 'mission' || e.type === 'report') return true; // only those who fought it get a report
   if (e.type === 'today') return view.provinces.some((p) => p.region === e.region && (p.owner === view.me || near.has(p.owner)));
   const who: number[] = [];
   if ('nation' in e) who.push(e.nation);

@@ -5,8 +5,8 @@ import { createGame, STEPS_PER_DAY } from '../../src/sim';
 const HOUR = 3600_000;
 
 test('at the slow speeds the game goes on while the page is closed, for three game days at most', () => {
-  expect(missedSteps({ at: 0, gear: 1 }, 2 * HOUR)).toBe(STEPS_PER_DAY);
-  expect(missedSteps({ at: 0, gear: 2 }, HOUR / 3)).toBe(STEPS_PER_DAY);
+  expect(missedSteps({ at: 0, gear: 1 }, 4 * HOUR)).toBe(STEPS_PER_DAY);
+  expect(missedSteps({ at: 0, gear: 2 }, (2 * HOUR) / 3)).toBe(STEPS_PER_DAY);
   expect(missedSteps({ at: 0, gear: 1 }, 100 * HOUR)).toBe(SOLO_AWAY_DAYS * STEPS_PER_DAY);
   expect(missedSteps({ at: 0, gear: 1 }, 1000)).toBe(0);
 });

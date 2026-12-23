@@ -77,7 +77,7 @@ export function UnitLine({ unit }: { unit: Recruit }) {
   );
 }
 
-export function UnitCard({ unit, locked, action, foot }: { unit: Recruit; /** what must be built first */ locked?: string; action?: ReactNode; foot?: ReactNode }) {
+export function UnitCard({ unit, locked, action, foot, free = false }: { unit: Recruit; /** costs nothing to keep in this game */ free?: boolean; /** what must be built first */ locked?: string; action?: ReactNode; foot?: ReactNode }) {
   return (
     <li className={`rounded-md border border-ink/20 bg-parchment-light/75 p-2.5 font-body ${locked ? 'opacity-80' : ''}`}>
       <div className="flex gap-3">
@@ -97,7 +97,7 @@ export function UnitCard({ unit, locked, action, foot }: { unit: Recruit; /** wh
         <StrongAgainst unit={unit} />
         {foot}
       </div>
-      {unit !== 'drone' && <div className="mt-1.5 border-t border-ink/10 pt-1.5"><DailyKeep unit={unit} /></div>}
+      {unit !== 'drone' && <div className="mt-1.5 border-t border-ink/10 pt-1.5">{free ? <span className="text-[13px] text-ink/75">Costs nothing to keep</span> : <DailyKeep unit={unit} />}</div>}
       {locked && <div className="mt-1.5 flex items-center gap-1.5 text-[14px] font-semibold text-[#8e2a22]"><Lock className="h-4 w-4" aria-hidden />{locked}</div>}
     </li>
   );

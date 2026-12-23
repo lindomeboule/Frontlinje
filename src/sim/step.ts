@@ -7,6 +7,7 @@ import { dailyUpdate, finishWork } from './economy';
 import { earnSlots, tendHeroes } from './heroes';
 import { dailySpies } from './spies';
 import { settleMarket } from './market';
+import { raiseLevy } from './levy';
 import { moveArmies } from './movement';
 import { resolveBombard } from './sea';
 import { scoreDay } from './score';
@@ -27,6 +28,7 @@ export function step(state: GameState): void {
   tendHeroes(state);
   if (state.winner === null) {
     finishWork(state);
+    raiseLevy(state);
     finishArmyWork(state);
     resolveFlights(state);
   }

@@ -139,7 +139,7 @@ export class MapRenderer {
   private bucket = NaN;
   private cull: Box | null = null;
   private atlasVersion = 0;
-  private dirty = { towns: true, marks: true, armies: true, decor: true, names: true };
+  private dirty = { towns: true, marks: true, armies: true, names: true };
   private army: ArmyLayout = { pieces: [], fixed: [] };
   /** where each army is drawn this frame, on its way to where it is */
   private readonly at = new Map<number, P>();
@@ -211,7 +211,7 @@ export class MapRenderer {
       land: this.mesh(land, [2, 1], 0), province: lines(provinceLines), coast: lines(coast), river: lines(rivers), border: lines(borders),
       road: lines(), track: lines(), sea: lines(), chosen: lines(), regions: lines(), wonMine: lines(), wonOther: lines(), regionHere: lines(), walls: lines(), litRoad: lines(), litTrack: lines(),
       pencilRoad: lines(), pencilTrack: lines(), routeRoad: lines(), routeTrack: lines(),
-      decor: quads(), towns: quads(), marks: quads(), fixed: quads(), armies: quads(), fire: this.mesh(NONE, [2, 2, 2], 1), smoke: this.mesh(NONE, [2, 2, 2], 1), names: this.mesh(NONE, [2, 2, 2], 0),
+      towns: quads(), marks: quads(), fixed: quads(), armies: quads(), fire: this.mesh(NONE, [2, 2, 2], 1), smoke: this.mesh(NONE, [2, 2, 2], 1), names: this.mesh(NONE, [2, 2, 2], 0),
     };
 
     // the grid of provinces, and from it the distances to borders and coasts
@@ -354,7 +354,6 @@ export class MapRenderer {
     if (changed('owners', 'player', 'map')) this.layRegions(next);
     if (changed('selectedProvince')) this.fill(this.meshes.regionHere, this.regionLine((r) => next.selectedProvince !== null && r >= 0 && r === this.layout.regions[next.selectedProvince]));
     if (changed('terrain')) this.shapeLand(next.terrain);
-    if (changed('terrain', 'mode')) this.dirty.decor = true;
     if (!old || key(old.paved) !== key(next.paved)) this.layRoads(next.paved);
     if (changed('labels', 'names')) this.dirty.names = true;
     if (changed('capitals', 'harbours', 'mode', 'owners', 'colors', 'map') || JSON.stringify(old?.banners) !== JSON.stringify(next.banners)) this.dirty.towns = true;
@@ -631,20 +630,6 @@ export class MapRenderer {
     this.fill(this.meshes.names, data);
   }
 
-  /** forests, mountains and hills: about half of them wait until the view is close */
-  private layDecor(s: Scene): number[] {
-    const out: number[] = [];
-    if (!s.terrain || s.mode === 'goods') return out;
-    const shadow = this.atlas.place({ kind: 'shadow' });
-    for (const op of staticLayerSpec(this.world, s.owners, s.colors, { terrain: s.terrain }).drawOps) {
-      if (op.kind !== 'sprite') continue;
-      const from = ((op.x * 7 + op.y * 13) >> 2) & 1 ? 0.24 : 0.36, pic = this.atlas.place({ kind: 'sprite', name: op.sprite });
-      if (shadow) out.push(op.x, op.y, 0, 0, -op.w * 0.95, -op.w * 0.3, shadow.u0, shadow.v0, shadow.u1, shadow.v1, 0, from, 0);
-      if (pic) out.push(op.x, op.y, 0, -op.w / 2, -op.w, -op.w, pic.u0, pic.v0, pic.u1, pic.v1, 0, from, 0);
-    }
-    return out;
-  }
-
   /** pictures to numbers for the shader; `x`, `y` put them all at one place */
   private pack(out: number[], items: readonly Item[], x?: number, y?: number): void {
     for (const i of items) {
@@ -701,10 +686,9 @@ export class MapRenderer {
     for (let round = 0; round < 2; round++) {
       if (this.atlas.version !== this.atlasVersion) {
         this.atlasVersion = this.atlas.version;
-        this.dirty.decor = this.dirty.towns = this.dirty.marks = this.dirty.armies = true;
+        this.dirty.towns = this.dirty.marks = this.dirty.armies = true;
       }
       const d = this.dirty;
-      if (d.decor) this.fill(this.meshes.decor, this.layDecor(s));
       if (d.towns) {
         const data: number[] = [];
         this.pack(data, layoutTowns({ world: this.world, capitals: s.capitals, harbours: s.harbours, holderOf: (p) => ({ nation: this.layout.flags[s.owners[p]], color: s.colors[s.owners[p]], own: s.banners?.[s.owners[p]] }), occupied: this.occupied, capitalsOnly: settings().towns === 'capitals', quiet: s.mode === 'regions' }, bucket, this.cull));
@@ -724,7 +708,7 @@ export class MapRenderer {
         this.fill(this.meshes.fixed, data);
       }
       if (d.armies || glided) this.packArmies();
-      d.decor = d.towns = d.marks = d.armies = false;
+      d.towns = d.marks = d.armies = false;
       if (!this.atlas.full) break;
       this.atlas.reset();
     }
@@ -834,11 +818,11 @@ export class MapRenderer {
     beginLines();
     line(m.river, '#4f86a6', 0.9 * smooth(0.02, 0.07, z), 0.8 + 2.4 * smooth(0.05, 0.7, z));
     line(m.province, '#fff8e4', 0.14 + 0.46 * smooth(0.12, 0.42, z), 0.6 + 0.5 * smooth(0.05, 0.3, z));
-    // roads are for giving orders: they come in close up, or when an army is selected or dragged
-    const road = Math.max(smooth(0.27, 0.42, z), s.tracks || s.ordering ? smooth(0.05, 0.12, z) : 0);
-    line(m.road, '#5f5446', 0.75 * road, 1.2 + 3 * smooth(0.12, 0.8, z), { only: 3 });
-    line(m.road, '#eadfc4', road * smooth(0.14, 0.24, z), 0.4 + 2.2 * smooth(0.14, 0.8, z), { only: 3 });
-    line(m.track, '#6b5a43', 0.8 * Math.min(road, smooth(0.12, 0.2, z)), 1.1 + 0.6 * smooth(0.2, 0.8, z), { dash: [4, 4, 0], only: 3 });
+    // every road shows, abroad and in the fog too, so that an attack can be planned: thin and faint from afar, clear close up or while an army is chosen
+    const road = Math.max(0.55 * smooth(0.09, 0.17, z), smooth(0.2, 0.34, z), s.tracks || s.ordering ? smooth(0.05, 0.12, z) : 0);
+    line(m.road, '#4c4033', 0.88 * road, 1.7 + 4.6 * smooth(0.12, 0.8, z));
+    line(m.road, '#f3e6c4', road * smooth(0.14, 0.24, z), 0.6 + 3.2 * smooth(0.14, 0.8, z));
+    line(m.track, '#6b5a43', 0.8 * Math.min(road, smooth(0.12, 0.2, z)), 1.4 + 1.2 * smooth(0.2, 0.8, z), { dash: [5, 4, 0] });
     line(m.border, '#4a3f33', 1, thick * 1.35, { cap: true, only: 1 });
     line(m.coast, '#3f5a66', 1, thick, { cap: true });
     if (s.player !== null && s.sides) line(m.border, SIDE_COLOR.self, 1, thick * 1.2, { cap: true, only: 2, nation: s.player });
@@ -864,10 +848,12 @@ export class MapRenderer {
     line(m.litRoad, '#f6d27a', 0.95, 3);
     line(m.litTrack, '#f6d27a', 0.95, 3, { dash: [6, 4, 0] });
     if (z >= 0.1) {
-      line(m.pencilRoad, '#ffffff', 0.55, 3.8);
-      line(m.pencilTrack, '#ffffff', 0.55, 3.8);
-      line(m.pencilRoad, '#4a4742', 0.9, 1.6);
-      line(m.pencilTrack, '#4a4742', 0.9, 1.6, { dash: [5, 4, 0] });
+      // the way every own and allied army is going, on the road itself; the arrows along it are laid with the armies
+      const w = 1 + 0.5 * smooth(0.2, 0.7, z);
+      line(m.pencilRoad, '#3d2a10', 0.95, 4.6 * w, { cap: true });
+      line(m.pencilTrack, '#3d2a10', 0.95, 4.6 * w, { cap: true });
+      line(m.pencilRoad, '#f7cf6b', 1, 2.5 * w);
+      line(m.pencilTrack, '#f7cf6b', 1, 2.5 * w, { dash: [7, 4, 0] });
     }
     const flow = this.lively ? (this.time * 14) % 18 : 0;
     line(m.routeRoad, '#4a3110', 1, 5.6, { cap: true });
@@ -881,7 +867,6 @@ export class MapRenderer {
       gl.uniform1f(programs.quad.u('dpr'), this.dpr);
       for (const mesh of meshes) if (mesh.count) this.instances(mesh);
     };
-    if (z > 0.24) pictures(m.decor);
     begin(programs.name);
     gl.uniform1i(programs.name.u('atlas'), 5);
     this.triangles(m.names);

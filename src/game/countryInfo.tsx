@@ -111,6 +111,7 @@ export function countryInfo(view: NationView, province: number, canOrder: boolea
         drones={canOrder && base ? { ready: bases.reduce((n, p) => n + p.drones!, 0), hours: Math.ceil(flightSteps(base, pv) / STEPS_PER_HOUR) } : null}
         onDrone={() => base && void order({ type: 'launchDrone', nation: view.me, province: base.id, target: pv.id })}
         hero={isPlayer && canOrder ? <HeroSpot key={`hero${pv.id}`} view={view} target={{ province: pv.id }} order={order} /> : pv.hero ? <HeroHere hero={pv.hero} /> : undefined}
+        rally={isPlayer && canOrder ? { places: view.provinces.filter((q) => q.owner === view.me && q.id !== pv.id).sort((a, b) => Number(b.id === n.capital) - Number(a.id === n.capital) || a.name.localeCompare(b.name, 'en')), to: pv.rally, onChange: (to, all) => void order({ type: 'rally', nation: view.me, province: pv.id, to, ...(all ? { all: true as const } : {}) }) } : undefined}
         airBases={canOrder ? airBasesFor(view, pv) : []}
         onFly={(from, planes) => void order({ type: 'fly', nation: view.me, province: from, target: pv.id, planes })}
         onAirPatrol={(on) => void order({ type: 'airPatrol', nation: view.me, province: pv.id, on })}

@@ -5,6 +5,7 @@ import { areAtWar, canEnter, mayStep, mayStrike, trainMayEnter } from './relatio
 import { isHolding } from './march';
 import { bridged, crossesRiver } from './rivers';
 import { fleetSpeed, sailKm } from './sea';
+import { joinAtRally } from './rally';
 import { isPaved, type Route } from './tracks';
 import { LAND_UNIT_TYPES, landUnits, type Army, type GameEvent, type GameState } from './types';
 
@@ -77,11 +78,15 @@ export function stepSpeed(state: GameState, army: Army, route: Route): number {
 }
 
 export function moveArmies(state: GameState): void {
+  /** new troops that have come to where they gather */
+  const gathered: Army[] = [];
   for (const army of state.armies) {
     // no march left (it was sent home, say): the place it was to stop at is forgotten
     if (army.path.length === 0) {
       delete army.stopM;
       delete army.sneak;
+      delete army.retreating;
+      if (army.rallying) gathered.push(army); // its way was cut off, or it is there already
     }
     if (army.inBattle || army.path.length === 0) continue;
     // the land ahead has closed (changed owner or relation) since the march began: stop on this side
@@ -121,6 +126,7 @@ export function moveArmies(state: GameState): void {
     // the way back ends with its one step; a later march is an ordinary march
     const wasReturning = army.returning === true;
     delete army.returning;
+    delete army.retreating;
     const crossed = route !== 'sail' && crossesRiver(state, army.at, army.path[0]);
     const paved = route === 'track' && isPaved(state.paved, army.at, army.path[0]);
     const left = army.at;
@@ -148,7 +154,9 @@ export function moveArmies(state: GameState): void {
       delete army.sneak;
       if (struck || (route === 'track' && !wasReturning && !paved)) army.surprise = true;
       if (crossed && !bridged(army)) army.riverRounds = RIVER_ROUNDS;
-      pushEvent(state, { tick: state.tick, type: 'arrived', nation: army.owner, army: army.id, province: army.at });
+      if (army.rallying) gathered.push(army);
+      else pushEvent(state, { tick: state.tick, type: 'arrived', nation: army.owner, army: army.id, province: army.at });
     }
   }
+  if (gathered.length) joinAtRally(state, gathered);
 }

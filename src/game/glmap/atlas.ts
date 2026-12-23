@@ -105,6 +105,7 @@ const keyOf = (p: Pic): string => {
     case 'badge': return `b${p.side}${p.color}|${p.label}`;
     case 'plate': return `P${p.side}${p.color}|${p.power}|${p.stars?.join('') ?? ''}|${p.rows.join()}`;
     case 'eta': return `e|${p.text}`;
+    case 'heading': return `h${p.side}`;
     case 'yield': return `y${p.extra ? 1 : 0}|${p.text}`;
     case 'goal': return `g${p.color}|${p.text}`;
     case 'bar': return `r${p.width}|${p.share}`;
@@ -458,6 +459,24 @@ export class Atlas {
             c.strokeStyle = PENCIL;
             c.lineWidth = 2.4;
             c.stroke();
+          },
+        };
+      case 'heading':
+        return {
+          w: 17, h: 17,
+          paint: (c) => {
+            c.beginPath();
+            c.moveTo(3, 2.5);
+            c.lineTo(15, 8.5);
+            c.lineTo(3, 14.5);
+            c.lineTo(6.2, 8.5);
+            c.closePath();
+            c.lineJoin = 'round';
+            c.strokeStyle = '#3d2a10';
+            c.lineWidth = 2.6;
+            c.stroke();
+            c.fillStyle = SIDE_COLOR[p.side];
+            c.fill();
           },
         };
       case 'arrow':

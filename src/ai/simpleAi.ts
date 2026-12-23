@@ -1,6 +1,6 @@
 import {
   SPIES_FROM_DAY, SPY_COST, STEPS_PER_DAY, heroesOut, PROVINCE_HEROES, type HeroId, airfieldRoom, flightKm, planeCount, planesOf, PLANES, recruitCost, unitKeep, isPlane, type PlaneType, type Recruit,
-  buildCost, canAfford, canRecruit, levelOf, opensOn, LAND_UNIT_TYPES, pay, SHIP_CAPACITY, UNITS_PER_ENGINEER,
+  buildCost, canAfford, canRecruit, levelOf, opensOn, LAND_UNIT_TYPES, pay, SHIP_CAPACITY,
   BOMBARD_KM, unitsAtLeast, WARSHIPS, type ArmyView, type Building, type NationView, type Order, type ProvinceId, type ProvinceView, type Stock, type UnitType,
 } from '../sim';
 import { diplomacyOrders, isFiller } from './diplomacyAi';
@@ -52,14 +52,6 @@ const warshipsOf = (a: ArmyView): number => (a.composition ? sum(WARSHIPS.map((t
 /** An army that can sail all its land units. */
 const carries = (a: ArmyView): boolean => shipsOf(a) >= 1 && shipsOf(a) * SHIP_CAPACITY >= landOf(a);
 
-/** True when some own province has a river edge to a province of a nation at war, and the engineers are too few. */
-function wantsEngineer(view: NationView, mine: ProvinceView[]): boolean {
-  const atWar = (n: number) => n !== view.me && view.nations[n]?.relation === 'war';
-  if (!mine.some((p) => p.neighbors.some((e) => e.river && atWar(view.provinces[e.to].owner)))) return false;
-  const own = view.armies.filter((a) => a.owner === view.me);
-  const engineers = sum(own.map((a) => a.composition?.engineer ?? 0)) + mine.filter((p) => p.recruiting?.unit === 'engineer').length;
-  return engineers < Math.ceil(sum(own.map(unitsAtLeast)) / UNITS_PER_ENGINEER);
-}
 
 /** An enemy coast lies within the capital's reach by sea. */
 function navalWar(view: NationView): boolean {
@@ -107,7 +99,6 @@ function economyOrders(view: NationView, budget: Stock): Order[] {
   const overseas = overseasWar(view);
   const ships = overseas ? shipsWanted(view, capital) : 0;
   const naval = navalWar(view), atWar = view.nations.some((n) => n.alive && n.relation === 'war');
-  let engineer = wantsEngineer(view, mine);
   const mountainous = mine.filter((p) => p.terrain === 'mountain' || p.terrain === 'forest').length >= AI_MOUNTAIN_PROVINCES;
   const base: UnitType[] = mountainous
     ? ['tank', 'armored', 'storm', 'artillery', 'mountain', 'cavalry', 'machinegun', 'infantry']
@@ -118,10 +109,6 @@ function economyOrders(view: NationView, budget: Stock): Order[] {
     let preference: Recruit[] = base;
     if (p === capital && ships > 0 && p.buildings.includes('harbour')) preference = ['ship', ...base];
     else if (p === capital && naval && p.buildings.includes('harbour')) preference = [...nextWarship(view), ...base];
-    else if (engineer && p.buildings.includes('barracks')) {
-      preference = ['engineer', ...base];
-      engineer = false;
-    }
     if (p === capital && atWar && planesOf(view, p) < airfieldRoom(p)) preference = [...AI_PLANES.filter(([t, most]) => planeCount(p.planes, t) + airborne(view, t) < most).map(([t]) => t), ...preference];
     for (const unit of preference) {
       const cost = recruitCost(unit), wage = unit === 'drone' ? 0 : unitKeep(unit).money;

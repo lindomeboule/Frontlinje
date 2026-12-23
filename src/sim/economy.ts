@@ -10,7 +10,7 @@ import { randInt } from './rng';
 import { areAtWar } from './relations';
 import { project } from './statecraft';
 import { dailyNeeds, dailyPay } from './upkeep';
-import { takeIn } from './veterans';
+import { placeRecruit } from './rally';
 import { DRONES_MAX } from './drones';
 import { startNext } from './queue';
 import { addPlanes, isPlane, mendPlanes } from './planes';
@@ -52,20 +52,7 @@ export function finishWork(state: GameState): void {
         pushEvent(state, { tick: state.tick, type: 'recruited', nation: p.owner, province: p.id, unit });
         continue;
       }
-      // warships gather in a fleet of their own, and no troops go aboard one on patrol
-      const war = WARSHIPS.includes(unit);
-      const home = state.armies.find((a) => a.owner === p.owner && a.at === p.id && a.path.length === 0 && !a.inBattle && a.hp.hero === 0 && (war ? landUnits(a) === 0 : unit === 'ship' || !a.patrol));
-      if (home) takeIn(home, { [unit]: UNIT_HP[unit] }); // recruits know nothing yet
-      else
-        state.armies.push({
-          id: state.nextArmyId++,
-          owner: p.owner,
-          hp: { ...noUnits(), [unit]: UNIT_HP[unit] },
-          at: p.id,
-          path: [],
-          progressM: 0,
-          inBattle: false,
-        });
+      placeRecruit(state, p, unit);
       pushEvent(state, { tick: state.tick, type: 'recruited', nation: p.owner, province: p.id, unit });
     }
   }

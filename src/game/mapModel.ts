@@ -143,6 +143,8 @@ export interface ArmyMarker {
   anchor?: number;
   /** the figure: its largest unit type */
   lead: UnitType;
+  /** one of several armies chosen at once */
+  chosen?: true;
   /** what it is made of, most first, and its strength; missing for a distant army */
   plate?: [UnitType, number][];
   /** the stars of each kind of unit that has any, 1–4 */

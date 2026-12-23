@@ -1,7 +1,6 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
 import { zoomTransform, type ZoomTransform } from 'd3-zoom';
 import type { World } from '../../world/world';
-import { loadSprites, type SpriteName } from '../art/sprites';
 import { canvasBudget, needsRepaint, paintStatic, provinceBoxes, type Painted, type PaintEnv, type StaticSpec } from './staticLayer';
 
 export interface StaticCanvasHandle {
@@ -9,7 +8,6 @@ export interface StaticCanvasHandle {
   follow(t: ZoomTransform): void;
 }
 
-const DECOR: SpriteName[] = ['forest', 'mountains', 'hills'];
 /** the canvas is painted again this long after the last pan or zoom event */
 const SETTLE_MS = 300;
 /** during a gesture the canvas is repainted at most this often, when it no longer covers the screen */
@@ -18,7 +16,7 @@ const MID_GESTURE_MS = 120;
 const MAX_PIXELS = 7e6;
 
 /**
- * The still map (sea, land, lines, terrain decoration) on one canvas under the live SVG. It is painted from the spec when that changes,
+ * The still map (sea, land, lines) on one canvas under the live SVG. It is painted from the spec when that changes,
  * and again once a gesture has settled; in between a pan or zoom only sets the canvas' CSS transform, so a frame costs the browser
  * a composited move, however many provinces there are.
  */
@@ -46,7 +44,6 @@ export const StaticCanvas = forwardRef<StaticCanvasHandle, {
   const timer = useRef(0);
   const latest = useRef({ spec, svg, viewBox });
   latest.current = { spec, svg, viewBox };
-  const sprites = useRef<PaintEnv['sprites']>({ 128: new Map(), 256: new Map() });
   const paths = useRef<PaintEnv['paths'] | null>(null);
 
   // the shapes as canvas paths: made once per world and again when a conquest moves a nation's outline
@@ -60,22 +57,6 @@ export const StaticCanvas = forwardRef<StaticCanvasHandle, {
     paint();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [world, provincePaths, nationPaths, landPath]);
-
-  // the decoration sprites, decoded once
-  useEffect(() => {
-    let live = true;
-    void Promise.all([loadSprites(DECOR, 128), loadSprites(DECOR, 256)])
-      .then(([a, b]) => {
-        if (!live) return;
-        sprites.current = { 128: a, 256: b };
-        paint();
-      })
-      .catch(() => undefined);
-    return () => {
-      live = false;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   const geometry = () => {
     const { svg, viewBox: vb } = latest.current;
@@ -104,7 +85,7 @@ export const StaticCanvas = forwardRef<StaticCanvasHandle, {
     canvas.style.transform = '';
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
-    paintStatic(ctx, latest.current.spec, { width: w, height: h, dpr, scale: g.s, originX: g.bx + margin, originY: g.by + margin, paths: paths.current, sprites: sprites.current });
+    paintStatic(ctx, latest.current.spec, { width: w, height: h, dpr, scale: g.s, originX: g.bx + margin, originY: g.by + margin, paths: paths.current });
     drawn.current = { scale: g.s, bx: g.bx, by: g.by, margin };
     lastPaint.current = performance.now();
   }

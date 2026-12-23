@@ -1,7 +1,7 @@
 import { X } from 'lucide-react';
 import { useRef, useState, type ReactNode } from 'react';
 import {
-  BUILDINGS, buildCost, dayPercent, canRecruit, levelOf, plannedLevel, opensOn, type MatchRules, queuePlaces, MAX_LEVEL, recruitCost, recruitSteps, STEPS_PER_HOUR, SEA_UNIT_TYPES, TROOP_TYPES, PLANE_TYPES, dailyYield, workSteps,
+  BUILDINGS, buildCost, dayPercent, canRecruit, levelOf, plannedLevel, opensOn, type MatchRules, queuePlaces, MAX_LEVEL, recruitCost, recruitSteps, STEPS_PER_HOUR, SEA_UNIT_TYPES, RECRUIT_TYPES, PLANE_TYPES, dailyYield, workSteps,
   normalPrices, purchasesFor, type Building, type Perks, type Prices, type ProvinceView, type Purchase, type Recruit, type Stock, type UnitType,
 } from '../../sim';
 import { buildingSprite, goodsSprite, Sprite, unitSprite, type SpriteName } from '../art/sprites';
@@ -49,6 +49,8 @@ export interface ProvinceSectionProps {
   onUnqueue?(list: 'build' | 'recruit', index: number): void;
   /** the hero here, or the choice of one */
   hero?: ReactNode;
+  /** where new troops go: the places to choose from, the one chosen, and how it is set (`all`: for every province) */
+  rally?: { places: { id: number; name: string }[]; to: number | undefined; onChange(to: number | null, all: boolean): void };
   onFly?(from: number, planes: PlanePick): void;
   /** the fighters here go on patrol, or rest */
   onAirPatrol?(on: boolean): void;
@@ -240,7 +242,7 @@ function Choices({ list, verb, busy, done }: { list: Choice[]; verb: string; bus
 }
 
 /** The units that can be recruited: a card each, those that can be had now first. */
-function Units({ list, verb, busy }: { list: Choice[]; verb: string; busy?: string }) {
+function Units({ list, verb, busy, free }: { /** what costs nothing to keep in this game */ free(u: Recruit): boolean; list: Choice[]; verb: string; busy?: string }) {
   const can = (c: Choice) => !c.first && (!c.lack.length || c.buy !== null);
   const rank = (c: Choice) => (can(c) ? (c.lack.length ? 1 : 0) : c.first ? 3 : 2);
   const phone = useIsPhone();
@@ -252,7 +254,7 @@ function Units({ list, verb, busy }: { list: Choice[]; verb: string; busy?: stri
         {ready.length > 0 ? (
           <ShortRows
             list={ready} verb={verb} line={(c) => <UnitLine unit={c.key as Recruit} />}
-            more={(c) => <>{c.help}<StrongAgainst unit={c.key as Recruit} />{c.key !== 'drone' && <DailyKeep unit={c.key as UnitType} />}</>}
+            more={(c) => <>{c.help}<StrongAgainst unit={c.key as Recruit} />{free(c.key as Recruit) ? <span className="block text-[14px]">Costs nothing to keep.</span> : c.key !== 'drone' && <DailyKeep unit={c.key as UnitType} />}</>}
           />
         ) : <p className="copy text-[14px] italic text-ink/70">{NOTHING_YET}</p>}
         <NotYet list={sorted.filter((c) => !can(c))} open={ready.length === 0} />
@@ -267,6 +269,7 @@ function Units({ list, verb, busy }: { list: Choice[]; verb: string; busy?: stri
           <UnitCard
             key={c.key}
             unit={c.key as Recruit}
+            free={free(c.key as Recruit)}
             locked={can(c) ? undefined : (c.first ?? cap(missingText(c.lack)))}
             action={can(c) && !busy && (
               <button type="button" onClick={c.order} aria-label={orderLabel(c, verb)} title={c.lack.length && c.buy ? purchaseText(c.buy) : undefined} className={`${orderClass(c)} w-[78px]`}>
@@ -291,7 +294,7 @@ function Units({ list, verb, busy }: { list: Choice[]; verb: string; busy?: stri
 const Plain = ({ children }: { title: string; info?: InfoKey; children: ReactNode }) => <section className="space-y-2.5">{children}</section>;
 
 /** A province: what it gives and has, what is under way, and for the player's own one list at a time of what it can build or recruit. */
-export function ProvinceSection({ rules, province: p, ownerName, isCapital, stock, tick, perks, region, prices = normalPrices(), marketStep = 5, factoryBonus = 0, drones = null, airBases = [], hero, onUnqueue, onFly, onAirPatrol, onBuild, onRecruit, onDrone }: ProvinceSectionProps) {
+export function ProvinceSection({ rules, province: p, ownerName, isCapital, stock, tick, perks, region, prices = normalPrices(), marketStep = 5, factoryBonus = 0, drones = null, airBases = [], hero, rally, onUnqueue, onFly, onAirPatrol, onBuild, onRecruit, onDrone }: ProvinceSectionProps) {
   const buyFor = (cost: Partial<Stock>) => (stock ? purchasesFor(cost, stock, prices, marketStep) : null);
   const [shown, setShown] = useState<'build' | 'upgrade' | 'recruit'>('build');
   const mine = stock !== null;
@@ -316,7 +319,7 @@ export function ProvinceSection({ rules, province: p, ownerName, isCapital, stoc
   const buildFull = (p.buildQueue?.length ?? 0) >= places ? queueFull(places) : undefined;
   const buildings = !mine ? [] : BUILDINGS.filter((b) => (b !== 'harbour' || sails) && plannedLevel(p, b) === 0).map(work);
   const upgrades = !mine ? [] : BUILDINGS.filter((b) => plannedLevel(p, b) > 0 && plannedLevel(p, b) < MAX_LEVEL).map(work);
-  const units = !mine ? [] : ([...TROOP_TYPES, 'drone', ...PLANE_TYPES] as Recruit[]).filter((u) => sails || !(SEA_UNIT_TYPES as Recruit[]).includes(u)).map((u): Choice => ({
+  const units = !mine ? [] : ([...RECRUIT_TYPES, 'drone', ...PLANE_TYPES] as Recruit[]).filter((u) => sails || !(SEA_UNIT_TYPES as Recruit[]).includes(u)).map((u): Choice => ({
     key: u, sprite: unitSprite(u), name: cap(UNIT_NAME[u]), help: `${UNIT_HELP[u]} ${strengthText(u)}.`, cost: recruitCost(u), hours: hoursFor(recruitSteps(p, u)),
     first: canRecruit(p, u) ? undefined : unlockText(u), lack: missingFor(recruitCost(u), stock), buy: buyFor(recruitCost(u)), order: () => onRecruit(u, missingFor(recruitCost(u), stock).length > 0),
   }));
@@ -403,7 +406,20 @@ export function ProvinceSection({ rules, province: p, ownerName, isCapital, stoc
             <Choices list={upgrades} verb={p.construction ? QUEUE : UPGRADE} busy={buildFull} done={NO_UPGRADES} />
           </div>
           <div role="tabpanel" hidden={shown !== 'recruit'}>
-            <Units list={units} verb={p.recruiting ? QUEUE : RECRUIT} busy={(p.recruitQueue?.length ?? 0) >= places ? queueFull(places) : undefined} />
+            {rally && rally.places.length > 0 && (
+              <div className="mb-2 rounded-sm border border-ink/20 bg-parchment-light/60 px-2.5 py-1.5 font-body">
+                <label className="flex flex-wrap items-center gap-x-2 text-[15px]">
+                  <span className="font-semibold">New troops go to<InfoDot about="rally" /></span>
+                  <select value={rally.to ?? ''} onChange={(k) => rally.onChange(k.target.value === '' ? null : Number(k.target.value), false)} className="h-11 min-w-0 flex-1 rounded-sm border border-ink/30 bg-parchment-light px-2 text-[16px]">
+                    <option value="">They stay here</option>
+                    {rally.places.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+                  </select>
+                </label>
+                {rally.to !== undefined && <button type="button" onClick={() => rally.onChange(rally.to!, true)} className="h-11 text-[15px] font-semibold underline underline-offset-2">Send all new troops in the country there</button>}
+                {rally.to === undefined && <button type="button" onClick={() => rally.onChange(p.id, true)} className="h-11 text-[15px] font-semibold underline underline-offset-2">Gather all new troops here</button>}
+              </div>
+            )}
+            <Units free={(u) => rules?.levy === true && u === 'infantry'} list={units} verb={p.recruiting ? QUEUE : RECRUIT} busy={(p.recruitQueue?.length ?? 0) >= places ? queueFull(places) : undefined} />
           </div>
         </div>
       )}

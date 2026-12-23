@@ -1,6 +1,6 @@
-import { Anchor, Pencil, Ban, Radar, Bomb, ChevronsRight, Footprints, Shield, Construction, Crosshair, Merge, Shovel, Split, Star, Square, X, type LucideIcon } from 'lucide-react';
+import { Anchor, Pencil, Ban, Radar, Bomb, ChevronsRight, Footprints, Shield, Construction, Crosshair, Merge, Shovel, Split, Star, Undo2, Square, X, type LucideIcon } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
-import { isHolding, RANK_PERCENT, rankOf, winsToNext, STEPS_PER_HOUR, UNIT_TYPES, unitsAtLeast, type ArmyView, type NationView, type Order } from '../../sim';
+import { isHolding, RANK_PERCENT, RETREAT_LOSS_PERCENT, rankOf, winsToNext, STEPS_PER_HOUR, UNIT_TYPES, unitsAtLeast, type ArmyView, type NationView, type Order } from '../../sim';
 import { ENTRENCH_PERCENT, FORCED_LOSS_PERCENT, PATROL_KM } from '../../sim/balance';
 import { InfoDot } from './InfoDot';
 import { ACTION_LABEL, ACTION_TIP, PICK_HINT, type ArmyAction, type PickAction } from '../map/armyActions';
@@ -27,6 +27,7 @@ const SELECTED_ARMY = 'Selected army';
 
 const armyOf = (nation: string): string => `Army of ${theNation(nation)}`;
 const inBattleAt = (where: string): string => `In battle at ${where}.`;
+const retreatingTo = (goal: string, hours: number | null): string => `Retreating to ${goal}${hours === null ? '' : `, there in ${hours} h`}. It takes no orders until then.`;
 const marchingTo = (goal: string, hours: number | null): string => `Marching to ${goal}${hours === null ? '' : `, arriving in ${hours} h`}.`;
 /** the card's time left in whole hours, counting every step by its own way (track, railway) like the map's flag does */
 const wholeHours = (h: number | null): number | null => (h === null ? null : Math.max(1, Math.ceil(h)));
@@ -136,7 +137,7 @@ export function ArmyCardBody({ view, army, onHalt, onSplit, onMerge, onChooseTar
             {army.name ? army.name : composition?.hero && army.hero ? HERO_NAME[army.hero] : mine ? (fleet ? YOUR_FLEET : YOUR_ARMY) : armyOf(owner?.name ?? UNKNOWN_NATION)}{army.units === undefined ? '' : ` · ${unitsText(army.units)}`}{mine && <InfoDot about={fleet ? 'fleet' : 'strength'} dark />}
           </h3>
           <p className="copy text-[14px] text-amber-50/80">
-            {army.inBattle ? inBattleAt(where) : isHolding(army) ? holdingRoad(where, goal!) : goal ? marchingTo(goal, mine ? wholeHours(hoursLeft(view, army)) : null) : standingIn(where)}
+            {army.retreating && goal ? retreatingTo(goal, mine ? wholeHours(hoursLeft(view, army)) : null) : army.inBattle ? inBattleAt(where) : isHolding(army) ? holdingRoad(where, goal!) : goal ? marchingTo(goal, mine ? wholeHours(hoursLeft(view, army)) : null) : standingIn(where)}
           </p>
           {army.work && (
             <p className="copy text-[14px] text-amber-50/80">
@@ -176,7 +177,13 @@ export function ArmyCardBody({ view, army, onHalt, onSplit, onMerge, onChooseTar
       {!mine && army.hero && <div className="mb-2"><HeroHere hero={army.hero} /></div>}
       {mine && (
         <>
-          {hint !== null && (
+          {army.inBattle && order && view.rules.retreat && (army.retreat !== undefined ? (
+            <button type="button" onClick={() => order({ type: 'retreat', nation: view.me, army: army.id })} className="seal mb-2 flex min-h-12 w-full items-center gap-2.5 rounded-sm px-3 py-1.5 text-left leading-tight text-amber-50">
+              <Undo2 className="h-5 w-5 shrink-0" aria-hidden />
+              <span><span className="block text-[16px] font-semibold">Retreat to {view.provinces[army.retreat].name}</span><span className="block text-[14px] opacity-90">Costs {RETREAT_LOSS_PERCENT}% of its strength</span></span>
+            </button>
+          ) : <p className="copy mb-2 text-[14px] text-amber-50/80">There is no friendly land beside it to retreat to.</p>)}
+          {hint !== null && !army.retreating && army.retreat === undefined && (
             <p className="copy mb-2 text-[13px] italic text-amber-50/65">
               {hint ?? (picking ? PICK_HINT[picking].click : army.inBattle ? HINT_BATTLE : fleet ? HINT_FLEET : HINT_ORDERS)}
             </p>

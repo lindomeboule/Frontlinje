@@ -115,6 +115,7 @@ export function GlWorldMap(props: WorldMapProps & { onFail(): void }) {
   const [round, setRound] = useState(0);
   const [hover, setHover] = useState<(Hit & { x: number; y: number }) | null>(null);
   const [drag, setDrag] = useState<DragPlan | null>(null);
+  const [box, setBox] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
   const [ownMode, setOwnMode] = useState<MapMode>('nations');
   const mode = props.mapMode ?? ownMode;
 
@@ -248,6 +249,8 @@ export function GlWorldMap(props: WorldMapProps & { onFail(): void }) {
     let moved = 0, when = 0;
     /** the own army under the pointer when it went down, and what letting go now would do */
     let grabbed: number | null = null, plan: DragPlan | null = null;
+    /** the corner a box was begun at, screen px */
+    let corner: [number, number] | null = null;
     const letGo = () => {
       grabbed = plan = null;
       setDrag(null);
@@ -284,7 +287,10 @@ export function GlWorldMap(props: WorldMapProps & { onFail(): void }) {
       // a finger drags only the army already chosen, so that moving the map never moves an army
       const p = latest.current, army = down.size === 1 && p.onArmyDrag ? map.look(...at(e)).army : null;
       letGo();
-      if (army?.movable && (e.pointerType === 'mouse' || army.id === p.selectedArmy)) grabbed = army.id;
+      if (e.shiftKey && e.pointerType === 'mouse' && p.onBox) {
+        corner = at(e);
+        grabbed = null;
+      } else if (army?.movable && (e.pointerType === 'mouse' || army.id === p.selectedArmy)) grabbed = army.id;
       camera.stop();
       moved = 0;
       when = e.timeStamp;
@@ -308,6 +314,12 @@ export function GlWorldMap(props: WorldMapProps & { onFail(): void }) {
         if (before > 0 && after > 0) camera.zoomBy(after / before, (now[0] + other[0]) / 2, (now[1] + other[1]) / 2, true);
       } else {
         moved += Math.abs(dx) + Math.abs(dy);
+        if (corner) {
+          setBox({ x: Math.min(corner[0], now[0]), y: Math.min(corner[1], now[1]), w: Math.abs(now[0] - corner[0]), h: Math.abs(now[1] - corner[1]) });
+          forget();
+          down.set(e.pointerId, now);
+          return;
+        }
         if (grabbed !== null) {
           if (moved > CLICK_SLOP) {
             plan = latest.current.onArmyDrag?.(grabbed, camera.toKm(...now), 1 / camera.s, map.look(...now).province) ?? null;
@@ -330,6 +342,21 @@ export function GlWorldMap(props: WorldMapProps & { onFail(): void }) {
     });
     const lift = (e: PointerEvent, cancelled: boolean) => {
       if (!down.delete(e.pointerId)) return;
+      if (corner) {
+        const [ax, ay] = corner, [bx, by] = at(e);
+        corner = null;
+        setBox(null);
+        map.held = false;
+        taps.up(e.pointerId, e.clientX, e.clientY);
+        if (cancelled || moved <= CLICK_SLOP) return;
+        const inside = (latest.current.armies ?? []).filter((m) => {
+          if (m.side !== 'self') return false;
+          const [x, y] = camera.toPx(m.x, m.y);
+          return x >= Math.min(ax, bx) && x <= Math.max(ax, bx) && y - 14 >= Math.min(ay, by) - 14 && y - 14 <= Math.max(ay, by);
+        });
+        latest.current.onBox?.(inside.map((m) => m.id));
+        return;
+      }
       const order = cancelled ? null : plan?.order;
       letGo();
       if (order) latest.current.onArmyDrop?.(order);
@@ -409,6 +436,7 @@ export function GlWorldMap(props: WorldMapProps & { onFail(): void }) {
   return (
     <div className="relative h-full w-full select-none overflow-hidden" style={{ background: SEA_COLOR }}>
       <div ref={host} className="absolute inset-0" />
+      {box && <div className="pointer-events-none absolute border-2 border-amber-300 bg-amber-300/20" style={{ left: box.x, top: box.y, width: box.w, height: box.h }} />}
       {drag && camera && <DragLine plan={drag} toPx={(p) => camera.toPx(...p)} />}
       {over && over.army && <MapTip x={over.x} y={over.y} title={over.army.title} />}
       {over && nation !== null && (

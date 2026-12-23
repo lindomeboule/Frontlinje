@@ -1,5 +1,6 @@
 import { awayFigures, awayReport } from '../../src/game/awayReport';
 import { viewFor, type GameEvent } from '../../src/sim';
+import { concernsMe, describeEvent } from '../../src/game/text';
 import { tiny } from '../sim/helpers';
 
 // tiny(): provinces 0-1 are mine (nation 0), 2-3 are nation 1's, at war
@@ -61,3 +62,14 @@ test('finished work is one line a province and leads to its orders', () => {
 });
 
 test('nothing at all is an empty report', () => expect(report([])).toEqual({ parts: [], rest: [] }));
+
+test('a battle that is over has its report in the chronicle and in the away report, and is told once', () => {
+  const e: GameEvent = { tick: 20, type: 'report', province: 2, place: 'province', hours: 3, sides: [{ nation: 0, brought: { infantry: 9 }, lost: { infantry: 2 } }, { nation: 1, brought: { infantry: 5 }, lost: { infantry: 5 } }], causes: [], won: [0] };
+  const v = viewFor(tiny(), 0);
+  expect(concernsMe(v, e, new Set())).toBe(true);
+  expect(describeEvent(v, e)).toBe('You won the battle in P2 against Ett.');
+  const r = report([{ tick: 1, type: 'battle', nations: [0, 1], province: 2 }, { tick: 19, type: 'armyDestroyed', nation: 1, province: 2 }, e]);
+  expect(r.parts).toHaveLength(1);
+  expect(r.parts[0].lines).toMatchObject([{ text: 'P2, against Ett: won', note: 'You lost 2 units, they lost 5 units', report: e }]);
+  expect(r.rest).toEqual([]);
+});

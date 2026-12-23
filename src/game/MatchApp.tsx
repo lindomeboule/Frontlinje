@@ -29,6 +29,8 @@ import { FinalePage } from './ui/FinalePage';
 import { FirstSteps, type Step } from './ui/FirstSteps';
 import type { Jump } from './ui/jump';
 import { ToDoButton, ToDoPanel } from './ui/ToDo';
+import { BattleReports } from './ui/BattleReport';
+import { GroupCard } from './ui/GroupCard';
 import { LettersBody, LettersButton, LettersPanel } from './ui/Letters';
 import { useLetters } from './useLetters';
 import { usePick } from './map/usePick';
@@ -110,6 +112,8 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
   const [scoreOpen, setScoreOpen] = useState(false);
   const [heroesOpen, setHeroesOpen] = useState(false);
   const [toDoOpen, setToDoOpen] = useState(false);
+  /** several own armies chosen with a box (computer only) */
+  const [group, setGroup] = useState<readonly number[]>([]);
   const [jump, setJump] = useState<Jump | null>(null);
   const [preferTracks, setPreferTracks] = useState(false);
   const [finaleSeen, setFinaleSeen] = useState(false);
@@ -320,13 +324,34 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
 
   const markers = useMemo<ArmyMarker[]>(() => {
     if (!view) return [];
-    return view.armies.map((a) => armyMarker(view, a, { selected: a.id === selection.army, canOrder }));
-  }, [view, selection.army, canOrder]);
+    return view.armies.map((a) => ({ ...armyMarker(view, a, { selected: a.id === selection.army, canOrder }), ...(group.includes(a.id) ? { chosen: true as const } : {}) }));
+  }, [view, selection.army, canOrder, group]);
+  const grouped = useMemo(() => (view ? view.armies.filter((a) => a.owner === view.me && group.includes(a.id)) : []), [view, group]);
+  const onBox = (ids: number[]) => {
+    pick.end();
+    setGroup(ids.length > 1 ? ids : []);
+    setSelection(ids.length === 1 ? { army: ids[0], province: null } : NONE);
+  };
+  // choosing something else lets go of them
+  useEffect(() => {
+    if (selection.army !== null || selection.province !== null) setGroup([]);
+  }, [selection.army, selection.province]);
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => e.key === 'Escape' && setGroup([]);
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  }, []);
 
   const pick = usePick(view, selectedArmy, canOrder, order);
 
   const onProvince = (p: number | null) => {
     if (!view) return;
+    if (grouped.length > 1) {
+      // each goes its own way there; those in battle or already there stay
+      if (p !== null && canOrder) for (const a of grouped) if (!a.inBattle && !a.retreating && (a.at !== p || a.path.length)) void order(marchOrders(view.me, a, p, preferTracks)[0]);
+      setGroup([]);
+      return;
+    }
     // aiming a special order: this click is its target (or ends the aim); nothing else happens
     if (pick.picking) {
       const r = p === null ? (pick.end(), null) : pick.click(p);
@@ -361,6 +386,8 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
 
   const onArmy = (id: number) => {
     if (!view) return;
+    // several are chosen: the place this one stands at is where they are to go
+    if (grouped.length > 1) return onProvince(view.armies.find((a) => a.id === id)?.at ?? null);
     // aiming: an enemy army is a click on its coast, never a march; an own army only ends the aim and is selected
     const clicked = view.armies.find((a) => a.id === id);
     if (pick.picking && clicked && clicked.owner !== view.me) {
@@ -542,7 +569,7 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
   if (phone && view) {
     const mapProps: WorldMapProps = gameMapProps(view, {
       world, owners, colors, sides, marks: provMarks, harbours, terrain, fogged, selection, focus, place, markers, describe, candidates: pick.candidates,
-      onSelect: onProvince, onArmyClick: onArmy, onTrackClick: onTrack, onArmyDrop, preferTracks,
+      onSelect: onProvince, onArmyClick: onArmy, onTrackClick: onTrack, onArmyDrop, onBox, preferTracks,
     });
     const onFocusHome = goHome;
     const shownOrLatest = shownPaper ?? latestPaper;
@@ -650,6 +677,7 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
             )}
             {finale}
             {surprise}
+        {view && <BattleReports view={view} />}
             {settingsOpen && <SettingsDialog onClose={closeSettings} />}
             {stoppedDialog}
             <div className={`absolute inset-x-0 z-30 flex flex-col items-center gap-2 px-3 ${out ? 'top-40' : 'top-14'}`}>
@@ -750,7 +778,7 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
         <WorldMap
           {...gameMapProps(view, {
             world, owners, colors, sides, marks: provMarks, harbours, terrain, fogged, selection, focus, place, markers, describe, candidates: pick.candidates,
-            onSelect: onProvince, onArmyClick: onArmy, onTrackClick: onTrack, onArmyDrop, preferTracks,
+            onSelect: onProvince, onArmyClick: onArmy, onTrackClick: onTrack, onArmyDrop, onBox, preferTracks,
           })}
         />
         {view && searching && <div className="absolute left-1/2 top-3 z-30 w-[380px] -translate-x-1/2"><MapSearch view={view} onFind={onFind} onClose={() => setSearching(false)} /></div>}
@@ -769,6 +797,7 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
         {view && heroesOpen && selection.province === null && <HeroesPanel view={view} order={canOrder ? order : () => undefined} onClose={() => setHeroesOpen(false)} />}
         {view && letters.shown && selection.province === null && <LettersPanel view={view} players={match?.players ?? []} {...letters.props} onClose={() => letters.setShown(false)} />}
         {view && scoreOpen && selection.province === null && <ScorePanel view={view} onClose={() => setScoreOpen(false)} />}
+        {view && grouped.length > 1 && <div className="absolute bottom-4 left-20 z-20"><GroupCard view={view} armies={grouped} order={order} onClose={() => setGroup([])} /></div>}
         {view && selectedArmy && (
           <div className="absolute bottom-4 left-20 z-20">
             <ArmyCard
@@ -826,6 +855,7 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
         {view && away && <AwayDialog view={view} away={away} onClose={() => setAway(null)} onGo={onToDo} />}
         {finale}
         {surprise}
+        {view && <BattleReports view={view} />}
         {settingsOpen && <SettingsDialog onClose={closeSettings} />}
         {stoppedDialog ?? (
           status !== 'open' && <div className="absolute left-1/2 top-14 z-30 -translate-x-1/2">{connectionNotice}</div>

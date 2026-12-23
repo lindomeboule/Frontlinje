@@ -2,7 +2,7 @@
 // It reads the game only through viewFor and changes it only through orders given to the loop.
 import { Menu, Newspaper as PaperIcon, Trophy } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { hourText } from './clockText';
+import { Countdown } from './ui/Countdown';
 import { GameLoop, UI_SPEEDS } from '../app/loop';
 import { addPaper, readPapers, savePapers } from '../app/soloPapers';
 import type { Newspaper } from '../match/newspaper';
@@ -11,6 +11,8 @@ import { FinalePage } from './ui/FinalePage';
 import { FirstSteps, type Step } from './ui/FirstSteps';
 import type { Jump } from './ui/jump';
 import { ToDoButton, ToDoPanel } from './ui/ToDo';
+import { BattleReports } from './ui/BattleReport';
+import { GroupCard } from './ui/GroupCard';
 import { missedSteps, readClock, saveClock } from '../app/soloClock';
 import type { AwaySummary } from '../match/protocol';
 import { AwaySummary as AwayDialog } from './ui/AwaySummary';
@@ -125,6 +127,8 @@ export function App() {
   const [scoreOpen, setScoreOpen] = useState(false);
   const [heroesOpen, setHeroesOpen] = useState(false);
   const [toDoOpen, setToDoOpen] = useState(false);
+  /** several own armies chosen with a box (computer only) */
+  const [group, setGroup] = useState<readonly number[]>([]);
   const [jump, setJump] = useState<Jump | null>(null);
   const [preferTracks, setPreferTracks] = useState(false);
   const phone = useIsPhone();
@@ -305,13 +309,34 @@ export function App() {
 
   const markers = useMemo<ArmyMarker[]>(() => {
     if (!view) return [];
-    return view.armies.map((a) => armyMarker(view, a, { selected: a.id === selection.army, canOrder }));
-  }, [view, selection.army, canOrder]);
+    return view.armies.map((a) => ({ ...armyMarker(view, a, { selected: a.id === selection.army, canOrder }), ...(group.includes(a.id) ? { chosen: true as const } : {}) }));
+  }, [view, selection.army, canOrder, group]);
+  const grouped = useMemo(() => (view ? view.armies.filter((a) => a.owner === view.me && group.includes(a.id)) : []), [view, group]);
+  const onBox = (ids: number[]) => {
+    pick.end();
+    setGroup(ids.length > 1 ? ids : []);
+    setSelection(ids.length === 1 ? { army: ids[0], province: null } : NONE);
+  };
+  // choosing something else lets go of them
+  useEffect(() => {
+    if (selection.army !== null || selection.province !== null) setGroup([]);
+  }, [selection.army, selection.province]);
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => e.key === 'Escape' && setGroup([]);
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  }, []);
 
   const pick = usePick(view, selectedArmy, canOrder, order);
 
   const onProvince = (p: number | null) => {
     if (!view) return;
+    if (grouped.length > 1) {
+      // each goes its own way there; those in battle or already there stay
+      if (p !== null && canOrder) for (const a of grouped) if (!a.inBattle && !a.retreating && (a.at !== p || a.path.length)) void order(marchOrders(view.me, a, p, preferTracks)[0]);
+      setGroup([]);
+      return;
+    }
     // aiming a special order: this click is its target (or ends the aim); nothing else happens
     if (pick.picking) {
       const r = p === null ? (pick.end(), null) : pick.click(p);
@@ -339,6 +364,8 @@ export function App() {
 
   const onArmy = (id: number) => {
     if (!view) return;
+    // several are chosen: the place this one stands at is where they are to go
+    if (grouped.length > 1) return onProvince(view.armies.find((a) => a.id === id)?.at ?? null);
     // aiming: an enemy army is a click on its coast, never a march; an own army only ends the aim and is selected
     const clicked = view.armies.find((a) => a.id === id);
     if (pick.picking && clicked && clicked.owner !== view.me) {
@@ -482,8 +509,10 @@ export function App() {
   };
   const mapProps: WorldMapProps = gameMapProps(view, {
     world: worldOf(view.map), owners, colors, sides, marks: provMarks, harbours, terrain, fogged, selection, focus, place, markers, describe, candidates: pick.candidates,
-    onSelect: onProvince, onArmyClick: onArmy, onTrackClick: onTrack, onArmyDrop, preferTracks,
+    onSelect: onProvince, onArmyClick: onArmy, onTrackClick: onTrack, onArmyDrop, onBox, preferTracks,
   });
+  // four real hours at the slow speed; paused it stands still
+  const countdown = !over && <Countdown left={() => loopRef.current?.untilNewDay(UI_SPEEDS[gear === 0 ? 1 : gear]) ?? 0} />;
   const ribbon = gear === 0 && !over && (
     <div className="pointer-events-none absolute left-1/2 top-3 z-20 -translate-x-1/2" role="status">
       <div className="pause-ribbon px-10 py-1 font-display text-[17px] font-semibold tracking-[0.2em] text-amber-50">{PAUSED}</div>
@@ -560,7 +589,8 @@ export function App() {
         onMarket={onMarket}
         onAutoFood={onAutoFood}
         topBar={{
-          date: `${calendarDate(view.tick, view.map)}, ${hourText(view.tick)}`,
+          date: calendarDate(view.tick, view.map),
+          countdown,
           dayProgress,
           gold: view.stock.money,
           speed: gear,
@@ -596,6 +626,7 @@ export function App() {
             {awayDialog}
             {endDialog}
             {surprise}
+        <BattleReports view={view} />
             {settingsOpen && <SettingsDialog onClose={closeSettings} />}
           </>
         }
@@ -606,7 +637,8 @@ export function App() {
   return (
     <div className="flex h-full flex-col">
       <TopBar
-        date={`${calendarDate(view.tick, view.map)}, ${hourText(view.tick)}`}
+        date={calendarDate(view.tick, view.map)}
+        countdown={countdown}
         dayProgress={dayProgress}
         nationName={me?.name ?? null}
         gold={view.stock.money}
@@ -677,6 +709,7 @@ export function App() {
         {toDoOpen && canOrder && selection.province === null && <ToDoPanel view={view} onProvince={onToDo} onArmy={onToDoArmy} onClose={() => setToDoOpen(false)} />}
         {heroesOpen && selection.province === null && <HeroesPanel view={view} order={canOrder ? order : () => undefined} onClose={() => setHeroesOpen(false)} />}
         {scoreOpen && selection.province === null && <ScorePanel view={view} onClose={() => setScoreOpen(false)} />}
+        {grouped.length > 1 && <div className="absolute bottom-4 left-20 z-20"><GroupCard view={view} armies={grouped} order={order} onClose={() => setGroup([])} /></div>}
         {selectedArmy && (
           <div className="absolute bottom-4 left-20 z-20">
             <ArmyCard
@@ -713,6 +746,7 @@ export function App() {
         {awayDialog}
         {endDialog}
         {surprise}
+        <BattleReports view={view} />
         {settingsOpen && <SettingsDialog onClose={closeSettings} />}
       </main>
     </div>

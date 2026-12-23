@@ -37,10 +37,14 @@ function eachPlanes(state: Air, use: (nation: NationId, t: PlaneType, n: number)
   for (const f of state.flights ?? []) of(f.owner, f.planes);
 }
 
+/** with a levy infantry eats at home and serves without pay */
+type Kept = { rules?: { levy?: true } };
+const kept = (state: Kept, t: UnitType): boolean => state.rules?.levy === true && t === 'infantry';
+
 /** what every nation pays its armies, airmen and spies a day; with `only`, just that nation's */
-export function dailyPay(state: { nations: readonly unknown[]; armies: readonly Pick<Army, 'owner' | 'hp'>[] } & Air, only?: NationId): number[] {
+export function dailyPay(state: { nations: readonly unknown[]; armies: readonly Pick<Army, 'owner' | 'hp'>[] } & Air & Kept, only?: NationId): number[] {
   const out = state.nations.map(() => 0);
-  for (const a of state.armies) if (only === undefined || a.owner === only) for (const t of UNIT_TYPES) out[a.owner] += Math.ceil(a.hp[t] / UNIT_HP[t]) * UNIT_PAY[t];
+  for (const a of state.armies) if (only === undefined || a.owner === only) for (const t of UNIT_TYPES) if (!kept(state, t)) out[a.owner] += Math.ceil(a.hp[t] / UNIT_HP[t]) * UNIT_PAY[t];
   eachPlanes(state, (nation, t, n) => {
     if (only === undefined || nation === only) out[nation] += n * PLANES[t].pay;
   });
@@ -56,7 +60,7 @@ const add = (to: Needs, use: Partial<Needs> | undefined, times: number): void =>
 };
 
 /** every nation's use a day; with `only`, just that nation's (the others' are left at nothing) */
-export function dailyNeeds(state: { nations: readonly unknown[]; provinces: readonly Pick<Province, 'owner' | 'buildings'>[]; armies: readonly Pick<Army, 'owner' | 'hp'>[] } & Air, only?: NationId): Needs[] {
+export function dailyNeeds(state: { nations: readonly unknown[]; provinces: readonly Pick<Province, 'owner' | 'buildings'>[]; armies: readonly Pick<Army, 'owner' | 'hp'>[] } & Air & Kept, only?: NationId): Needs[] {
   const out = state.nations.map(none);
   const of = (nation: NationId): Needs | undefined => (only === undefined || nation === only ? out[nation] : undefined);
   for (const p of state.provinces) {
@@ -69,6 +73,7 @@ export function dailyNeeds(state: { nations: readonly unknown[]; provinces: read
     const n = of(a.owner);
     if (!n) continue;
     for (const t of UNIT_TYPES) {
+      if (kept(state, t)) continue;
       const count = Math.ceil(a.hp[t] / UNIT_HP[t]);
       n.food += count * (UNIT_FOOD[t] ?? 1);
       add(n, UNIT_USE[t], count);

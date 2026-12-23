@@ -28,6 +28,7 @@ export interface GameMapParts {
   onArmyClick: NonNullable<WorldMapProps['onArmyClick']>;
   onTrackClick: NonNullable<WorldMapProps['onTrackClick']>;
   onArmyDrop: NonNullable<WorldMapProps['onArmyDrop']>;
+  onBox?: WorldMapProps['onBox'];
   preferTracks: boolean;
 }
 
@@ -65,6 +66,7 @@ export function gameMapProps(view: NationView | null, p: GameMapParts): WorldMap
       return view && army ? dragPlan(view, army, at, kmPerPx, province, p.preferTracks) : null;
     },
     onArmyDrop: p.onArmyDrop,
+    onBox: p.onBox,
   };
 }
 

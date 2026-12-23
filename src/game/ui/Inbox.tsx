@@ -3,6 +3,7 @@ import { useState, type ReactNode } from 'react';
 import type { NationView } from '../../sim';
 import { proposalText } from '../diplomacy';
 import { calendarDate, concernsMe, describeEvent, nearbyNations } from '../text';
+import { showReport, type ReportEvent } from './BattleReport';
 import { waitingProposals } from './inboxCount';
 
 export { inboxCount } from './inboxCount';
@@ -16,12 +17,12 @@ const CHRONICLE = 'Chronicle';
 export function InboxList({ view, onRespond }: { view: NationView; onRespond(proposal: number, accept: boolean): void }) {
   const [chronicle, setChronicle] = useState(true);
   const waiting = waitingProposals(view);
-  const lines: { key: string; when: string; text: string }[] = [];
+  const lines: { key: string; when: string; text: string; report?: ReportEvent }[] = [];
   const near = nearbyNations(view);
   for (let i = view.events.length - 1; i >= 0 && lines.length < LOG_LINES; i--) {
     if (!concernsMe(view, view.events[i], near)) continue;
     const text = describeEvent(view, view.events[i]);
-    if (text) lines.push({ key: `${i}-${view.events[i].tick}`, when: calendarDate(view.events[i].tick, view.map), text });
+    if (text) lines.push({ key: `${i}-${view.events[i].tick}`, when: calendarDate(view.events[i].tick, view.map), text, ...(view.events[i].type === 'report' ? { report: view.events[i] as ReportEvent } : {}) });
   }
   return (
     <>
@@ -49,7 +50,7 @@ export function InboxList({ view, onRespond }: { view: NationView; onRespond(pro
               {lines.map((l) => (
                 <li key={l.key}>
                   <span className="text-[12px] text-amber-50/55">{l.when} · </span>
-                  {l.text}
+                  {l.report ? <button type="button" onClick={() => showReport(l.report!)} className="py-1 text-left font-semibold underline underline-offset-2">{l.text}</button> : l.text}
                 </li>
               ))}
             </ol>
