@@ -2,6 +2,8 @@ import { SCOUTED_KM, SAIL_SIGHT_KM, PATROL_KM, SUBMARINE_SEEN_KM, UNIT_HP } from
 import type { MapId } from '../world/scenarios';
 import { marketStep, pricesOf, type Prices } from './market';
 import { dailyYield } from './economy';
+import { heroSlots } from './heroes';
+import { isHolding } from './march';
 import { regionBonuses } from './regions';
 import { countryBonuses } from './buildings';
 import { dailyNeeds, dailyPay, type Needs } from './upkeep';
@@ -13,7 +15,7 @@ import { dailyProjection } from './score';
 import { armyPosition, atSea, onPatrol, submerged, within } from './sea';
 import { type ArmyWork } from './types';
 import { type Projection, type Statecraft } from './statecraft';
-import { noUnits, STOCK_KEYS, UNIT_TYPES, unitCount, type Stock, type UnitType, type ArmyId, type Flight, type GameEvent, type GameState, type MatchRules, type NationId, type Proposal, type Province, type ProvinceId, type Relation, type Resource, type ScoreCard } from './types';
+import { noUnits, STOCK_KEYS, UNIT_TYPES, unitCount, type Stock, type UnitType, type ArmyId, type Flight, type HeroId, type HeroPost, type GameEvent, type GameState, type MatchRules, type NationId, type Proposal, type Province, type ProvinceId, type Relation, type Resource, type ScoreCard } from './types';
 
 export interface ProvinceView extends Omit<Province, 'morale'> {
   /** null when the province is out of sight */
@@ -70,6 +72,8 @@ export interface ArmyView {
   forced?: true;
   /** the coast the fleet is shelling; own and allied armies only */
   bombard?: ProvinceId;
+  /** the hero with it, where its make-up is known */
+  hero?: HeroId;
   /** warships on patrol; own and allied armies only */
   patrol?: true;
   /** the step it is on goes by a track */
@@ -128,6 +132,8 @@ export interface NationView {
   needs: Needs;
   /** percent more goods its factories give the whole country */
   factoryBonus: number;
+  /** its heroes that are out or away, and how many may be out */
+  heroes: { posts: HeroPost[]; slots: number };
   /** its own drones in the air, and those on their way to its land */
   flights: Flight[];
   /** the world market: every price level (public), and how much one lot moves it (see market.ts) */
@@ -213,6 +219,7 @@ function eventSeer(nation: NationId, visible: boolean[]): (e: GameEvent) => bool
     if (e.type === 'proposed' || e.type === 'rejected') return e.nation === nation || e.target === nation;
     if (e.type === 'battle') return e.nations.includes(nation) || visible[e.province];
     if (e.type === 'drone') return e.nation === nation || e.target === nation;
+    if (e.type === 'hero') return e.nation === nation;
     if (e.type === 'air') return e.nation === nation || e.foes.includes(nation);
     if (e.type === 'starving' || e.type === 'shortage' || e.type === 'unpaid') return e.nation === nation;
     if (e.type === 'built' || e.type === 'recruited') return e.nation === nation;
@@ -228,6 +235,8 @@ function eventSeer(nation: NationId, visible: boolean[]): (e: GameEvent) => bool
  */
 function armySeen(state: GameState, a: GameState['armies'][number], seers: boolean[], visible: boolean[]): boolean {
   if (seers[a.owner]) return true;
+  // led by the Shadow it is not seen on its way, only where it stops or fights
+  if (a.hero === 'shadow' && a.path.length > 0 && !isHolding(a) && !a.inBattle) return false;
   if (a.path.length > 0 && routeAt(a, 0) === 'sail') {
     const fleetWithin = (km: number, destroyers: boolean) =>
       state.armies.some((f) => seers[f.owner] && (!destroyers || f.hp.destroyer > 0) && (atSea(state, f) || onPatrol(state, f)) && within(armyPosition(state, f), armyPosition(state, a), km));
@@ -255,6 +264,29 @@ export function eventVisibleTo(state: GameState, nation: NationId, event: GameEv
 export function eventFilterFor(state: GameState, nation: NationId): (event: GameEvent) => boolean {
   return eventSeer(nation, visibleProvinces(state, nation));
 }
+
+/**
+ * A province as a computer player sees it: the same as below, but nothing is copied and every field is always there. The computers look
+ * at the whole map many times a day, and objects of one shape are several times quicker to make and read.
+ */
+function quickView(p: Province, seen: boolean, own: boolean, spied: boolean): ProvinceView {
+  return {
+    id: p.id, name: p.name, center: p.center, polygon: p.polygon, neighbors: p.neighbors, terrain: p.terrain, owner: p.owner, out: p.out, resource: p.resource,
+    sails: p.sails, rich: p.rich, region: p.region,
+    morale: seen ? p.morale : null,
+    buildings: seen ? p.buildings : NOTHING_BUILT,
+    levels: seen ? p.levels : undefined,
+    fieldworks: seen ? p.fieldworks : undefined,
+    hero: seen ? p.hero : undefined,
+    construction: own ? p.construction : null,
+    recruiting: own ? p.recruiting : null,
+    drones: own ? p.drones : undefined,
+    airPatrol: own ? p.airPatrol : undefined,
+    planes: own || spied ? p.planes : undefined,
+    visible: seen,
+  };
+}
+const NOTHING_BUILT: Province['buildings'] = [];
 
 /**
  * What one nation is allowed to know. The interface and the AI read only this, never the
@@ -314,6 +346,7 @@ export function viewFor(state: GameState, nation: NationId, readOnly = false): N
     upkeep,
     needs,
     factoryBonus,
+    heroes: { posts: (self?.heroes ?? []).map((p) => ({ ...p })), slots: self ? heroSlots(self) : 1 },
     // its own drones, and those on their way to its land
     flights: (state.flights ?? []).filter((f) => f.owner === nation || (state.provinces[f.target].owner === nation && relationOf(state, f.owner, nation) === 'war')).map((f) => ({ ...f, ...(f.planes ? { planes: { ...f.planes } } : {}) })),
     market: { ...pricesOf(state) },
@@ -341,11 +374,12 @@ export function viewFor(state: GameState, nation: NationId, readOnly = false): N
       peaceMade: peaceMadeAt(state, nation, n.id),
     })),
     provinces: state.provinces.map((p) => {
+      if (readOnly) return quickView(p, visible[p.id], p.owner === nation, spied.has(p.id));
       const view: ProvinceView = {
         ...p,
         center: [p.center[0], p.center[1]],
-        polygon: readOnly ? p.polygon : p.polygon.map(([x, y]) => [x, y] as [number, number]),
-        neighbors: readOnly ? p.neighbors : p.neighbors.map((e) => ({ ...e })),
+        polygon: p.polygon.map(([x, y]) => [x, y] as [number, number]),
+        neighbors: p.neighbors.map((e) => ({ ...e })),
         ...(p.sails ? { sails: [...p.sails] } : {}),
         morale: visible[p.id] ? p.morale : null,
         buildings: visible[p.id] ? [...p.buildings] : [],
@@ -355,13 +389,14 @@ export function viewFor(state: GameState, nation: NationId, readOnly = false): N
       };
       // field works and a building's level are seen only where the viewer sees (the spread above copies whatever the province carries)
       if (!visible[p.id]) {
-        delete view.fieldworks;
-        delete view.levels;
+        if (view.fieldworks !== undefined) delete view.fieldworks;
+        if (view.levels !== undefined) delete view.levels;
+        if (view.hero !== undefined) delete view.hero;
       } else if (p.levels) view.levels = { ...p.levels };
       if (p.owner !== nation) {
-        delete view.drones;
-        delete view.airPatrol;
-        if (!spied.has(p.id)) delete view.planes; // only scouts see what stands on an airfield
+        if (view.drones !== undefined) delete view.drones;
+        if (view.airPatrol !== undefined) delete view.airPatrol;
+        if (view.planes && !spied.has(p.id)) delete view.planes; // only scouts see what stands on an airfield
       }
       if (view.planes) view.planes = { ...view.planes };
       return view;
@@ -391,6 +426,7 @@ export function viewFor(state: GameState, nation: NationId, readOnly = false): N
         army.bridged = bridged(a);
         army.composition = composition(a.hp);
         if (a.xp) army.xp = a.xp;
+        if (a.hero) army.hero = a.hero;
         if (a.dugIn) army.dugIn = true;
       } else army.size = sizeBand(unitCount(a));
       // an enemy or neutral army never shows where it means to go

@@ -1,5 +1,5 @@
 import { railPercent } from './buildings';
-import { EVENTS_PER_NATION, MAX_EVENTS, RIVER_ROUNDS, RIVER_STEP_PERCENT, SPEED_M_PER_STEP, FORCED_LOSS_PERCENT, FORCED_PACE_PERCENT, STEPS_PER_DAY } from './balance';
+import { HERO_PERCENT, EVENTS_PER_NATION, MAX_EVENTS, RIVER_ROUNDS, RIVER_STEP_PERCENT, SPEED_M_PER_STEP, FORCED_LOSS_PERCENT, FORCED_PACE_PERCENT, STEPS_PER_DAY } from './balance';
 import { areAtWar, canEnter, trainMayEnter } from './relations';
 import { isHolding } from './march';
 import { bridged, crossesRiver } from './rivers';
@@ -13,7 +13,7 @@ export function pushEvent(state: GameState, e: GameEvent): void {
   if (state.events.length > cap) state.events.splice(0, state.events.length - cap);
 }
 
-const forcedPace = (army: Army, speed: number): number => (army.forced ? Math.floor((speed * FORCED_PACE_PERCENT) / 100) : speed);
+const forcedPace = (army: Army, speed: number): number => Math.floor((speed * (army.forced ? FORCED_PACE_PERCENT : 100) * (army.hero === 'falk' ? HERO_PERCENT.falk : 100)) / 10000);
 
 /** A step of forced marching: after every full day of it the army is a little weaker, but never wiped out by it. */
 function wear(army: Army): void {
@@ -65,7 +65,7 @@ export function trackSpeed(army: Army): number {
 /** Metres an army covers per step on a route: a track is half the pace (mountain troops keep theirs) and no railway helps it. */
 export function stepSpeed(state: GameState, army: Army, route: Route): number {
   // ships sail at their own pace, whatever walks aboard
-  if (route === 'sail') return fleetSpeed(army.hp);
+  if (route === 'sail') return fleetSpeed(army.hp, army.hero);
   // a paved track is a road in all but name: road pace, and still no railway
   if (route === 'track') return isPaved(state.paved, army.at, army.path[0]) ? armySpeed(army) : trackSpeed(army);
   // a return goes at the pace of its road, whatever railway lies behind it

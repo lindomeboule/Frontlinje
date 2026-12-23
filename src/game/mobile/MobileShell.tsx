@@ -331,6 +331,7 @@ export function MobileShell(p: MobileShellProps) {
           view={view}
           army={selectedArmy}
           hint={selectedArmy.inBattle ? undefined : null}
+          order={canOrder ? order : undefined}
           actions={actions}
           onAction={(a) => onAction(selectedArmy, a)}
           onHalt={() => order({ type: 'halt', nation: view.me, army: selectedArmy.id })}

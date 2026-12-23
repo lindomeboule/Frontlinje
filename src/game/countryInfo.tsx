@@ -9,6 +9,7 @@ import { sizesText } from './screenText';
 import { averageMorale, stateContext } from './text';
 import type { CountryInfo, DiplomacyRow, Relation } from './ui/CountryPanel';
 import type { AirBase } from './ui/AirPanel';
+import { HeroHere, HeroSpot } from './ui/Heroes';
 import { ProvinceSection } from './ui/ProvinceSection';
 import type { RegionProgress } from './ui/Regions';
 
@@ -95,6 +96,7 @@ export function countryInfo(view: NationView, province: number, canOrder: boolea
         factoryBonus={view.factoryBonus}
         drones={canOrder && base ? { ready: bases.reduce((n, p) => n + p.drones!, 0), hours: Math.ceil(flightSteps(base, pv) / STEPS_PER_HOUR) } : null}
         onDrone={() => base && void order({ type: 'launchDrone', nation: view.me, province: base.id, target: pv.id })}
+        hero={isPlayer && canOrder ? <HeroSpot key={`hero${pv.id}`} view={view} target={{ province: pv.id }} order={order} /> : pv.hero ? <HeroHere hero={pv.hero} /> : undefined}
         airBases={canOrder ? airBasesFor(view, pv) : []}
         onFly={(from, planes) => void order({ type: 'fly', nation: view.me, province: from, target: pv.id, planes })}
         onAirPatrol={(on) => void order({ type: 'airPatrol', nation: view.me, province: pv.id, on })}

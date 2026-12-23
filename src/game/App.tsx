@@ -24,6 +24,7 @@ import {
 import { theNation } from '../sim/names';
 import { ViewThrottle } from './refresh';
 import { ArmyCard } from './ui/ArmyCard';
+import { HeroesBody, HeroesButton, HeroesPanel } from './ui/Heroes';
 import { usePick } from './map/usePick';
 import { CountryPanel, type CountryInfo } from './ui/CountryPanel';
 import { Inbox } from './ui/Inbox';
@@ -83,6 +84,7 @@ export function App() {
   const [dayProgress, setDayProgress] = useState(0);
   const [endSeen, setEndSeen] = useState(false);
   const [scoreOpen, setScoreOpen] = useState(false);
+  const [heroesOpen, setHeroesOpen] = useState(false);
   const [preferTracks, setPreferTracks] = useState(false);
   const phone = useIsPhone();
 
@@ -237,7 +239,7 @@ export function App() {
       return;
     }
     setSelection(p === null ? NONE : { army: null, province: p });
-    if (p !== null) setScoreOpen(false);
+    if (p !== null) setScoreOpen(false), setHeroesOpen(false);
   };
 
   /** a click on a track line: march to the province at its far end, the first new step by the track */
@@ -439,6 +441,7 @@ export function App() {
         extraTabs={{
           realmExtra: (
             <div className="space-y-4 pt-3 font-body">
+              <HeroesBody view={view} order={canOrder ? order : undefined} />
               <ScoreBody view={view} />
             </div>
           ),
@@ -480,10 +483,20 @@ export function App() {
         onStores={onStores}
         right={
           <>
+            <HeroesButton
+              view={view}
+              open={heroesOpen}
+              onClick={() => {
+                setHeroesOpen((o) => !o);
+                setScoreOpen(false);
+                setSelection(NONE);
+              }}
+            />
             <button
               type="button"
               onClick={() => {
                 setScoreOpen((o) => !o);
+                setHeroesOpen(false);
                 setSelection(NONE);
               }}
               aria-label={SCOREBOARD}
@@ -511,6 +524,7 @@ export function App() {
           showEconomy={economy}
           onDiplomacy={onDiplomacy}
         />
+        {heroesOpen && selection.province === null && <HeroesPanel view={view} order={canOrder ? order : () => undefined} onClose={() => setHeroesOpen(false)} />}
         {scoreOpen && selection.province === null && <ScorePanel view={view} onClose={() => setScoreOpen(false)} />}
         {selectedArmy && (
           <div className="absolute bottom-4 left-20 z-20">
@@ -522,6 +536,7 @@ export function App() {
               actions={pick.actions}
               onAction={pick.onAction}
               picking={pick.picking}
+              order={canOrder ? order : undefined}
               onHalt={() => order({ type: 'halt', nation: view.me, army: selectedArmy.id })}
               onSplit={(units) => order({ type: 'split', nation: view.me, army: selectedArmy.id, units })}
               onMerge={(into) => {

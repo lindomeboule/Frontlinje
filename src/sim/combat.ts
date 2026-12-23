@@ -1,6 +1,6 @@
 import { defensePercent } from './buildings';
 import {
-  ATTACK_PER_UNIT, DAMAGE_ROLL_MAX, DAMAGE_ROLL_MIN, DEFENSE_PER_UNIT, MOUNTAIN_STRENGTH_PERCENT,
+  HERO_PERCENT, ATTACK_PER_UNIT, DAMAGE_ROLL_MAX, DAMAGE_ROLL_MIN, DEFENSE_PER_UNIT, MOUNTAIN_STRENGTH_PERCENT,
   MOUNTAIN_TERRAIN_PERCENT, NO_SHIP_SEA_PERCENT, RIVER_ATTACK_PERCENT, SHIP_SEA_PERCENT, SUBMARINES_FOUND, STEPS_PER_HOUR, TERRAIN_DEFENSE, UNIT_HP, ENTRENCH_PERCENT, STORM_PERCENT,
 } from './balance';
 import { isHolding } from './march';
@@ -118,7 +118,15 @@ function seaStrength(state: GameState, battle: Battle, army: Army): number {
     const defending = t === 'submarine' ? Math.min(n, hunters * SUBMARINES_FOUND) : patrol ? n : 0;
     sum += (defending * DEFENSE_PER_UNIT[t] + (n - defending) * ATTACK_PER_UNIT[t]) * edgePercent(t, foes, null);
   }
-  return Math.floor((sum * (100 + rankPercent(army.xp))) / 10000);
+  return Math.floor((sum * (100 + rankPercent(army.xp)) * (army.hero === 'hale' ? HERO_PERCENT.hale : 100)) / 1000000);
+}
+
+/** percent of its strength a kind of unit fights at under the army's hero */
+function ledPercent(army: Army, t: UnitType): number {
+  if (army.hero === 'orlov' && t === 'cavalry') return HERO_PERCENT.orlov;
+  if (army.hero === 'brandt' && t === 'artillery') return HERO_PERCENT.brandt;
+  if (army.hero === 'moreau' && t === 'infantry') return HERO_PERCENT.moreau;
+  return 100;
 }
 
 /**
@@ -135,7 +143,7 @@ export function armyStrength(state: GameState, battle: Battle, army: Army, atHom
   for (const other of battle.armies) if (areAtWar(state, army.owner, other.owner)) for (const t of LAND_UNIT_TYPES) foes[t] += other.hp[t];
   let sum = 0; // in millionths
   for (const t of LAND_UNIT_TYPES) {
-    const base = Math.ceil(army.hp[t] / UNIT_HP[t]) * power[t] * 10000 * edgePercent(t, foes, ground);
+    const base = Math.ceil(army.hp[t] / UNIT_HP[t]) * power[t] * 100 * ledPercent(army, t) * edgePercent(t, foes, ground);
     sum += t === 'mountain' ? Math.floor((base * MOUNTAIN_STRENGTH_PERCENT * terrain) / 10000) : base;
   }
   let strength = Math.floor((sum * (100 + rankPercent(army.xp))) / 100000000);
@@ -169,7 +177,7 @@ function fightRound(state: GameState, battle: Battle): void {
     let strength = 0;
     for (const army of battle.armies) if (army.owner === nation) strength += armyStrength(state, battle, army, atHome);
     if (atHome)
-      strength = Math.floor((strength * (100 + province.morale)) / 200);
+      strength = Math.floor((strength * (100 + province.morale) * (province.hero === 'varga' ? HERO_PERCENT.varga : 100)) / 20000);
     const damage = Math.floor((strength * randInt(state, DAMAGE_ROLL_MIN, DAMAGE_ROLL_MAX)) / 100);
     const enemies = nations.filter((other) => areAtWar(state, nation, other));
     if (enemies.length === 0) continue;
@@ -195,8 +203,10 @@ function fightRound(state: GameState, battle: Battle): void {
       const cover = army.dugIn && battle.inProvince && !(province.owner === nation && province.fieldworks) ? 100 - Math.floor((ENTRENCH_PERCENT * (100 - stormed(state, battle, nation))) / 100) : 100;
       let own = Math.max(1, Math.floor((damage * cover) / 100));
       for (const t of sea ? SEA_HIT_ORDER : LAND_UNIT_TYPES) {
-        const hit = Math.min(own, army.hp[t]);
-        army.hp[t] -= hit;
+        // under their hero armoured cars and tanks take more before they are out of it
+        const tough = army.hero === 'stahl' && (t === 'armored' || t === 'tank') ? HERO_PERCENT.stahl : 100;
+        const all = Math.floor((army.hp[t] * tough) / 100), hit = Math.min(own, all);
+        army.hp[t] = hit === all ? 0 : army.hp[t] - Math.ceil((hit * 100) / tough);
         own -= hit;
       }
       damage = Math.floor((own * 100) / cover);

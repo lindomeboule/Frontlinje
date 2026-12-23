@@ -1,14 +1,14 @@
 // "How to play": a short walk through the game. The numbers come from the rules, so they cannot fall behind.
 import {
-  BUILDINGS, EDGE_PERCENT, FORTRESS_PERCENT, MAX_LEVEL, RESOURCES, SHORTAGE_MORALE_LOSS, TAX_FREE, SOLO_WIN, ALLIANCE_WIN, UNIT_TYPES, USED_BY, PLANE_TYPES, regionPercent, RANK_PERCENT, type Recruit,
+  BUILDINGS, EDGE_PERCENT, FORTRESS_PERCENT, MAX_LEVEL, RESOURCES, SHORTAGE_MORALE_LOSS, TAX_FREE, SOLO_WIN, ALLIANCE_WIN, UNIT_TYPES, USED_BY, HERO_IDS, PLANE_TYPES, regionPercent, RANK_PERCENT, type Recruit,
 } from '../../sim';
-import { ENTRENCH_PERCENT, FORCED_LOSS_PERCENT, FORCED_PACE_PERCENT, CONQUERED_MORALE, DESERTING_PERCENT, FIELDWORKS_DEFENSE, MORALE_CAP, MORALE_PER_DAY, SCORE_RULES, TERRAIN_DEFENSE, UPRISING_BELOW_MORALE, PLANES, SCOUTED_HOURS, SCOUTED_KM, BOMBARD_KM, PATROL_KM, SUBMARINES_FOUND } from '../../sim/balance';
+import { ENTRENCH_PERCENT, FORCED_LOSS_PERCENT, FORCED_PACE_PERCENT, CONQUERED_MORALE, DESERTING_PERCENT, FIELDWORKS_DEFENSE, MORALE_CAP, MORALE_PER_DAY, SCORE_RULES, TERRAIN_DEFENSE, UPRISING_BELOW_MORALE, DAYS_HERO_AWAY, PLANES, SCOUTED_HOURS, SCOUTED_KM, BOMBARD_KM, PATROL_KM, SUBMARINES_FOUND } from '../../sim/balance';
 import { AUTO_FOOD_BELOW_DAYS } from '../../sim/market';
 import { JOIN_LAST_DAY } from '../../match/joinWindow';
 import { dayLength, PACE_NAMES, PACES } from '../../match/settings';
-import { buildingSprite, goodsSprite, Sprite, unitSprite, type SpriteName } from '../art/sprites';
+import { heroSprite, buildingSprite, goodsSprite, Sprite, unitSprite, type SpriteName } from '../art/sprites';
 import { UnitCard } from '../ui/UnitCards';
-import { BUILDING_NAME, buildingHelp, STOCK_NAME } from '../words';
+import { HERO_BONUS, HERO_NAME, BUILDING_NAME, buildingHelp, STOCK_NAME } from '../words';
 import { Sheet, SitePage } from './SitePage';
 import { CREATE } from './text';
 
@@ -89,6 +89,12 @@ export function Help() {
           <p>Planes live at an airfield, fly to one province and come home again. Click the province to send them. Bombers hit the troops and buildings there; fighters sent along protect them and attack the planes on the ground. Scouts show the land within {SCOUTED_KM} km for {SCOUTED_HOURS} h, also over countries at peace with you. Planes reach another airfield of your own the same way.</p>
           <p>Fighters on patrol meet enemy planes and drones on their way to any province within {PLANES.fighter.km} km. Air defence shoots at planes too. If an enemy takes the province, the planes on the ground are lost.</p>
           <p>You see your own provinces and those next to them. What lies further off is hidden.</p>
+        </div>
+      </Sheet>
+      <Sheet title="Heroes">
+        <div className="space-y-3 font-body text-[16px] leading-snug">
+          <p>You may have one hero out from the start, a second when you hold a whole region, and a third with two. Choose an army or a province of yours and send a hero there: it takes a day. An army or a province has room for one hero, who follows the army where it goes. If the army is destroyed or the province lost, the hero is away for {DAYS_HERO_AWAY} days.</p>
+          <Pictured items={HERO_IDS.map((h) => ({ sprite: heroSprite(h), name: HERO_NAME[h], text: `${HERO_BONUS[h]}.` }))} />
         </div>
       </Sheet>
       <Sheet title="Regions and diplomacy">

@@ -1,5 +1,5 @@
 import {
-  airfieldRoom, flightKm, planeCount, planesOf, PLANES, recruitCost, unitKeep, isPlane, type PlaneType, type Recruit,
+  heroesOut, PROVINCE_HEROES, type HeroId, airfieldRoom, flightKm, planeCount, planesOf, PLANES, recruitCost, unitKeep, isPlane, type PlaneType, type Recruit,
   buildCost, canAfford, canRecruit, levelOf, LAND_UNIT_TYPES, pay, SHIP_CAPACITY, UNITS_PER_ENGINEER,
   BOMBARD_KM, unitsAtLeast, WARSHIPS, type ArmyView, type Building, type NationView, type Order, type ProvinceId, type ProvinceView, type Stock, type UnitType,
 } from '../sim';
@@ -210,6 +210,20 @@ function sailTarget(view: NationView, army: ArmyView, enemyUnits: number[], atWa
   return target !== -1 && landOf(army) * 100 >= best * AI_ODDS_PERCENT ? target : -1;
 }
 
+/** A computer nation has one hero out at a time: with its largest army or in its capital, by a taste of its own. */
+const AI_HEROES: readonly HeroId[] = ['finch', 'falk', 'ruiz', 'moreau', 'varga', 'brandt'];
+function heroOrders(view: NationView): Order[] {
+  if (heroesOut(view.heroes.posts) > 0) return [];
+  const own = view.armies.filter((a) => a.owner === view.me && landOf(a) > 0).sort((a, b) => landOf(b) - landOf(a) || a.id - b.id);
+  for (let i = 0; i < AI_HEROES.length; i++) {
+    const hero = AI_HEROES[(view.me + i) % AI_HEROES.length];
+    if (view.heroes.posts.some((p) => p.hero === hero)) continue; // away after a defeat
+    if (PROVINCE_HEROES.includes(hero)) return [{ type: 'hero', nation: view.me, hero, province: view.nations[view.me].capital }];
+    if (own.length) return [{ type: 'hero', nation: view.me, hero, army: own[0].id }];
+  }
+  return [];
+}
+
 /** own planes of a kind that are out flying */
 const airborne = (view: NationView, t: PlaneType): number => sum(view.flights.filter((f) => f.owner === view.me).map((f) => planeCount(f.planes, t)));
 
@@ -268,6 +282,7 @@ export function decideOrders(view: NationView): Order[] {
   for (const a of view.armies)
     if (atWar(a.owner)) enemyUnits[a.path.length ? a.path[0] : a.at] += landOf(a); // ships hold no land
 
+  orders.push(...heroOrders(view));
   orders.push(...airOrders(view, enemyUnits, atWar));
 
   const standing = view.armies

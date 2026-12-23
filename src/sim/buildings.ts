@@ -1,11 +1,11 @@
 // Buildings and their four levels: what a level costs, how long it takes and what it gives.
-import { PLANES, BUILDING_COST, BUILDING_STEPS, DRONE_COST, DRONE_LEVEL, DRONE_STEPS, FIELDWORKS_DEFENSE, MORALE_CAP, UNIT_COST, UNIT_LEVEL, UNIT_NEEDS, UNIT_STEPS } from './balance';
+import { HERO_PERCENT, PLANES, BUILDING_COST, BUILDING_STEPS, DRONE_COST, DRONE_LEVEL, DRONE_STEPS, FIELDWORKS_DEFENSE, MORALE_CAP, UNIT_COST, UNIT_LEVEL, UNIT_NEEDS, UNIT_STEPS } from './balance';
 import { STOCK_KEYS, type Building, type PlaneType, type UnitType, type Province, type Recruit, type Stock } from './types';
 
 export const MAX_LEVEL = 4;
 
 /** the buildings of a province, as the rules and the view both carry them */
-export type Built = Pick<Province, 'buildings' | 'levels' | 'rich'>;
+export type Built = Pick<Province, 'buildings' | 'levels' | 'rich' | 'hero'>;
 
 /** each by level 1–4 */
 type ByLevel = readonly [number, number, number, number];
@@ -50,10 +50,10 @@ export function buildCost(b: Building, level: number): Partial<Stock> {
 }
 export const buildSteps = (b: Building, level: number): number => Math.ceil((BUILDING_STEPS[b] * LEVEL_TIME_PERCENT[level - 1]) / 100);
 /** the time the work now under way, or the next on this building, takes from the start */
-export const workSteps = (p: Built, b: Building): number => buildSteps(b, Math.min(MAX_LEVEL, levelOf(p, b) + 1));
+export const workSteps = (p: Built, b: Building): number => Math.ceil((buildSteps(b, Math.min(MAX_LEVEL, levelOf(p, b) + 1)) * (p.hero === 'okoye' ? HERO_PERCENT.okoye : 100)) / 100);
 
 export const recruitSteps = (p: Built, u: Recruit): number =>
-  Math.ceil(((u === 'drone' ? DRONE_STEPS : u in PLANES ? PLANES[u as PlaneType].steps : UNIT_STEPS[u as UnitType]) * given(p, neededFor(u).building, RECRUIT_PERCENT, 100)) / 100);
+  Math.ceil(((u === 'drone' ? DRONE_STEPS : u in PLANES ? PLANES[u as PlaneType].steps : UNIT_STEPS[u as UnitType]) * given(p, neededFor(u).building, RECRUIT_PERCENT, 100) * (p.hero === 'ruiz' ? HERO_PERCENT.ruiz : 100)) / 10000);
 /** the building, and its level, that a unit or a drone needs */
 export function neededFor(u: Recruit): { building: Building; level: number } {
   if (u in PLANES) return { building: 'airfield', level: PLANES[u as PlaneType].level };

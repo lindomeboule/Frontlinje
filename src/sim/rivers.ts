@@ -26,7 +26,8 @@ export function crossesRiver(state: GameState, a: ProvinceId, b: ProvinceId): bo
 }
 
 /** An army that carries enough engineers to throw a pontoon bridge: at least one, and ten units covered for each. */
-export function bridged(army: Pick<Army, 'hp'>): boolean {
+export function bridged(army: Pick<Army, 'hp' | 'hero'>): boolean {
+  if (army.hero === 'lindqvist') return true;
   const engineers = Math.ceil(army.hp.engineer / UNIT_HP.engineer);
   return engineers >= 1 && engineers * UNITS_PER_ENGINEER >= unitCount(army);
 }

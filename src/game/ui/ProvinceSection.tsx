@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import {
-  BUILDINGS, buildCost, buildSteps, canRecruit, levelOf, MAX_LEVEL, recruitCost, recruitSteps, STEPS_PER_HOUR, SEA_UNIT_TYPES, UNIT_TYPES, PLANE_TYPES, dailyYield, workSteps,
+  BUILDINGS, buildCost, canRecruit, levelOf, MAX_LEVEL, recruitCost, recruitSteps, STEPS_PER_HOUR, SEA_UNIT_TYPES, UNIT_TYPES, PLANE_TYPES, dailyYield, workSteps,
   normalPrices, purchasesFor, type Building, type Prices, type ProvinceView, type Purchase, type Recruit, type Stock,
 } from '../../sim';
 import { buildingSprite, goodsSprite, Sprite, unitSprite, type SpriteName } from '../art/sprites';
@@ -34,6 +34,8 @@ export interface ProvinceSectionProps {
   onDrone?(): void;
   /** own airfields whose planes can be sent here, the nearest first */
   airBases?: AirBase[];
+  /** the hero here, or the choice of one */
+  hero?: ReactNode;
   onFly?(from: number, planes: PlanePick): void;
   /** the fighters here go on patrol, or rest */
   onAirPatrol?(on: boolean): void;
@@ -200,20 +202,20 @@ function Units({ list, busy }: { list: Choice[]; busy?: string }) {
 }
 
 /** A province: what it gives and has, what is under way, and for the player's own one list at a time of what it can build or recruit. */
-export function ProvinceSection({ province: p, ownerName, isCapital, stock, tick, region, prices = normalPrices(), marketStep = 5, factoryBonus = 0, drones = null, airBases = [], onFly, onAirPatrol, onBuild, onRecruit, onDrone }: ProvinceSectionProps) {
+export function ProvinceSection({ province: p, ownerName, isCapital, stock, tick, region, prices = normalPrices(), marketStep = 5, factoryBonus = 0, drones = null, airBases = [], hero, onFly, onAirPatrol, onBuild, onRecruit, onDrone }: ProvinceSectionProps) {
   const buyFor = (cost: Partial<Stock>) => (stock ? purchasesFor(cost, stock, prices, marketStep) : null);
   const [shown, setShown] = useState<'build' | 'upgrade' | 'recruit'>('build');
   const mine = stock !== null;
   const hours = (done: number) => Math.max(1, Math.ceil((done - tick) / STEPS_PER_HOUR));
   // a harbour is for the coast, and ships (like the harbour) only where a fleet has water to sail: not inland, not on a closed coast
   const sails = p.terrain === 'coast' && (p.sails?.length ?? 0) > 0;
-  const yieldNow = p.morale === null ? null : dailyYield({ morale: p.morale, buildings: p.buildings, levels: p.levels, rich: p.rich }, region && region.owned === region.size ? region.percent : 0, mine ? factoryBonus : 0);
+  const yieldNow = p.morale === null ? null : dailyYield({ morale: p.morale, buildings: p.buildings, levels: p.levels, rich: p.rich, hero: p.hero }, region && region.owned === region.size ? region.percent : 0, mine ? factoryBonus : 0);
   const good = cap(STOCK_NAME[p.resource]);
 
   const work = (b: Building): Choice => {
     const level = levelOf(p, b) + 1, cost = buildCost(b, level), lack = missingFor(cost, stock!);
     return {
-      key: b, sprite: buildingSprite(b, false), name: cap(buildingName(b, p.resource)), level: level > 1 ? level : undefined, help: buildingHelp(b, level), cost, hours: hoursFor(buildSteps(b, level)),
+      key: b, sprite: buildingSprite(b, false), name: cap(buildingName(b, p.resource)), level: level > 1 ? level : undefined, help: buildingHelp(b, level), cost, hours: hoursFor(workSteps(p, b)),
       lack, buy: buyFor(cost), order: () => onBuild(b, lack.length > 0),
     };
   };
@@ -261,6 +263,7 @@ export function ProvinceSection({ province: p, ownerName, isCapital, stock, tick
           <Sprite name="drone" size={36} /> {dronesReady(p.drones!)}
         </p>
       )}
+      {hero}
       {p.planes && <PlanesHere planes={p.planes} patrol={p.airPatrol} onPatrol={mine ? onAirPatrol : undefined} />}
       {onFly && <SendPlanes key={p.id} bases={airBases} target={p} own={mine} onSend={onFly} />}
       {drones && (

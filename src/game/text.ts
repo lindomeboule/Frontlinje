@@ -1,4 +1,6 @@
 // Pure helpers for the game screen: dates, words and where things are drawn. No React, no DOM.
+import { DAYS_HERO_AWAY } from '../sim/balance';
+import { HERO_NAME } from './words';
 import { mapInfo, type MapId } from '../world/scenarios';
 import { regionName } from '../world/regions';
 import { dailyYield, regionBonuses, STEPS_PER_DAY, STOCK_KEYS, type ArmyView, type GameEvent, type NationView, type StateContext, type Stock, type Terrain } from '../sim';
@@ -33,7 +35,7 @@ export function costText(cost: Partial<Stock>): string {
 export function stateContext(view: NationView): StateContext {
   let baseMoney = 0;
   const regions = regionBonuses(view.provinces);
-  for (const p of view.provinces) if (p.owner === view.me && p.morale !== null) baseMoney += dailyYield({ morale: p.morale, buildings: p.buildings, levels: p.levels, rich: p.rich }, regions[p.id])[1];
+  for (const p of view.provinces) if (p.owner === view.me && p.morale !== null) baseMoney += dailyYield({ morale: p.morale, buildings: p.buildings, levels: p.levels, rich: p.rich, hero: p.hero }, regions[p.id])[1];
   const wars = view.nations.filter((n) => n.alive && n.relation === 'war').length;
   return { baseMoney, wars };
 }
@@ -104,6 +106,10 @@ export function describeEvent(view: NationView, e: GameEvent): string | null {
       const lost = e.lost === 0 ? '' : mine ? ` You lost ${planesText(e.lost)}.` : ` ${e.lost === e.planes ? 'All' : e.lost} of them ${e.lost === 1 && e.planes > 1 ? 'was' : 'were'} shot down.`;
       return `${who} ${done.length ? `${joinNames(done)} at ${at}` : `flew over ${at} and did no harm`}.${lost}`;
     }
+    case 'hero':
+      if (e.nation !== view.me) return null;
+      if (e.what === 'slot' || !e.hero) return 'You hold a whole region, and may send out one more hero.';
+      return e.what === 'arrived' ? `${HERO_NAME[e.hero]} has arrived.` : `${HERO_NAME[e.hero]} was defeated, and is away for ${DAYS_HERO_AWAY} days.`;
     case 'uprising':
       return e.nation === view.me
         ? `Uprising in ${province(e.province)}: no output today, and building and recruiting were stopped.`

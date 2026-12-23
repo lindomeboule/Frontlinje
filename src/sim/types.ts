@@ -9,6 +9,14 @@ export type ProvinceId = number;
 export type ArmyId = number;
 export type Terrain = 'plain' | 'forest' | 'mountain' | 'coast';
 export type UnitType = 'infantry' | 'cavalry' | 'artillery' | 'armored' | 'engineer' | 'mountain' | 'machinegun' | 'tank' | 'storm' | 'train' | 'ship' | 'destroyer' | 'submarine' | 'battleship';
+export type HeroId = 'falk' | 'orlov' | 'brandt' | 'moreau' | 'lindqvist' | 'hale' | 'stahl' | 'clara' | 'shadow' | 'varga' | 'finch' | 'okoye' | 'ruiz' | 'vega';
+/** where a hero is: with an army or in a province from the tick `ready` on, or (neither) away until then */
+export interface HeroPost {
+  hero: HeroId;
+  army?: ArmyId;
+  province?: ProvinceId;
+  ready: number;
+}
 export type PlaneType = 'scout' | 'fighter' | 'bomber';
 export const PLANE_TYPES: PlaneType[] = ['scout', 'fighter', 'bomber'];
 /** hit points in all of each kind of plane */
@@ -99,6 +107,8 @@ export interface Province {
   /** planes that stand here (its owner sees them), and whether the fighters among them patrol (see planes.ts) */
   planes?: PlaneHp;
   airPatrol?: true;
+  /** the hero who is here (see heroes.ts) */
+  hero?: HeroId;
   /** coastal provinces only: the other coastal provinces a fleet from here can reach, ascending */
   sails?: ProvinceId[];
   /** the province has been dug in by engineers */
@@ -121,6 +131,10 @@ export interface Nation {
   statecraft: Statecraft;
   /** what runs low is bought on the market (see `feedFromMarket`) */
   autoFood?: true;
+  /** its heroes that are out or away; the others are at home */
+  heroes?: HeroPost[];
+  /** how many may be out at once; missing: 1 */
+  heroSlots?: number;
 }
 
 /** a standing work order of engineers: dig in where they stand, or pave the track to a neighbour; `done` is the tick it is finished */
@@ -162,6 +176,8 @@ export interface Army {
   forcedSteps?: number;
   /** experience, in hundredths of a won battle (see veterans.ts); missing: none */
   xp?: number;
+  /** the hero who is with it (see heroes.ts) */
+  hero?: HeroId;
   /** the most enemy units met in the battle it is in */
   met?: number;
 }
@@ -182,6 +198,8 @@ export type GameEvent =
   | { tick: number; type: 'drone'; nation: NationId; target: NationId; province: ProvinceId; result: 'shot' | 'hit'; building?: Building }
   /** planes over a province: how many came and were lost, planes and units they destroyed, buildings they damaged; `foes` were attacked or met them */
   | { tick: number; type: 'air'; nation: NationId; foes: NationId[]; province: ProvinceId; planes: number; lost: number; downed: number; killed: number; wrecked: Building[]; scouted?: true }
+  /** a hero has arrived, or was lost with its army or province; or one more may be sent out */
+  | { tick: number; type: 'hero'; nation: NationId; hero?: HeroId; what: 'arrived' | 'lost' | 'slot' }
   | { tick: number; type: 'uprising'; nation: NationId; province: ProvinceId }
   | { tick: number; type: 'eliminated'; nation: NationId }
   /** a nation now holds every province of a region, or no longer does */
@@ -229,6 +247,8 @@ export interface Flight {
   home?: true;
   /** moving to another airfield of its own country */
   rebase?: true;
+  /** from an airfield where the flying ace is: they strike harder */
+  ace?: true;
 }
 
 /** what scouts have seen, and the tick until which it is known */
@@ -303,6 +323,8 @@ export type Order =
   | { type: 'fly'; nation: NationId; province: ProvinceId; target: ProvinceId; planes: Partial<Record<PlaneType, number>> }
   /** the fighters of an airfield meet enemy planes and drones in reach, or rest */
   | { type: 'airPatrol'; nation: NationId; province: ProvinceId; on: boolean }
+  /** sends a hero to an army or a province; with neither, it is called home */
+  | { type: 'hero'; nation: NationId; hero: HeroId; army?: ArmyId; province?: ProvinceId }
   | { type: 'declareWar'; nation: NationId; target: NationId }
   | { type: 'propose'; nation: NationId; target: NationId; kind: ProposalKind; trade?: Trade }
   | { type: 'respond'; nation: NationId; proposal: number; accept: boolean }

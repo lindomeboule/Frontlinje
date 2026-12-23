@@ -1,6 +1,7 @@
 import {
   CONQUERED_MORALE, VICTORY_OWN_PERCENT, VICTORY_PERCENT,
 } from './balance';
+import { earnSlots } from './heroes';
 import { pushEvent } from './movement';
 import { OPINION_PROVINCE_TAKEN } from './balance';
 import { regionStandings } from './regions';
@@ -62,11 +63,15 @@ export function resolveConquest(state: GameState): void {
     delete province.drones;
     delete province.planes; // what stands on the field is lost
     delete province.airPatrol;
+    delete province.hero;
     sendHomeFrom(state, province.id);
     pushEvent(state, { tick: state.tick, type: 'conquered', nation: army.owner, from, province: province.id });
     if (province.region !== undefined) {
       if (lost) pushEvent(state, { tick: state.tick, type: 'region', nation: from, region: province.region, held: false });
-      if (regionStandings(state.provinces).get(province.region)?.holder === army.owner) pushEvent(state, { tick: state.tick, type: 'region', nation: army.owner, region: province.region, held: true });
+      if (regionStandings(state.provinces).get(province.region)?.holder === army.owner) {
+        pushEvent(state, { tick: state.tick, type: 'region', nation: army.owner, region: province.region, held: true });
+        earnSlots(state);
+      }
     }
     const loser = state.nations[from];
     if (loser && loser.alive) afterLoss(state, loser);

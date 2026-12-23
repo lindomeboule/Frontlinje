@@ -2,14 +2,14 @@
 // An army is "at sea" while it marches a `'sail'` step, or a link marked `sea`; a fleet in port is an ordinary standing army.
 import { buildSteps, levelOf, setLevel, workSteps } from './buildings';
 import {
-  ATTACK_PER_UNIT, PATROL_KM, SPEED_M_PER_STEP, UNIT_HP, BOMBARD_BUILDING_CHANCE, BOMBARD_KM, BOMBARD_MORALE, DAMAGE_ROLL_MAX, DAMAGE_ROLL_MIN, SEA_FIGHT_KM,
+  HERO_PERCENT, ATTACK_PER_UNIT, PATROL_KM, SPEED_M_PER_STEP, UNIT_HP, BOMBARD_BUILDING_CHANCE, BOMBARD_KM, BOMBARD_MORALE, DAMAGE_ROLL_MAX, DAMAGE_ROLL_MIN, SEA_FIGHT_KM,
   SHIP_CAPACITY, STEPS_PER_HOUR,
 } from './balance';
 import { MSG } from './messages';
 import { pushEvent, routeAt, stepM } from './movement';
 import { areAtWar } from './relations';
 import { randInt } from './rng';
-import { LAND_UNIT_TYPES, landUnits, SEA_UNIT_TYPES, shipCount, UNIT_TYPES, unitCount, warshipCount, type Army, type GameState, type NationId, type Province, type ProvinceId, type UnitType } from './types';
+import { LAND_UNIT_TYPES, landUnits, SEA_UNIT_TYPES, shipCount, UNIT_TYPES, unitCount, warshipCount, type Army, type GameState, type HeroId, type NationId, type Province, type ProvinceId, type UnitType } from './types';
 
 type Pt = [number, number];
 
@@ -20,10 +20,10 @@ export function sailKm(a: Pt, b: Pt): number {
 }
 
 /** Metres a step at sea: the pace of the slowest ship (hit points or numbers of each kind). */
-export function fleetSpeed(units: Readonly<Record<UnitType, number>>): number {
+export function fleetSpeed(units: Readonly<Record<UnitType, number>>, hero?: HeroId): number {
   let speed = Infinity;
   for (const t of SEA_UNIT_TYPES) if (units[t] > 0) speed = Math.min(speed, SPEED_M_PER_STEP[t]);
-  return speed === Infinity ? SPEED_M_PER_STEP.ship : speed;
+  return Math.floor(((speed === Infinity ? SPEED_M_PER_STEP.ship : speed) * (hero === 'hale' ? HERO_PERCENT.haleSpeed : 100)) / 100);
 }
 
 /** True when the army has ships, and transports enough to carry all its land units. */

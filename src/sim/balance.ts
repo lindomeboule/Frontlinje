@@ -92,6 +92,12 @@ export const DRONE_CAUGHT_PERCENT = { each: 40, most: 90 };
 /** how long and how far round the target scouts show the land */
 export const SCOUTED_HOURS = 24;
 export const SCOUTED_KM = 200;
+/** heroes: the most a nation has out at once, how long one travels, and how many days it is away after a defeat */
+export const HEROES_MOST = 3;
+export const HERO_TRAVEL_STEPS = STEPS_PER_DAY;
+export const DAYS_HERO_AWAY = 5;
+/** what each gives, in percent of the usual (work and recruiting: of the usual time) */
+export const HERO_PERCENT = { falk: 130, orlov: 140, brandt: 140, moreau: 125, lindqvistRoads: 50, haleSpeed: 150, hale: 125, stahl: 140, varga: 160, finch: 200, okoye: 50, ruiz: 50, vega: 140 } as const;
 /** the level a unit's building must have; 1 where it is not listed */
 export const UNIT_LEVEL: Partial<Record<UnitType, number>> = { machinegun: 2, armored: 2, tank: 3, storm: 3, train: 3, destroyer: 2, submarine: 3, battleship: 4 };
 export const DRONE_LEVEL = 4;

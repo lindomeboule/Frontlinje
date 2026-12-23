@@ -1,5 +1,5 @@
 import { createElement } from 'react';
-import type { Building, Recruit, Resource } from '../../sim/types';
+import type { Building, HeroId, Recruit, Resource } from '../../sim/types';
 
 export const SPRITE_NAMES = [
   'soldier', 'cavalry', 'cannon', 'armored', 'unknown',
@@ -13,6 +13,7 @@ export const SPRITE_NAMES = [
   'machinegun', 'tank', 'stormtrooper', 'train', 'drone', 'airdefence', 'airdefence_build',
   'destroyer', 'submarine', 'battleship',
   'scout', 'fighter', 'bomber', 'airfield', 'airfield_build',
+  'hero_falk', 'hero_orlov', 'hero_brandt', 'hero_moreau', 'hero_lindqvist', 'hero_hale', 'hero_stahl', 'hero_clara', 'hero_shadow', 'hero_varga', 'hero_finch', 'hero_okoye', 'hero_ruiz', 'hero_vega',
 ] as const;
 
 export type SpriteName = (typeof SPRITE_NAMES)[number];
@@ -42,6 +43,8 @@ const UNIT_SPRITE: Record<Recruit | 'unknown', SpriteName> = {
 export function unitSprite(t: Recruit | 'unknown'): SpriteName {
   return UNIT_SPRITE[t];
 }
+
+export const heroSprite = (h: HeroId): SpriteName => `hero_${h}`;
 
 export function buildingSprite(b: Building, building: boolean): SpriteName {
   return (building ? `${b}_build` : b) as SpriteName;

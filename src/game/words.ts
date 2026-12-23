@@ -1,6 +1,6 @@
 import { joinNames } from '../sim/names';
-import { AIR_DEFENCE_PERCENT, DRONE_RANGE_KM, FACTORY_COUNTRY_PERCENT, FACTORY_PERCENT, FORTRESS_PERCENT, HOSPITAL_MORALE, RAILWAY_PERCENT, RECRUIT_PERCENT, STRONG_AGAINST, TRADE_PERCENT, WORKS_PERCENT, WARSHIPS, isPlane, type PlaneType, type Building, type Recruit, type Resource, type UnitType } from '../sim';
-import { AIRFIELD_PLANES, PLANES, SCOUTED_HOURS, BOMBARD_KM, STORM_PERCENT } from '../sim/balance';
+import { AIR_DEFENCE_PERCENT, DRONE_RANGE_KM, FACTORY_COUNTRY_PERCENT, FACTORY_PERCENT, FORTRESS_PERCENT, HOSPITAL_MORALE, RAILWAY_PERCENT, RECRUIT_PERCENT, STRONG_AGAINST, TRADE_PERCENT, WORKS_PERCENT, WARSHIPS, isPlane, type PlaneType, type HeroId, type Building, type Recruit, type Resource, type UnitType } from '../sim';
+import { HERO_PERCENT, AIRFIELD_PLANES, PLANES, SCOUTED_HOURS, BOMBARD_KM, STORM_PERCENT } from '../sim/balance';
 import { ATTACK_PER_UNIT, DEFENSE_PER_UNIT } from '../sim/balance';
 
 export const UNIT_NAME: Record<Recruit, string> = { machinegun: 'machine gun', tank: 'tank', storm: 'stormtrooper', train: 'armoured train', drone: 'drone', infantry: 'infantry', cavalry: 'cavalry', artillery: 'artillery', armored: 'armoured car', engineer: 'engineer', mountain: 'mountain trooper', ship: 'transport ship', destroyer: 'destroyer', submarine: 'submarine', battleship: 'battleship', scout: 'scout plane', fighter: 'fighter', bomber: 'bomber' };
@@ -98,6 +98,29 @@ export function strengthText(u: Recruit): string {
 export const unitsText = (n: number): string => `${n} ${n === 1 ? 'unit' : 'units'}`;
 
 const UNIT_PLURAL: Record<UnitType, string> = { machinegun: 'machine guns', tank: 'tanks', storm: 'stormtroopers', train: 'armoured trains', infantry: 'infantry', cavalry: 'cavalry', artillery: 'artillery', armored: 'armoured cars', engineer: 'engineers', mountain: 'mountain troops', ship: 'transport ships', destroyer: 'destroyers', submarine: 'submarines', battleship: 'battleships' };
+
+const more = (percent: number): number => percent - 100;
+export const HERO_NAME: Record<HeroId, string> = {
+  falk: 'Marshal Falk', orlov: 'Count Orlov', brandt: 'Colonel Brandt', moreau: 'Captain Moreau', lindqvist: 'Engineer Lindqvist', hale: 'Admiral Hale', stahl: 'Major Stahl',
+  clara: 'Sister Clara', shadow: 'The Shadow', varga: 'Commandant Varga', finch: 'Mayor Finch', okoye: 'Master Builder Okoye', ruiz: 'Sergeant Ruiz', vega: 'Lieutenant Vega',
+};
+/** the one thing each is good at */
+export const HERO_BONUS: Record<HeroId, string> = {
+  falk: `The army marches ${more(HERO_PERCENT.falk)}% faster`,
+  orlov: `Cavalry fights ${more(HERO_PERCENT.orlov)}% harder`,
+  brandt: `Artillery fights ${more(HERO_PERCENT.brandt)}% harder`,
+  moreau: `Infantry fights ${more(HERO_PERCENT.moreau)}% harder`,
+  lindqvist: 'Rivers do not slow the army, and engineers build roads in half the time',
+  hale: `The fleet sails ${more(HERO_PERCENT.haleSpeed)}% faster and fights ${more(HERO_PERCENT.hale)}% harder`,
+  stahl: `Armoured cars and tanks take ${more(HERO_PERCENT.stahl)}% more damage before they are lost`,
+  clara: 'Wounded units are healed every day, in the field too',
+  shadow: 'Enemies do not see the army until it stops or fights',
+  varga: `Your armies defend the province ${more(HERO_PERCENT.varga)}% harder`,
+  finch: 'The province gives twice as much goods and money',
+  okoye: 'What you start to build here takes half the time',
+  ruiz: 'What you start to recruit here takes half the time',
+  vega: `Planes from the airfield here strike ${more(HERO_PERCENT.vega)}% harder`,
+};
 
 /** "1 bomber", "3 scout planes" */
 export const planesNamed = (type: PlaneType, n: number): string => `${n} ${UNIT_NAME[type]}${n === 1 ? '' : 's'}`;

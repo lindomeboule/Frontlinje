@@ -46,7 +46,7 @@ export function etaLabel(hours: number): string {
  */
 export function hoursLeft(
   view: Pick<NationView, 'provinces'> & Partial<Pick<NationView, 'paved'>>,
-  army: Pick<ArmyView, 'owner' | 'at' | 'path' | 'routes' | 'progressM' | 'speedM' | 'trackSpeedM' | 'bridged' | 'stopM' | 'composition'>,
+  army: Pick<ArmyView, 'owner' | 'at' | 'path' | 'routes' | 'progressM' | 'speedM' | 'trackSpeedM' | 'bridged' | 'stopM' | 'composition' | 'hero'>,
 ): number | null {
   const speed = army.speedM;
   if (!army.path.length || speed === undefined) return null;
@@ -59,7 +59,7 @@ export function hoursLeft(
       // a voyage: the straight line between the two centres at the ships' pace
       const length = sailKm(view.provinces[from].center, view.provinces[to].center) * 1000;
       const left = length - (i === 0 ? army.progressM : 0);
-      if (left > 0) steps += Math.ceil(left / fleetSpeed(army.composition ?? noUnits()));
+      if (left > 0) steps += Math.ceil(left / fleetSpeed(army.composition ?? noUnits(), army.hero));
       from = to;
       return;
     }
@@ -111,6 +111,7 @@ export function armyMarker(view: NationView, a: ArmyView, ctx: { selected: boole
     m.plate = UNIT_TYPES.filter((t) => a.composition![t] > 0).map((t): [UnitType, number] => [t, a.composition![t]]).sort((x, y) => y[1] - x[1]);
     m.power = armyPower(a.composition);
     if (rankOf(a.xp)) m.rank = rankOf(a.xp);
+    if (a.hero) m.hero = a.hero;
   }
   if (a.pontoon && !a.atSea && marching) {
     // engineers cross a river on a pontoon bridge: it lies across the middle of the step

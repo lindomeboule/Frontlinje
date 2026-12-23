@@ -1,6 +1,6 @@
 import { Anchor, Ban, Radar, Bomb, ChevronsRight, Footprints, Shield, Construction, Crosshair, Merge, Shovel, Split, Square, X, type LucideIcon } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
-import { isHolding, RANK_PERCENT, rankOf, winsToNext, STEPS_PER_HOUR, UNIT_TYPES, unitsAtLeast, type ArmyView, type NationView } from '../../sim';
+import { isHolding, RANK_PERCENT, rankOf, winsToNext, STEPS_PER_HOUR, UNIT_TYPES, unitsAtLeast, type ArmyView, type NationView, type Order } from '../../sim';
 import { ENTRENCH_PERCENT, FORCED_LOSS_PERCENT, PATROL_KM } from '../../sim/balance';
 import { ACTION_LABEL, ACTION_TIP, PICK_HINT, type ArmyAction, type PickAction } from '../map/armyActions';
 import { hoursLeft } from '../map/marks';
@@ -8,6 +8,7 @@ import { isFleet } from '../map/routeOrders';
 import { theNation } from '../../sim/names';
 import { PREFER_TRACKS, sizeText, UNKNOWN_NATION } from '../screenText';
 import { Sprite, unitSprite } from '../art/sprites';
+import { HeroHere, HeroSpot } from './Heroes';
 import { SplitPicker, type UnitPick } from './SplitPicker';
 import { unitNamed, unitsText } from '../words';
 
@@ -55,6 +56,8 @@ export interface ArmyCardProps {
   /** The "Prefer tracks" toggle for the next march; shown only when `onPreferTracks` is given (the phone keeps it in its target sheet). */
   preferTracks?: boolean;
   onPreferTracks?(on: boolean): void;
+  /** gives an order; with it the card offers to send a hero */
+  order?(o: Order): unknown;
 }
 
 export interface ArmyCardBodyProps extends Omit<ArmyCardProps, 'onClose'> {
@@ -86,7 +89,7 @@ function Rank({ xp, mine }: { xp?: number; mine: boolean }) {
 }
 
 /** The army's content without a frame or close button: owner, status, composition and orders. */
-export function ArmyCardBody({ view, army, onHalt, onSplit, onMerge, onChooseTarget, preferTracks, onPreferTracks, trailing, hint, actions, onAction, picking }: ArmyCardBodyProps) {
+export function ArmyCardBody({ view, army, onHalt, onSplit, onMerge, onChooseTarget, preferTracks, onPreferTracks, trailing, hint, actions, onAction, picking, order }: ArmyCardBodyProps) {
   const mine = army.owner === view.me, fleet = isFleet(army);
   // which army is being split: choosing another closes the picker
   const [splitting, setSplitting] = useState<number | null>(null);
@@ -142,6 +145,7 @@ export function ArmyCardBody({ view, army, onHalt, onSplit, onMerge, onChooseTar
           </span>
         </div>
       )}
+      {!mine && army.hero && <div className="mb-2"><HeroHere hero={army.hero} /></div>}
       {mine && (
         <>
           {hint !== null && (
@@ -197,6 +201,7 @@ export function ArmyCardBody({ view, army, onHalt, onSplit, onMerge, onChooseTar
               </button>
             ))}
           </div>
+          {order && <div className="mt-2"><HeroSpot key={army.id} view={view} target={{ army: army.id }} order={order} dark /></div>}
         </>
       )}
     </>

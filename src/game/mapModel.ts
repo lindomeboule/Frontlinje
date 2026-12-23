@@ -1,3 +1,4 @@
+import type { HeroId } from '../sim/types';
 import pc from 'polygon-clipping';
 import type { ArmySize } from '../sim';
 import type { UnitType } from '../sim/types';
@@ -147,6 +148,8 @@ export interface ArmyMarker {
   /** its veteran rank, 1–3 */
   rank?: number;
   power?: number;
+  /** the hero with it, drawn beside it */
+  hero?: HeroId;
   /** a distant army: the grey unknown figure and a size band */
   far: boolean;
   /** it is on the water: the ship figure, also for a distant army */

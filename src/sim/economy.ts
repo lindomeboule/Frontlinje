@@ -1,6 +1,6 @@
 import {
   MONEY_PER_DAY, MORALE_PER_DAY, RESOURCE_PER_DAY,
-  PLANES, DESERTING_PERCENT, SHORTAGE_MORALE_FLOOR, SHORTAGE_MORALE_LOSS, UNIT_HP, UPRISING_BELOW_MORALE, UPRISING_CHANCE,
+  HERO_PERCENT, PLANES, DESERTING_PERCENT, SHORTAGE_MORALE_FLOOR, SHORTAGE_MORALE_LOSS, UNIT_HP, UPRISING_BELOW_MORALE, UPRISING_CHANCE,
 } from './balance';
 import { feedFromMarket } from './market';
 import { pushEvent } from './movement';
@@ -73,7 +73,11 @@ export function finishWork(state: GameState): void {
 /** What a province yields in a day at its present morale: [of its resource, money]. `region`: percent more for a region held whole (see regions.ts); it is added to what the buildings give.
  * `country`: percent more goods for the country's factories (see countryBonuses). */
 export function dailyYield(p: Built & { morale: number }, region = 0, country = 0): [number, number] {
-  return [Math.floor((RESOURCE_PER_DAY * p.morale * (100 + goodsPercent(p) + region + country) * (p.rich ?? 100)) / 1000000), Math.floor((MONEY_PER_DAY * p.morale * (100 + moneyPercent(p) + region) * (p.rich ?? 100)) / 1000000)];
+  const hero = p.hero === 'finch' ? HERO_PERCENT.finch : 100;
+  return [
+    Math.floor((RESOURCE_PER_DAY * p.morale * (100 + goodsPercent(p) + region + country) * (p.rich ?? 100) * hero) / 100000000),
+    Math.floor((MONEY_PER_DAY * p.morale * (100 + moneyPercent(p) + region) * (p.rich ?? 100) * hero) / 100000000),
+  ];
 }
 
 /** Units leave a nation that cannot feed them: the cheapest kinds first, oldest armies first. */
@@ -163,10 +167,10 @@ export function dailyUpdate(state: GameState): void {
   }
 
   mendPlanes(state);
-  // a hospital nurses the wounded of its owner's armies that rest there: every unit is whole again
+  // a hospital nurses the wounded of its owner's armies that rest there: every unit is whole again; the nurse does it anywhere
   for (const a of state.armies) {
     const p = state.provinces[a.at];
-    if (a.inBattle || a.path.length || p.owner !== a.owner || !p.buildings.includes('hospital')) continue;
+    if (a.inBattle || (a.hero !== 'clara' && (a.path.length || p.owner !== a.owner || !p.buildings.includes('hospital')))) continue;
     for (const t of UNIT_TYPES) a.hp[t] = Math.ceil(a.hp[t] / UNIT_HP[t]) * UNIT_HP[t];
   }
 }

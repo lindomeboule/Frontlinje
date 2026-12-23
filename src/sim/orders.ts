@@ -1,7 +1,8 @@
-import { buildCost, buildSteps, canRecruit, levelOf, MAX_LEVEL, recruitCost, recruitSteps } from './buildings';
+import { buildCost, workSteps, canRecruit, levelOf, MAX_LEVEL, recruitCost, recruitSteps } from './buildings';
 import { airfieldRoom, flightRange, isPlane, planeCount, planesOf, sendPlanes } from './planes';
+import { ARMY_HEROES, HERO_IDS, heroesOut, heroFollows, heroSlots, isAway, postHero, PROVINCE_HEROES } from './heroes';
 import { flightKm, DRONE_RANGE_KM, DRONES_MAX, inDroneRange, launch } from './drones';
-import { DIG_STEPS, ENTRENCH_STEPS, PAVE_STEPS, STEPS_PER_DAY, UNIT_HP } from './balance';
+import { HERO_PERCENT, DIG_STEPS, ENTRENCH_STEPS, PAVE_STEPS, STEPS_PER_DAY, UNIT_HP } from './balance';
 import { applyDiplomacy } from './diplomacy';
 import { canAfford, pay } from './economy';
 import { carryOut, MARKET_LOT, MARKET_MAX, marketStep, nationsTrading, pricesOf, purchasesFor, quote } from './market';
@@ -104,7 +105,7 @@ export function applyOrder(state: GameState, order: Order): OrderResult {
       if (level > MAX_LEVEL) return no(MSG.fullyBuilt);
       if (province.construction) return no(MSG.alreadyBuilding);
       if (!settle(state, nation, buildCost(order.building, level), order.buyMissing)) return no(MSG.cantAfford);
-      province.construction = { building: order.building, done: state.tick + buildSteps(order.building, level) };
+      province.construction = { building: order.building, done: state.tick + workSteps(province, order.building) };
       return OK;
     }
     if (order.unit !== 'drone' && !isPlane(order.unit) && !UNIT_TYPES.includes(order.unit)) return no(MSG.unknownUnit);
@@ -125,6 +126,25 @@ export function applyOrder(state: GameState, order: Order): OrderResult {
     if (!areAtWar(state, nation.id, target.owner)) return no(MSG.dronesNeedWar);
     if (!inDroneRange(base, target)) return no(MSG.droneTooFar(DRONE_RANGE_KM));
     launch(state, nation.id, base.id, target.id);
+    return OK;
+  }
+  if (order.type === 'hero') {
+    const { hero, army, province } = order;
+    if (!HERO_IDS.includes(hero)) return no(MSG.unknownHero);
+    const post = nation.heroes?.find((p) => p.hero === hero);
+    if (post && isAway(post)) return no(MSG.heroAway);
+    if (army === undefined && province === undefined) {
+      postHero(state, nation, hero, {});
+      return OK;
+    }
+    if (army !== undefined && province !== undefined) return no(MSG.invalidOrder);
+    if (!(army !== undefined ? ARMY_HEROES : PROVINCE_HEROES).includes(hero)) return no(MSG.heroPlace);
+    if (army !== undefined && !(isId(army) && state.armies.some((a) => a.id === army && a.owner === nation.id))) return no(MSG.armyNotYours);
+    if (province !== undefined && !(isId(province) && state.provinces[province]?.owner === nation.id)) return no(MSG.notYourProvince);
+    const there = nation.heroes?.find((p) => (army !== undefined ? p.army === army : p.province === province));
+    if (there) return no(there.hero === hero ? MSG.heroThere : MSG.heroTaken);
+    if (!post && heroesOut(nation.heroes) >= heroSlots(nation)) return no(MSG.heroesFull(heroSlots(nation)));
+    postHero(state, nation, hero, { army, province });
     return OK;
   }
   if (order.type === 'airPatrol') {
@@ -267,6 +287,7 @@ export function applyOrder(state: GameState, order: Order): OrderResult {
       mixIn(into, unitCount(army), army.xp);
       for (const t of UNIT_TYPES) into.hp[t] += army.hp[t];
       if (!onPatrol(state, into)) delete into.patrol;
+      heroFollows(state, nation.id, army.id, into.id);
       state.armies.splice(state.armies.indexOf(army), 1);
       return OK;
     }
@@ -353,7 +374,7 @@ export function applyOrder(state: GameState, order: Order): OrderResult {
       if (army.hp.engineer <= 0) return no(MSG.noEngineers);
       if (!hasTrack(state, army.at, order.to)) return no(MSG.noTrack);
       if (isPaved(state.paved, army.at, order.to)) return no(MSG.alreadyPaved);
-      army.work = { kind: 'pave', to: order.to, done: state.tick + PAVE_STEPS };
+      army.work = { kind: 'pave', to: order.to, done: state.tick + Math.ceil((PAVE_STEPS * (army.hero === 'lindqvist' ? HERO_PERCENT.lindqvistRoads : 100)) / 100) };
       return OK;
     }
     default:

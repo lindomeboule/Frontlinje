@@ -20,6 +20,7 @@ import { calendarDate, stateContext, TERRAIN_NAME } from './text';
 import { marchOrders, trackMarchOrders } from './map/routeOrders';
 import { AwaySummary as AwayDialog, AwaySummaryBody } from './ui/AwaySummary';
 import { ArmyCard } from './ui/ArmyCard';
+import { HeroesBody, HeroesButton, HeroesPanel } from './ui/Heroes';
 import { usePick } from './map/usePick';
 import { CountryPanel, type CountryInfo } from './ui/CountryPanel';
 import { EliminatedBanner } from './ui/EliminatedBanner';
@@ -80,6 +81,7 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
   const paperTimer = useRef<number | null>(null);
   const [away, setAway] = useState<AwaySummary | null>(null);
   const [scoreOpen, setScoreOpen] = useState(false);
+  const [heroesOpen, setHeroesOpen] = useState(false);
   const [preferTracks, setPreferTracks] = useState(false);
   const [over, setOver] = useState<{ winner: NationId | null; allies: NationId[] } | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -278,7 +280,7 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
       return;
     }
     setSelection(p === null ? NONE : { army: null, province: p });
-    if (p !== null) setScoreOpen(false);
+    if (p !== null) setScoreOpen(false), setHeroesOpen(false);
   };
 
   /** a click on a track line: march to the province at its far end, the first new step by the track */
@@ -478,6 +480,7 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
               <div className="wood-bar inline-flex rounded-sm empty:hidden">
                 <NoticeButton code={code} playerKey={playerKey} onMessage={flash} />
               </div>
+              <HeroesBody view={view} order={canOrder ? order : undefined} />
               <ScoreBody view={view} />
             </div>
           ),
@@ -545,10 +548,20 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
         }}
         right={
           <>
+            {view && <HeroesButton
+              view={view}
+              open={heroesOpen}
+              onClick={() => {
+                setHeroesOpen((o) => !o);
+                setScoreOpen(false);
+                setSelection(NONE);
+              }}
+            />}
             <button
               type="button"
               onClick={() => {
                 setScoreOpen((o) => !o);
+                setHeroesOpen(false);
                 setSelection(NONE);
               }}
               aria-label={SCOREBOARD}
@@ -592,6 +605,7 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
           onPolicy={(p) => view && void order({ type: 'setPolicy', nation: view.me, ...p })}
           onDiplomacy={onDiplomacy}
         />
+        {view && heroesOpen && selection.province === null && <HeroesPanel view={view} order={canOrder ? order : () => undefined} onClose={() => setHeroesOpen(false)} />}
         {view && scoreOpen && selection.province === null && <ScorePanel view={view} onClose={() => setScoreOpen(false)} />}
         {view && selectedArmy && (
           <div className="absolute bottom-4 left-20 z-20">
@@ -603,6 +617,7 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
               actions={pick.actions}
               onAction={pick.onAction}
               picking={pick.picking}
+              order={canOrder ? order : undefined}
               onHalt={() => void order({ type: 'halt', nation: view.me, army: selectedArmy.id })}
               onSplit={(units) => void order({ type: 'split', nation: view.me, army: selectedArmy.id, units })}
               onMerge={(into) => {

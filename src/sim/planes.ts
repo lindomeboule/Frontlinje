@@ -2,7 +2,7 @@
 // scouts lift the fog, bombers hit troops and buildings, and fighters escort them, or meet what comes when they patrol from home.
 import { levelOf } from './buildings';
 import {
-  AIRFIELD_PLANES, BOMBER_BUILDING_CHANCE, BOMBER_MORALE, DAMAGE_ROLL_MAX, DAMAGE_ROLL_MIN, DRONE_CAUGHT_PERCENT, PLANES, SCOUTED_HOURS, STEPS_PER_HOUR,
+  HERO_PERCENT, AIRFIELD_PLANES, BOMBER_BUILDING_CHANCE, BOMBER_MORALE, DAMAGE_ROLL_MAX, DAMAGE_ROLL_MIN, DRONE_CAUGHT_PERCENT, PLANES, SCOUTED_HOURS, STEPS_PER_HOUR,
 } from './balance';
 import { flightKm, shotDownPercent, wreck } from './drones';
 import { pushEvent } from './movement';
@@ -57,7 +57,7 @@ export function sendPlanes(state: GameState, owner: NationId, from: ProvinceId, 
   }
   setPlanes(base, rest);
   const rebase = state.provinces[target].owner === owner;
-  takeOff(state, { owner, from, target, left: state.tick, done: state.tick + planeSteps(base, state.provinces[target], kindsOf(planes)), planes, ...(rebase ? { rebase: true as const } : {}) });
+  takeOff(state, { owner, from, target, left: state.tick, done: state.tick + planeSteps(base, state.provinces[target], kindsOf(planes)), planes, ...(rebase ? { rebase: true as const } : {}), ...(base.hero === 'vega' ? { ace: true as const } : {}) });
 }
 
 /** the airfields whose fighters on patrol meet what `owner` flies at `target`, by id */
@@ -71,24 +71,31 @@ export function droneCaught(state: GameState, owner: NationId, target: Province)
   return fighters > 0 && randInt(state, 1, 100) <= Math.min(DRONE_CAUGHT_PERCENT.most, fighters * DRONE_CAUGHT_PERCENT.each);
 }
 
+/** planes that fight together, and the percent of their strength they fight at */
+interface Pool {
+  hp: PlaneHp;
+  percent: number;
+}
+const led = (hp: PlaneHp, ace: boolean): Pool => ({ hp, percent: ace ? HERO_PERCENT.vega : 100 });
+
 /** what these planes are worth in the air, in hundredths: fighters attack (harder against what is no fighter), the others only defend themselves */
-function airPower(planes: readonly PlaneHp[], foes: readonly PlaneHp[]): number {
+function airPower(planes: readonly Pool[], foes: readonly Pool[]): number {
   let all = 0, weak = 0;
-  for (const f of foes)
+  for (const { hp: f } of foes)
     for (const t of kindsOf(f)) {
       all += f[t]!;
       if (t !== 'fighter') weak += f[t]!;
     }
   const edge = all > 0 ? 100 + Math.floor((EDGE_PERCENT * weak) / all) : 100;
   let sum = 0;
-  for (const p of planes) for (const t of kindsOf(p)) sum += planeCount(p, t) * (t === 'fighter' ? PLANES.fighter.attack * edge : PLANES[t].defence * 100);
-  return sum;
+  for (const p of planes) for (const t of kindsOf(p.hp)) sum += planeCount(p.hp, t) * (t === 'fighter' ? PLANES.fighter.attack * edge : PLANES[t].defence * 100) * p.percent;
+  return Math.floor(sum / 100);
 }
 /** fighters are hit first: they cover the rest */
 const AIR_HIT_ORDER: readonly PlaneType[] = ['fighter', 'scout', 'bomber'];
-function hit(planes: readonly PlaneHp[], damage: number): void {
+function hit(planes: readonly Pool[], damage: number): void {
   for (const t of AIR_HIT_ORDER)
-    for (const p of planes) {
+    for (const { hp: p } of planes) {
       const h = Math.min(damage, p[t] ?? 0);
       if (h > 0) p[t]! -= h;
       damage -= h;
@@ -96,8 +103,8 @@ function hit(planes: readonly PlaneHp[], damage: number): void {
 }
 /** passes each side makes at the other before the planes have flown on */
 const AIR_ROUNDS = 2;
-function airFight(state: GameState, a: readonly PlaneHp[], b: readonly PlaneHp[]): void {
-  for (let i = 0; i < AIR_ROUNDS && a.some((p) => planesIn(p)) && b.some((p) => planesIn(p)); i++) {
+function airFight(state: GameState, a: readonly Pool[], b: readonly Pool[]): void {
+  for (let i = 0; i < AIR_ROUNDS && a.some((p) => planesIn(p.hp)) && b.some((p) => planesIn(p.hp)); i++) {
     const roll = (n: number) => Math.floor((n * randInt(state, DAMAGE_ROLL_MIN, DAMAGE_ROLL_MAX)) / 10000);
     const byA = roll(airPower(a, b)), byB = roll(airPower(b, a));
     hit(b, byA);
@@ -132,7 +139,7 @@ export function planesArrive(state: GameState, f: Flight): void {
   // an airfield on patrol meets them with its fighters alone
   const pools = fields.map((b): PlaneHp => (guards.includes(b) ? { fighter: b.planes!.fighter } : { ...b.planes }));
   const before = pools.reduce((n, x) => n + planesIn(x), 0);
-  if (before > 0) airFight(state, [planes], pools);
+  if (before > 0) airFight(state, [led(planes, f.ace === true)], pools.map((hp, i) => led(hp, fields[i].hero === 'vega')));
   fields.forEach((b, i) => setPlanes(b, { ...b.planes, ...pools[i] }));
   const downed = before - pools.reduce((n, x) => n + planesIn(x), 0);
 
@@ -146,7 +153,7 @@ export function planesArrive(state: GameState, f: Flight): void {
         for (let n = planeCount(planes, t); n > 0; n--) if (randInt(state, 1, 100) <= chance) planes[t] = Math.max(0, planes[t]! - PLANES[t].hp);
     const bombers = planeCount(planes, 'bomber');
     if (bombers > 0) {
-      killed = strikeTroops(state, p, f.owner, Math.floor((bombers * PLANES.bomber.attack * randInt(state, DAMAGE_ROLL_MIN, DAMAGE_ROLL_MAX)) / 100));
+      killed = strikeTroops(state, p, f.owner, Math.floor((bombers * PLANES.bomber.attack * randInt(state, DAMAGE_ROLL_MIN, DAMAGE_ROLL_MAX) * (f.ace ? HERO_PERCENT.vega : 100)) / 10000));
       p.morale = Math.max(0, p.morale - bombers * BOMBER_MORALE);
       for (let i = 0; i < bombers && p.buildings.length; i++) if (randInt(state, 1, 100) <= BOMBER_BUILDING_CHANCE) wrecked.push(wreck(state, p));
     }
