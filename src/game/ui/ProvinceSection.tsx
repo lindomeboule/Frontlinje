@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import {
-  BUILDINGS, buildCost, buildSteps, canRecruit, levelOf, MAX_LEVEL, recruitCost, recruitSteps, STEPS_PER_HOUR, SEA_UNIT_TYPES, UNIT_TYPES, dailyYield, workSteps,
+  BUILDINGS, buildCost, buildSteps, canRecruit, levelOf, MAX_LEVEL, recruitCost, recruitSteps, STEPS_PER_HOUR, SEA_UNIT_TYPES, UNIT_TYPES, PLANE_TYPES, dailyYield, workSteps,
   normalPrices, purchasesFor, type Building, type Prices, type ProvinceView, type Purchase, type Recruit, type Stock,
 } from '../../sim';
 import { buildingSprite, goodsSprite, Sprite, unitSprite, type SpriteName } from '../art/sprites';
@@ -10,6 +10,7 @@ import { buildingHelp, buildingName, STOCK_NAME, strengthText, UNIT_HELP, UNIT_N
 import { Section } from './parts';
 import { Bar, GoodsCost } from './panelArt';
 import { UnitCard } from './UnitCards';
+import { PlanesHere, SendPlanes, type AirBase, type PlanePick } from './AirPanel';
 import { RegionRow, type RegionProgress } from './Regions';
 
 export interface ProvinceSectionProps {
@@ -31,6 +32,11 @@ export interface ProvinceSectionProps {
   /** drones that can be sent at this enemy province: how many are ready in reach, and the hours from the nearest */
   drones?: { ready: number; hours: number } | null;
   onDrone?(): void;
+  /** own airfields whose planes can be sent here, the nearest first */
+  airBases?: AirBase[];
+  onFly?(from: number, planes: PlanePick): void;
+  /** the fighters here go on patrol, or rest */
+  onAirPatrol?(on: boolean): void;
 }
 
 const BUILD = 'Build';
@@ -194,7 +200,7 @@ function Units({ list, busy }: { list: Choice[]; busy?: string }) {
 }
 
 /** A province: what it gives and has, what is under way, and for the player's own one list at a time of what it can build or recruit. */
-export function ProvinceSection({ province: p, ownerName, isCapital, stock, tick, region, prices = normalPrices(), marketStep = 5, factoryBonus = 0, drones = null, onBuild, onRecruit, onDrone }: ProvinceSectionProps) {
+export function ProvinceSection({ province: p, ownerName, isCapital, stock, tick, region, prices = normalPrices(), marketStep = 5, factoryBonus = 0, drones = null, airBases = [], onFly, onAirPatrol, onBuild, onRecruit, onDrone }: ProvinceSectionProps) {
   const buyFor = (cost: Partial<Stock>) => (stock ? purchasesFor(cost, stock, prices, marketStep) : null);
   const [shown, setShown] = useState<'build' | 'upgrade' | 'recruit'>('build');
   const mine = stock !== null;
@@ -213,7 +219,7 @@ export function ProvinceSection({ province: p, ownerName, isCapital, stock, tick
   };
   const buildings = !mine ? [] : BUILDINGS.filter((b) => (b !== 'harbour' || sails) && !p.buildings.includes(b)).map(work);
   const upgrades = !mine ? [] : p.buildings.filter((b) => levelOf(p, b) < MAX_LEVEL).map(work);
-  const units = !mine ? [] : ([...UNIT_TYPES, 'drone'] as Recruit[]).filter((u) => u === 'drone' || sails || !SEA_UNIT_TYPES.includes(u)).map((u): Choice => ({
+  const units = !mine ? [] : ([...UNIT_TYPES, 'drone', ...PLANE_TYPES] as Recruit[]).filter((u) => sails || !(SEA_UNIT_TYPES as Recruit[]).includes(u)).map((u): Choice => ({
     key: u, sprite: unitSprite(u), name: cap(UNIT_NAME[u]), help: `${UNIT_HELP[u]} ${strengthText(u)}.`, cost: recruitCost(u), hours: hoursFor(recruitSteps(p, u)),
     first: canRecruit(p, u) ? undefined : unlockText(u), lack: missingFor(recruitCost(u), stock), buy: buyFor(recruitCost(u)), order: () => onRecruit(u, missingFor(recruitCost(u), stock).length > 0),
   }));
@@ -255,6 +261,8 @@ export function ProvinceSection({ province: p, ownerName, isCapital, stock, tick
           <Sprite name="drone" size={36} /> {dronesReady(p.drones!)}
         </p>
       )}
+      {p.planes && <PlanesHere planes={p.planes} patrol={p.airPatrol} onPatrol={mine ? onAirPatrol : undefined} />}
+      {onFly && <SendPlanes key={p.id} bases={airBases} target={p} own={mine} onSend={onFly} />}
       {drones && (
         <button type="button" onClick={onDrone} className="seal flex min-h-12 w-full items-center gap-3 rounded-sm px-3 py-1.5 text-left font-display text-[15px] font-semibold tracking-wide text-amber-50">
           <Sprite name="drone" size={36} />

@@ -236,12 +236,12 @@ export function layoutArmies(armies: readonly ArmyMarker[], bucket: number, sele
   return { pieces, fixed };
 }
 
-/** drones in the air, nose first, with a ring in the colour of friend or foe */
+/** drones and planes in the air, with a ring in the colour of friend or foe */
 export function layoutFlights(flights: readonly FlightMark[], bucket: number): Item[] {
   const k = pieceScale(kmPerPxOfBucket(bucket));
   return flights.flatMap((f) => [
     item(f.x, f.y, { kind: 'dot', color: f.mine ? SIDE_COLOR.self : SIDE_COLOR.enemy }, 0, 0, 5.2 * k),
-    item(f.x, f.y, { kind: 'sprite', name: 'drone' }, 0, 0, 26 * k),
+    item(f.x, f.y, { kind: 'sprite', name: unitSprite(f.kind) }, 0, 0, (f.kind === 'drone' ? 26 : 34) * k),
   ]);
 }
 

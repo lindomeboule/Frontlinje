@@ -1,5 +1,6 @@
 import { buildCost, buildSteps, canRecruit, levelOf, MAX_LEVEL, recruitCost, recruitSteps } from './buildings';
-import { DRONE_RANGE_KM, DRONES_MAX, inDroneRange, launch } from './drones';
+import { airfieldRoom, flightRange, isPlane, planeCount, planesOf, sendPlanes } from './planes';
+import { flightKm, DRONE_RANGE_KM, DRONES_MAX, inDroneRange, launch } from './drones';
 import { DIG_STEPS, ENTRENCH_STEPS, PAVE_STEPS, STEPS_PER_DAY, UNIT_HP } from './balance';
 import { applyDiplomacy } from './diplomacy';
 import { canAfford, pay } from './economy';
@@ -14,7 +15,7 @@ import { checkPolicy } from './statecraft';
 import { hasTrack, isPaved, type Route } from './tracks';
 import { mixIn } from './veterans';
 import { isFriendlyLand } from './works';
-import { BUILDINGS, landUnits, noUnits, RESOURCES, UNIT_TYPES, unitCount, type Army, type GameState, type Nation, type Order, type OrderResult, type Stock, type UnitType } from './types';
+import { PLANE_TYPES, BUILDINGS, landUnits, noUnits, RESOURCES, UNIT_TYPES, unitCount, type Army, type GameState, type Nation, type Order, type OrderResult, type Stock, type UnitType } from './types';
 
 const OK: OrderResult = { ok: true };
 
@@ -106,10 +107,11 @@ export function applyOrder(state: GameState, order: Order): OrderResult {
       province.construction = { building: order.building, done: state.tick + buildSteps(order.building, level) };
       return OK;
     }
-    if (order.unit !== 'drone' && !UNIT_TYPES.includes(order.unit)) return no(MSG.unknownUnit);
+    if (order.unit !== 'drone' && !isPlane(order.unit) && !UNIT_TYPES.includes(order.unit)) return no(MSG.unknownUnit);
     if (!canRecruit(province, order.unit)) return no(MSG.buildingMissing);
     if (order.unit === 'drone' && (province.drones ?? 0) >= DRONES_MAX) return no(MSG.dronesFull(DRONES_MAX));
     if (province.recruiting) return no(MSG.alreadyRecruiting);
+    if (isPlane(order.unit) && planesOf(state, province) >= airfieldRoom(province)) return no(MSG.airfieldFull(airfieldRoom(province)));
     if (!settle(state, nation, recruitCost(order.unit), order.buyMissing)) return no(MSG.cantAfford);
     province.recruiting = { unit: order.unit, done: state.tick + recruitSteps(province, order.unit) };
     return OK;
@@ -123,6 +125,34 @@ export function applyOrder(state: GameState, order: Order): OrderResult {
     if (!areAtWar(state, nation.id, target.owner)) return no(MSG.dronesNeedWar);
     if (!inDroneRange(base, target)) return no(MSG.droneTooFar(DRONE_RANGE_KM));
     launch(state, nation.id, base.id, target.id);
+    return OK;
+  }
+  if (order.type === 'airPatrol') {
+    const base = isId(order.province) ? state.provinces[order.province] : undefined;
+    if (!base) return no(MSG.unknownProvince);
+    if (base.owner !== nation.id) return no(MSG.notYourProvince);
+    if (order.on !== true) delete base.airPatrol;
+    else if (!base.buildings.includes('airfield')) return no(MSG.noAirfield);
+    else if (!base.planes?.fighter) return no(MSG.noFighters);
+    else base.airPatrol = true;
+    return OK;
+  }
+  if (order.type === 'fly') {
+    if (!isId(order.province) || !isId(order.target) || order.planes === null || typeof order.planes !== 'object') return no(MSG.invalidOrder);
+    const base = state.provinces[order.province], target = state.provinces[order.target];
+    if (!base || !target || target.out) return no(MSG.unknownProvince);
+    if (base.owner !== nation.id) return no(MSG.notYourProvince);
+    if (base === target) return no(MSG.invalidOrder);
+    if (!base.buildings.includes('airfield')) return no(MSG.noAirfield);
+    const { planes } = order, kinds = PLANE_TYPES.filter((t) => planes[t]);
+    if (!kinds.length || !Object.entries(planes).every(([t, n]) => isPlane(t as never) && Number.isInteger(n) && n >= 0)) return no(MSG.invalidOrder);
+    if (kinds.some((t) => planes[t]! > planeCount(base.planes, t))) return no(MSG.noPlanes);
+    if (flightKm(base, target) > flightRange(kinds)) return no(MSG.planesTooFar(flightRange(kinds)));
+    if (target.owner === nation.id) {
+      if (!target.buildings.includes('airfield')) return no(MSG.noAirfield);
+      if (planesOf(state, target) + kinds.reduce((n, t) => n + planes[t]!, 0) > airfieldRoom(target)) return no(MSG.airfieldFull(airfieldRoom(target)));
+    } else if (kinds.some((t) => t !== 'scout') && !areAtWar(state, nation.id, target.owner)) return no(MSG.planesNeedWar);
+    sendPlanes(state, nation.id, base.id, target.id, planes);
     return OK;
   }
   if (!isId(order.army)) return no(MSG.invalidOrder);

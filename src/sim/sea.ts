@@ -9,7 +9,7 @@ import { MSG } from './messages';
 import { pushEvent, routeAt, stepM } from './movement';
 import { areAtWar } from './relations';
 import { randInt } from './rng';
-import { LAND_UNIT_TYPES, landUnits, SEA_UNIT_TYPES, shipCount, UNIT_TYPES, warshipCount, type Army, type GameState, type ProvinceId, type UnitType } from './types';
+import { LAND_UNIT_TYPES, landUnits, SEA_UNIT_TYPES, shipCount, UNIT_TYPES, unitCount, warshipCount, type Army, type GameState, type NationId, type Province, type ProvinceId, type UnitType } from './types';
 
 type Pt = [number, number];
 
@@ -140,6 +140,28 @@ export function bombardReason(state: GameState, army: Army, target: ProvinceId):
   return null;
 }
 
+/** Shells or bombs fall on the armies of nations at war with `by` that stand in a province; a fortress halves it. The units destroyed. */
+export function strikeTroops(state: GameState, province: Province, by: NationId, damage: number): number {
+  if (province.buildings.includes('fortress')) damage = Math.floor(damage / 2);
+  const targets = state.armies
+    .filter((a) => a.path.length === 0 && a.at === province.id && areAtWar(state, by, a.owner))
+    .sort((x, y) => x.id - y.id);
+  let killed = 0;
+  for (const t of targets) {
+    killed += unitCount(t);
+    for (const u of UNIT_TYPES) {
+      const hit = Math.min(damage, t.hp[u]);
+      t.hp[u] -= hit;
+      damage -= hit;
+    }
+    killed -= unitCount(t);
+    if (UNIT_TYPES.some((u) => t.hp[u] > 0)) continue;
+    state.armies.splice(state.armies.indexOf(t), 1);
+    pushEvent(state, { tick: state.tick, type: 'armyDestroyed', nation: t.owner, province: t.at });
+  }
+  return killed;
+}
+
 /** Once per game hour every fleet with a bombard order shells its coast: the armies standing there, the province's morale, perhaps a building. Never changes the owner. */
 export function resolveBombard(state: GameState): void {
   if (state.tick % STEPS_PER_HOUR !== 0) return;
@@ -150,21 +172,8 @@ export function resolveBombard(state: GameState): void {
       continue;
     }
     const province = state.provinces[army.bombard];
-    let damage = Math.floor((Math.ceil(army.hp.battleship / UNIT_HP.battleship) * ATTACK_PER_UNIT.battleship * randInt(state, DAMAGE_ROLL_MIN, DAMAGE_ROLL_MAX)) / 100);
-    if (province.buildings.includes('fortress')) damage = Math.floor(damage / 2);
-    const targets = state.armies
-      .filter((a) => a.path.length === 0 && a.at === province.id && areAtWar(state, army.owner, a.owner))
-      .sort((x, y) => x.id - y.id);
-    for (const t of targets) {
-      for (const u of UNIT_TYPES) {
-        const hit = Math.min(damage, t.hp[u]);
-        t.hp[u] -= hit;
-        damage -= hit;
-      }
-      if (UNIT_TYPES.some((u) => t.hp[u] > 0)) continue;
-      state.armies.splice(state.armies.indexOf(t), 1);
-      pushEvent(state, { tick: state.tick, type: 'armyDestroyed', nation: t.owner, province: t.at });
-    }
+    const damage = Math.floor((Math.ceil(army.hp.battleship / UNIT_HP.battleship) * ATTACK_PER_UNIT.battleship * randInt(state, DAMAGE_ROLL_MIN, DAMAGE_ROLL_MAX)) / 100);
+    strikeTroops(state, province, army.owner, damage);
     province.morale = Math.max(0, province.morale - BOMBARD_MORALE);
     if (randInt(state, 1, 100) > BOMBARD_BUILDING_CHANCE) continue;
     // a hit sets the work back, but never past the time it takes to build it new

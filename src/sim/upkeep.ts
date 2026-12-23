@@ -1,6 +1,6 @@
 // What a nation uses up every day, good by good: its armies eat, its buildings are kept up, its guns, factories and engines are fed.
-import { UNIT_HP } from './balance';
-import { RESOURCES, UNIT_TYPES, type Army, type Building, type NationId, type Province, type Resource, type UnitType } from './types';
+import { PLANES, UNIT_HP } from './balance';
+import { PLANE_TYPES, RESOURCES, UNIT_TYPES, type Flight, type PlaneHp, type PlaneType, type Army, type Building, type NationId, type Province, type Resource, type UnitType } from './types';
 
 export type Needs = Record<Resource, number>;
 
@@ -19,16 +19,31 @@ export const USED_BY: Record<Resource, string> = {
   wood: 'every building needs 1 a day',
   iron: 'artillery, machine guns, stormtroopers, armoured cars, tanks and trains need 1 a day each',
   coal: 'factories, railways and armoured trains need 2 a day each, destroyers 1, battleships 3',
-  oil: 'armoured cars, transport ships and submarines need 1 a day each, tanks 2',
+  oil: 'armoured cars, transport ships and submarines need 1 a day each, as do scout planes and fighters; tanks and bombers 2',
 };
 
 /** what a unit takes a day in all */
-export const unitKeep = (t: UnitType): Partial<Needs> & { money: number } => ({ food: UNIT_FOOD[t] ?? 1, ...UNIT_USE[t], money: UNIT_PAY[t] });
+export const unitKeep = (u: UnitType | PlaneType): Partial<Needs> & { money: number } =>
+  u in PLANES ? { oil: PLANES[u as PlaneType].oil, money: PLANES[u as PlaneType].pay } : landKeep(u as UnitType);
+const landKeep = (t: UnitType): Partial<Needs> & { money: number } => ({ food: UNIT_FOOD[t] ?? 1, ...UNIT_USE[t], money: UNIT_PAY[t] });
 
-/** what every nation pays its armies a day; with `only`, just that nation's */
-export function dailyPay(state: { nations: readonly unknown[]; armies: readonly Pick<Army, 'owner' | 'hp'>[] }, only?: NationId): number[] {
+/** what may hold planes: they are kept and paid wherever they are */
+type Air = { provinces?: readonly Partial<Pick<Province, 'owner' | 'planes'>>[]; flights?: readonly Pick<Flight, 'owner' | 'planes'>[] };
+function eachPlanes(state: Air, use: (nation: NationId, t: PlaneType, n: number) => void): void {
+  const of = (nation: NationId, planes: PlaneHp | undefined) => {
+    if (planes) for (const t of PLANE_TYPES) if (planes[t]) use(nation, t, Math.ceil(planes[t]! / PLANES[t].hp));
+  };
+  for (const p of state.provinces ?? []) of(p.owner!, p.planes);
+  for (const f of state.flights ?? []) of(f.owner, f.planes);
+}
+
+/** what every nation pays its armies and airmen a day; with `only`, just that nation's */
+export function dailyPay(state: { nations: readonly unknown[]; armies: readonly Pick<Army, 'owner' | 'hp'>[] } & Air, only?: NationId): number[] {
   const out = state.nations.map(() => 0);
   for (const a of state.armies) if (only === undefined || a.owner === only) for (const t of UNIT_TYPES) out[a.owner] += Math.ceil(a.hp[t] / UNIT_HP[t]) * UNIT_PAY[t];
+  eachPlanes(state, (nation, t, n) => {
+    if (only === undefined || nation === only) out[nation] += n * PLANES[t].pay;
+  });
   return out;
 }
 
@@ -38,7 +53,7 @@ const add = (to: Needs, use: Partial<Needs> | undefined, times: number): void =>
 };
 
 /** every nation's use a day; with `only`, just that nation's (the others' are left at nothing) */
-export function dailyNeeds(state: { nations: readonly unknown[]; provinces: readonly Pick<Province, 'owner' | 'buildings'>[]; armies: readonly Pick<Army, 'owner' | 'hp'>[] }, only?: NationId): Needs[] {
+export function dailyNeeds(state: { nations: readonly unknown[]; provinces: readonly Pick<Province, 'owner' | 'buildings'>[]; armies: readonly Pick<Army, 'owner' | 'hp'>[] } & Air, only?: NationId): Needs[] {
   const out = state.nations.map(none);
   const of = (nation: NationId): Needs | undefined => (only === undefined || nation === only ? out[nation] : undefined);
   for (const p of state.provinces) {
@@ -56,5 +71,9 @@ export function dailyNeeds(state: { nations: readonly unknown[]; provinces: read
       add(n, UNIT_USE[t], count);
     }
   }
+  eachPlanes(state, (nation, t, n) => {
+    const needs = of(nation);
+    if (needs) needs.oil += n * PLANES[t].oil;
+  });
   return out;
 }

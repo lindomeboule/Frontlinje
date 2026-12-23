@@ -1,8 +1,8 @@
 // "How to play": a short walk through the game. The numbers come from the rules, so they cannot fall behind.
 import {
-  BUILDINGS, EDGE_PERCENT, FORTRESS_PERCENT, MAX_LEVEL, RESOURCES, SHORTAGE_MORALE_LOSS, TAX_FREE, SOLO_WIN, ALLIANCE_WIN, UNIT_TYPES, USED_BY, regionPercent, RANK_PERCENT, type Recruit,
+  BUILDINGS, EDGE_PERCENT, FORTRESS_PERCENT, MAX_LEVEL, RESOURCES, SHORTAGE_MORALE_LOSS, TAX_FREE, SOLO_WIN, ALLIANCE_WIN, UNIT_TYPES, USED_BY, PLANE_TYPES, regionPercent, RANK_PERCENT, type Recruit,
 } from '../../sim';
-import { ENTRENCH_PERCENT, FORCED_LOSS_PERCENT, FORCED_PACE_PERCENT, CONQUERED_MORALE, DESERTING_PERCENT, FIELDWORKS_DEFENSE, MORALE_CAP, MORALE_PER_DAY, SCORE_RULES, TERRAIN_DEFENSE, UPRISING_BELOW_MORALE, BOMBARD_KM, PATROL_KM, SUBMARINES_FOUND } from '../../sim/balance';
+import { ENTRENCH_PERCENT, FORCED_LOSS_PERCENT, FORCED_PACE_PERCENT, CONQUERED_MORALE, DESERTING_PERCENT, FIELDWORKS_DEFENSE, MORALE_CAP, MORALE_PER_DAY, SCORE_RULES, TERRAIN_DEFENSE, UPRISING_BELOW_MORALE, PLANES, SCOUTED_HOURS, SCOUTED_KM, BOMBARD_KM, PATROL_KM, SUBMARINES_FOUND } from '../../sim/balance';
 import { AUTO_FOOD_BELOW_DAYS } from '../../sim/market';
 import { JOIN_LAST_DAY } from '../../match/joinWindow';
 import { dayLength, PACE_NAMES, PACES } from '../../match/settings';
@@ -79,13 +79,15 @@ export function Help() {
       </Sheet>
       <Sheet title="Armies and battles">
         <div className="space-y-3 font-body text-[16px] leading-snug">
-          <ul className="grid gap-2 sm:grid-cols-2">{([...UNIT_TYPES, 'drone'] as Recruit[]).map((u) => <UnitCard key={u} unit={u} />)}</ul>
+          <ul className="grid gap-2 sm:grid-cols-2">{([...UNIT_TYPES, 'drone', ...PLANE_TYPES] as Recruit[]).map((u) => <UnitCard key={u} unit={u} />)}</ul>
           <p>A unit does {EDGE_PERCENT}% more damage to what it is strong against. The plate above an army shows its units, and its strength in attack in gold.</p>
           <p>To enter another country you must be at war with it, or have an alliance or right of passage. The defender is helped by the land: {TERRAIN_DEFENSE.forest}% less damage in forest and {TERRAIN_DEFENSE.mountain}% in mountains. Field works dug by engineers give {FIELDWORKS_DEFENSE}% and a fortress {FORTRESS_PERCENT[0]}–{FORTRESS_PERCENT[MAX_LEVEL - 1]}%.</p>
           <p>Armies that win battles, or stay long in the field, become veterans: chevrons on the plate mean {RANK_PERCENT[1]}, {RANK_PERCENT[2]} or {RANK_PERCENT[3]}% more strength. A battle counts when the enemy had at least a quarter as many units. New recruits thin the experience out.</p>
           <p>An army that stands still can dig in and then takes {ENTRENCH_PERCENT}% less damage until it moves. A forced march is {FORCED_PACE_PERCENT - 100}% faster but costs {FORCED_LOSS_PERCENT}% hp a day.</p>
           <p>Ships sail between coasts. Troops aboard hardly fight, and go down with their transports, so send warships along: they are hit first. Ships without troops turn for home when they reach an enemy port. Guard your harbours: if an enemy army marches in, the ships there are lost.</p>
           <p>Warships in port can patrol, and then meet every enemy at sea within {PATROL_KM} km. Submarines are not seen until they are close, but a destroyer finds {SUBMARINES_FOUND} of them, and those can hardly fight back. Battleships shell coasts within {BOMBARD_KM} km.</p>
+          <p>Planes live at an airfield, fly to one province and come home again. Click the province to send them. Bombers hit the troops and buildings there; fighters sent along protect them and attack the planes on the ground. Scouts show the land within {SCOUTED_KM} km for {SCOUTED_HOURS} h, also over countries at peace with you. Planes reach another airfield of your own the same way.</p>
+          <p>Fighters on patrol meet enemy planes and drones on their way to any province within {PLANES.fighter.km} km. Air defence shoots at planes too. If an enemy takes the province, the planes on the ground are lost.</p>
           <p>You see your own provinces and those next to them. What lies further off is hidden.</p>
         </div>
       </Sheet>

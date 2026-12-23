@@ -18,12 +18,13 @@ export function serialize(state: GameState): string {
 }
 
 const TERRAINS = ['plain', 'forest', 'mountain', 'coast'];
-const EVENT_TYPES = ['arrived', 'battle', 'armyDestroyed', 'conquered', 'eliminated', 'region', 'victory', 'built', 'recruited', 'starving', 'shortage', 'unpaid', 'drone', 'uprising', 'warDeclared', 'treatyBroken', 'proposed', 'rejected', 'treaty'];
+const EVENT_TYPES = ['arrived', 'battle', 'armyDestroyed', 'conquered', 'eliminated', 'region', 'victory', 'built', 'recruited', 'starving', 'shortage', 'unpaid', 'drone', 'air', 'uprising', 'warDeclared', 'treatyBroken', 'proposed', 'rejected', 'treaty'];
 const RELATIONS = ['war', 'peace', 'passage', 'alliance'];
 const KINDS = ['peace', 'passage', 'alliance', 'trade'];
 const RESOURCES = ['food', 'wood', 'iron', 'coal', 'oil'];
 const STOCK = [...RESOURCES, 'money'];
-const BUILDINGS = ['barracks', 'factory', 'fortress', 'railway', 'harbour', 'works', 'trade', 'hospital', 'airdefence'];
+const BUILDINGS = ['barracks', 'factory', 'fortress', 'railway', 'harbour', 'works', 'trade', 'hospital', 'airdefence', 'airfield'];
+const PLANES = ['scout', 'fighter', 'bomber'];
 const SCORE_PARTS = ['land', 'building', 'army', 'morale', 'economy'] as const;
 const UNITS = ['infantry', 'cavalry', 'artillery', 'armored', 'engineer', 'mountain', 'machinegun', 'tank', 'storm', 'train', 'ship', 'destroyer', 'submarine', 'battleship'];
 /** unit types added after the first saves: an army without them has none */
@@ -36,6 +37,7 @@ const isObj = (v: unknown): v is Record<string, any> => v !== null && typeof v =
 const isInt = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v);
 const isNat = (v: unknown): v is number => isInt(v) && v >= 0;
 const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+const isPlanes = (v: unknown) => isObj(v) && Object.entries(v).every(([t, hp]) => PLANES.includes(t) && isNat(hp));
 const isPoint = (v: unknown) => Array.isArray(v) && v.length === 2 && isNum(v[0]) && isNum(v[1]);
 
 /**
@@ -113,7 +115,9 @@ function read(json: string, versions: number[]): GameState {
     check(p.levels === undefined || (isObj(p.levels) && Object.entries(p.levels).every(([b, l]) => (p.buildings as string[]).includes(b) && isNat(l) && l >= 2 && l <= 4)), 'building levels');
     check(p.construction === null || (isObj(p.construction) && BUILDINGS.includes(p.construction.building) && isNat(p.construction.done)), 'construction');
     check(p.drones === undefined || (isNat(p.drones) && p.drones >= 1 && p.drones <= 5), 'drones');
-    check(p.recruiting === null || (isObj(p.recruiting) && (p.recruiting.unit === 'drone' || UNITS.includes(p.recruiting.unit)) && isNat(p.recruiting.done)), 'recruiting');
+    check(p.planes === undefined || isPlanes(p.planes), 'planes');
+    check(p.airPatrol === undefined || p.airPatrol === true, 'air patrol');
+    check(p.recruiting === null || (isObj(p.recruiting) && (p.recruiting.unit === 'drone' || PLANES.includes(p.recruiting.unit) || UNITS.includes(p.recruiting.unit)) && isNat(p.recruiting.done)), 'recruiting');
   });
   s.nations.forEach((n: unknown, i: number) => {
     check(isObj(n) && n.id === i && typeof n.name === 'string' && typeof n.color === 'string', 'nation');
@@ -146,7 +150,8 @@ function read(json: string, versions: number[]): GameState {
       'army work',
     );
   }
-  check(s.flights === undefined || (Array.isArray(s.flights) && s.flights.every((f: unknown) => isObj(f) && isNation(f.owner) && isProvince(f.from) && isProvince(f.target) && isNat(f.left) && isNat(f.done))), 'flights');
+  check(s.flights === undefined || (Array.isArray(s.flights) && s.flights.every((f: unknown) => isObj(f) && isNation(f.owner) && isProvince(f.from) && isProvince(f.target) && isNat(f.left) && isNat(f.done) && (f.planes === undefined || isPlanes(f.planes)) && (f.home === undefined || f.home === true) && (f.rebase === undefined || f.rebase === true))), 'flights');
+  check(s.sighted === undefined || (Array.isArray(s.sighted) && s.sighted.every((v: unknown) => isObj(v) && isNation(v.nation) && isProvince(v.province) && isNat(v.until))), 'sightings');
   for (const e of s.events as unknown[]) {
     check(isObj(e) && isNat(e.tick) && EVENT_TYPES.includes(e.type), 'event');
     if (e.type === 'battle') check(Array.isArray(e.nations) && e.nations.every(isNation), 'battle event');
@@ -155,8 +160,9 @@ function read(json: string, versions: number[]): GameState {
     if (e.type === 'starving') check(isNat(e.deserted), 'starving event');
     if (e.type === 'unpaid') check(isNation(e.nation), 'unpaid event');
     if (e.type === 'shortage') check(isNation(e.nation) && Array.isArray(e.goods) && e.goods.every((g: unknown) => RESOURCES.includes(g as string)), 'shortage event');
-    if (e.type === 'recruited') check(e.unit === 'drone' || UNITS.includes(e.unit), 'recruited event');
+    if (e.type === 'recruited') check(e.unit === 'drone' || PLANES.includes(e.unit) || UNITS.includes(e.unit), 'recruited event');
     if (e.type === 'drone') check(isNation(e.nation) && isNation(e.target) && isProvince(e.province) && (e.result === 'shot' || e.result === 'hit') && (e.building === undefined || BUILDINGS.includes(e.building)), 'drone event');
+    if (e.type === 'air') check(isNation(e.nation) && isProvince(e.province) && Array.isArray(e.foes) && e.foes.every(isNation) && [e.planes, e.lost, e.downed, e.killed].every(isNat) && Array.isArray(e.wrecked) && e.wrecked.every((b: unknown) => BUILDINGS.includes(b as string)), 'air event');
     if (e.type === 'victory') check(Array.isArray(e.allies) && e.allies.every(isNation), 'victory event');
     if (['warDeclared', 'treatyBroken', 'proposed', 'rejected', 'treaty'].includes(e.type))
       check(

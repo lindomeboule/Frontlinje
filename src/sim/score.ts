@@ -5,6 +5,7 @@ import { pushEvent } from './movement';
 import { regionBonuses } from './regions';
 import { areAtWar, relationOf } from './relations';
 import { project, type Projection } from './statecraft';
+import { planesIn } from './planes';
 import { unitCount, type GameState, type NationId, type Province, type ScoreCard } from './types';
 
 /** provinces that give a full land score: 10 % of all, rounded up */
@@ -61,6 +62,8 @@ export function scoreNation(state: GameState, nation: NationId, by = measure(sta
     }
   let units = 0;
   for (const a of state.armies) if (a.owner === nation) units += unitCount(a);
+  for (const p of state.provinces) if (p.owner === nation) units += planesIn(p.planes);
+  for (const f of state.flights ?? []) if (f.owner === nation) units += planesIn(f.planes);
   const land = part(owned, m);
   const building = part(buildings, SCORE_BUILDINGS_PER_PROVINCE * m);
   const army = part(units, SCORE_ARMY_UNITS * by.share);

@@ -12,6 +12,7 @@ export * from './upkeep';
 export * from './buildings';
 export * from './power';
 export * from './drones';
+export { airfieldRoom, flightRange, isPlane, planeCount, planesIn, planesOf, planeSteps } from './planes';
 export { areAtWar, canEnter, relationOf } from './relations';
 export { createWorldGame, colorNations, NATION_PALETTE, type WorldGameOptions } from './worldSetup';
 export * from './statecraft';

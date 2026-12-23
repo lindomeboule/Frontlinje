@@ -1,6 +1,6 @@
 import {
   MONEY_PER_DAY, MORALE_PER_DAY, RESOURCE_PER_DAY,
-  DESERTING_PERCENT, SHORTAGE_MORALE_FLOOR, SHORTAGE_MORALE_LOSS, UNIT_HP, UPRISING_BELOW_MORALE, UPRISING_CHANCE,
+  PLANES, DESERTING_PERCENT, SHORTAGE_MORALE_FLOOR, SHORTAGE_MORALE_LOSS, UNIT_HP, UPRISING_BELOW_MORALE, UPRISING_CHANCE,
 } from './balance';
 import { feedFromMarket } from './market';
 import { pushEvent } from './movement';
@@ -11,6 +11,7 @@ import { project } from './statecraft';
 import { dailyNeeds, dailyPay } from './upkeep';
 import { mixIn } from './veterans';
 import { DRONES_MAX } from './drones';
+import { addPlanes, isPlane, mendPlanes } from './planes';
 import { countryBonuses, goodsPercent, levelOf, MAX_LEVEL, moneyPercent, moraleCap, setLevel, type Built } from './buildings';
 import { BUILDINGS, landUnits, WARSHIPS, noUnits, RESOURCES, STOCK_KEYS, UNIT_TYPES, type GameState, type NationId, type Resource, type Stock } from './types';
 
@@ -39,6 +40,11 @@ export function finishWork(state: GameState): void {
       p.recruiting = null;
       if (unit === 'drone') {
         p.drones = Math.min(DRONES_MAX, (p.drones ?? 0) + 1);
+        pushEvent(state, { tick: state.tick, type: 'recruited', nation: p.owner, province: p.id, unit });
+        continue;
+      }
+      if (isPlane(unit)) {
+        addPlanes(p, { [unit]: PLANES[unit].hp });
         pushEvent(state, { tick: state.tick, type: 'recruited', nation: p.owner, province: p.id, unit });
         continue;
       }
@@ -156,6 +162,7 @@ export function dailyUpdate(state: GameState): void {
     if (p.morale > limit) p.morale = Math.max(limit, Math.min(p.morale, before - MORALE_PER_DAY));
   }
 
+  mendPlanes(state);
   // a hospital nurses the wounded of its owner's armies that rest there: every unit is whole again
   for (const a of state.armies) {
     const p = state.provinces[a.at];

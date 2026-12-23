@@ -25,7 +25,7 @@ export function missingText(m: Missing[]): string {
 
 /** What to build before a unit can be recruited. */
 export function unlockText(unit: Recruit): string {
-  const { building, level } = neededFor(unit);
-  if (level > 1) return `Needs ${building === 'barracks' ? 'barracks' : `a ${building}`} of level ${level}`;
-  return building === 'barracks' ? 'Build barracks' : `Build a ${building}`;
+  const { building, level } = neededFor(unit), article = building === 'airfield' ? 'an' : 'a';
+  if (level > 1) return `Needs ${building === 'barracks' ? 'barracks' : `${article} ${building}`} of level ${level}`;
+  return building === 'barracks' ? 'Build barracks' : `Build ${article} ${building}`;
 }

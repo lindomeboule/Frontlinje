@@ -2,9 +2,10 @@
 // enemy province, where it takes a level off a building, unless the air defence there shoots it down first.
 import { levelOf, setLevel } from './buildings';
 import { pushEvent } from './movement';
+import { droneCaught, forgetSightings, planesArrive } from './planes';
 import { areAtWar } from './relations';
 import { randInt } from './rng';
-import type { Flight, GameState, NationId, Province, ProvinceId } from './types';
+import type { Building, Flight, GameState, NationId, Province, ProvinceId } from './types';
 
 /** how far one flies, km, and how fast, metres a step */
 export const DRONE_RANGE_KM = 800;
@@ -34,8 +35,17 @@ export function launch(state: GameState, owner: NationId, from: ProvinceId, targ
   state.flights = [...(state.flights ?? []), flight];
 }
 
-/** The flights that have arrived: shot down, or a hit. One that finds peace, or land of its own, comes to nothing. */
+/** Takes a level off one of the buildings of a province, or the building itself at its first level. There must be one. */
+export function wreck(state: GameState, p: Province): Building {
+  const building = p.buildings[randInt(state, 0, p.buildings.length - 1)], level = levelOf(p, building);
+  if (level > 1) setLevel(p, building, level - 1);
+  else p.buildings = p.buildings.filter((b) => b !== building);
+  return building;
+}
+
+/** The flights that have arrived. A drone is shot down, or a hit. One that finds peace, or land of its own, comes to nothing. */
 export function resolveFlights(state: GameState): void {
+  forgetSightings(state);
   if (!state.flights) return;
   const due = state.flights.filter((f) => f.done <= state.tick), rest = state.flights.filter((f) => f.done > state.tick);
   if (!due.length) return;
@@ -43,9 +53,13 @@ export function resolveFlights(state: GameState): void {
   else delete state.flights;
   for (const f of due) {
     const p = state.provinces[f.target];
+    if (f.planes) {
+      if (state.nations[f.owner].alive) planesArrive(state, f);
+      continue;
+    }
     if (!state.nations[f.owner].alive || !areAtWar(state, f.owner, p.owner)) continue;
     const event = { tick: state.tick, type: 'drone' as const, nation: f.owner, target: p.owner, province: p.id };
-    if (randInt(state, 1, 100) <= shotDownPercent(p)) {
+    if (droneCaught(state, f.owner, p) || randInt(state, 1, 100) <= shotDownPercent(p)) {
       pushEvent(state, { ...event, result: 'shot' });
       continue;
     }
@@ -54,9 +68,6 @@ export function resolveFlights(state: GameState): void {
       pushEvent(state, { ...event, result: 'hit' });
       continue;
     }
-    const building = p.buildings[randInt(state, 0, p.buildings.length - 1)], level = levelOf(p, building);
-    if (level > 1) setLevel(p, building, level - 1);
-    else p.buildings = p.buildings.filter((b) => b !== building);
-    pushEvent(state, { ...event, result: 'hit', building });
+    pushEvent(state, { ...event, result: 'hit', building: wreck(state, p) });
   }
 }

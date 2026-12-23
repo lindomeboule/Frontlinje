@@ -1,4 +1,4 @@
-import type { Building, MatchRules, Resource, Stock, Terrain, UnitType } from './types';
+import type { Building, MatchRules, PlaneType, Resource, Stock, Terrain, UnitType } from './types';
 
 export const STEPS_PER_HOUR = 6;
 export const STEPS_PER_DAY = 144;
@@ -53,8 +53,9 @@ export const BUILDING_COST: Record<Building, Cost> = {
   trade: { wood: 40, money: 120 },
   hospital: { wood: 40, iron: 10, money: 100 },
   airdefence: { wood: 20, iron: 40, money: 120 },
+  airfield: { wood: 40, iron: 20, money: 120 },
 };
-export const BUILDING_STEPS: Record<Building, number> = { barracks: 144, factory: 288, fortress: 288, railway: 288, harbour: 288, works: 144, trade: 216, hospital: 216, airdefence: 216 };
+export const BUILDING_STEPS: Record<Building, number> = { barracks: 144, factory: 288, fortress: 288, railway: 288, harbour: 288, works: 144, trade: 216, hospital: 216, airdefence: 216, airfield: 216 };
 export const UNIT_COST: Record<UnitType, Cost> = {
   infantry: { food: 10, money: 20 },
   cavalry: { food: 20, money: 40 },
@@ -75,6 +76,22 @@ export const UNIT_STEPS: Record<UnitType, number> = { infantry: 144, cavalry: 21
 /** a drone, built like a unit */
 export const DRONE_COST: Cost = { wood: 20, iron: 30, oil: 30, money: 120 };
 export const DRONE_STEPS = 288;
+/** the planes: strength, hit points, reach, pace, price, time to build, level of the airfield, and what each takes a day */
+export const PLANES: Record<PlaneType, { attack: number; defence: number; hp: number; km: number; speedM: number; cost: Cost; steps: number; level: number; oil: number; pay: number }> = {
+  scout: { attack: 0, defence: 1, hp: 6, km: 1000, speedM: 25000, cost: { wood: 20, oil: 10, money: 60 }, steps: 144, level: 1, oil: 1, pay: 2 },
+  fighter: { attack: 5, defence: 5, hp: 10, km: 400, speedM: 30000, cost: { wood: 20, iron: 20, oil: 20, money: 110 }, steps: 216, level: 2, oil: 1, pay: 4 },
+  bomber: { attack: 8, defence: 1, hp: 12, km: 600, speedM: 20000, cost: { wood: 30, iron: 30, oil: 40, money: 180 }, steps: 288, level: 3, oil: 2, pay: 7 },
+};
+/** planes an airfield keeps for each of its levels */
+export const AIRFIELD_PLANES = 4;
+/** percent chance for each bomber to damage a building, and the morale each takes */
+export const BOMBER_BUILDING_CHANCE = 25;
+export const BOMBER_MORALE = 2;
+/** percent of drones that patrolling fighters catch: for each fighter in reach, and at most */
+export const DRONE_CAUGHT_PERCENT = { each: 40, most: 90 };
+/** how long and how far round the target scouts show the land */
+export const SCOUTED_HOURS = 24;
+export const SCOUTED_KM = 200;
 /** the level a unit's building must have; 1 where it is not listed */
 export const UNIT_LEVEL: Partial<Record<UnitType, number>> = { machinegun: 2, armored: 2, tank: 3, storm: 3, train: 3, destroyer: 2, submarine: 3, battleship: 4 };
 export const DRONE_LEVEL = 4;

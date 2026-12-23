@@ -1,6 +1,6 @@
 // What the country panel shows for a clicked province, and the order a diplomacy button gives.
 // Shared by the single-player game and a match on the server.
-import { flightKm, flightSteps, inDroneRange, regionStandings, STEPS_PER_HOUR, type NationView, type Order, type Trade } from '../sim';
+import { PLANE_TYPES, PLANES, planeCount, flightKm, flightSteps, inDroneRange, regionStandings, STEPS_PER_HOUR, type NationView, type ProvinceView, type Order, type Trade } from '../sim';
 import { layoutOf } from '../world/scenarios';
 import { WORLD } from '../world/world';
 import { actionsFor, type DiplomacyAction } from './diplomacy';
@@ -8,8 +8,24 @@ import { goodsMade, goodsStatus } from './goods';
 import { sizesText } from './screenText';
 import { averageMorale, stateContext } from './text';
 import type { CountryInfo, DiplomacyRow, Relation } from './ui/CountryPanel';
+import type { AirBase } from './ui/AirPanel';
 import { ProvinceSection } from './ui/ProvinceSection';
 import type { RegionProgress } from './ui/Regions';
+
+/** the airfields listed on a province, the nearest ones */
+const AIR_BASES_SHOWN = 3;
+
+/** Own airfields with planes that may go to a province and reach it: to another own airfield, or over foreign land (at peace only scouts). */
+export function airBasesFor(view: NationView, to: ProvinceView): AirBase[] {
+  const goes = to.owner === view.me ? (to.buildings.includes('airfield') ? PLANE_TYPES : []) : view.nations[to.owner]?.relation === 'war' ? PLANE_TYPES : (['scout'] as const);
+  if (!goes.length) return [];
+  return view.provinces
+    .filter((p) => p.owner === view.me && p.id !== to.id && p.planes && p.buildings.includes('airfield'))
+    .map((p): AirBase => ({ province: p, ready: Object.fromEntries(goes.filter((t) => p.planes![t] && flightKm(p, to) <= PLANES[t].km).map((t) => [t, planeCount(p.planes, t)])) }))
+    .filter((b) => Object.keys(b.ready).length > 0)
+    .sort((a, b) => flightKm(a.province, to) - flightKm(b.province, to))
+    .slice(0, AIR_BASES_SHOWN);
+}
 
 /** The panel's contents for the nation owning `province`, or null. Orders go through `order`. */
 export function countryInfo(view: NationView, province: number, canOrder: boolean, order: (o: Order) => unknown): CountryInfo | null {
@@ -79,6 +95,9 @@ export function countryInfo(view: NationView, province: number, canOrder: boolea
         factoryBonus={view.factoryBonus}
         drones={canOrder && base ? { ready: bases.reduce((n, p) => n + p.drones!, 0), hours: Math.ceil(flightSteps(base, pv) / STEPS_PER_HOUR) } : null}
         onDrone={() => base && void order({ type: 'launchDrone', nation: view.me, province: base.id, target: pv.id })}
+        airBases={canOrder ? airBasesFor(view, pv) : []}
+        onFly={(from, planes) => void order({ type: 'fly', nation: view.me, province: from, target: pv.id, planes })}
+        onAirPatrol={(on) => void order({ type: 'airPatrol', nation: view.me, province: pv.id, on })}
         onBuild={(building, buyMissing) => void order({ type: 'build', nation: view.me, province: pv.id, building, ...(buyMissing ? { buyMissing } : {}) })}
         onRecruit={(unit, buyMissing) => void order({ type: 'recruit', nation: view.me, province: pv.id, unit, ...(buyMissing ? { buyMissing } : {}) })}
       />

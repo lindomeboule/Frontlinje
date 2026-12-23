@@ -57,6 +57,8 @@ export function armyPoint(view: NationView, army: ArmyView): [number, number] {
   return legPoint(from, to, t, army.onTrack ? 'track' : 'road');
 }
 
+const planesText = (n: number): string => `${n} ${n === 1 ? 'plane' : 'planes'}`;
+
 export function describeEvent(view: NationView, e: GameEvent): string | null {
   // a nation inside a sentence; "you" for the viewer, "the Kingdom of ..." for titled names
   const nation = (id: number, capital = false) =>
@@ -88,7 +90,19 @@ export function describeEvent(view: NationView, e: GameEvent): string | null {
     case 'drone': {
       const at = province(e.province), what = e.building ? buildingName(e.building, view.provinces[e.province].resource) : '';
       if (e.nation === view.me) return e.result === 'shot' ? `Your drone was shot down over ${at}.` : what ? `Your drone damaged the ${what} in ${at}.` : `Your drone hit ${at}. Morale fell.`;
-      return e.result === 'shot' ? `Your air defence shot down a drone from ${nation(e.nation)} over ${at}.` : what ? `A drone from ${nation(e.nation)} damaged the ${what} in ${at}.` : `A drone from ${nation(e.nation)} hit ${at}. Morale fell.`;
+      return e.result === 'shot' ? `You shot down a drone from ${nation(e.nation)} over ${at}.` : what ? `A drone from ${nation(e.nation)} damaged the ${what} in ${at}.` : `A drone from ${nation(e.nation)} hit ${at}. Morale fell.`;
+    }
+    case 'air': {
+      const at = province(e.province), mine = e.nation === view.me, land = view.provinces[e.province].resource;
+      const done = [
+        e.scouted && mine && 'scouted the land',
+        e.killed > 0 && `destroyed ${unitsText(e.killed)}`,
+        e.wrecked.length > 0 && `damaged the ${joinNames(e.wrecked.map((b) => buildingName(b, land)))}`,
+        e.downed > 0 && `shot down ${planesText(e.downed)}`,
+      ].filter((x): x is string => !!x);
+      const who = mine ? 'Your planes' : `Planes from ${nation(e.nation)}`;
+      const lost = e.lost === 0 ? '' : mine ? ` You lost ${planesText(e.lost)}.` : ` ${e.lost === e.planes ? 'All' : e.lost} of them ${e.lost === 1 && e.planes > 1 ? 'was' : 'were'} shot down.`;
+      return `${who} ${done.length ? `${joinNames(done)} at ${at}` : `flew over ${at} and did no harm`}.${lost}`;
     }
     case 'uprising':
       return e.nation === view.me

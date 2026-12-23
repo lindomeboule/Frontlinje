@@ -5,7 +5,7 @@ import { goodsPercent, railPercent, workSteps } from '../../sim/buildings';
 import { DIG_STEPS, RIVER_STEP_PERCENT, STEPS_PER_HOUR } from '../../sim/balance';
 import { fleetSpeed, sailKm } from '../../sim/sea';
 import { isPaved } from '../../sim/tracks';
-import { noUnits, SEA_UNIT_TYPES, UNIT_TYPES, type Building, type Resource, type UnitType } from '../../sim/types';
+import { PLANE_TYPES, type PlaneType, noUnits, SEA_UNIT_TYPES, UNIT_TYPES, type Building, type Resource, type UnitType } from '../../sim/types';
 import type { ArmyView, NationView } from '../../sim';
 import type { ArmyMarker } from '../mapModel';
 import { armyTitle } from '../screenText';
@@ -288,10 +288,11 @@ export function provinceMarksKey(view: NationView): string {
   return k;
 }
 
-/** a drone in the air: where it is now and where it points */
+/** a drone or planes in the air: what is drawn, where it is now and where it points */
 export interface FlightMark {
   x: number;
   y: number;
+  kind: 'drone' | PlaneType;
   /** degrees clockwise from right */
   angle: number;
   mine: boolean;
@@ -301,6 +302,8 @@ export function flightMarks(view: NationView): FlightMark[] {
   return view.flights.map((f) => {
     const [ax, ay] = view.provinces[f.from].center, [bx, by] = view.provinces[f.target].center;
     const t = Math.max(0, Math.min(1, (view.tick - f.left) / Math.max(1, f.done - f.left)));
-    return { x: ax + (bx - ax) * t, y: ay + (by - ay) * t, angle: (Math.atan2(by - ay, bx - ax) * 180) / Math.PI, mine: f.owner === view.me };
+    // the heaviest kind stands for a mixed flight
+    const kind = f.planes ? ([...PLANE_TYPES].reverse().find((k) => f.planes![k]) ?? 'scout') : 'drone';
+    return { kind, x: ax + (bx - ax) * t, y: ay + (by - ay) * t, angle: (Math.atan2(by - ay, bx - ax) * 180) / Math.PI, mine: f.owner === view.me };
   });
 }

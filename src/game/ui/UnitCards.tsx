@@ -1,16 +1,18 @@
 // The kinds of units as cards: attack, defence and hp at a glance, and pictures of what each is strong against.
 import { Heart, Lock, Shield, Swords, type LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { ATTACK_PER_UNIT, DEFENSE_PER_UNIT, UNIT_HP } from '../../sim/balance';
+import { PLANES, ATTACK_PER_UNIT, DEFENSE_PER_UNIT, UNIT_HP } from '../../sim/balance';
 import { STRONG_AGAINST } from '../../sim/power';
-import { LAND_UNIT_TYPES, WARSHIPS, type Recruit, type Resource, type UnitType } from '../../sim/types';
+import { LAND_UNIT_TYPES, WARSHIPS, PLANE_TYPES, type PlaneType, type Recruit, type Resource, type UnitType } from '../../sim/types';
+import { isPlane } from '../../sim/planes';
 import { unitKeep } from '../../sim/upkeep';
 import { goodsSprite, Sprite, unitSprite } from '../art/sprites';
 import { STOCK_NAME, UNIT_NAME, UNIT_NOTE } from '../words';
 
-/** the bars compare a unit with its own kind: troops with troops, warships with warships */
+/** the bars compare a unit with its own kind: troops with troops, warships with warships, planes with planes */
 const most = (kinds: readonly UnitType[]) => ({ power: Math.max(...kinds.flatMap((t) => [ATTACK_PER_UNIT[t], DEFENSE_PER_UNIT[t]])), hp: Math.max(...kinds.map((t) => UNIT_HP[t])) });
 const LAND = most(LAND_UNIT_TYPES), SEA = most(WARSHIPS);
+const AIR = { power: Math.max(...PLANE_TYPES.flatMap((t) => [PLANES[t].attack, PLANES[t].defence])), hp: Math.max(...PLANE_TYPES.map((t) => PLANES[t].hp)) };
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 function Value({ icon: Icon, label, value, of, color }: { icon: LucideIcon; label: string; value: number; of: number; color: string }) {
@@ -29,19 +31,20 @@ function Value({ icon: Icon, label, value, of, color }: { icon: LucideIcon; labe
 /** attack, defence and hp; nothing for what does not fight on land */
 export function UnitValues({ unit }: { unit: Recruit }) {
   if (unit === 'drone' || unit === 'ship') return null;
-  const of = WARSHIPS.includes(unit) ? SEA : LAND;
+  const plane = isPlane(unit), of = plane ? AIR : WARSHIPS.includes(unit) ? SEA : LAND;
+  const [attack, defence, hp] = plane ? [PLANES[unit].attack, PLANES[unit].defence, PLANES[unit].hp] : [ATTACK_PER_UNIT[unit], DEFENSE_PER_UNIT[unit], UNIT_HP[unit]];
   return (
     <div className="flex gap-3">
-      <Value icon={Swords} label="Attack" value={ATTACK_PER_UNIT[unit]} of={of.power} color="#b23a2b" />
-      <Value icon={Shield} label="Defence" value={DEFENSE_PER_UNIT[unit]} of={of.power} color="#35688c" />
-      <Value icon={Heart} label="HP" value={UNIT_HP[unit]} of={of.hp} color="#55752f" />
+      <Value icon={Swords} label="Attack" value={attack} of={of.power} color="#b23a2b" />
+      <Value icon={Shield} label="Defence" value={defence} of={of.power} color="#35688c" />
+      <Value icon={Heart} label="HP" value={hp} of={of.hp} color="#55752f" />
     </div>
   );
 }
 
 /** the units it does more damage to, as pictures */
 export function StrongAgainst({ unit }: { unit: Recruit }) {
-  const foes: readonly UnitType[] = unit === 'drone' ? [] : STRONG_AGAINST[unit];
+  const foes: readonly Recruit[] = unit === 'fighter' ? ['scout', 'bomber', 'drone'] : unit === 'drone' || isPlane(unit) ? [] : STRONG_AGAINST[unit];
   if (!foes.length) return null;
   return (
     <div className="flex items-center gap-1 text-[13px] text-ink/75" role="img" aria-label={`Strong against ${foes.map((f) => UNIT_NAME[f]).join(', ')}`}>
@@ -53,7 +56,7 @@ export function StrongAgainst({ unit }: { unit: Recruit }) {
 
 const KEEP: readonly (Resource | 'money')[] = ['money', 'food', 'iron', 'coal', 'oil'];
 /** what one unit takes of the stores every day */
-export function DailyKeep({ unit }: { unit: UnitType }) {
+export function DailyKeep({ unit }: { unit: UnitType | PlaneType }) {
   const keep = unitKeep(unit);
   return (
     <span className="flex items-center gap-1.5 text-[14px]" role="img" aria-label={`Every day: ${KEEP.filter((g) => keep[g]).map((g) => `${keep[g]} ${STOCK_NAME[g]}`).join(', ')}`}>

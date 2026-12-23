@@ -1,6 +1,6 @@
-import { UNIT_PAY } from '../sim/upkeep';
 import {
-  buildCost, canAfford, canRecruit, levelOf, LAND_UNIT_TYPES, pay, SHIP_CAPACITY, UNIT_COST, UNITS_PER_ENGINEER,
+  airfieldRoom, flightKm, planeCount, planesOf, PLANES, recruitCost, unitKeep, isPlane, type PlaneType, type Recruit,
+  buildCost, canAfford, canRecruit, levelOf, LAND_UNIT_TYPES, pay, SHIP_CAPACITY, UNITS_PER_ENGINEER,
   BOMBARD_KM, unitsAtLeast, WARSHIPS, type ArmyView, type Building, type NationView, type Order, type ProvinceId, type ProvinceView, type Stock, type UnitType,
 } from '../sim';
 import { diplomacyOrders } from './diplomacyAi';
@@ -21,9 +21,11 @@ export const AI_BUILD_MONEY_FLOOR = 40;
 /** another building is put up only when the timber in store keeps those there are for this many days */
 export const AI_BUILD_WOOD_DAYS = 20;
 /** what a computer nation puts its spare money in, and to what level */
-const AI_GROWTH: [Building, number][] = [['works', 1], ['factory', 2], ['barracks', 2], ['trade', 1], ['barracks', 3], ['factory', 3], ['works', 2], ['trade', 2], ['airdefence', 1], ['hospital', 1]];
+const AI_GROWTH: [Building, number][] = [['works', 1], ['factory', 2], ['barracks', 2], ['trade', 1], ['barracks', 3], ['factory', 3], ['works', 2], ['trade', 2], ['airfield', 1], ['airfield', 2], ['airfield', 3], ['airdefence', 1], ['hospital', 1]];
 /** these it raises in the capital only */
-const AI_CAPITAL_ONLY: Building[] = ['factory', 'barracks', 'airdefence', 'harbour'];
+const AI_CAPITAL_ONLY: Building[] = ['factory', 'barracks', 'airdefence', 'harbour', 'airfield'];
+/** the planes a computer nation keeps at its capital */
+const AI_PLANES: [PlaneType, number][] = [['fighter', 2], ['bomber', 2]];
 /** percent of its income a computer nation spends on pay at most */
 const AI_PAY_PERCENT = 60;
 const AI_UNIT_PREFERENCE: UnitType[] = ['tank', 'armored', 'storm', 'artillery', 'cavalry', 'machinegun', 'infantry'];
@@ -97,33 +99,35 @@ function economyOrders(view: NationView, budget: Stock): Order[] {
   const capital = view.provinces[view.nations[me].capital];
   const overseas = overseasWar(view);
   const ships = overseas ? shipsWanted(view, capital) : 0;
-  const naval = navalWar(view);
+  const naval = navalWar(view), atWar = view.nations.some((n) => n.alive && n.relation === 'war');
   let engineer = wantsEngineer(view, mine);
   const mountainous = mine.filter((p) => p.terrain === 'mountain' || p.terrain === 'forest').length >= AI_MOUNTAIN_PROVINCES;
   const base: UnitType[] = mountainous
     ? ['tank', 'armored', 'storm', 'artillery', 'mountain', 'cavalry', 'machinegun', 'infantry']
     : AI_UNIT_PREFERENCE;
 
-  for (const p of mine) {
+  for (const p of [capital, ...mine.filter((q) => q !== capital)]) { // what only the capital can make is paid for first
     if (p.recruiting) continue;
-    let preference = base;
+    let preference: Recruit[] = base;
     if (p === capital && ships > 0 && p.buildings.includes('harbour')) preference = ['ship', ...base];
     else if (p === capital && naval && p.buildings.includes('harbour')) preference = [...nextWarship(view), ...base];
     else if (engineer && p.buildings.includes('barracks')) {
       preference = ['engineer', ...base];
       engineer = false;
     }
+    if (p === capital && atWar && planesOf(view, p) < airfieldRoom(p)) preference = [...AI_PLANES.filter(([t, most]) => planeCount(p.planes, t) + airborne(view, t) < most).map(([t]) => t), ...preference];
     for (const unit of preference) {
-      const cost = UNIT_COST[unit];
+      const cost = recruitCost(unit), wage = unit === 'drone' ? 0 : unitKeep(unit).money;
       if (!canRecruit(p, unit) || !canAfford(budget, cost)) continue;
+      if (isPlane(unit) && view.income.oil <= view.needs.oil) continue;
       const left = budget.food - (cost.food ?? 0);
       const fed =
         left >= (mouths + 1) * AI_FOOD_RESERVE_DAYS &&
         (view.income.food * 4 >= (mouths + 1) * 5 || left >= (mouths + 1) * AI_FOOD_RESERVE_DAYS * 4);
-      if (!fed || (unit !== 'ship' && spare < UNIT_PAY[unit])) continue; // a war overseas needs its ships
+      if (!fed || (unit !== 'ship' && spare < wage)) continue; // a war overseas needs its ships
       pay(budget, cost);
-      mouths++;
-      spare -= UNIT_PAY[unit];
+      if (!isPlane(unit)) mouths++;
+      spare -= wage;
       orders.push({ type: 'recruit', nation: me, province: p.id, unit });
       break;
     }
@@ -206,6 +210,25 @@ function sailTarget(view: NationView, army: ArmyView, enemyUnits: number[], atWa
   return target !== -1 && landOf(army) * 100 >= best * AI_ODDS_PERCENT ? target : -1;
 }
 
+/** own planes of a kind that are out flying */
+const airborne = (view: NationView, t: PlaneType): number => sum(view.flights.filter((f) => f.owner === view.me).map((f) => planeCount(f.planes, t)));
+
+/** Fighters keep watch over their airfield, and rested bombers go for the enemy province in reach with the most troops in sight. */
+function airOrders(view: NationView, enemyUnits: number[], atWar: (n: number) => boolean): Order[] {
+  const orders: Order[] = [];
+  for (const p of view.provinces) {
+    if (p.owner !== view.me || !p.planes || !p.buildings.includes('airfield')) continue;
+    if (p.planes.fighter && !p.airPatrol) orders.push({ type: 'airPatrol', nation: view.me, province: p.id, on: true });
+    const bombers = planeCount(p.planes, 'bomber');
+    if (!bombers || p.planes.bomber! < bombers * PLANES.bomber.hp) continue;
+    let target = -1;
+    for (const q of view.provinces)
+      if (q.visible && atWar(q.owner) && flightKm(p, q) <= PLANES.bomber.km && enemyUnits[q.id] > (target < 0 ? 0 : enemyUnits[target])) target = q.id;
+    if (target >= 0) orders.push({ type: 'fly', nation: view.me, province: p.id, target, planes: { bomber: bombers } });
+  }
+  return orders;
+}
+
 /** The enemy coast the fleet can shell from its port with the most troops on it (ties: lowest id); -1 when there is none. */
 function shelled(view: NationView, fleet: ArmyView, enemyUnits: number[], atWar: (n: number) => boolean): ProvinceId {
   const port = view.provinces[fleet.at];
@@ -244,6 +267,8 @@ export function decideOrders(view: NationView): Order[] {
   const enemyUnits = new Array<number>(view.provinces.length).fill(0);
   for (const a of view.armies)
     if (atWar(a.owner)) enemyUnits[a.path.length ? a.path[0] : a.at] += landOf(a); // ships hold no land
+
+  orders.push(...airOrders(view, enemyUnits, atWar));
 
   const standing = view.armies
     .filter((a) => a.owner === me && a.path.length === 0 && !a.inBattle)

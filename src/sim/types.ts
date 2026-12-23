@@ -9,10 +9,14 @@ export type ProvinceId = number;
 export type ArmyId = number;
 export type Terrain = 'plain' | 'forest' | 'mountain' | 'coast';
 export type UnitType = 'infantry' | 'cavalry' | 'artillery' | 'armored' | 'engineer' | 'mountain' | 'machinegun' | 'tank' | 'storm' | 'train' | 'ship' | 'destroyer' | 'submarine' | 'battleship';
-/** what a province can be told to make: a unit, or a drone, which joins no army (see drones.ts) */
-export type Recruit = UnitType | 'drone';
+export type PlaneType = 'scout' | 'fighter' | 'bomber';
+export const PLANE_TYPES: PlaneType[] = ['scout', 'fighter', 'bomber'];
+/** hit points in all of each kind of plane */
+export type PlaneHp = Partial<Record<PlaneType, number>>;
+/** what a province can be told to make: a unit, or a drone or plane, which join no army (see drones.ts, planes.ts) */
+export type Recruit = UnitType | 'drone' | PlaneType;
 export type Resource = 'food' | 'wood' | 'iron' | 'coal' | 'oil';
-export type Building = 'barracks' | 'factory' | 'fortress' | 'railway' | 'harbour' | 'works' | 'trade' | 'hospital' | 'airdefence';
+export type Building = 'barracks' | 'factory' | 'fortress' | 'railway' | 'harbour' | 'works' | 'trade' | 'hospital' | 'airdefence' | 'airfield';
 /** what a nation keeps in store: the five resources and money */
 export type Stock = Record<Resource | 'money', number>;
 
@@ -49,7 +53,7 @@ export const SEA_UNIT_TYPES: UnitType[] = ['ship', ...WARSHIPS];
 /** every unit type that can march: ships only sail */
 export const LAND_UNIT_TYPES: UnitType[] = UNIT_TYPES.filter((t) => !SEA_UNIT_TYPES.includes(t));
 export const RESOURCES: Resource[] = ['food', 'wood', 'iron', 'coal', 'oil'];
-export const BUILDINGS: Building[] = ['barracks', 'factory', 'fortress', 'railway', 'harbour', 'works', 'trade', 'hospital', 'airdefence'];
+export const BUILDINGS: Building[] = ['barracks', 'factory', 'fortress', 'railway', 'harbour', 'works', 'trade', 'hospital', 'airdefence', 'airfield'];
 export const STOCK_KEYS: (Resource | 'money')[] = [...RESOURCES, 'money'];
 
 export function noUnits(): Record<UnitType, number> {
@@ -92,6 +96,9 @@ export interface Province {
   recruiting: { unit: Recruit; done: number } | null;
   /** drones ready to be sent from here (its owner sees them) */
   drones?: number;
+  /** planes that stand here (its owner sees them), and whether the fighters among them patrol (see planes.ts) */
+  planes?: PlaneHp;
+  airPatrol?: true;
   /** coastal provinces only: the other coastal provinces a fleet from here can reach, ascending */
   sails?: ProvinceId[];
   /** the province has been dug in by engineers */
@@ -173,6 +180,8 @@ export type GameEvent =
   | { tick: number; type: 'unpaid'; nation: NationId }
   /** a drone reached a province: shot down, or a hit on a building (without one: on morale) */
   | { tick: number; type: 'drone'; nation: NationId; target: NationId; province: ProvinceId; result: 'shot' | 'hit'; building?: Building }
+  /** planes over a province: how many came and were lost, planes and units they destroyed, buildings they damaged; `foes` were attacked or met them */
+  | { tick: number; type: 'air'; nation: NationId; foes: NationId[]; province: ProvinceId; planes: number; lost: number; downed: number; killed: number; wrecked: Building[]; scouted?: true }
   | { tick: number; type: 'uprising'; nation: NationId; province: ProvinceId }
   | { tick: number; type: 'eliminated'; nation: NationId }
   /** a nation now holds every province of a region, or no longer does */
@@ -206,7 +215,7 @@ export interface ScoreCard {
   total: number;
 }
 
-/** a drone in the air */
+/** a drone in the air, or a flight of planes */
 export interface Flight {
   owner: NationId;
   from: ProvinceId;
@@ -214,11 +223,26 @@ export interface Flight {
   /** the ticks it took off and arrives */
   left: number;
   done: number;
+  /** planes; missing: a drone */
+  planes?: PlaneHp;
+  /** on its way back to the airfield it came from */
+  home?: true;
+  /** moving to another airfield of its own country */
+  rebase?: true;
+}
+
+/** what scouts have seen, and the tick until which it is known */
+export interface Sighting {
+  nation: NationId;
+  province: ProvinceId;
+  until: number;
 }
 
 export interface GameState {
   /** drones in the air; missing when there are none */
   flights?: Flight[];
+  /** missing when there is none */
+  sighted?: Sighting[];
   version: 7;
   /** the world map this game was made on (WORLD_MAP_VERSION); missing in games from before it was stored */
   mapVersion?: number;
@@ -276,6 +300,9 @@ export type Order =
   | { type: 'build'; nation: NationId; province: ProvinceId; building: Building; buyMissing?: boolean }
   | { type: 'recruit'; nation: NationId; province: ProvinceId; unit: Recruit; buyMissing?: boolean }
   | { type: 'launchDrone'; nation: NationId; province: ProvinceId; target: ProvinceId }
+  | { type: 'fly'; nation: NationId; province: ProvinceId; target: ProvinceId; planes: Partial<Record<PlaneType, number>> }
+  /** the fighters of an airfield meet enemy planes and drones in reach, or rest */
+  | { type: 'airPatrol'; nation: NationId; province: ProvinceId; on: boolean }
   | { type: 'declareWar'; nation: NationId; target: NationId }
   | { type: 'propose'; nation: NationId; target: NationId; kind: ProposalKind; trade?: Trade }
   | { type: 'respond'; nation: NationId; proposal: number; accept: boolean }

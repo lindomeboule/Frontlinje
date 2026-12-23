@@ -1,4 +1,4 @@
-import { SAIL_SIGHT_KM, PATROL_KM, SUBMARINE_SEEN_KM, UNIT_HP } from './balance';
+import { SCOUTED_KM, SAIL_SIGHT_KM, PATROL_KM, SUBMARINE_SEEN_KM, UNIT_HP } from './balance';
 import type { MapId } from '../world/scenarios';
 import { marketStep, pricesOf, type Prices } from './market';
 import { dailyYield } from './economy';
@@ -166,6 +166,12 @@ function seersOf(state: GameState, nation: NationId): boolean[] {
   return seers;
 }
 
+/** the provinces that scouts of ours or our allies have lately shown us */
+function scouted(state: GameState, seers: boolean[]): ProvinceId[] {
+  const seen = (state.sighted ?? []).filter((s) => seers[s.nation] && s.until > state.tick).map((s) => state.provinces[s.province].center);
+  return seen.length ? state.provinces.filter((p) => seen.some((c) => within(c, p.center, SCOUTED_KM))).map((p) => p.id) : [];
+}
+
 function visibleProvinces(state: GameState, nation: NationId, seers = seersOf(state, nation)): boolean[] {
   const visible = new Array<boolean>(state.provinces.length).fill(false);
   for (const p of state.provinces)
@@ -178,6 +184,7 @@ function visibleProvinces(state: GameState, nation: NationId, seers = seersOf(st
       visible[a.at] = true;
       if (a.path.length) visible[a.path[0]] = true;
     }
+  for (const p of scouted(state, seers)) visible[p] = true;
   for (const p of state.provinces) if (p.out) visible[p.id] = false;
   return visible;
 }
@@ -195,6 +202,7 @@ function nearSets(state: GameState, seers: boolean[]): { standing: boolean[]; ma
     for (const e of state.provinces[f.at].neighbors) standing[e.to] = true;
     if (f.path.length) marching[f.at] = marching[f.path[0]] = true;
   }
+  for (const p of scouted(state, seers)) standing[p] = true;
   return { standing, marching };
 }
 
@@ -205,6 +213,7 @@ function eventSeer(nation: NationId, visible: boolean[]): (e: GameEvent) => bool
     if (e.type === 'proposed' || e.type === 'rejected') return e.nation === nation || e.target === nation;
     if (e.type === 'battle') return e.nations.includes(nation) || visible[e.province];
     if (e.type === 'drone') return e.nation === nation || e.target === nation;
+    if (e.type === 'air') return e.nation === nation || e.foes.includes(nation);
     if (e.type === 'starving' || e.type === 'shortage' || e.type === 'unpaid') return e.nation === nation;
     if (e.type === 'built' || e.type === 'recruited') return e.nation === nation;
     if (e.nation === nation || visible[e.province]) return true;
@@ -271,6 +280,7 @@ export function viewFor(state: GameState, nation: NationId, readOnly = false): N
   for (const p of state.provinces) if (owned[p.owner] !== undefined) owned[p.owner]++;
 
   const sees = eventSeer(nation, visible);
+  const spied = new Set(scouted(state, seers));
 
   const self = state.nations[nation];
   const stock = zeroStock();
@@ -305,7 +315,7 @@ export function viewFor(state: GameState, nation: NationId, readOnly = false): N
     needs,
     factoryBonus,
     // its own drones, and those on their way to its land
-    flights: (state.flights ?? []).filter((f) => f.owner === nation || state.provinces[f.target].owner === nation).map((f) => ({ ...f })),
+    flights: (state.flights ?? []).filter((f) => f.owner === nation || (state.provinces[f.target].owner === nation && relationOf(state, f.owner, nation) === 'war')).map((f) => ({ ...f, ...(f.planes ? { planes: { ...f.planes } } : {}) })),
     market: { ...pricesOf(state) },
     marketStep: marketStep(state.nations.filter((n) => n.alive).length),
     marketDays: state.marketDays ? structuredClone(state.marketDays) : null,
@@ -348,7 +358,12 @@ export function viewFor(state: GameState, nation: NationId, readOnly = false): N
         delete view.fieldworks;
         delete view.levels;
       } else if (p.levels) view.levels = { ...p.levels };
-      if (p.owner !== nation) delete view.drones;
+      if (p.owner !== nation) {
+        delete view.drones;
+        delete view.airPatrol;
+        if (!spied.has(p.id)) delete view.planes; // only scouts see what stands on an airfield
+      }
+      if (view.planes) view.planes = { ...view.planes };
       return view;
     }),
     armies: state.armies.filter((a) => armySeen(state, a, seers, visible)).map((a) => {
@@ -390,7 +405,7 @@ export function viewFor(state: GameState, nation: NationId, readOnly = false): N
     paved: (state.paved ?? []).map(([a, b]) => [a, b] as [ProvinceId, ProvinceId]),
     events: state.events
       .filter(sees)
-      .map((e) => (e.type === 'battle' ? { ...e, nations: [...e.nations] } : e.type === 'victory' ? { ...e, allies: [...e.allies] } : { ...e })),
+      .map((e) => (e.type === 'battle' ? { ...e, nations: [...e.nations] } : e.type === 'victory' ? { ...e, allies: [...e.allies] } : e.type === 'air' ? { ...e, foes: [...e.foes], wrecked: [...e.wrecked] } : { ...e })),
     proposals: state.proposals
       .filter((p) => p.from === nation || p.to === nation)
       .filter((p) => !p.rejected || p.from === nation)
