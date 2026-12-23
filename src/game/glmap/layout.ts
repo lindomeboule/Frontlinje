@@ -112,7 +112,7 @@ export function layoutTowns(t: TownInput, bucket: number, view: Box | null): Ite
 
 const cities = new WeakMap<World, Map<number, string>>();
 /** the city a country's capital is in the world, if this is its province (a government that has fled sits in a province without one) */
-function cityOf(world: World, province: number): string | undefined {
+export function cityOf(world: World, province: number): string | undefined {
   let m = cities.get(world);
   if (!m) cities.set(world, (m = new Map(world.nations.flatMap((n) => (n.capital !== undefined && n.city ? [[n.capital, n.city] as const] : [])))));
   return m.get(province);
@@ -191,6 +191,30 @@ export interface ArmyLayout {
   fixed: Item[];
 }
 
+/** Tags that would lie on each other are left out: of marches to one goal the first one's is kept, and the time left only where it can be read. */
+function thinTags(pieces: Piece[], fixed: Item[], selected: number | null, kmPerPx: number): ArmyLayout {
+  const goals = new Set<string>(), boxes: [number, number, number, number][] = [];
+  const first = (a: Piece, b: Piece) => Number(b.army.id === selected) - Number(a.army.id === selected) || Number(b.army.side === 'self') - Number(a.army.side === 'self') || a.army.id - b.army.id;
+  const drop = new Set<Item>();
+  for (const p of [...pieces].sort(first)) {
+    const tag = p.items.find((i) => i.pic.kind === 'eta');
+    if (!tag || tag.pic.kind !== 'eta') continue;
+    const x = p.army.x / kmPerPx + tag.dx, y = p.army.y / kmPerPx + tag.dy, half = ((tag.pic.text.length * 5.5 + 8) / 2) * tag.scale, h = ETA_H * tag.scale;
+    const box: [number, number, number, number] = [x - half, y - h, x + half, y];
+    const onAnother = boxes.some((b) => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1]);
+    if (onAnother && p.army.id !== selected) drop.add(tag);
+    else boxes.push(box);
+  }
+  return {
+    pieces: drop.size ? pieces.map((p) => (p.items.some((i) => drop.has(i)) ? { ...p, items: p.items.filter((i) => !drop.has(i)) } : p)) : pieces,
+    fixed: fixed.filter((i) => {
+      if (i.pic.kind !== 'goal') return true;
+      const at = `${Math.round(i.x)},${Math.round(i.y)}`;
+      return !goals.has(at) && goals.add(at);
+    }),
+  };
+}
+
 const spotOf = (a: ArmyMarker) => (a.anchor !== undefined ? 'p' + a.anchor : Math.round(a.x) + ',' + Math.round(a.y));
 
 export function layoutArmies(armies: readonly ArmyMarker[], bucket: number, selected: number | null, touch = false, quiet = false): ArmyLayout {
@@ -199,9 +223,11 @@ export function layoutArmies(armies: readonly ArmyMarker[], bucket: number, sele
   const spots = new Map<string, number>(), seen = new Map<string, number>();
   for (const a of shown) spots.set(spotOf(a), (spots.get(spotOf(a)) ?? 0) + 1);
   const fixed: Item[] = [];
+  const goalsOf = [...shown].sort((a, b) => Number(b.id === selected) - Number(a.id === selected) || Number(b.side === 'self') - Number(a.side === 'self'));
+  for (const a of goalsOf)
+    if (a.goal && (kmPerPx <= TAGS_FROM || a.id === selected)) fixed.push(item(a.goal[0], a.goal[1], { kind: 'goal', text: a.eta ? `Goal · ${a.eta}` : 'Goal', color: a.color }, 0, 0, 1, 0, 1));
   const pieces = shown.map((a): Piece => {
     if (a.pontoon) fixed.push(item(a.pontoon[0], a.pontoon[1], { kind: 'pontoon' }, 0, 0));
-    if (a.goal && (kmPerPx <= TAGS_FROM || a.id === selected)) fixed.push(item(a.goal[0], a.goal[1], { kind: 'goal', text: a.eta ? `Goal · ${a.eta}` : 'Goal', color: a.color }, 0, 0, 1, 0, 1));
     const spot = spotOf(a), n = seen.get(spot) ?? 0, of = spots.get(spot)!;
     seen.set(spot, n + 1);
     // a stranger from afar is its badge alone: it is there, and it is not in the way
@@ -235,7 +261,7 @@ export function layoutArmies(armies: readonly ArmyMarker[], bucket: number, sele
     const half = Math.max(touch ? 24 : 0, (PIECE_PX / 2) * k, ((plate?.w ?? badgeWidth(label.length)) / 2) * k);
     return { army: a, items, dx: x, hit: { x0: x - half, x1: x + half, y0: top - lift - (touch ? 8 : 2), y1: touch ? 14 : 4 } };
   });
-  return { pieces, fixed };
+  return thinTags(pieces, fixed, selected, kmPerPx);
 }
 
 /** drones and planes in the air, with a ring in the colour of friend or foe */

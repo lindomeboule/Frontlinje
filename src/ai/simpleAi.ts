@@ -11,6 +11,8 @@ import { within } from '../sim/sea';
 export const AI_GARRISON = 3;
 /** Smallest army sent out from the capital. */
 export const AI_FIELD_ARMY_MIN = 4;
+/** fewer than that go home to gather when the capital is this near */
+export const AI_GATHER_HOPS = 4;
 /** Attack when own units x 100 >= defending units x this. */
 export const AI_ODDS_PERCENT = 150;
 
@@ -396,8 +398,13 @@ export function decideOrders(view: NationView): Order[] {
       else if (!army.dugIn && !army.work) orders.push({ type: 'entrench', nation: me, army: army.id });
       continue;
     }
-    // nothing next door: head for the nearest enemy province it can reach
     const dist = hops(view, army.at, madePeace);
+    // a few soldiers alone do not set out for a front far away: they gather in the capital, and leave when they are an army
+    if (landOf(army) < AI_FIELD_ARMY_MIN && !carries(army) && dist[capital] >= 0 && dist[capital] <= AI_GATHER_HOPS) {
+      if (army.at !== capital) orders.push({ type: 'move', nation: me, army: army.id, to: capital });
+      continue;
+    }
+    // nothing next door: head for the nearest enemy province it can reach
     let goal = -1;
     for (const p of view.provinces)
       if (atWar(p.owner) && dist[p.id] > 0 && (goal === -1 || dist[p.id] < dist[goal])) goal = p.id;

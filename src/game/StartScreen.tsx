@@ -27,7 +27,8 @@ export function StartScreen({ map, onMap, choice, onChoose, onStart, saved, onCo
   return (
     <div className="pointer-events-none absolute inset-0 z-20 flex items-center p-3 sm:p-6">
       <section aria-label={NEW_GAME} className="wood-frame pointer-events-auto flex max-h-full w-[min(94vw,440px)] flex-col rounded-sm border border-amber-500/50 p-1.5 shadow-[0_10px_40px_rgba(0,0,0,0.6)]">
-        <div className="parchment flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto rounded-[2px] border border-amber-600/40 p-4 text-ink">
+        <div className="parchment flex min-h-0 flex-1 flex-col rounded-[2px] border border-amber-600/40 text-ink">
+          <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
           <header className="shrink-0">
             <h1 className="font-display text-[34px] font-bold leading-none tracking-wide">Frontlinje</h1>
             <p className="mt-1 font-body text-[16px] italic text-ink/75">{START_LEAD}</p>
@@ -40,15 +41,19 @@ export function StartScreen({ map, onMap, choice, onChoose, onStart, saved, onCo
           )}
           <MapPicker solo value={map} onChange={onMap} />
           <NationPicker map={map} choice={choice} onChoose={onChoose} taken={NOBODY} />
-          <button type="button" onClick={onStart} className="flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-sm seal px-3 py-2 text-center font-display text-[16px] font-semibold tracking-wide text-amber-50">
-            <Play className="h-5 w-5" aria-hidden /> {playAs(names[choice])}
-          </button>
-          <a href="/" className="flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-sm border border-ink/40 px-3 py-2 font-display text-[14px] font-semibold tracking-wide hover:bg-ink/10">
-            <ArrowLeft className="h-4 w-4" aria-hidden /> {TO_START}
-          </a>
           <p className="shrink-0 font-body text-[13px] italic text-ink/65">
             {saved ? REPLACES_SAVE : ''}{HOW_TO_WIN}
           </p>
+          </div>
+          {/* always in sight, however long the list above is */}
+          <footer className="flex shrink-0 gap-2 border-t border-ink/20 p-3">
+          <button type="button" onClick={onStart} className="order-2 flex min-h-12 min-w-0 flex-1 items-center justify-center gap-2 rounded-sm seal px-3 py-2 text-center font-display text-[16px] font-semibold tracking-wide text-amber-50">
+            <Play className="h-5 w-5" aria-hidden /> {playAs(names[choice])}
+          </button>
+          <a href="/" aria-label={TO_START} title={TO_START} className="flex min-h-12 w-12 shrink-0 items-center justify-center rounded-sm border border-ink/40 hover:bg-ink/10">
+            <ArrowLeft className="h-5 w-5" aria-hidden />
+          </a>
+          </footer>
         </div>
       </section>
     </div>

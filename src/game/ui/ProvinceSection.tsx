@@ -86,7 +86,7 @@ interface Choice {
 /** Three facts at a glance: what it makes, how content it is, what the land is like. */
 function Fact({ picture, value, label }: { picture: ReactNode; value: ReactNode; label: string }) {
   return (
-    <div className="flex min-w-0 flex-1 items-center gap-2 px-2 py-1.5">
+    <div className="flex min-w-0 flex-auto items-center gap-2 px-2 py-1.5">
       {picture}
       <div className="min-w-0 leading-tight">
         <div className="text-[17px] font-bold">{value}</div>
@@ -258,8 +258,8 @@ export function ProvinceSection({ province: p, ownerName, isCapital, stock, tick
         <Fact picture={<Sprite name={goodsSprite(p.resource)} size={38} />} value={yieldNow ? `${yieldNow[0]}/day` : good} label={yieldNow ? good : 'Makes'} />
         <Fact picture={<Sprite name={isCapital ? 'capital' : 'town'} size={38} />} value={TERRAIN_NAME[p.terrain]} label={isCapital ? 'Capital' : mine ? 'Your land' : ownerName} />
         {p.morale !== null && (
-          <div className="flex-1 space-y-1.5 px-2.5 py-2 leading-tight">
-            <div className="text-[17px] font-bold">{p.morale}% <span className="text-[13px] font-normal text-ink/65">morale</span></div>
+          <div className="min-w-[92px] flex-1 space-y-1.5 px-2.5 py-2 leading-tight">
+            <div className="whitespace-nowrap text-[17px] font-bold">{p.morale}% <span className="text-[13px] font-normal text-ink/65">morale</span></div>
             <Bar value={p.morale / 100} tone={p.morale < 35 ? 'red' : 'ink'} />
           </div>
         )}

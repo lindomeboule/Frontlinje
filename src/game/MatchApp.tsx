@@ -23,6 +23,8 @@ import { AwaySummary as AwayDialog, AwaySummaryBody } from './ui/AwaySummary';
 import { ArmyCard } from './ui/ArmyCard';
 import { HeroesBody, HeroesButton, HeroesPanel } from './ui/Heroes';
 import { usePick } from './map/usePick';
+import type { Found, MapPlace } from './mapSearch';
+import { MapSearch, SearchButton } from './ui/MapSearch';
 import { CountryPanel, type CountryInfo } from './ui/CountryPanel';
 import { EliminatedBanner } from './ui/EliminatedBanner';
 import { Inbox } from './ui/Inbox';
@@ -93,6 +95,8 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
 
   const [selection, setSelection] = useState<Selection>(NONE);
   const [focus, setFocus] = useState(0);
+  const [searching, setSearching] = useState(false);
+  const [place, setPlace] = useState<MapPlace | null>(null);
   /** goes up when the stores in the top bar are clicked: the country file opens at its economy */
   const [economy, setEconomy] = useState(0);
   const [note, setNote] = useState<string | null>(null);
@@ -320,6 +324,15 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
     } else setSelection(r.selection);
   };
 
+  /** a place from the search: the map goes there, and its country is opened */
+  const onFind = (f: Found) => {
+    pick.end();
+    setScoreOpen(false);
+    setHeroesOpen(false);
+    setSelection({ army: null, province: f.province });
+    setPlace((p) => ({ province: f.province, country: f.kind === 'country', n: (p?.n ?? 0) + 1 }));
+  };
+
   const onArmyDrop = (o: Order) => {
     pick.end();
     void order(o).then((ok) => ok && setSelection(NONE));
@@ -429,7 +442,7 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
 
   if (phone && view) {
     const mapProps: WorldMapProps = gameMapProps(view, {
-      world: WORLD, owners, colors, sides, marks: provMarks, harbours, terrain, fogged, selection, focus, markers, describe, candidates: pick.candidates,
+      world: WORLD, owners, colors, sides, marks: provMarks, harbours, terrain, fogged, selection, focus, place, markers, describe, candidates: pick.candidates,
       onSelect: onProvince, onArmyClick: onArmy, onTrackClick: onTrack, onArmyDrop, preferTracks,
     });
     const onFocusHome = () => {
@@ -470,6 +483,7 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
         mapProps={mapProps}
         selection={selection}
         onSelection={setSelection}
+        onFind={onFind}
         order={shellOrder}
         canOrder={canOrder}
         countryInfo={infoFor}
@@ -562,6 +576,7 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
         }}
         right={
           <>
+            {view && <SearchButton open={searching} onClick={() => setSearching((o) => !o)} />}
             {view && <HeroesButton
               view={view}
               open={heroesOpen}
@@ -605,10 +620,11 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
       <main className="relative min-h-0 flex-1 overflow-hidden">
         <WorldMap
           {...gameMapProps(view, {
-            world: WORLD, owners, colors, sides, marks: provMarks, harbours, terrain, fogged, selection, focus, markers, describe, candidates: pick.candidates,
+            world: WORLD, owners, colors, sides, marks: provMarks, harbours, terrain, fogged, selection, focus, place, markers, describe, candidates: pick.candidates,
             onSelect: onProvince, onArmyClick: onArmy, onTrackClick: onTrack, onArmyDrop, preferTracks,
           })}
         />
+        {view && searching && <div className="absolute left-1/2 top-3 z-30 w-[380px] -translate-x-1/2"><MapSearch view={view} onFind={onFind} onClose={() => setSearching(false)} /></div>}
         {view && <Inbox view={view} onRespond={(proposal, accept) => void order({ type: 'respond', nation: view.me, proposal, accept })} />}
         <CountryPanel
           info={info}

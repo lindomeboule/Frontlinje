@@ -6,6 +6,7 @@ import type { FlagDesign } from '../../sim/looks';
 import type { DragPlan } from './dragMarch';
 import type { MapId } from '../../world/scenarios';
 import type { ArmyMarker } from '../mapModel';
+import type { MapPlace } from '../mapSearch';
 import type { FlightMark, ProvinceMark } from './marks';
 import type { MapMode, Side } from './relations';
 
@@ -40,6 +41,8 @@ export interface WorldMapProps {
   focusPlayer?: number;
   /** a counter: when it changes the map flies to the selected army */
   focusArmy?: number;
+  /** a place that was searched for: the map flies there, to the whole country or to the town */
+  place?: MapPlace | null;
   /** armies to draw, in map km */
   armies?: ArmyMarker[];
   selectedArmy?: number | null;

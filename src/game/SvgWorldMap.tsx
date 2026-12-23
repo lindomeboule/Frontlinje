@@ -264,9 +264,8 @@ export function SvgWorldMap(props: WorldMapProps) {
   useLayoutEffect(sizeArmies, [!!props.armies, bucket]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // fly to the player's land
-  useEffect(() => {
-    if (props.focusPlayer === undefined || player === null || !zoomRef.current || !svgRef.current) return;
-    const ps = world.provinces.filter((p) => owners[p.id] === player);
+  const flyToLand = (ps: typeof world.provinces) => {
+    if (!zoomRef.current || !svgRef.current) return;
     if (!ps.length) return;
     const xs = ps.flatMap((p) => p.shape.flatMap((poly) => poly[0].map((v) => v[0])));
     const ys = ps.flatMap((p) => p.shape.flatMap((poly) => poly[0].map((v) => v[1])));
@@ -277,8 +276,16 @@ export function SvgWorldMap(props: WorldMapProps) {
     const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     const sel = select(svgRef.current);
     (reduce ? sel : sel.transition().duration(900)).call(zoomRef.current.transform as never, t);
+  };
+  useEffect(() => {
+    if (props.focusPlayer !== undefined && player !== null) flyToLand(world.provinces.filter((p) => owners[p.id] === player));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [props.focusPlayer]);
+  useEffect(() => {
+    const place = props.place;
+    if (place) flyToLand(world.provinces.filter((p) => (place.country ? owners[p.id] === owners[place.province] : p.id === place.province)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [props.place]);
 
   // fly to the selected army, keeping the zoom if it is already close enough
   useEffect(() => {
@@ -443,7 +450,7 @@ export function SvgWorldMap(props: WorldMapProps) {
 
       {hover && <MapTip x={hover.x} y={hover.y} title={names[owners[hover.province]]} name={world.provinces[hover.province].name} text={description} />}
       {sides && !props.touch && <MapModes mode={mode} onMode={setMode} />}
-      {!props.touch && <ZoomButtons onZoom={zoomBy} onReset={zoomReset} />}
+      {!props.touch && <ZoomButtons right={!props.sides} onZoom={zoomBy} onReset={zoomReset} />}
     </div>
   );
 }

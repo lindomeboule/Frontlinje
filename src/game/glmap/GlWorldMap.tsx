@@ -178,18 +178,31 @@ export function GlWorldMap(props: WorldMapProps & { onFail(): void }) {
   useEffect(() => map?.update(scene));
 
   // ---- flights ----
-  useEffect(() => {
-    if (!map || props.focusPlayer === undefined || player === null) return;
+  const flyToNation = (nation: number) => {
+    if (!map) return;
     let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
     for (const p of world.provinces)
-      if (owners[p.id] === player)
+      if (owners[p.id] === nation)
         for (const poly of p.shape) for (const [x, y] of poly[0]) (x0 = Math.min(x0, x)), (x1 = Math.max(x1, x)), (y0 = Math.min(y0, y)), (y1 = Math.max(y1, y));
     if (x1 < x0) return;
     const { camera } = map;
     map.camera.flyTo((x0 + x1) / 2, (y0 + y1) / 2, Math.min(0.6, 0.45 * Math.min(camera.vw / (x1 - x0 + 1), camera.vh / (y1 - y0 + 1))), calm() ? 0 : 0.9);
     map.wake();
+  };
+  useEffect(() => {
+    if (props.focusPlayer !== undefined && player !== null) flyToNation(player);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [map, props.focusPlayer]);
+
+  useEffect(() => {
+    const place = props.place;
+    if (!map || !place) return;
+    if (place.country) return flyToNation(owners[place.province]);
+    const [x, y] = world.provinces[place.province].center;
+    map.camera.flyTo(x, y, Math.max(map.camera.s, 0.4), calm() ? 0 : 0.9);
+    map.wake();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [map, props.place]);
 
   useEffect(() => {
     const a = props.armies?.find((m) => m.id === props.selectedArmy);
@@ -368,6 +381,7 @@ export function GlWorldMap(props: WorldMapProps & { onFail(): void }) {
       {props.sides && !touch && <MapModes mode={mode} onMode={props.onMapMode ?? setOwnMode} />}
       {!touch && (
         <ZoomButtons
+          right={!props.sides}
           onZoom={(f) => (camera?.zoomBy(f, camera.vw / 2, camera.vh / 2), map?.wake())}
           onReset={() => (camera?.showAll(calm() ? 0 : 0.6), map?.wake())}
         />

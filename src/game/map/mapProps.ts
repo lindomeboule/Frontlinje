@@ -21,6 +21,7 @@ export interface GameMapParts {
   candidates?: ReadonlySet<number>;
   selection: Selection;
   focus: number;
+  place?: WorldMapProps['place'];
   markers: ArmyMarker[];
   describe?: WorldMapProps['describe'];
   onSelect: WorldMapProps['onSelect'];
@@ -50,6 +51,7 @@ export function gameMapProps(view: NationView | null, p: GameMapParts): WorldMap
     selectedProvince: p.selection.province,
     onSelect: p.onSelect,
     focusPlayer: p.focus,
+    place: p.place,
     describe: p.describe,
     nationNames: view?.nations.map((n) => n.name),
     banners: view?.nations.map((n) => n.flag),

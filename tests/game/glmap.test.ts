@@ -218,6 +218,17 @@ describe('what stands on the map', () => {
     expect(a.hit.x1).toBeLessThanOrEqual(b.hit.x0);
   });
 
+  test('tagsThatWouldLieOnEachOtherAreLeftOut', () => {
+    const at = (list: ArmyMarker[], selected: number | null = null) => {
+      const l = layoutArmies(list, zoomBucket(2), selected);
+      return { etas: l.pieces.filter((p) => kinds(p.items, 'eta').length).map((p) => p.army.id), goals: kinds(l.fixed, 'goal').length };
+    };
+    const march = (id: number, x: number, over: Partial<ArmyMarker> = {}) => army(id, { x, y: 0, anchor: undefined, eta: '100 h', goal: [900, 900], ...over });
+    expect(at([march(1, 0), march(2, 10), march(3, 600)])).toEqual({ etas: [1, 3], goals: 1 });
+    expect(at([march(1, 0), march(2, 10)], 2).etas).toEqual([2]);
+    expect(at([march(1, 0), march(2, 600, { goal: [50, 900] })]).goals).toBe(2);
+  });
+
   test('aPieceShowsWhatIsKnownOfTheArmy', () => {
     const show = (over: Partial<ArmyMarker>) => layoutArmies([army(1, over)], zoomBucket(2), null).pieces[0].items;
     expect(sprites(show({ far: true, units: undefined, size: 'large' }))).toEqual(['unknown']);

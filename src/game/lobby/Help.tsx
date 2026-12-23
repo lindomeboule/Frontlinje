@@ -38,6 +38,7 @@ const STEPS = [
 
 const QUESTIONS: [string, string][] = [
   ['Why can I not choose every country?', 'The smallest countries always belong to the computer. Two neighbours of every player do too, so that whoever is quick has land to take from the first day.'],
+  ['Where is that town?', 'Click the magnifying glass and write the name of a country or a town. The map goes there.'],
   ['Do I have to be online all the time?', 'No. Orders are carried out while you are away. If you are away for a whole day and night, the computer looks after your country until you come back.'],
   ['How fast does a game go?', `Whoever creates it chooses, and it never changes: ${PACE_NAMES.map((p) => `${CREATE.paceName[p].toLowerCase()} (a game day is ${dayLength(PACES[p])})`).join(', ')}.`],
   ['Can I join a game that has started?', `Yes, until day ${JOIN_LAST_DAY}, if it is not full.`],

@@ -35,14 +35,15 @@ export function MapModes({ mode, onMode }: { mode: MapMode; onMode(m: MapMode): 
   );
 }
 
-export function ZoomButtons({ onZoom, onReset }: { onZoom(factor: number): void; onReset(): void }) {
+/** `right`: before a game the panel stands to the left, so the buttons go to the other side */
+export function ZoomButtons({ onZoom, onReset, right }: { onZoom(factor: number): void; onReset(): void; right?: boolean }) {
   const buttons: [string, string, () => void][] = [
     ['+', ZOOM_IN, () => onZoom(1.6)],
     ['−', ZOOM_OUT, () => onZoom(1 / 1.6)],
     ['⤢', ZOOM_RESET, onReset],
   ];
   return (
-    <div className="absolute bottom-4 left-4 z-20 flex flex-col overflow-hidden rounded-sm border border-amber-500/40 bg-wood/90 shadow-lg">
+    <div className={`absolute bottom-4 ${right ? 'right-4' : 'left-4'} z-20 flex flex-col overflow-hidden rounded-sm border border-amber-500/40 bg-wood/90 shadow-lg`}>
       {buttons.map(([label, title, onClick]) => (
         <button
           key={title}

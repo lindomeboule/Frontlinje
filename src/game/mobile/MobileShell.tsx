@@ -1,6 +1,6 @@
 // The phone layout: the map between a slim top bar and a tab bar, with a sheet that slides up from below.
 // It owns only what is on screen (tab, sheet stop, target mode); the game, the selection and orders stay with the caller.
-import { Crosshair, Home } from 'lucide-react';
+import { Crosshair, Home, Search } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { ArmyId, ArmyView, NationView, Order, Trade } from '../../sim';
 import type { World } from '../../world/world';
@@ -10,6 +10,8 @@ import { ArmyCardBody } from '../ui/ArmyCard';
 import { Flag } from '../art/flags';
 import { CountryPanelBody, countrySubtitle, type CountryInfo, type CountryPanelProps } from '../ui/CountryPanel';
 import { InboxList } from '../ui/Inbox';
+import { FIND, MapSearch } from '../ui/MapSearch';
+import type { Found } from '../mapSearch';
 import { inboxCount, postBadgeCount } from '../ui/inboxCount';
 import { ACTION_LABEL, armyActions, plainOrder, targetsOf, type ArmyAction, isPlain } from '../map/armyActions';
 import { etaLabel } from '../map/marks';
@@ -40,6 +42,8 @@ export interface MobileShellProps {
   mapProps: WorldMapProps;
   selection: Selection;
   onSelection(s: Selection): void;
+  /** a country or town chosen in the search */
+  onFind(place: Found): void;
   order(o: Order): boolean;
   canOrder: boolean;
   countryInfo(view: NationView, province: number, canOrder: boolean, order: (o: Order) => unknown): CountryInfo | null;
@@ -91,6 +95,7 @@ export function MobileShell(p: MobileShellProps) {
   const [focusArmy, setFocusArmy] = useState(0);
   const [mapMode, setMapMode] = useState<MapMode>('nations');
   const [modeMenu, setModeMenu] = useState(false);
+  const [searching, setSearching] = useState(false);
   const { w: viewportW, h: viewportH } = useViewport();
   const TOP_BAR_H = topBarHeight(viewportW);
   const [safeB, safeProbe] = useSafeBottom();
@@ -425,6 +430,36 @@ export function MobileShell(p: MobileShellProps) {
         >
           <Home className="h-5 w-5" aria-hidden />
         </button>
+      )}
+      {shown !== 'full' && !searching && (
+        <button
+          type="button"
+          onClick={() => {
+            setTarget(OFF);
+            setModeMenu(false);
+            setSearching(true);
+          }}
+          aria-label={FIND}
+          title={FIND}
+          className="wood-bar fixed right-3 z-30 flex h-11 w-11 items-center justify-center rounded-full border border-amber-500/60 text-amber-200 shadow-lg"
+          style={{ bottom: tabH + (shown === 'peek' ? peekH : 0) + 62, transition: 'bottom 160ms ease-out' }}
+        >
+          <Search className="h-5 w-5" aria-hidden />
+        </button>
+      )}
+      {searching && (
+        <div className="fixed inset-x-2 z-50" style={{ top: TOP_BAR_H + 8 }}>
+          <MapSearch
+            view={view}
+            onClose={() => setSearching(false)}
+            onFind={(f) => {
+              setTarget(OFF);
+              setTab('map');
+              setStop('peek');
+              p.onFind(f);
+            }}
+          />
+        </div>
       )}
       {p.overlay && (
         // data-sheet lets overlay parts hide under a full sheet (Tailwind: group-data-[sheet=full]:hidden)

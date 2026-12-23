@@ -72,3 +72,9 @@ svg.zooming .map-names text {
 svg.zooming [data-candidates] {
   visibility: hidden;
 }
+
+/* scroll bars in the colours of the paper instead of the browser's white ones */
+* { scrollbar-width: thin; scrollbar-color: rgba(122, 90, 46, 0.55) transparent; }
+
+/* our search fields have their own way to be emptied or closed */
+input[type='search']::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
