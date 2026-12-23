@@ -73,7 +73,8 @@ export const STOCK_NAME: Record<Resource | 'money', string> = { food: 'food', wo
 export const STOCK_ICON: Record<Resource | 'money', string> = { food: '🌾', wood: '🪵', iron: '⛏', coal: '⚫', oil: '🛢', money: '💰' };
 
 /** the words used for each kind of proposal or treaty in a sentence ("proposes an alliance", "agreed on peace") */
-export const TREATY_NAME: Record<'peace' | 'passage' | 'alliance' | 'trade', string> = {
+export const TREATY_NAME: Record<'peace' | 'passage' | 'alliance' | 'trade' | 'pact', string> = {
+  pact: 'a promise of peace',
   peace: 'peace',
   passage: 'right of passage',
   alliance: 'an alliance',

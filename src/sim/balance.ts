@@ -4,8 +4,8 @@ export const STEPS_PER_HOUR = 6;
 export const STEPS_PER_DAY = 144;
 /** hit points of one unit of each kind */
 export const UNIT_HP: Record<UnitType, number> = { infantry: 10, cavalry: 12, artillery: 8, armored: 16, engineer: 8, mountain: 10, machinegun: 8, tank: 25, storm: 12, train: 30, hero: 60, ship: 10, destroyer: 14, submarine: 10, battleship: 40 };
-/** 4, 8, 3 and 12 km/h */
-export const SPEED_M_PER_STEP: Record<UnitType, number> = { infantry: 667, cavalry: 1333, artillery: 500, armored: 2000, engineer: 667, mountain: 667, machinegun: 500, tank: 500, storm: 667, train: 1333, hero: 1333, ship: 1333, destroyer: 2667, submarine: 1333, battleship: 1333 };
+/** 8, 16, 6 and 24 km/h: twice what men and horses really manage in a day, so that something has happened when the player looks in; ships at 8 and 16 */
+export const SPEED_M_PER_STEP: Record<UnitType, number> = { infantry: 1333, cavalry: 2667, artillery: 1000, armored: 4000, engineer: 1333, mountain: 1333, machinegun: 1000, tank: 1000, storm: 1333, train: 2667, hero: 2667, ship: 1333, destroyer: 2667, submarine: 1333, battleship: 1333 };
 /** hp damage per unit and combat round */
 export const ATTACK_PER_UNIT: Record<UnitType, number> = { infantry: 2, cavalry: 3, artillery: 5, armored: 6, engineer: 1, mountain: 2, machinegun: 2, tank: 9, storm: 5, train: 7, hero: 10, ship: 0, destroyer: 4, submarine: 7, battleship: 9 };
 /** the same, for units fighting in a province their own nation owns; for warships: on patrol */
@@ -181,6 +181,10 @@ export const OPINION_WAR_DECLARED = -40;
 export const OPINION_TREATY_BROKEN = -30;
 /** what every country thinks of one that attacks without a declaration */
 export const OPINION_SURPRISE = -15;
+/** a promise of peace: for how many game days, and what breaking it costs: morale in the whole country, and the trust of every other */
+export const PACT_DAYS = [3, 5, 10] as const;
+export const PACT_BROKEN_MORALE = 15;
+export const OPINION_PACT_BROKEN = -20;
 export const OPINION_PROVINCE_TAKEN = -10;
 export const OPINION_REJECTED = -2;
 export const OPINION_TRADE = 5;
@@ -200,6 +204,11 @@ export const LEVEL_DAYS: [number, number, number] = [5, 12, 22];
 export const MATCH_RULES: MatchRules = { ...SCORE_RULES, cards: true, levelDays: LEVEL_DAYS };
 /** single player: points like a match, and no last day */
 export const SOLO_RULES: MatchRules = { victory: 'score', lastDay: null, maxAllies: 3, cards: true, levelDays: LEVEL_DAYS };
+
+/** in a challenge a computer nation can win from this day */
+export const COMPUTER_WINS_FROM_DAY = 60;
+/** the same with a computer that builds up, attacks when it sees a chance and can win */
+export const CHALLENGE_RULES: MatchRules = { ...SOLO_RULES, challenge: true, aiCanWin: true };
 
 /** daily score: every part is worth at most SCORE_PART_MAX */
 export const SCORE_PART_MAX = 500;

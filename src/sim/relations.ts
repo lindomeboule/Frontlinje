@@ -54,6 +54,21 @@ export function mayStep(state: GameState, army: Pick<Army, 'owner' | 'sneak'>, p
   return canEnter(state, army.owner, province) || (army.sneak?.includes(owner) === true && mayStrike(state, army.owner, owner));
 }
 
+/** The tick until which a and b have promised each other peace; -1 when they have not. */
+export function pactUntil(state: Pick<GameState, 'pacts' | 'tick'>, a: NationId, b: NationId): number {
+  const x = Math.min(a, b), y = Math.max(a, b), p = state.pacts?.find((q) => q[0] === x && q[1] === y);
+  return p && p[2] > state.tick ? p[2] : -1;
+}
+
+/** null as `until`: the promise is gone */
+export function setPact(state: GameState, a: NationId, b: NationId, until: number | null): void {
+  const x = Math.min(a, b), y = Math.max(a, b);
+  const rest = (state.pacts ?? []).filter((q) => q[2] > state.tick && !(q[0] === x && q[1] === y));
+  if (until !== null) rest.push([x, y, until]);
+  if (rest.length) state.pacts = rest;
+  else delete state.pacts;
+}
+
 export function alliesOf(state: GameState, nation: NationId): NationId[] {
   const allies: NationId[] = [];
   for (const n of state.nations) if (n.alive && relationOf(state, nation, n.id) === 'alliance') allies.push(n.id);

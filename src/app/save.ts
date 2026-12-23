@@ -21,9 +21,9 @@ export function serialize(state: GameState): string {
 }
 
 const TERRAINS = ['plain', 'forest', 'mountain', 'coast'];
-const EVENT_TYPES = ['arrived', 'battle', 'armyDestroyed', 'conquered', 'eliminated', 'region', 'today', 'mission', 'capital', 'victory', 'built', 'recruited', 'starving', 'shortage', 'unpaid', 'drone', 'air', 'hero', 'spy', 'plot', 'uprising', 'warDeclared', 'treatyBroken', 'proposed', 'rejected', 'treaty'];
+const EVENT_TYPES = ['arrived', 'battle', 'armyDestroyed', 'conquered', 'eliminated', 'region', 'today', 'mission', 'capital', 'victory', 'built', 'recruited', 'starving', 'shortage', 'unpaid', 'drone', 'air', 'hero', 'spy', 'plot', 'uprising', 'warDeclared', 'treatyBroken', 'pactBroken', 'proposed', 'rejected', 'treaty'];
 const RELATIONS = ['war', 'peace', 'passage', 'alliance'];
-const KINDS = ['peace', 'passage', 'alliance', 'trade'];
+const KINDS = ['peace', 'passage', 'alliance', 'trade', 'pact'];
 const RESOURCES = ['food', 'wood', 'iron', 'coal', 'oil'];
 const STOCK = [...RESOURCES, 'money'];
 const BUILDINGS = ['barracks', 'factory', 'fortress', 'railway', 'harbour', 'works', 'trade', 'hospital', 'airdefence', 'airfield'];
@@ -194,6 +194,7 @@ function read(json: string, versions: number[]): GameState {
     if (e.type === 'spy') check(isNation(e.nation) && isNation(e.target) && MISSIONS.includes(e.mission) && (e.what === 'caught' || e.what === 'done') && (e.province === undefined || isProvince(e.province)) && (e.building === undefined || BUILDINGS.includes(e.building)), 'spy event');
     if (e.type === 'plot') check(isNation(e.nation) && isProvince(e.province) && (e.building === undefined || BUILDINGS.includes(e.building)), 'plot event');
     if (e.type === 'victory') check(Array.isArray(e.allies) && e.allies.every(isNation), 'victory event');
+    if (e.type === 'pactBroken') check(isNation(e.nation) && isNation(e.target), 'broken promise');
     if (['warDeclared', 'treatyBroken', 'proposed', 'rejected', 'treaty'].includes(e.type))
       check(
         isNation(e.nation) && isNation(e.target) &&
@@ -213,6 +214,7 @@ function read(json: string, versions: number[]): GameState {
       s.opinion.every((row: unknown) => Array.isArray(row) && row.length === nations && row.every((v) => isInt(v) && v >= -100 && v <= 100)),
     'opinions',
   );
+  check(s.pacts === undefined || (Array.isArray(s.pacts) && s.pacts.every((q: unknown) => Array.isArray(q) && q.length === 3 && isNation(q[0]) && isNation(q[1]) && q[0] < q[1] && isNat(q[2]))), 'promises');
   check(isNat(s.nextProposalId) && Array.isArray(s.proposals), 'proposals');
   const proposalIds = new Set<number>();
   for (const p of s.proposals as unknown[]) {
@@ -224,7 +226,7 @@ function read(json: string, versions: number[]): GameState {
       const t = p.trade;
       check(isObj(t) && STOCK.includes(t.give) && STOCK.includes(t.get) && t.give !== t.get, 'trade goods');
       check(isNat(t.giveAmount) && t.giveAmount > 0 && isNat(t.getAmount) && t.getAmount > 0, 'trade amounts');
-    } else check(p.trade === null, 'proposal terms');
+    } else check(p.trade === null && (p.kind === 'pact' ? isNat(p.days) && p.days >= 1 && p.days <= 30 : p.days === undefined), 'proposal terms');
   }
   const r = s.rules;
   check(
@@ -234,6 +236,7 @@ function read(json: string, versions: number[]): GameState {
       (r.aiCanWin === undefined || typeof r.aiCanWin === 'boolean') &&
       (r.peaceDays === undefined || (isInt(r.peaceDays) && r.peaceDays >= 1 && r.peaceDays <= 100)) &&
       (r.cards === undefined || r.cards === true) &&
+      (r.challenge === undefined || r.challenge === true) &&
       (r.levelDays === undefined || (Array.isArray(r.levelDays) && r.levelDays.length === 3 && r.levelDays.every((d: unknown, i: number) => isInt(d) && d >= 1 && (i === 0 || d >= r.levelDays[i - 1])))),
     'rules',
   );
@@ -273,7 +276,7 @@ export function loadFromBrowser(): GameState | null {
     const state = deserialize(text);
     // a game saved under the old conquest rules goes on by points
     if (state.rules.victory === 'conquest') state.rules = { ...SOLO_RULES };
-    delete state.rules.aiCanWin; // it could once; the computer only fills the map now
+    if (!state.rules.challenge) delete state.rules.aiCanWin; // it could once; the computer only fills the map now
     refreshFromWorld(state);
     return state;
   } catch {

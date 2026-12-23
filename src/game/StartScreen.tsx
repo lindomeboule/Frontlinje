@@ -1,4 +1,5 @@
 import { ArrowLeft, Play, RotateCcw } from 'lucide-react';
+import { COMPUTER_WINS_FROM_DAY } from '../sim/balance';
 import { layoutOf, type MapId } from '../world/scenarios';
 import { NationPicker } from './lobby/LobbyParts';
 import { MapPicker } from './lobby/MapPicker';
@@ -13,6 +14,9 @@ export interface StartScreenProps {
   onMap(map: MapId): void;
   choice: number;
   onChoose(nation: number): void;
+  /** the computer is to fight back */
+  challenge: boolean;
+  onChallenge(on: boolean): void;
   onStart(): void;
   /** a saved game to continue, if any */
   saved: { nation: string; date: string } | null;
@@ -22,7 +26,7 @@ export interface StartScreenProps {
 }
 
 /** Pick a country to lead. The map behind follows the choice, and clicking a country on it picks it too. */
-export function StartScreen({ map, onMap, choice, onChoose, onStart, saved, onContinue, message }: StartScreenProps) {
+export function StartScreen({ map, onMap, choice, onChoose, challenge, onChallenge, onStart, saved, onContinue, message }: StartScreenProps) {
   const { names } = layoutOf(map);
   return (
     <div className="pointer-events-none absolute inset-0 z-20 flex items-center p-3 sm:p-6">
@@ -40,6 +44,16 @@ export function StartScreen({ map, onMap, choice, onChoose, onStart, saved, onCo
             </button>
           )}
           <MapPicker solo value={map} onChange={onMap} />
+          <fieldset className="shrink-0">
+            <legend className="mb-1 font-display text-[13px] font-semibold tracking-wide text-ink/80">The computer</legend>
+            <div className="grid grid-cols-2 gap-2">
+              {([[false, 'Calm', 'Never attacks you, and cannot win'], [true, 'Challenge', `Arms itself, may attack you, and can win from day ${COMPUTER_WINS_FROM_DAY}`]] as const).map(([on, name, note]) => (
+                <button key={name} type="button" aria-pressed={challenge === on} onClick={() => onChallenge(on)} className={`min-h-12 rounded-sm border-2 px-2.5 py-1.5 text-left font-body leading-tight ${challenge === on ? 'border-[#c98f2b] bg-wood text-amber-50' : 'border-ink/25 bg-parchment-light/60 hover:border-ink/50'}`}>
+                  <span className="block text-[15px] font-semibold">{name}</span><span className="block text-[13px] opacity-85">{note}</span>
+                </button>
+              ))}
+            </div>
+          </fieldset>
           <NationPicker map={map} choice={choice} onChoose={onChoose} taken={NOBODY} />
           <p className="shrink-0 font-body text-[13px] italic text-ink/65">
             {saved ? REPLACES_SAVE : ''}{HOW_TO_WIN}

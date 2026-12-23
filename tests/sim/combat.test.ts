@@ -189,11 +189,11 @@ test('an army moves at the pace of its slowest unit type', () => {
   const g = tiny();
   const a = g.armies[0];
   a.hp = { ...noUnits(), infantry: 0, cavalry: 10, artillery: 0, armored: 10 };
-  expect(armySpeed(a)).toBe(1333);
+  expect(armySpeed(a)).toBe(2667);
   a.hp = { ...noUnits(), infantry: 10, cavalry: 10, artillery: 10, armored: 10 };
-  expect(armySpeed(a)).toBe(500);
+  expect(armySpeed(a)).toBe(1000);
   a.hp = { ...noUnits(), infantry: 0, cavalry: 0, artillery: 0, armored: 20 };
-  expect(armySpeed(a)).toBe(2000);
+  expect(armySpeed(a)).toBe(4000);
 });
 
 import { setRelation } from '../../src/sim/relations';

@@ -53,7 +53,7 @@ export interface MobileShellProps {
   order(o: Order): boolean;
   canOrder: boolean;
   countryInfo(view: NationView, province: number, canOrder: boolean, order: (o: Order) => unknown): CountryInfo | null;
-  onDiplomacy(action: DiplomacyAction, target: number, trade?: Trade): void;
+  onDiplomacy(action: DiplomacyAction, target: number, trade?: Trade, days?: number): void;
   onPolicy: CountryPanelProps['onPolicy'];
   onMarket?: CountryPanelProps['onMarket'];
   onAutoFood?: CountryPanelProps['onAutoFood'];

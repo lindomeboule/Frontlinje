@@ -8,13 +8,13 @@ const kinds = (g: ReturnType<typeof tiny>, other = 1) => actionsFor(viewFor(g, 0
 
 test('what can be done with a nation depends on how we stand', () => {
   const g = tiny();
-  expect(kinds(g)).toEqual(['peace']);
+  expect(kinds(g)).toEqual(['peace', 'pact']);
   setRelation(g, 0, 1, 'peace');
-  expect(kinds(g)).toEqual(['passage', 'alliance', 'trade', 'declareWar']);
+  expect(kinds(g)).toEqual(['pact', 'passage', 'alliance', 'trade', 'declareWar']);
   setRelation(g, 0, 1, 'passage');
-  expect(kinds(g)).toEqual(['alliance', 'trade', 'cancelTreaty', 'declareWar']);
+  expect(kinds(g)).toEqual(['pact', 'alliance', 'trade', 'cancelTreaty', 'declareWar']);
   setRelation(g, 0, 1, 'alliance');
-  expect(kinds(g)).toEqual(['trade', 'cancelTreaty', 'declareWar']);
+  expect(kinds(g)).toEqual(['pact', 'trade', 'cancelTreaty', 'declareWar']);
 });
 
 test('nothing can be done with yourself or with a nation that is out', () => {

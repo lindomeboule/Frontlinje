@@ -3,7 +3,7 @@
 import { PLANE_TYPES, PLANES, planeCount, flightKm, flightSteps, inDroneRange, regionStandings, STEPS_PER_HOUR, type NationView, type ProvinceView, type Order, type Trade } from '../sim';
 import { layoutOf } from '../world/scenarios';
 import { worldOf } from '../world/scenarios';
-import { actionsFor, type DiplomacyAction } from './diplomacy';
+import { actionsFor, dayOf, type DiplomacyAction } from './diplomacy';
 import { goodsMade, goodsStatus } from './goods';
 import { sizesText } from './screenText';
 import { averageMorale, stateContext } from './text';
@@ -84,6 +84,7 @@ export function countryInfo(view: NationView, province: number, canOrder: boolea
     units: theirs.every((a) => a.units !== undefined) ? theirs.reduce((s, a) => s + (a.units ?? 0), 0) : null,
     sizes: sizesText(theirs.map((a) => a.units), theirs.map((a) => a.size)),
     relationToPlayer: isPlayer ? null : n.relation,
+    promisedUntil: isPlayer || n.pactUntil === undefined ? undefined : dayOf(n.pactUntil),
     opinionOfMe: isPlayer ? undefined : n.opinionOfMe,
     spies: !canOrder ? undefined : isPlayer ? <SpiesHome view={view} order={order} /> : n.alive ? <SpiesAbroad key={n.id} view={view} nation={n.id} order={order} /> : undefined,
     books: view.books.some((b) => b.nation === n.id) || reports.some((r) => r.nation === n.id) ? <><BooksReport view={view} nation={n.id} /><OldReports reports={reports.filter((r) => r.nation === n.id)} /></> : undefined,
@@ -118,10 +119,11 @@ export function countryInfo(view: NationView, province: number, canOrder: boolea
 }
 
 /** The order a diplomacy button in the panel stands for, or null (a trade without terms). */
-export function diplomacyOrder(view: NationView, action: DiplomacyAction, target: number, trade?: Trade): Order | null {
+export function diplomacyOrder(view: NationView, action: DiplomacyAction, target: number, trade?: Trade, days?: number): Order | null {
   const nation = view.me;
   if (action === 'declareWar') return { type: 'declareWar', nation, target };
   if (action === 'cancelTreaty') return { type: 'cancelTreaty', nation, target };
   if (action === 'trade') return trade ? { type: 'propose', nation, target, kind: 'trade', trade } : null;
+  if (action === 'pact') return days ? { type: 'propose', nation, target, kind: 'pact', days } : null;
   return { type: 'propose', nation, target, kind: action };
 }

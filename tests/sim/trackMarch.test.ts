@@ -101,7 +101,7 @@ test('oldSaveWithoutRoutesMarchesByRoad', () => {
   const g = lone();
   g.armies[0].path = [1];
   expect('routes' in g.armies[0]).toBe(false);
-  expect(ticksToStop(g)).toBe(45);
+  expect(ticksToStop(g)).toBe(23);
   expect(g.armies[0].at).toBe(1);
 });
 
@@ -182,7 +182,7 @@ test('turnBackReturnsHome', () => {
   expect(a).toMatchObject({ at: 1, path: [0], routes: ['road'], progressM: 18000 });
   expect(a.surprise).toBeUndefined();
   const ticks = ticksToStop(g);
-  expect(ticks).toBe(Math.ceil(12000 / 667));
+  expect(ticks).toBe(Math.ceil(12000 / 1333));
   expect(a).toMatchObject({ at: 0, path: [] });
   expect(a.routes ?? []).toEqual([]);
   expect(a.surprise).toBeUndefined();
@@ -196,7 +196,7 @@ test('turnBackOnTrackKeepsTrackSpeed', () => {
   a.progressM = 12000;
   applyOrder(g, { type: 'turnBack', nation: 0, army: 0 });
   expect(a.routes).toEqual(['track']);
-  expect(ticksToStop(g)).toBe(Math.ceil(12000 / 333));
+  expect(ticksToStop(g)).toBe(Math.ceil(12000 / 666));
   expect(a).toMatchObject({ at: 0, path: [] });
   expect(a.surprise).toBeUndefined(); // an army that turned back gets no surprise
 });

@@ -5,6 +5,7 @@ import {
   project,
   type Policy, type Prices, type Resource, type StateContext, type Statecraft, type Stock, type Trade,
 } from '../../sim';
+import { PACT_DAYS } from '../../sim/balance';
 import { attitude, type ActionChoice, type DiplomacyAction } from '../diplomacy';
 import { theNation } from '../../sim/names';
 import type { FlagDesign } from '../../sim/looks';
@@ -82,6 +83,8 @@ export interface CountryInfo {
   /** the player's relation with this nation; null for the player's own */
   relationToPlayer: Relation | null;
   opinionOfMe?: number;
+  /** the day until which the two have promised each other peace */
+  promisedUntil?: number;
   /** what the player may propose or do */
   actions: ActionChoice[];
   diplomacy: DiplomacyRow[];
@@ -100,7 +103,7 @@ export interface CountryPanelProps {
   info: CountryInfo | null;
   onClose(): void;
   onPolicy(p: Policy): void;
-  onDiplomacy(action: DiplomacyAction, nation: number, trade?: Trade): void;
+  onDiplomacy(action: DiplomacyAction, nation: number, trade?: Trade, days?: number): void;
   /** buy (above 0) or sell on the world market */
   onMarket?: OnMarket;
   onAutoFood?(on: boolean): void;
@@ -142,6 +145,7 @@ const RELATION_STYLE: Record<Relation, string> = {
 const ACTION_ICON: Record<DiplomacyAction, ReactNode> = {
   peace: <Handshake className="h-4 w-4" aria-hidden />,
   passage: <MapPin className="h-4 w-4" aria-hidden />,
+  pact: <Handshake className="h-4 w-4" aria-hidden />,
   alliance: <Shield className="h-4 w-4" aria-hidden />,
   trade: <Coins className="h-4 w-4" aria-hidden />,
   declareWar: <Swords className="h-4 w-4" aria-hidden />,
@@ -335,7 +339,7 @@ function Effect({ now }: { now: ReturnType<typeof project> }) {
 }
 
 function Diplomacy({ info, onDiplomacy }: { info: CountryInfo; onDiplomacy: CountryPanelProps['onDiplomacy'] }) {
-  const [trading, setTrading] = useState(false);
+  const [trading, setTrading] = useState(false), [promising, setPromising] = useState(false);
   if (!info.isPlayer && info.relationToPlayer) {
     const r = info.relationToPlayer;
     return (
@@ -350,6 +354,7 @@ function Diplomacy({ info, onDiplomacy }: { info: CountryInfo; onDiplomacy: Coun
               </span>
             )}
           </p>
+          {info.promisedUntil !== undefined && <p className="rounded-sm bg-[#4b5a22]/15 px-2.5 py-1.5 font-body text-[15px]">You have promised each other peace until day {info.promisedUntil}.</p>}
           {info.letter}
           {!info.actions.length && <p className="copy font-body text-[14px] italic text-ink/70">Nothing to do just now.</p>}
           <div className="grid gap-2">
@@ -359,13 +364,18 @@ function Diplomacy({ info, onDiplomacy }: { info: CountryInfo; onDiplomacy: Coun
                   type="button"
                   disabled={a.disabled !== null}
                   title={a.help}
-                  onClick={() => (a.action === 'trade' ? setTrading((t) => !t) : onDiplomacy(a.action, info.id))}
+                  onClick={() => (a.action === 'trade' ? setTrading((t) => !t) : a.action === 'pact' ? setPromising((t) => !t) : onDiplomacy(a.action, info.id))}
                   className={`flex h-11 w-full items-center justify-center gap-2 rounded-sm font-display text-[14px] font-semibold tracking-wide disabled:cursor-not-allowed disabled:opacity-50 ${a.action === 'declareWar' || a.action === 'cancelTreaty' ? 'seal text-amber-50' : 'border border-ink/40 hover:bg-ink/10'}`}
                 >
                   {ACTION_ICON[a.action]}
                   {a.label}
                 </button>
                 <p className="copy mt-0.5 font-body text-[13px] italic text-ink/65">{a.disabled ?? a.help}</p>
+                {a.action === 'pact' && promising && a.disabled === null && (
+                  <div className="mt-1 flex gap-2" role="group" aria-label="For how long">
+                    {PACT_DAYS.map((d) => <button key={d} type="button" onClick={() => { onDiplomacy('pact', info.id, undefined, d); setPromising(false); }} className="h-11 flex-1 rounded-sm seal font-display text-[14px] font-semibold text-amber-50">{d} days</button>)}
+                  </div>
+                )}
                 {a.action === 'trade' && trading && a.disabled === null && info.own && (
                   <TradeForm
                     stock={info.own.stock}

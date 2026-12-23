@@ -71,7 +71,7 @@ test('ships add no pace on land', () => {
   const g = tiny();
   const a = g.armies[0];
   a.hp = { ...noUnits(), infantry: 50, ship: 10 };
-  expect(armySpeed(a)).toBe(667);
+  expect(armySpeed(a)).toBe(1333);
   a.hp = { ...noUnits(), ship: 20 };
   expect(armySpeed(a)).toBe(0);
 });

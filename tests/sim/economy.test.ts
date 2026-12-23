@@ -209,6 +209,7 @@ test('a province taken by the enemy keeps its buildings but loses work in progre
 test('long games with the computer playing: stocks stay whole and never negative, and somebody wins', () => {
   for (const seed of [1, 2, 3]) {
     const g = createGame({ seed, nations: 6, humanNation: null });
+    g.rules = { ...g.rules, challenge: true };
     for (let d = 0; d < 400 && g.winner === null; d++) {
       runWithAi(g, STEPS_PER_DAY);
       for (const n of g.nations) for (const v of Object.values(n.stock)) expect(Number.isInteger(v) && v >= 0).toBe(true);

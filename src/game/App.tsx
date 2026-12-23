@@ -14,7 +14,7 @@ import type { AwaySummary } from '../match/protocol';
 import { AwaySummary as AwayDialog } from './ui/AwaySummary';
 import { clearOldMapNotice, clearSave, loadFromBrowser, readOldMapNotice, saveToBrowser } from '../app/save';
 import {
-  createWorldGame, colorNations, project, SOLO_RULES, STEPS_PER_DAY, viewFor,
+  createWorldGame, colorNations, project, CHALLENGE_RULES, SOLO_RULES, STEPS_PER_DAY, viewFor,
   type GameState, type NationView, type Order, type Policy, type Trade,
 } from '../sim';
 import { layoutOf, leadOf, OUTSIDE_COLOR, playableOn, startOwners, worldOf, type MapId } from '../world/scenarios';
@@ -80,6 +80,7 @@ export function App() {
   const [saved, setSaved] = useState<GameState | null>(readSave);
   const [choice, setChoice] = useState(SWEDEN);
   const [mapId, setMapId] = useState<MapId>('world');
+  const [challenge, setChallenge] = useState(false);
   const [startFocus, setStartFocus] = useState(0);
   const [message, setMessage] = useState<string | null>(() => (readOldMapNotice() ? OLD_MAP_TEXT : null));
   // the notice about a closed game is shown once: gone from the store as soon as the screen has it
@@ -382,8 +383,8 @@ export function App() {
     [view, selection.province, canOrder, order],
   );
 
-  const onDiplomacy = (action: DiplomacyAction, target: number, trade?: Trade) => {
-    const o = view ? diplomacyOrder(view, action, target, trade) : null;
+  const onDiplomacy = (action: DiplomacyAction, target: number, trade?: Trade, days?: number) => {
+    const o = view ? diplomacyOrder(view, action, target, trade, days) : null;
     if (o) void order(o);
   };
 
@@ -421,9 +422,11 @@ export function App() {
               setChoice(n);
               setStartFocus((f) => f + 1);
             }}
+            challenge={challenge}
+            onChallenge={setChallenge}
             onStart={() => {
               setMessage(null);
-              start(createWorldGame(worldOf(mapId), { seed: Date.now() >>> 0, human: choice, rules: SOLO_RULES, map: mapId }));
+              start(createWorldGame(worldOf(mapId), { seed: Date.now() >>> 0, human: choice, rules: challenge ? CHALLENGE_RULES : SOLO_RULES, map: mapId }));
             }}
             saved={savedNation && saved ? { nation: savedNation.name, date: calendarDate(saved.tick, saved.map) } : null}
             onContinue={() => {

@@ -143,6 +143,7 @@ describe('whole games', () => {
     let wars = 0, treaties = 0, winners = 0;
     for (const seed of [1, 2, 3, 4]) {
       const g = createGame({ seed, nations: 6, humanNation: null });
+      g.rules = { ...g.rules, challenge: true }; // filler countries stop growing, these fight it out
       for (let i = 0; i < 300 * STEPS_PER_DAY && g.winner === null; i += STEPS_PER_DAY) {
         const from = g.tick;
         runWithAi(g, STEPS_PER_DAY);

@@ -100,6 +100,7 @@ export function makeNewspaper(state: GameState, dayEvents: GameEvent[], yesterda
         const a = Name(e.nation);
         const b = name(e.target);
         if (e.kind === 'peace') lines.push(`${a} and ${b} make peace`);
+        else if (e.kind === 'pact') lines.push(`${a} and ${b} promise each other peace for ${e.days} days`);
         else if (e.kind === 'passage') lines.push(`${a} and ${b} sign a free-passage treaty`);
         else {
           const text = `${a} and ${b} form an alliance`;
@@ -119,6 +120,12 @@ export function makeNewspaper(state: GameState, dayEvents: GameEvent[], yesterda
         const text = e.what === 'back' ? `${Name(e.nation)} takes back its capital, ${town}` : `${town} has fallen! ${Name(e.nation)} loses its capital to ${name(e.by)}`;
         lines.push(text);
         offer(1.5, text);
+        break;
+      }
+      case 'pactBroken': {
+        const text = `${Name(e.nation)} breaks its promise of peace to ${name(e.target)}!`;
+        lines.push(text);
+        offer(2.8, text);
         break;
       }
       case 'treatyBroken':

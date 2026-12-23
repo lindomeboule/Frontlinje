@@ -33,9 +33,10 @@ export type Stock = Record<Resource | 'money', number>;
 
 /** how two nations stand to each other; passage and alliance both open the border */
 export type Relation = 'war' | 'peace' | 'passage' | 'alliance';
-export type ProposalKind = 'peace' | 'passage' | 'alliance' | 'trade';
+/** pact: a promise not to go to war for some days, whatever else is agreed */
+export type ProposalKind = 'peace' | 'passage' | 'alliance' | 'trade' | 'pact';
 export const RELATIONS: Relation[] = ['war', 'peace', 'passage', 'alliance'];
-export const PROPOSAL_KINDS: ProposalKind[] = ['peace', 'passage', 'alliance', 'trade'];
+export const PROPOSAL_KINDS: ProposalKind[] = ['peace', 'passage', 'alliance', 'trade', 'pact'];
 
 /** goods the proposer gives in exchange for goods it gets */
 export interface Trade {
@@ -52,6 +53,8 @@ export interface Proposal {
   kind: ProposalKind;
   /** only for kind 'trade' */
   trade: Trade | null;
+  /** only for kind 'pact': for how many game days */
+  days?: number;
   /** the tick it runs out; a turned-down proposal stays (rejected) until then, so it is not made again at once */
   expires: number;
   rejected: boolean;
@@ -271,7 +274,9 @@ export type GameEvent =
   | { tick: number; type: 'proposed'; nation: NationId; target: NationId; kind: ProposalKind }
   | { tick: number; type: 'rejected'; nation: NationId; target: NationId; kind: ProposalKind }
   /** `nation` accepted what `target` proposed */
-  | { tick: number; type: 'treaty'; nation: NationId; target: NationId; kind: ProposalKind };
+  | { tick: number; type: 'treaty'; nation: NationId; target: NationId; kind: ProposalKind; days?: number }
+  /** `nation` went to war with `target` though it had promised peace */
+  | { tick: number; type: 'pactBroken'; nation: NationId; target: NationId };
 
 /** How a match is won and how long it lasts; single player and a multiplayer match both use score. */
 export interface MatchRules {
@@ -288,6 +293,8 @@ export interface MatchRules {
   cards?: true;
   /** the game days (the first is 1) from which buildings can be raised to level 2, 3 and 4; absent: at any time */
   levelDays?: [number, number, number];
+  /** single player: the computer does its best and may attack the player; absent: it only fills the map */
+  challenge?: true;
 }
 
 /** A nation's daily score: five parts of 0–500 each and what a mission gave; `total` is their sum. */
@@ -359,6 +366,8 @@ export interface GameState {
   relations: Relation[];
   /** per pair as in relations: the tick the pair last made peace, -1 if never */
   peaceMade: number[];
+  /** promises of peace that still hold: the pair (lower id first) and the tick they end */
+  pacts?: [NationId, NationId, number][];
   proposals: Proposal[];
   nextProposalId: number;
   /** opinion[a][b]: what nation a thinks of nation b, -100..100 */
@@ -407,7 +416,7 @@ export type Order =
   | { type: 'dismissSpy'; nation: NationId; spy: number }
   | { type: 'nameArmy'; nation: NationId; army: ArmyId; name: string }
   | { type: 'declareWar'; nation: NationId; target: NationId }
-  | { type: 'propose'; nation: NationId; target: NationId; kind: ProposalKind; trade?: Trade }
+  | { type: 'propose'; nation: NationId; target: NationId; kind: ProposalKind; trade?: Trade; days?: number }
   | { type: 'respond'; nation: NationId; proposal: number; accept: boolean }
   | { type: 'cancelTreaty'; nation: NationId; target: NationId }
   | { type: 'setPolicy'; nation: NationId; tax: number }

@@ -152,6 +152,8 @@ export function describeEvent(view: NationView, e: GameEvent): string | null {
       if (e.what === 'back') return `${nation(e.nation, true)} ${e.nation === view.me ? 'have' : 'has'} taken back ${whose} capital, ${province(e.province)}. Morale rises.`;
       return `${nation(e.nation, true)} ${e.nation === view.me ? 'have' : 'has'} lost ${whose} capital, ${province(e.province)}, to ${nation(e.by)}. Morale falls in the whole country.`;
     }
+    case 'pactBroken':
+      return e.nation === view.me ? `You broke your promise of peace to ${nation(e.target)}. Morale falls in the whole country.` : `${nation(e.nation, true)} broke its promise of peace to ${nation(e.target)}!`;
     case 'treatyBroken':
       return `${nation(e.nation, true)} broke off ${TREATY_NAME[e.kind]} with ${nation(e.target)}.`;
     case 'proposed':
@@ -160,6 +162,7 @@ export function describeEvent(view: NationView, e: GameEvent): string | null {
       return e.target === view.me ? `${nation(e.nation, true)} turned down your proposal of ${TREATY_NAME[e.kind]}.` : null;
     case 'treaty':
       if (e.kind === 'trade') return e.target === view.me ? `${nation(e.nation, true)} accepted your trade.` : 'The trade is done.';
+      if (e.kind === 'pact') return `${nation(e.nation, true)} and ${nation(e.target)} have promised each other peace for ${e.days} days.`;
       return `${nation(e.nation, true)} and ${nation(e.target)} have agreed on ${TREATY_NAME[e.kind]}.`;
   }
 }

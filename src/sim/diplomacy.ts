@@ -1,10 +1,10 @@
 import {
   DAYS_PROPOSAL_LASTS, OPINION_COMMON_ENEMY_PER_DAY, OPINION_REJECTED, OPINION_TRADE, OPINION_TREATY_BROKEN,
-  OPINION_SURPRISE, OPINION_WAR_DECLARED, STEPS_PER_DAY, TRADE_MAX,
+  CAPITAL_MORALE_FLOOR, OPINION_PACT_BROKEN, OPINION_SURPRISE, OPINION_WAR_DECLARED, PACT_BROKEN_MORALE, PACT_DAYS, STEPS_PER_DAY, TRADE_MAX,
 } from './balance';
 import { MSG } from './messages';
 import { pushEvent } from './movement';
-import { alliesOf, pairIndex, relationOf, remember, sendHome, setRelation, startPeace } from './relations';
+import { alliesOf, pactUntil, setPact, pairIndex, relationOf, remember, sendHome, setRelation, startPeace } from './relations';
 import { PROPOSAL_KINDS, STOCK_KEYS, type GameState, type Nation, type Order, type OrderResult, type ProposalKind, type Relation, type Trade } from './types';
 
 const OK: OrderResult = { ok: true };
@@ -20,12 +20,14 @@ const ALLOWED_FROM: Record<ProposalKind, Relation[]> = {
   passage: ['peace'],
   alliance: ['peace', 'passage'],
   trade: ['peace', 'passage', 'alliance'],
+  pact: ['war', 'peace', 'passage', 'alliance'],
 };
 const NOT_NOW: Record<ProposalKind, string> = {
   peace: MSG.notAtWar,
   passage: MSG.passageOnlyInPeace,
   alliance: MSG.noAllianceNow,
   trade: MSG.noTradeWithEnemy,
+  pact: MSG.invalidOrder,
 };
 
 function validTrade(t: unknown): t is Trade {
@@ -77,6 +79,7 @@ export function applyDiplomacy(state: GameState, nation: Nation, order: Diplomac
   if (!ALLOWED_FROM[kind].includes(relation)) return no(NOT_NOW[kind]);
   if (kind === 'alliance' && isFull(state, nation.id))
     return no(MSG.allyCap(state.rules.maxAllies!));
+  if (kind === 'pact' && !(PACT_DAYS as readonly unknown[]).includes(order.days)) return no(MSG.invalidOrder);
   let trade: Trade | null = null;
   if (kind === 'trade') {
     if (!validTrade(order.trade)) return no(MSG.badTradeTerms);
@@ -92,10 +95,11 @@ export function applyDiplomacy(state: GameState, nation: Nation, order: Diplomac
     to: target.id,
     kind,
     trade,
+    ...(kind === 'pact' ? { days: order.days } : {}),
     expires: state.tick + DAYS_PROPOSAL_LASTS * STEPS_PER_DAY,
     rejected: false,
   });
-  pushEvent(state, { tick: state.tick, type: 'proposed', nation: nation.id, target: target.id, kind });
+  pushEvent(state, { tick: state.tick, type: 'proposed', nation: nation.id, target: target.id, kind, ...(kind === 'pact' ? { days: order.days } : {}) });
   return OK;
 }
 
@@ -105,6 +109,13 @@ export function beginWar(state: GameState, nation: number, target: number, surpr
   if (relation === 'passage' || relation === 'alliance') remember(state, target, nation, OPINION_TREATY_BROKEN);
   remember(state, target, nation, OPINION_WAR_DECLARED);
   if (surprise) for (const n of state.nations) if (n.alive && n.id !== nation) remember(state, n.id, nation, OPINION_SURPRISE);
+  if (pactUntil(state, nation, target) >= 0) {
+    // a broken word: one's own people are ashamed of it, and nobody else forgets it soon
+    setPact(state, nation, target, null);
+    for (const p of state.provinces) if (p.owner === nation && p.morale > CAPITAL_MORALE_FLOOR) p.morale = Math.max(CAPITAL_MORALE_FLOOR, p.morale - PACT_BROKEN_MORALE);
+    for (const n of state.nations) if (n.alive && n.id !== nation) remember(state, n.id, nation, OPINION_PACT_BROKEN);
+    pushEvent(state, { tick: state.tick, type: 'pactBroken', nation, target });
+  }
   setRelation(state, nation, target, 'war');
   state.proposals = state.proposals.filter((p) => !between(p, nation, target));
   pushEvent(state, { tick: state.tick, type: 'warDeclared', nation, target, ...(surprise ? { surprise: true as const } : {}) });
@@ -145,13 +156,21 @@ function respond(state: GameState, nation: Nation, order: Extract<Order, { type:
     from.stock[t.get] += t.getAmount;
     remember(state, p.from, p.to, OPINION_TRADE);
     remember(state, p.to, p.from, OPINION_TRADE);
+  } else if (p.kind === 'pact') {
+    // it ends when a day does, so that the day told is the day it is; whoever is at war makes peace by it; a longer promise is never made shorter
+    if (relation === 'war') {
+      setRelation(state, p.from, p.to, 'peace');
+      dropTreatyProposals(state, p.from, p.to);
+      endWar(state, p.from, p.to);
+    }
+    setPact(state, p.from, p.to, Math.max(pactUntil(state, p.from, p.to), (Math.ceil(state.tick / STEPS_PER_DAY) + p.days!) * STEPS_PER_DAY));
   } else {
     setRelation(state, p.from, p.to, p.kind);
     dropTreatyProposals(state, p.from, p.to);
     if (p.kind === 'peace') endWar(state, p.from, p.to);
   }
   state.proposals = state.proposals.filter((q) => q !== p);
-  pushEvent(state, { tick: state.tick, type: 'treaty', nation: nation.id, target: p.from, kind: p.kind });
+  pushEvent(state, { tick: state.tick, type: 'treaty', nation: nation.id, target: p.from, kind: p.kind, ...(p.days ? { days: p.days } : {}) });
   return OK;
 }
 

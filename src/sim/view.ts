@@ -15,7 +15,7 @@ import { dailyNeeds, dailyPay, type Needs } from './upkeep';
 import { armySpeed, routeAt, stepM, trackSpeed } from './movement';
 import { bridged, crossesRiver } from './rivers';
 import { isPaved, type Route } from './tracks';
-import { peaceMadeAt, relationOf } from './relations';
+import { pactUntil, peaceMadeAt, relationOf } from './relations';
 import { dailyProjection } from './score';
 import { armyPosition, atSea, onPatrol, submerged, within } from './sea';
 import { type ArmyWork } from './types';
@@ -110,6 +110,8 @@ export interface NationSummary {
   alliedWith: NationId[];
   /** the tick this nation and the viewer last made peace, -1 if never */
   peaceMade: number;
+  /** the tick until which they have promised the viewer peace, and the viewer them; missing: no promise */
+  pactUntil?: number;
 }
 
 function zeroStock(): Stock {
@@ -247,7 +249,7 @@ function nearSets(state: GameState, seers: boolean[]): { standing: boolean[]; ma
 
 function eventSeer(nation: NationId, visible: boolean[]): (e: GameEvent) => boolean {
   return (e) => {
-    if (e.type === 'eliminated' || e.type === 'region' || e.type === 'today' || e.type === 'mission' || e.type === 'capital' || e.type === 'victory' || e.type === 'warDeclared' || e.type === 'treatyBroken') return true;
+    if (e.type === 'eliminated' || e.type === 'region' || e.type === 'today' || e.type === 'mission' || e.type === 'capital' || e.type === 'victory' || e.type === 'warDeclared' || e.type === 'treatyBroken' || e.type === 'pactBroken') return true;
     if (e.type === 'treaty') return e.kind !== 'trade' || e.nation === nation || e.target === nation;
     if (e.type === 'proposed' || e.type === 'rejected') return e.nation === nation || e.target === nation;
     if (e.type === 'battle') return e.nations.includes(nation) || visible[e.province];
@@ -448,6 +450,7 @@ export function viewFor(state: GameState, nation: NationId, readOnly = false): N
       atWarWith: atWarWith[n.id],
       alliedWith: alliedWith[n.id],
       peaceMade: peaceMadeAt(state, nation, n.id),
+      ...(pactUntil(state, nation, n.id) >= 0 ? { pactUntil: pactUntil(state, nation, n.id) } : {}),
     })),
     provinces: state.provinces.map((p) => {
       if (readOnly) return quickView(p, visible[p.id], p.owner === nation, spied.has(p.id));

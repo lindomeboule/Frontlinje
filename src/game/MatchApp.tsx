@@ -428,8 +428,8 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
     [view, selection.province, canOrder, order, infoFor],
   );
 
-  const onDiplomacy = (action: DiplomacyAction, target: number, trade?: Trade) => {
-    const o = view ? diplomacyOrder(view, action, target, trade) : null;
+  const onDiplomacy = (action: DiplomacyAction, target: number, trade?: Trade, days?: number) => {
+    const o = view ? diplomacyOrder(view, action, target, trade, days) : null;
     if (o) void order(o);
   };
 

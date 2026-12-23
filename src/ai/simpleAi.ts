@@ -3,7 +3,7 @@ import {
   buildCost, canAfford, canRecruit, levelOf, opensOn, LAND_UNIT_TYPES, pay, SHIP_CAPACITY, UNITS_PER_ENGINEER,
   BOMBARD_KM, unitsAtLeast, WARSHIPS, type ArmyView, type Building, type NationView, type Order, type ProvinceId, type ProvinceView, type Stock, type UnitType,
 } from '../sim';
-import { diplomacyOrders } from './diplomacyAi';
+import { diplomacyOrders, isFiller } from './diplomacyAi';
 import { marketOrders } from './marketAi';
 import { within } from '../sim/sea';
 import { layoutOf } from '../world/scenarios';
@@ -101,7 +101,7 @@ function economyOrders(view: NationView, budget: Stock): Order[] {
   const mine = view.provinces.filter((p) => p.owner === me);
   let mouths = view.upkeep + mine.filter((p) => p.recruiting).length;
   // the armies take at most this share of what comes in, so that there is money left to build and recruit with
-  const filler = !view.nations[me].isHuman;
+  const filler = isFiller(view);
   let spare = Math.floor(((view.income.money + view.pay) * (filler ? AI_FILLER_PAY_PERCENT : AI_PAY_PERCENT)) / 100) - view.pay;
   const capital = view.provinces[view.nations[me].capital];
   const overseas = overseasWar(view);
@@ -300,7 +300,7 @@ export function decideOrders(view: NationView): Order[] {
     }
   const atWar = (n: number) => n !== me && view.nations[n]?.relation === 'war' && !madePeace.has(n);
   // a player's land is safe from the computer: it only takes back what was its own when the game began
-  const filler = !self.isHuman, layout = layoutOf(view.map);
+  const filler = isFiller(view), layout = layoutOf(view.map);
   const was = (p: ProvinceId) => (layout.owners.length === view.provinces.length ? layout.owners[p] : -1);
   const prey = (p: ProvinceView) => atWar(p.owner) && (!filler || !view.nations[p.owner].isHuman || was(p.id) === me);
   const closed = new Set(madePeace);

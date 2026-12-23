@@ -1,5 +1,5 @@
 import { levelOf } from './buildings';
-import { ALLIANCE_WIN, FULL_LAND_PERCENT, SCORE_ARMY_UNITS, SCORE_BUILDINGS_PER_PROVINCE, SCORE_INCOME, SCORE_PART_MAX, SOLO_WIN, STEPS_PER_DAY } from './balance';
+import { ALLIANCE_WIN, COMPUTER_WINS_FROM_DAY, FULL_LAND_PERCENT, SCORE_ARMY_UNITS, SCORE_BUILDINGS_PER_PROVINCE, SCORE_INCOME, SCORE_PART_MAX, SOLO_WIN, STEPS_PER_DAY } from './balance';
 import { dailyYield } from './economy';
 import { missionPoints } from './missions';
 import { pushEvent } from './movement';
@@ -147,6 +147,9 @@ export function pickWinner(groups: ScoreGroup[], provincesOf: (members: NationId
   return best;
 }
 
+/** A computer nation can win only where the rules say so, and in a challenge not before the player has had time to try. */
+const computerCanWin = (state: GameState): boolean => state.rules.aiCanWin === true && (!state.rules.challenge || state.tick >= (COMPUTER_WINS_FROM_DAY - 1) * STEPS_PER_DAY);
+
 /** Daily: refresh the scores, then decide whether a group has won. */
 export function scoreDay(state: GameState): void {
   state.scores = scoreAll(state);
@@ -154,14 +157,14 @@ export function scoreDay(state: GameState): void {
   for (const p of state.provinces) held.set(p.owner, (held.get(p.owner) ?? 0) + 1);
   const lastDay = state.rules.lastDay !== null && Math.floor(state.tick / STEPS_PER_DAY) >= state.rules.lastDay;
   const group = pickWinner(
-    candidateGroups(state, state.scores, { requirePlayer: !state.rules.aiCanWin }),
+    candidateGroups(state, state.scores, { requirePlayer: !computerCanWin(state) }),
     (members) => members.reduce((sum, m) => sum + (held.get(m) ?? 0), 0),
     lastDay,
   );
   if (!group) return;
   let winner = -1;
   for (const m of group.members) {
-    if (!state.nations[m].isHuman && !state.rules.aiCanWin) continue;
+    if (!state.nations[m].isHuman && !computerCanWin(state)) continue;
     if (winner === -1 || state.scores[m].total > state.scores[winner].total) winner = m;
   }
   if (winner === -1) return;
