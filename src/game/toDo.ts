@@ -1,7 +1,7 @@
 // What waits for the player: provinces that build nothing, armies that stand still, and what is being made. No React.
 import {
-  BUILDINGS, buildCost, canAfford, levelOf, MAX_LEVEL, opensOn, plannedLevel, STEPS_PER_HOUR,
-  type ArmyId, type Building, type NationView, type ProvinceId, type ProvinceView, type Recruit,
+  BUILDINGS, buildCost, canAfford, dailyYield, dayPercent, levelOf, MAX_LEVEL, opensOn, plannedLevel, regionBonuses, RESOURCES, STEPS_PER_HOUR,
+  type ArmyId, type Building, type NationView, type ProvinceId, type ProvinceView, type Recruit, type Resource,
 } from '../sim';
 
 export interface IdleProvince {
@@ -55,4 +55,34 @@ export function underWay(view: NationView): Work[] {
       ...(p.recruiting ? [{ id: p.id, name: p.name, kind: 'recruit' as const, unit: p.recruiting.unit, level: 1, hours: hours(p.recruiting.done) }] : []),
     ])
     .sort((a, b) => a.hours - b.hours || a.id - b.id);
+}
+
+export interface ProvinceRow {
+  id: ProvinceId;
+  name: string;
+  /** of its good, in a day as things stand today */
+  perDay: number;
+  morale: number;
+  work: Work[];
+}
+export interface GoodGroup {
+  good: Resource;
+  perDay: number;
+  provinces: ProvinceRow[];
+}
+
+/** Own provinces by the good they make, those that give the most first. The sums are the country's income of each good. */
+export function provincesByGood(view: NationView): GoodGroup[] {
+  const regions = regionBonuses(view.provinces), work = underWay(view);
+  const mine = view.provinces.filter((p) => p.owner === view.me);
+  return RESOURCES.map((good) => {
+    const provinces = mine
+      .filter((p) => p.resource === good)
+      .map((p): ProvinceRow => {
+        const morale = p.morale ?? 0;
+        return { id: p.id, name: p.name, morale, perDay: dailyYield({ ...p, morale }, regions[p.id], view.factoryBonus, dayPercent(view.today, p))[0], work: work.filter((w) => w.id === p.id) };
+      })
+      .sort((a, b) => b.perDay - a.perDay || a.name.localeCompare(b.name, 'en'));
+    return { good, perDay: provinces.reduce((n, p) => n + p.perDay, 0), provinces };
+  });
 }

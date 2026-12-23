@@ -1,11 +1,11 @@
-// What waits for the player, in one place: provinces that build nothing, the armies, and what is being made.
+// Two lists of the player's own: what waits (provinces that build nothing, the armies, what is under way), and every province with what it makes.
 import { ChevronRight, ListChecks, X } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import type { ArmyId, NationView, ProvinceId } from '../../sim';
 import { buildingSprite, Sprite, unitSprite } from '../art/sprites';
 import { ArmyList } from '../mobile/ArmyList';
-import { idleArmies, idleProvinces, readyCount, underWay } from '../toDo';
-import { buildingName, UNIT_NAME } from '../words';
+import { idleArmies, idleProvinces, provincesByGood, readyCount, underWay, type Work } from '../toDo';
+import { buildingName, STOCK_NAME, UNIT_NAME } from '../words';
 import { Section } from './parts';
 
 export const TO_DO = 'To do';
@@ -25,7 +25,64 @@ function Rows({ children }: { children: ReactNode[] }) {
   );
 }
 
-export function ToDoBody({ view, onProvince, onArmy }: { view: NationView; onProvince(id: ProvinceId, to: 'build' | 'recruit'): void; onArmy(id: ArmyId): void }) {
+interface ListProps { view: NationView; onProvince(id: ProvinceId, to: 'build' | 'recruit'): void; onArmy(id: ArmyId): void }
+type List = 'toDo' | 'provinces';
+/** the list looked at last: it is still there when a province opened from it is closed */
+let last: List = 'toDo';
+
+const workName = (view: NationView, w: Work): string => `${cap(w.building ? buildingName(w.building, view.provinces[w.id].resource) : UNIT_NAME[w.unit!])}${w.level > 1 ? `, level ${w.level}` : ''}`;
+
+export function ToDoBody(p: ListProps) {
+  const [list, setList] = useState<List>(last);
+  return (
+    <div className="space-y-4">
+      <div role="tablist" aria-label="Lists" className="mt-1 flex overflow-hidden rounded-sm border border-ink/35 font-display text-[15px] font-semibold">
+        {([['toDo', TO_DO], ['provinces', 'Provinces']] as const).map(([id, label]) => (
+          <button key={id} type="button" role="tab" aria-selected={list === id} onClick={() => setList((last = id))} className={`h-11 flex-1 ${list === id ? 'bg-wood text-amber-50' : 'hover:bg-ink/10'}`}>{label}</button>
+        ))}
+      </div>
+      {list === 'toDo' ? <Waiting {...p} /> : <Provinces {...p} />}
+    </div>
+  );
+}
+
+/** Every province under the good it makes: how much a day, its morale, and what is being built or recruited there. */
+function Provinces({ view, onProvince }: ListProps) {
+  const groups = provincesByGood(view), none = groups.filter((g) => !g.provinces.length);
+  return (
+    <div className="space-y-4 font-body">
+      {groups.filter((g) => g.provinces.length).map((g) => (
+        <section key={g.good}>
+          <h3 className="flex items-center gap-2 border-b border-ink/25 pb-1">
+            <Sprite name={g.good} size={32} />
+            <span className="flex-1 font-display text-[16px] font-semibold">{cap(STOCK_NAME[g.good])}</span>
+            <span className="text-[16px] font-bold">{g.perDay} a day</span>
+          </h3>
+          <ul className="divide-y divide-ink/15">
+            {g.provinces.map((p) => (
+              <li key={p.id}>
+                <button type="button" onClick={() => onProvince(p.id, 'build')} className={row}>
+                  <span className="min-w-0 flex-1 leading-tight">
+                    <span className="block truncate font-semibold">{p.name}</span>
+                    <span className={`block truncate text-[14px] ${p.work.length ? 'text-ink/75' : 'italic text-ink/70'}`}>{p.work.map((w) => `${workName(view, w)}, ${w.hours} h`).join(' · ') || 'Nothing under way'}</span>
+                  </span>
+                  <span className="shrink-0 text-right leading-tight">
+                    <span className="block font-bold">+{p.perDay}</span>
+                    <span className={`block text-[13px] ${p.morale < 35 ? 'font-semibold text-[#8e2a22]' : 'text-ink/70'}`}>{p.morale}% morale</span>
+                  </span>
+                  <ChevronRight className="h-4 w-4 shrink-0 text-ink/60" aria-hidden />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+      {none.length > 0 && <p className="text-[15px] italic text-ink/75">No province of yours makes {none.map((g) => STOCK_NAME[g.good]).join(', ').replace(/, ([^,]+)$/, ' or $1')}.</p>}
+    </div>
+  );
+}
+
+function Waiting({ view, onProvince, onArmy }: ListProps) {
   const idle = idleProvinces(view), still = idleArmies(view).length, work = underWay(view);
   return (
     <div className="space-y-5">
@@ -55,7 +112,7 @@ export function ToDoBody({ view, onProvince, onArmy }: { view: NationView; onPro
                 <button type="button" onClick={() => onProvince(w.id, w.kind)} className={row}>
                   <Sprite name={w.building ? buildingSprite(w.building, true) : unitSprite(w.unit!)} size={30} />
                   <span className="min-w-0 flex-1 leading-tight">
-                    <span className="block truncate font-semibold">{cap(w.building ? buildingName(w.building, view.provinces[w.id].resource) : UNIT_NAME[w.unit!])}{w.level > 1 && `, level ${w.level}`}</span>
+                    <span className="block truncate font-semibold">{workName(view, w)}</span>
                     <span className="block truncate text-[14px] text-ink/75">{w.name}</span>
                   </span>
                   <span className="shrink-0 text-[14px] text-ink/75">{w.hours} h left</span>
@@ -76,7 +133,7 @@ export function ReadyBadge({ n, className }: { n: number; className: string }) {
 }
 
 export function ToDoButton({ view, open, onClick }: { view: NationView; open: boolean; onClick(): void }) {
-  const n = readyCount(view), label = n ? `${TO_DO}: ${n} ${n === 1 ? 'province' : 'provinces'} can build now` : TO_DO;
+  const n = readyCount(view), label = n ? `${TO_DO}: ${n} ${n === 1 ? 'province' : 'provinces'} can build now` : `${TO_DO}, and your provinces`;
   return (
     <button type="button" onClick={onClick} aria-label={label} title={label} aria-pressed={open} className={`relative flex h-11 w-11 items-center justify-center rounded-sm hover:bg-wood-light ${open ? 'text-amber-400' : 'text-amber-100/90'}`}>
       <ListChecks className="h-5 w-5" aria-hidden />
@@ -92,7 +149,7 @@ export function ToDoPanel({ onClose, ...body }: Parameters<typeof ToDoBody>[0] &
       <div className="wood-frame flex min-h-0 flex-1 flex-col rounded-sm border border-amber-500/50 p-1.5 shadow-[0_10px_40px_rgba(0,0,0,0.6)]">
         <div className="parchment flex min-h-0 flex-1 flex-col rounded-[2px] border border-amber-600/40 text-ink">
           <header className="flex items-center gap-3 border-b border-ink/20 px-4 py-3">
-            <h2 className="min-w-0 flex-1 font-display text-[26px] font-bold leading-[1.05] tracking-wide">{TO_DO}</h2>
+            <h2 className="min-w-0 flex-1 font-display text-[26px] font-bold leading-[1.05] tracking-wide">Your country</h2>
             <button type="button" onClick={onClose} aria-label="Close" className="-mr-1 flex h-11 w-11 items-center justify-center rounded-sm hover:bg-ink/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-700">
               <X className="h-5 w-5" aria-hidden />
             </button>
