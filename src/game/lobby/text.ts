@@ -67,7 +67,8 @@ export const CREATE = {
 export const JOIN = {
   label: 'Join a match',
   title: 'Join',
-  lead: (code: string, map: MapId, players: number, max: number, dayMs: number): string => `${mapTitle(map)} · match ${code} · ${players} of ${max} players · ${paceTag(dayMs)}`,
+  terms: 'The terms of the game',
+  choose: 'Choose a country',
   fetching: 'Fetching the match…',
   already: "You're already in – keep playing",
   inMatch: (players: { name: string; nation: string }[]): string =>
@@ -93,7 +94,7 @@ export const WAITING = {
   fetching: 'Fetching…',
   start: 'Start the match',
   openNote: 'Others can find the game on the home page and join until day 20, also after it has started.',
-  about: (map: MapId, open: boolean, players: number, max: number, dayMs: number): string => `${mapTitle(map)} · ${open ? 'Open to anyone' : 'Invited only'} · ${players} of ${max} players · ${paceTag(dayMs)}`,
+  terms: 'The terms of the game',
   waitForCreator: 'Waiting for whoever created the match to start it.',
   copy: 'Copy',
   copyLabel: (label: string): string => `Copy ${label.toLowerCase()}`,
@@ -110,6 +111,7 @@ export const SITE = { nav: 'Pages', games: 'Games', create: 'New game', solo: 'P
 export const HOME = {
   mine: 'My games',
   noneMine: 'You are not in any game yet. Join one below, or create your own. New here? Practise against the computer first.',
+  details: (name: string): string => `The terms of ${name}`,
   open: 'Open games',
   noneOpen: 'No open games right now. Create one and others can join.',
   create: 'Create a game',

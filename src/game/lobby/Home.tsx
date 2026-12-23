@@ -1,5 +1,5 @@
 // The home page: the games this browser is in, the open games anyone can join, and the ways to begin one.
-import { Plus, Search } from 'lucide-react';
+import { Info, Plus, Search } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import type { MapId } from '../../world/scenarios';
 import type { OpenMatch } from '../../match/settings';
@@ -42,13 +42,16 @@ async function fetchMine(): Promise<Mine[]> {
 }
 
 /** One game: a picture of its map, its name and how it stands, and the way in. */
-function Card({ name, tag, line, nation, map, action }: { name: string; tag?: string; line: string; nation?: number; map?: MapId; action: ReactNode }) {
+function Card({ code, name, tag, line, nation, map, action }: { code: string; name: string; tag?: string; line: string; nation?: number; map?: MapId; action: ReactNode }) {
   return (
     <li className="flex flex-col overflow-hidden rounded-sm border border-ink/35 bg-parchment-light shadow-[0_2px_6px_rgba(42,29,18,0.25)]">
       <div className="relative">
         <img src={worldPicture(640, 260, nation, map)} alt="" className="block h-[118px] w-full object-cover" />
         {map && <span className="absolute left-2 top-2 rounded-sm bg-wood px-2 py-0.5 font-display text-[13px] font-semibold text-amber-100">{mapTitle(map)}</span>}
         {tag && <span className="absolute right-2 top-2 rounded-sm bg-wood px-2 py-0.5 font-body text-[13px] font-semibold text-amber-100">{tag}</span>}
+        <a href={`/m/${code}`} aria-label={HOME.details(name)} title={HOME.details(name)} className="absolute bottom-1 right-1 flex h-11 w-11 items-center justify-center">
+          <span className="flex h-8 w-8 items-center justify-center rounded-full bg-wood text-amber-100 shadow hover:bg-wood-light"><Info className="h-[18px] w-[18px]" aria-hidden /></span>
+        </a>
       </div>
       <div className="flex items-center gap-3 border-t border-ink/35 px-3 py-2">
         <div className="min-w-0 flex-1 leading-snug">
@@ -123,6 +126,7 @@ export function Home() {
             {mine.map((m) => (
               <Card
                 key={m.code}
+                code={m.code}
                 name={m.info?.name ?? `Match ${m.code}`}
                 tag={m.info ? cardTag(m.info.dayMs) : undefined}
                 line={m.info?.you ? myLine(m.info, nationName(m.info.you.nation, m.info.map)) : HOME.notNow}
@@ -155,6 +159,7 @@ export function Home() {
             {shown.map((m) => (
               <Card
                 key={m.code}
+                code={m.code}
                 name={m.name}
                 tag={cardTag(m.dayMs)}
                 line={openLine(m)}

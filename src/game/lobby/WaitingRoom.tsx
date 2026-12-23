@@ -5,10 +5,11 @@ import { ApiError, getMatch, startMatch, type LobbyInfo } from '../../net/api';
 import { playersToStart } from '../../match/settings';
 import { inviteLink } from '../../net/routes';
 import { useSession } from '../../net/account';
-import { FAIR_TAG, NEED_TWO, SENDING_ERROR, LOAD_ERROR, TO_START, takenText, WAITING } from './text';
+import { mapTitle, paceTag, NEED_TWO, SENDING_ERROR, LOAD_ERROR, TO_START, takenText, WAITING } from './text';
 import { Flag } from '../art/flags';
 import { layoutOf } from '../../world/scenarios';
 import { ErrorText, LobbyMap, LobbyPanel, nationName, primaryButton } from './LobbyParts';
+import { GameTerms } from './GameTerms';
 
 /** how often the room asks the server who is in */
 const POLL_MS = 5000;
@@ -120,7 +121,12 @@ export function WaitingRoom({ code, playerKey, onStarted }: { code: string; play
         <LobbyMap map={info?.map} choice={null} taken={new Set(info?.taken ?? [])} />
         <LobbyPanel label={WAITING.label} title={info?.name ?? WAITING.title} lead={WAITING.lead(code)}>
           {error && <ErrorText>{error}</ErrorText>}
-          {info && <p className="font-body text-[14px] text-ink/75">{WAITING.about(info.map, info.open, info.players.length, info.maxPlayers, info.dayMs)}{info.fair ? ` · ${FAIR_TAG}` : ''}</p>}
+          {info && (
+            <details className="shrink-0 rounded-sm border border-ink/20 px-3 py-2 font-body text-[15px]">
+              <summary className="min-h-7 cursor-pointer"><b>{WAITING.terms}</b> · {mapTitle(info.map)} · {paceTag(info.dayMs)}</summary>
+              <div className="pt-2"><GameTerms game={info} /></div>
+            </details>
+          )}
           <LinkRow label={WAITING.inviteLink} link={inviteLink(origin, code, me?.invite)} note={WAITING.inviteNote} />
           <div>
             <h2 className="font-display text-[15px] font-semibold tracking-wide">{WAITING.players}</h2>

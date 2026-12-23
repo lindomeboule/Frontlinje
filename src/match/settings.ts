@@ -76,3 +76,8 @@ export function dayLength(dayMs: number): string {
 
 /** real days a whole match takes at most, rounded */
 export const matchDays = (dayMs: number): number => Math.max(1, Math.round((dayMs * (SCORE_RULES.lastDay ?? 0)) / (24 * HOUR)));
+
+/** a player not seen for this long is away: a day and a night, or in a quick game after so many game days, since much happens there in a night */
+export const AWAY_MS = 24 * 3600 * 1000;
+export const AWAY_GAME_DAYS = 6;
+export const awayAfter = (stepMs: number | null): number => (stepMs === null ? AWAY_MS : Math.min(AWAY_MS, AWAY_GAME_DAYS * STEPS_PER_DAY * stepMs));

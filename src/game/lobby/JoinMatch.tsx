@@ -1,5 +1,5 @@
-// The invite page: a friend picks a name and a free country and joins the match.
-import { LogIn, Play } from 'lucide-react';
+// The page of a game: first its terms, then a free country to join it with.
+import { ArrowLeft, ArrowRight, LogIn, Play } from 'lucide-react';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { joinOpen } from '../../match/joinWindow';
 import { ApiError, getMatch, joinMatch, type LobbyInfo } from '../../net/api';
@@ -7,7 +7,9 @@ import { STEPS_PER_DAY } from '../../sim/balance';
 import { loadKey, personalLink, storeKey } from '../../net/routes';
 import { useSession } from '../../net/account';
 import { AccountForm } from './AccountForm';
-import { FAIR_TAG, ACCOUNT, CLOSED_TEXT, FULL_TEXT, JOIN, LOAD_ERROR, playPath, SENDING_ERROR, TO_START } from './text';
+import { GameTerms } from './GameTerms';
+import { worldPicture } from './worldPicture';
+import { ACCOUNT, BACK, mapTitle, CLOSED_TEXT, FULL_TEXT, JOIN, LOAD_ERROR, playPath, SENDING_ERROR, TO_START } from './text';
 import { ErrorText, firstFree, LobbyMap, LobbyPanel, NationPicker, nationName, primaryButton, secondaryButton } from './LobbyParts';
 
 export function JoinMatch({ code }: { code: string }) {
@@ -17,6 +19,8 @@ export function JoinMatch({ code }: { code: string }) {
   const [nation, setNation] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  /** the terms have been read: now a country */
+  const [choosing, setChoosing] = useState(false);
   const mine = useMemo(() => loadKey(code), [code]);
 
   useEffect(() => {
@@ -54,8 +58,8 @@ export function JoinMatch({ code }: { code: string }) {
   return (
     <div className="flex h-full flex-col">
       <main className="relative min-h-0 flex-1">
-        <LobbyMap map={info?.map} choice={info ? choice : null} onChoose={closed ? undefined : setNation} taken={taken} />
-        <LobbyPanel label={JOIN.label} title={info ? info.name : JOIN.title} lead={info ? JOIN.lead(code, info.map, info.players.length, info.maxPlayers, info.dayMs) + (info.fair ? ` · ${FAIR_TAG}` : '') : `Match ${code}`}>
+        <LobbyMap map={info?.map} choice={info && choosing ? choice : null} onChoose={closed || !choosing ? undefined : setNation} taken={taken} />
+        <LobbyPanel label={JOIN.label} title={info ? info.name : JOIN.title} lead={info ? `${mapTitle(info.map)} · match ${code}` : `Match ${code}`}>
           {loadError && <ErrorText>{loadError}</ErrorText>}
           {!info && !loadError && <p className="font-body italic text-ink/70">{JOIN.fetching}</p>}
           {mine && (
@@ -64,19 +68,26 @@ export function JoinMatch({ code }: { code: string }) {
             </a>
           )}
           {info && closed && <ErrorText>{full ? FULL_TEXT : CLOSED_TEXT}</ErrorText>}
-          {info && !closed && session && !me && (
+          {info && !choosing && (
+            <section aria-label={JOIN.terms} className="flex shrink-0 flex-col gap-3">
+              <img src={worldPicture(640, 170, undefined, info.map)} alt="" className="block h-[84px] w-full rounded-sm border border-ink/30 object-cover" />
+              <GameTerms game={info} />
+              {info.players.length > 0 && <p className="font-body text-[14px] text-ink/75">{JOIN.inMatch(info.players.map((p) => ({ name: p.name, nation: nationName(p.nation, info.map) })))}</p>}
+              {!closed && !mine && (
+                <button type="button" onClick={() => setChoosing(true)} className={primaryButton}>
+                  {JOIN.choose} <ArrowRight className="h-5 w-5" aria-hidden />
+                </button>
+              )}
+            </section>
+          )}
+          {info && choosing && !closed && session && !me && (
             <div className="flex shrink-0 flex-col gap-2">
               <p className="font-body text-[16px]">{ACCOUNT.need}</p>
               <AccountForm mail={session.mail} />
             </div>
           )}
-          {info && !closed && me && (
+          {info && choosing && !closed && me && (
             <form onSubmit={submit} className="flex shrink-0 flex-col gap-3">
-              {info.players.length > 0 && (
-                <p className="font-body text-[14px] text-ink/75">
-                  {JOIN.inMatch(info.players.map((p) => ({ name: p.name, nation: nationName(p.nation, info.map) })))}
-                </p>
-              )}
               <p className="font-body text-[15px]">{ACCOUNT.playingAs} <b>{me.name}</b></p>
               <NationPicker map={info.map} choice={choice} onChoose={setNation} taken={taken} />
               {error && <ErrorText>{error}</ErrorText>}
@@ -84,6 +95,9 @@ export function JoinMatch({ code }: { code: string }) {
                 <LogIn className="h-5 w-5" aria-hidden /> {JOIN.button(nationName(choice, info.map))}
               </button>
             </form>
+          )}
+          {choosing && (
+            <button type="button" onClick={() => setChoosing(false)} className={secondaryButton}><ArrowLeft className="h-4 w-4" aria-hidden /> {BACK}</button>
           )}
           <a href="/" className="text-center font-body text-[14px] text-ink/70 underline">
             {TO_START}
