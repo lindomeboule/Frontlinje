@@ -10,7 +10,7 @@ async function site(mailWorks: boolean | null) {
   let t = START, works = mailWorks;
   const sent: { to: string; text: string }[] = [], db = openDb(':memory:');
   const server = await startServer({
-    db, port: 0, stepMs: 3600_000 * 1000, now: () => t, needAccount: true, trustProxy: true,
+    db, port: 0, stepMs: 2_000_000_000, now: () => t, needAccount: true, trustProxy: true,
     ...(mailWorks === null ? {} : { siteUrl: 'https://game.example', mail: async (to: string, _s: string, text: string) => { sent.push({ to, text }); return works!; } }),
   });
   const call = async (path: string, body: unknown, cookie = '') => {

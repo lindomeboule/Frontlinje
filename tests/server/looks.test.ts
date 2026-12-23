@@ -100,7 +100,7 @@ test('on the page: a flag is drawn from its design, and the editor is for silver
 
 test('on the server: silver chooses, others are refused; the first with a colour keeps it; it ends with the membership', async () => {
   const DAY = 24 * 3600 * 1000, db = openDb(':memory:');
-  const server = await startServer({ db, port: 0, stepMs: 3600_000 * 1000, now: () => 20_000 * DAY, needAccount: true, trustProxy: true });
+  const server = await startServer({ db, port: 0, stepMs: 2_000_000_000, now: () => 20_000 * DAY, needAccount: true, trustProxy: true });
   const taken = new Set<number>();
   for (let i = 0; taken.size < 2; i++) if (playableOn(i, 'world') && seatOf(i, taken) === 'free') taken.add(i);
   const [a, b] = [...taken];
