@@ -7,8 +7,8 @@
 ## Att bestämma eller ordna först
 
 1. **Vem som ansvarar.** Företagsnamn, organisationsnummer, adress och en mejladress som någon läser.
-2. **Var servern står.** Den står i dag i San Francisco, USA. Railway har också Amsterdam. Flyttas den dit lagras uppgifterna inom EU,
-   men Railway är fortfarande ett amerikanskt bolag, så stycket om överföring behövs ändå i kortare form.
+2. **Var servern står.** Klart: den står i Amsterdam sedan 2026-12-23. Railway är fortfarande ett amerikanskt bolag, så stycket om
+   överföring behövs ändå.
 3. **Avtal med Railway.** Railway har ett färdigt personuppgiftsbiträdesavtal på railway.com/legal/dpa. Kontrollera att det gäller för
    kontot, och vilken grund för överföring till USA som gäller (standardavtalsklausuler eller Data Privacy Framework).
 4. **Typsnitten.** Klart: de ligger på vår egen server, så Google får inte längre besökarnas IP-adress. Gäller på den riktiga sidan först
@@ -46,7 +46,8 @@ uppgifter. Du kan ta bort ditt konto när du vill, på kontosidan.
 När ett spel har tagits bort sparar vi i ett år en kod som inte går att koppla till ditt namn, så att en gammal länk kan svara att
 spelet är borttaget.
 
-Vi gör en säkerhetskopia varje dygn och sparar de sju senaste. Det du tar bort kan därför finnas kvar där i ungefär en vecka.
+Vi gör säkerhetskopior varje dygn och varje vecka. De äldsta sparas i 27 dagar. Det du tar bort kan därför finnas kvar där i ungefär
+fyra veckor.
 
 ### Vad andra spelare ser
 
@@ -55,7 +56,7 @@ Andra ser ditt namn och vilket land du leder. De ser aldrig din mejladress. Arm�
 
 ### Vilka som får uppgifterna
 
-- **Railway** driver servern där allt lagras. Servern står i [USA / Nederländerna].
+- **Railway** driver servern där allt lagras. Servern står i Nederländerna.
 - **Google, Mozilla, Microsoft eller Apple** förmedlar notiser, om du har slagit på dem. Vilket det blir beror på din webbläsare.
 - **Resend** skickar mejl när du har glömt ditt lösenord, och får då din mejladress. [Tas med först när det används.]
 
@@ -119,7 +120,8 @@ delete your account whenever you like, on the account page.
 When a game has been deleted we keep, for a year, a code that cannot be linked to your name, so that an old link can answer that the game
 is gone.
 
-We make a backup every day and keep the latest seven. What you delete may therefore remain there for about a week.
+We make backups every day and every week. The oldest are kept for 27 days. What you delete may therefore remain there for about four
+weeks.
 
 ### What other players see
 
@@ -128,7 +130,7 @@ Choose another name than your real one if you do not want to be recognised.
 
 ### Who receives the information
 
-- **Railway** runs the server where everything is stored. The server is in [the USA / the Netherlands].
+- **Railway** runs the server where everything is stored. The server is in the Netherlands.
 - **Google, Mozilla, Microsoft or Apple** deliver notices, if you have switched them on. Which one depends on your browser.
 - **Resend** sends an email when you have forgotten your password, and then receives your email address. [To be included once it is used.]
 

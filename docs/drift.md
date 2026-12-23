@@ -38,7 +38,7 @@ Mejl om glömt lösenord är avstängt om inte `RESEND_API_KEY`, `MAIL_FROM` och
 inloggning fungerar ändå, men den som glömt sitt lösenord kan då inte byta det själv.
 
 Databasen innehåller spelarnas mejladresser, och det gör säkerhetskopiorna också. Lösenord sparas bara som scrypt-hashar.
-Ett borttaget konto finns kvar i säkerhetskopiorna i upp till sju dagar.
+Ett borttaget konto finns kvar i serverns egna kopior i upp till sju dagar och i Railways kopior i upp till 27 dagar.
 
 ## Skapa VAPID-nycklar
 
@@ -74,6 +74,16 @@ någon börjar spela.
 Servern skriver en säkerhetskopia per dygn bredvid databasen, som
 `<db>.backup-ÅÅÅÅMMDD` (på Railway alltså `/data/frontlinje.db.backup-20261222`).
 De sju senaste sparas, äldre tas bort automatiskt. Färdiga matcher städas bort efter 7 dagar.
+
+De kopiorna ligger på samma disk som databasen. Därför gör Railway också egna kopior av hela disken: varje dag (sparas i 6 dagar)
+och varje vecka (sparas i 27 dagar). De finns under tjänstens flik *Backups* och återställs därifrån. Servern och disken står i
+Amsterdam (`europe-west4-drams3a`) sedan 2026-12-23.
+
+## Publicera en ny version
+
+Spelet ligger på grenen `master`, men GitHubs standardgren är `main`, som bara har den första tomma versionen. Välj därför alltid
+commit från `master` när du publicerar. Ändras en inställning så att Railway bygger om av sig själv tar den `main`, och bygget
+misslyckas. Den gamla versionen fortsätter då att köra.
 
 ### Återställa en säkerhetskopia
 
