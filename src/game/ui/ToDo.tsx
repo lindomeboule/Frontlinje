@@ -1,10 +1,10 @@
 // Two lists of the player's own: what waits (provinces that build nothing, the armies, what is under way), and every province with what it makes.
 import { ChevronRight, ListChecks, X } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
-import type { ArmyId, NationView, ProvinceId } from '../../sim';
+import { MORALE_CAP, type ArmyId, type NationView, type ProvinceId } from '../../sim';
 import { buildingSprite, Sprite, unitSprite } from '../art/sprites';
 import { ArmyList } from '../mobile/ArmyList';
-import { idleArmies, idleProvinces, provincesByGood, readyCount, underWay, type Work } from '../toDo';
+import { idleArmies, idleProvinces, moraleTrend, provincesByGood, readyCount, underWay, type Work } from '../toDo';
 import { buildingName, STOCK_NAME, UNIT_NAME } from '../words';
 import { Section } from './parts';
 
@@ -48,9 +48,12 @@ export function ToDoBody(p: ListProps) {
 
 /** Every province under the good it makes: how much a day, its morale, and what is being built or recruited there. */
 function Provinces({ view, onProvince }: ListProps) {
-  const groups = provincesByGood(view), none = groups.filter((g) => !g.provinces.length);
+  const groups = provincesByGood(view), none = groups.filter((g) => !g.provinces.length), trend = moraleTrend(view);
+  const held = [trend.tax && `−${trend.tax} for your tax`, trend.wars && `−${trend.wars} for your wars`].filter(Boolean).join(' and ');
   return (
     <div className="space-y-4 font-body">
+      {trend.lost > 0 ? <p className="copy text-[15px] font-semibold text-[#8e2a22]">Goods or pay are missing: morale falls by {trend.lost} a day in every province.</p>
+        : held && <p className="copy text-[15px] text-ink/75">Morale can rise to {Math.max(0, MORALE_CAP - trend.tax - trend.wars)}% at most: {held}. A hospital raises it.</p>}
       {groups.filter((g) => g.provinces.length).map((g) => (
         <section key={g.good}>
           <h3 className="flex items-center gap-2 border-b border-ink/25 pb-1">
@@ -69,6 +72,7 @@ function Provinces({ view, onProvince }: ListProps) {
                   <span className="shrink-0 text-right leading-tight">
                     <span className="block font-bold">+{p.perDay}</span>
                     <span className={`block text-[13px] ${p.morale < 35 ? 'font-semibold text-[#8e2a22]' : 'text-ink/70'}`}>{p.morale}% morale</span>
+                    {p.towards !== p.morale && <span className={`block text-[13px] font-semibold ${p.towards > p.morale ? 'text-[#4b5a22]' : 'text-[#8e2a22]'}`}>{p.towards > p.morale ? 'rises' : 'falls'} to {p.towards}%</span>}
                   </span>
                   <ChevronRight className="h-4 w-4 shrink-0 text-ink/60" aria-hidden />
                 </button>

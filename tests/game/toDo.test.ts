@@ -1,5 +1,6 @@
 import { BUILDINGS, MAX_LEVEL, viewFor } from '../../src/sim';
-import { idleArmies, idleProvinces, provincesByGood, readyCount, underWay } from '../../src/game/toDo';
+import { idleArmies, idleProvinces, moraleTrend, provincesByGood, readyCount, underWay } from '../../src/game/toDo';
+import { dailyUpdate } from '../../src/sim/economy';
 import { tiny } from '../sim/helpers';
 
 test('own provinces that build nothing are listed, the capital first, others not at all', () => {
@@ -52,4 +53,43 @@ test('provinces are listed by the good they make, and add up to the income of th
   expect(groups.filter((x) => x.provinces.length).map((x) => [x.good, x.provinces.map((p) => p.name)])).toEqual([['food', ['P0']], ['iron', ['P1']]]);
   for (const x of groups) expect(x.perDay).toBe(v.income[x.good]);
   expect(groups.find((x) => x.good === 'iron')!.provinces[0].work.map((w) => w.building)).toEqual(['barracks']);
+});
+
+// what the list promises is what the days bring
+const settled = (change: (g: ReturnType<typeof tiny>) => void) => {
+  const g = tiny();
+  change(g);
+  const said = provincesByGood(viewFor(g, 0)).flatMap((x) => x.provinces).find((p) => p.id === 1)!;
+  for (let day = 0; day < 25; day++) {
+    change(g);
+    dailyUpdate(g);
+  }
+  return { said: said.towards, is: g.provinces[1].morale, from: said.morale };
+};
+test.each([
+  ['just taken', 25, 20, []],
+  ['a high tax', 80, 40, []],
+  ['a hospital', 60, 20, ['hospital']],
+] as const)('morale is said to go where the days take it: %s', (_, morale, tax, buildings) => {
+  let first = true;
+  const r = settled((g) => {
+    if (first) Object.assign(g.provinces[1], { morale, buildings: [...buildings] });
+    first = false;
+    g.nations[0].statecraft.tax = tax;
+    for (const k of ['food', 'wood', 'iron', 'coal', 'oil', 'money'] as const) g.nations[0].stock[k] = 9000;
+  });
+  expect(r.said).toBe(r.is);
+  expect(r.said).not.toBe(r.from);
+});
+test('a good that is missing drives morale down to the floor, and says so', () => {
+  const change = (g: ReturnType<typeof tiny>) => {
+    g.nations[0].stock.food = 0;
+    g.armies[0].hp.infantry = 50; // the hungry desert; without an army nothing would be missing
+    for (const p of g.provinces) p.resource = 'coal';
+  };
+  const g = tiny();
+  change(g);
+  expect(moraleTrend(viewFor(g, 0)).lost).toBe(5);
+  const r = settled(change);
+  expect([r.said, r.is]).toEqual([40, 40]);
 });

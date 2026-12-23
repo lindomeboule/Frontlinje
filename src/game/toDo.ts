@@ -1,8 +1,9 @@
 // What waits for the player: provinces that build nothing, armies that stand still, and what is being made. No React.
 import {
-  BUILDINGS, buildCost, canAfford, dailyYield, dayPercent, levelOf, MAX_LEVEL, opensOn, plannedLevel, regionBonuses, RESOURCES, STEPS_PER_HOUR,
+  BUILDINGS, buildCost, canAfford, dailyYield, dayPercent, levelOf, MAX_LEVEL, moraleCap, opensOn, plannedLevel, project, regionBonuses, RESOURCES, SHORTAGE_MORALE_FLOOR, SHORTAGE_MORALE_LOSS, STEPS_PER_HOUR,
   type ArmyId, type Building, type NationView, type ProvinceId, type ProvinceView, type Recruit, type Resource,
 } from '../sim';
+import { stateContext } from './text';
 
 export interface IdleProvince {
   id: ProvinceId;
@@ -63,8 +64,25 @@ export interface ProvinceRow {
   /** of its good, in a day as things stand today */
   perDay: number;
   morale: number;
+  /** where its morale ends up if nothing changes; the same as `morale` when it stands still */
+  towards: number;
   work: Work[];
 }
+/** What moves morale in the whole country as things stand: points off the highest for tax and wars, and points lost a day for what is missing. */
+export function moraleTrend(view: NationView): { tax: number; wars: number; lost: number } {
+  const p = view.statecraft ? project(view.statecraft, stateContext(view)) : null;
+  const short = RESOURCES.filter((g) => view.stock[g] + view.income[g] < view.needs[g] && !(g === 'food' && view.autoFood && view.stock.money > 0)).length;
+  const unpaid = view.stock.money + view.income.money < 0 ? 1 : 0;
+  return { tax: p?.taxMorale ?? 0, wars: p?.warMorale ?? 0, lost: (short + unpaid) * SHORTAGE_MORALE_LOSS };
+}
+
+/** Where a province's morale is heading (the rules are those of dailyUpdate). */
+function moraleTowards(p: ProvinceView, morale: number, t: ReturnType<typeof moraleTrend>): number {
+  const limit = Math.max(0, moraleCap(p) - t.tax - t.wars);
+  // while something is missing it never rises, and falls no further than the floor
+  return t.lost ? Math.min(limit, morale, SHORTAGE_MORALE_FLOOR) : limit;
+}
+
 export interface GoodGroup {
   good: Resource;
   perDay: number;
@@ -73,14 +91,14 @@ export interface GoodGroup {
 
 /** Own provinces by the good they make, those that give the most first. The sums are the country's income of each good. */
 export function provincesByGood(view: NationView): GoodGroup[] {
-  const regions = regionBonuses(view.provinces), work = underWay(view);
+  const regions = regionBonuses(view.provinces), work = underWay(view), trend = moraleTrend(view);
   const mine = view.provinces.filter((p) => p.owner === view.me);
   return RESOURCES.map((good) => {
     const provinces = mine
       .filter((p) => p.resource === good)
       .map((p): ProvinceRow => {
         const morale = p.morale ?? 0;
-        return { id: p.id, name: p.name, morale, perDay: dailyYield({ ...p, morale }, regions[p.id], view.factoryBonus, dayPercent(view.today, p))[0], work: work.filter((w) => w.id === p.id) };
+        return { id: p.id, name: p.name, morale, towards: moraleTowards(p, morale, trend), perDay: dailyYield({ ...p, morale }, regions[p.id], view.factoryBonus, dayPercent(view.today, p))[0], work: work.filter((w) => w.id === p.id) };
       })
       .sort((a, b) => b.perDay - a.perDay || a.name.localeCompare(b.name, 'en'));
     return { good, perDay: provinces.reduce((n, p) => n + p.perDay, 0), provinces };
