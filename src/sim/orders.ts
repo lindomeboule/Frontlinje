@@ -12,7 +12,7 @@ import { isHostile, MISSIONS, placeSpy, setSpies } from './spies';
 import { plannedLevel, queuePlaces, takeOff } from './queue';
 import { routeAt, stepM } from './movement';
 import { findPath } from './path';
-import { areAtWar, canEnter, trainMayEnter } from './relations';
+import { areAtWar, canEnter, mayStrike, startPeace, trainMayEnter } from './relations';
 import { bombardReason, canCarry, mayPatrol, onPatrol } from './sea';
 import { planMarch } from './march';
 import { checkPolicy } from './statecraft';
@@ -48,6 +48,18 @@ function splitUnits(army: Army, units: unknown): Record<UnitType, number> | null
 }
 const no = (reason: string): OrderResult => ({ ok: false, reason });
 const isId = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0;
+
+/** the countries an order means to attack without a declaration, checked; a text says why not */
+function foesOf(state: GameState, nation: number, surprise: unknown): number[] | string {
+  if (surprise === undefined) return [];
+  if (!Array.isArray(surprise) || surprise.length > state.nations.length || !surprise.every(isId)) return MSG.invalidOrder;
+  const foes = [...new Set(surprise as number[])];
+  // one it is at war with already needs no surprise
+  const left = foes.filter((n) => !areAtWar(state, nation, n));
+  const refused = left.find((n) => !mayStrike(state, nation, n));
+  if (refused === undefined) return left;
+  return state.nations[refused]?.isHuman && startPeace(state) ? MSG.peaceBetweenPlayers(state.rules.peaceDays!) : MSG.noAccess;
+}
 
 /** Pays a price, with what is lacking bought first when that is asked for. False, and nothing changed, when it cannot be paid. */
 function settle(state: GameState, nation: Nation, cost: Partial<Stock>, buyMissing?: boolean): boolean {
@@ -233,11 +245,12 @@ export function applyOrder(state: GameState, order: Order): OrderResult {
       if (!isId(order.to) || !state.provinces[order.to]) return no(MSG.unknownProvince);
       const { stop } = order;
       if (stop !== undefined && (!stop || !isId(stop.towards) || !state.provinces[stop.towards] || !Number.isInteger(stop.percent) || stop.percent < 1 || stop.percent > 99)) return no(MSG.invalidOrder);
-      const train = army.hp.train > 0;
+      const train = army.hp.train > 0, foes = foesOf(state, nation.id, order.surprise);
+      if (typeof foes === 'string') return no(foes);
       const plan = planMarch(
         {
           provinces: state.provinces,
-          open: (p) => canEnter(state, nation.id, p) && (!train || trainMayEnter(state.provinces[p], nation.id)),
+          open: (p) => (canEnter(state, nation.id, p) || foes.includes(state.provinces[p].owner)) && (!train || trainMayEnter(state.provinces[p], nation.id)),
           rails: train,
           hasTrack: (a, b) => hasTrack(state, a, b),
           length: (a, b, r) => stepM(state, army, a, b, r),
@@ -260,6 +273,9 @@ export function applyOrder(state: GameState, order: Order): OrderResult {
         delete army.riverRounds;
       }
       if (!army.path.length) delete army.work; // it leaves its work
+      const attacked = foes.filter((n) => plan.path.some((p) => state.provinces[p].owner === n));
+      if (attacked.length) army.sneak = attacked;
+      else delete army.sneak;
       army.at = plan.at;
       army.path = plan.path;
       army.routes = plan.routes;
@@ -369,7 +385,13 @@ export function applyOrder(state: GameState, order: Order): OrderResult {
       const port = state.provinces[army.at];
       if (port.terrain !== 'coast') return no(MSG.notInPort);
       if (!port.sails?.includes(order.to)) return no(MSG.cantSailThere);
-      if (!canEnter(state, nation.id, order.to)) return no(MSG.noAccess);
+      const foes = foesOf(state, nation.id, order.surprise);
+      if (typeof foes === 'string') return no(foes);
+      if (!canEnter(state, nation.id, order.to)) {
+        // ships alone are no landing
+        if (!foes.includes(state.provinces[order.to].owner) || landUnits(army) === 0) return no(MSG.noAccess);
+        army.sneak = [state.provinces[order.to].owner];
+      } else delete army.sneak;
       delete army.work;
       delete army.patrol;
       delete army.returning;

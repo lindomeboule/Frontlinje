@@ -1,5 +1,5 @@
 import { OPINION_MAX, STEPS_PER_DAY } from './balance';
-import type { GameState, NationId, Province, ProvinceId, Relation } from './types';
+import type { Army, GameState, NationId, Province, ProvinceId, Relation } from './types';
 
 /** Place of the pair a, b (a !== b) in GameState.relations. */
 export function pairIndex(count: number, a: NationId, b: NationId): number {
@@ -40,6 +40,18 @@ export function areAtWar(state: GameState, a: NationId, b: NationId): boolean {
 export function canEnter(state: GameState, nation: NationId, province: ProvinceId): boolean {
   const owner = state.provinces[province].owner;
   return owner === nation || relationOf(state, nation, owner) !== 'peace';
+}
+
+/** Whether a nation's army can be sent to attack this one without a declaration: they are at peace, and it is not a player's country in the peace at the start. */
+export function mayStrike(state: GameState, nation: NationId, target: NationId): boolean {
+  const t = state.nations[target];
+  return !!t && t.alive && relationOf(state, nation, target) === 'peace' && !(t.isHuman && startPeace(state));
+}
+
+/** Where an army may go on: open land, or that of a country it means to attack. */
+export function mayStep(state: GameState, army: Pick<Army, 'owner' | 'sneak'>, province: ProvinceId): boolean {
+  const owner = state.provinces[province].owner;
+  return canEnter(state, army.owner, province) || (army.sneak?.includes(owner) === true && mayStrike(state, army.owner, owner));
 }
 
 export function alliesOf(state: GameState, nation: NationId): NationId[] {

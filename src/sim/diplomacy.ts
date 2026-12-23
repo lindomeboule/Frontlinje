@@ -1,6 +1,6 @@
 import {
   DAYS_PROPOSAL_LASTS, OPINION_COMMON_ENEMY_PER_DAY, OPINION_REJECTED, OPINION_TRADE, OPINION_TREATY_BROKEN,
-  OPINION_WAR_DECLARED, STEPS_PER_DAY, TRADE_MAX,
+  OPINION_SURPRISE, OPINION_WAR_DECLARED, STEPS_PER_DAY, TRADE_MAX,
 } from './balance';
 import { MSG } from './messages';
 import { pushEvent } from './movement';
@@ -57,11 +57,7 @@ export function applyDiplomacy(state: GameState, nation: Nation, order: Diplomac
   if (order.type === 'declareWar') {
     if (relation === 'war') return no(MSG.alreadyAtWar);
     if (target.isHuman && startPeace(state)) return no(MSG.peaceBetweenPlayers(state.rules.peaceDays!));
-    if (relation === 'passage' || relation === 'alliance') remember(state, target.id, nation.id, OPINION_TREATY_BROKEN);
-    remember(state, target.id, nation.id, OPINION_WAR_DECLARED);
-    setRelation(state, nation.id, target.id, 'war');
-    state.proposals = state.proposals.filter((p) => !between(p, nation.id, target.id));
-    pushEvent(state, { tick: state.tick, type: 'warDeclared', nation: nation.id, target: target.id });
+    beginWar(state, nation.id, target.id);
     return OK;
   }
 
@@ -101,6 +97,17 @@ export function applyDiplomacy(state: GameState, nation: Nation, order: Diplomac
   });
   pushEvent(state, { tick: state.tick, type: 'proposed', nation: nation.id, target: target.id, kind });
   return OK;
+}
+
+/** War between two living nations that are not at war; `surprise`: nobody declared it, and every country thinks less of whoever began. */
+export function beginWar(state: GameState, nation: number, target: number, surprise = false): void {
+  const relation = relationOf(state, nation, target);
+  if (relation === 'passage' || relation === 'alliance') remember(state, target, nation, OPINION_TREATY_BROKEN);
+  remember(state, target, nation, OPINION_WAR_DECLARED);
+  if (surprise) for (const n of state.nations) if (n.alive && n.id !== nation) remember(state, n.id, nation, OPINION_SURPRISE);
+  setRelation(state, nation, target, 'war');
+  state.proposals = state.proposals.filter((p) => !between(p, nation, target));
+  pushEvent(state, { tick: state.tick, type: 'warDeclared', nation, target, ...(surprise ? { surprise: true as const } : {}) });
 }
 
 /** True when the match caps allies and this nation has reached the cap. */

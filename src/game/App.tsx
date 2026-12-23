@@ -13,6 +13,7 @@ import { OLD_MAP_TEXT, WORLD } from '../world/world';
 import { countryInfo, diplomacyOrder } from './countryInfo';
 import { type DiplomacyAction } from './diplomacy';
 import { armyClicked, type Selection } from './input';
+import { useSurprise } from './useSurprise';
 import { MobileShell } from './mobile/MobileShell';
 import { useIsPhone } from './mobile/useIsPhone';
 import { StartScreen } from './StartScreen';
@@ -175,12 +176,13 @@ export function App() {
   }, [phase]);
 
   const canOrder = !!view && view.winner === null && !!view.nations[view.me]?.alive;
-  const order = useCallback((o: Order): boolean => {
+  const send = useCallback((o: Order): boolean => {
     const loop = loopRef.current;
     if (!loop) return false;
     dirty.current = true;
     return loop.submit(o).ok;
   }, []);
+  const { order, dialog: surprise } = useSurprise(view, send, false, () => setSelection(NONE));
 
   // keys: space pauses and resumes, Escape lets go of what is selected
   useEffect(() => {
@@ -477,6 +479,7 @@ export function App() {
               )}
             </div>
             {endDialog}
+            {surprise}
           </>
         }
       />
@@ -576,6 +579,7 @@ export function App() {
           </div>
         )}
         {endDialog}
+        {surprise}
       </main>
     </div>
   );

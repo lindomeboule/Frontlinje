@@ -18,7 +18,7 @@ export { dayPercent, DAY_EVENT_PERCENT, touches } from './today';
 export { plannedLevel, queuePlaces } from './queue';
 export { ARMY_HEROES, HERO_IDS, heroesOut, heroSlots, isAway, PROVINCE_HEROES } from './heroes';
 export { airfieldRoom, flightRange, isPlane, planeCount, planesIn, planesOf, planeSteps } from './planes';
-export { areAtWar, canEnter, relationOf } from './relations';
+export { areAtWar, canEnter, relationOf, startPeace } from './relations';
 export { createWorldGame, colorNations, NATION_PALETTE, type WorldGameOptions } from './worldSetup';
 export * from './statecraft';
 export * from './march';

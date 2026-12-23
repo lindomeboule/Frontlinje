@@ -66,6 +66,7 @@ export function noticesFor(state: GameState, events: GameEvent[], nation: Nation
   const owner = (id: number): NationId | undefined => state.provinces[id]?.owner;
 
   const warBy: NationId[] = [];
+  let bySurprise = false;
   const attacked = new Map<number, NationId | null>(); // province -> attacker
   const lost = new Map<number, NationId>();
   const proposalFrom: NationId[] = [];
@@ -76,7 +77,7 @@ export function noticesFor(state: GameState, events: GameEvent[], nation: Nation
   for (const e of events) {
     switch (e.type) {
       case 'warDeclared':
-        if (e.target === nation && !warBy.includes(e.nation)) warBy.push(e.nation);
+        if (e.target === nation && !warBy.includes(e.nation)) warBy.push(e.nation), (bySurprise = e.surprise === true);
         break;
       case 'battle': {
         const o = owner(e.province);
@@ -111,7 +112,7 @@ export function noticesFor(state: GameState, events: GameEvent[], nation: Nation
   }
 
   const out: Notice[] = [];
-  if (warBy.length === 1) out.push({ kind: 'war', text: `War! ${Name(warBy[0])} declares war on you` });
+  if (warBy.length === 1) out.push({ kind: 'war', text: bySurprise ? `${Name(warBy[0])} has attacked you without warning!` : `War! ${Name(warBy[0])} declares war on you` });
   else if (warBy.length > 1) out.push({ kind: 'war', text: `${warBy.length} countries have declared war on you` });
 
   if (attacked.size === 1) {

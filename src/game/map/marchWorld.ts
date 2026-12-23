@@ -4,11 +4,11 @@ import { trainMayEnter } from '../../sim/relations';
 import { sailKm } from '../../sim/sea';
 import type { ArmyView, NationView, Province, ProvinceId } from '../../sim';
 
-/** what a march of this army is planned on, as far as the view shows it */
-export function marchWorld(view: NationView, army: ArmyView): MarchWorld {
+/** what a march of this army is planned on, as far as the view shows it; `foes`: countries at peace it is to attack */
+export function marchWorld(view: NationView, army: ArmyView, foes: readonly number[] = []): MarchWorld {
   const provinces = view.provinces;
   const train = (army.composition?.train ?? 0) > 0;
-  const open = (p: ProvinceId) => train ? trainMayEnter(provinces[p], view.me) : provinces[p].owner === view.me || view.nations[provinces[p].owner]?.relation !== 'peace';
+  const open = (p: ProvinceId) => train ? trainMayEnter(provinces[p], view.me) : provinces[p].owner === view.me || foes.includes(provinces[p].owner) || view.nations[provinces[p].owner]?.relation !== 'peace';
   const edge = (a: ProvinceId, b: ProvinceId) => provinces[a].neighbors.find((e) => e.to === b);
   return {
     provinces: provinces as unknown as Province[],

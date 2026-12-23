@@ -15,6 +15,7 @@ import { type DiplomacyAction } from './diplomacy';
 import { armyClicked, type Selection } from './input';
 import { readLastPaper, shouldOpenPaper, storeLastPaper } from './paperDay';
 import { eliminatedText, rejoinChoices } from './rejoin';
+import { useSurprise } from './useSurprise';
 import { MobileShell } from './mobile/MobileShell';
 import { useIsPhone } from './mobile/useIsPhone';
 import { calendarDate, stateContext, TERRAIN_NAME } from './text';
@@ -47,6 +48,8 @@ import {
 } from './screenText';
 
 const NONE: Selection = { army: null, province: null };
+
+const NOT_SENT = Promise.resolve(false);
 
 function socketUrl(): string {
   return `${window.location.protocol === 'https:' ? 'wss:' : 'ws:'}//${window.location.host}/ws`;
@@ -215,7 +218,7 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
   );
 
   const canOrder = !!view && view.winner === null && !over && !!view.nations[view.me]?.alive && match?.status !== 'waiting';
-  const order = useCallback(
+  const send = useCallback(
     async (o: Order): Promise<boolean> => {
       const conn = connRef.current;
       if (!conn) return false;
@@ -225,6 +228,7 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
     },
     [flash],
   );
+  const { order, dialog: surprise } = useSurprise(view, send, NOT_SENT, () => setSelection(NONE));
 
   /** the shell wants a sync boolean; always true because a server refusal reaches the player as a toast through flash() */
   const shellOrder = useCallback(
@@ -600,6 +604,7 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
                 />
               </div>
             )}
+            {surprise}
             {stoppedDialog}
             <div className={`absolute inset-x-0 z-30 flex flex-col items-center gap-2 px-3 ${out ? 'top-40' : 'top-14'}`}>
               {!stopped && status !== 'open' && connectionNotice}
@@ -763,6 +768,7 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
           />
         )}
         {view && away && <AwayDialog view={view} away={away} onClose={() => setAway(null)} />}
+        {surprise}
         {stoppedDialog ?? (
           status !== 'open' && <div className="absolute left-1/2 top-14 z-30 -translate-x-1/2">{connectionNotice}</div>
         )}

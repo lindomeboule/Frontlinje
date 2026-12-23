@@ -95,6 +95,7 @@ function DragLine({ plan, toPx }: { plan: DragPlan; toPx(p: [number, number]): [
       {plan.label && (
         <div role="status" className={`pointer-events-none absolute -translate-x-1/2 whitespace-nowrap rounded-sm border border-amber-500/50 px-2.5 py-1 font-body text-[15px] font-semibold text-amber-50 ${ok ? 'bg-[#14232e]' : 'bg-[#7a231d]'}`} style={{ left: x, top: y > 90 ? y - 52 : y + 22 }}>
           {plan.label}
+          {plan.attack && <div className="text-center text-[#ff9d8a]">Attack without warning</div>}
           {plan.odds && <div className={`text-center ${ODDS_TONE[plan.odds.odds]}`}>{plan.odds.text}</div>}
         </div>
       )}

@@ -2,6 +2,7 @@ import { newSteps, RESOURCES, type ArmyId, type ArmyView, type NationView, type 
 import type { Route } from '../../sim/tracks';
 import type { Selection } from '../input';
 import { marchWorld } from '../map/dragMarch';
+import { foesOnWay } from '../map/surprise';
 import { hoursLeft } from '../map/marks';
 import { PICK_HINT, PICK_REFUSED, pickOrder, targetsOf, type PickAction } from '../map/armyActions';
 import { marchStart } from '../map/routeOrders';
@@ -86,7 +87,8 @@ export function canEnter(view: NationView, army: ArmyId, to: ProvinceId): boolea
 
 /** the steps a new march to `to` takes, from where the army is heading (see canEnter); null when there is no way */
 function newRoute(view: NationView, a: ArmyView, to: ProvinceId): ProvinceId[] | null {
-  return newSteps(marchWorld(view, a), a, to);
+  const foes = foesOnWay(view, a, to);
+  return foes && newSteps(marchWorld(view, a, foes), a, to);
 }
 
 export interface RouteChoice { route: Route; label: 'Main road' | 'Track'; hours: number }

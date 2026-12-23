@@ -146,7 +146,12 @@ export function describeEvent(view: NationView, e: GameEvent): string | null {
       return `${nation(e.nation, true)} has won${together}.`;
     }
     case 'warDeclared':
-      return `${nation(e.nation, true)} declared war on ${nation(e.target)}.`;
+      return e.surprise ? `${nation(e.nation, true)} attacked ${nation(e.target)} without warning!` : `${nation(e.nation, true)} declared war on ${nation(e.target)}.`;
+    case 'capital': {
+      const whose = e.nation === view.me ? 'your' : 'its';
+      if (e.what === 'back') return `${nation(e.nation, true)} ${e.nation === view.me ? 'have' : 'has'} taken back ${whose} capital, ${province(e.province)}. Morale rises.`;
+      return `${nation(e.nation, true)} ${e.nation === view.me ? 'have' : 'has'} lost ${whose} capital, ${province(e.province)}, to ${nation(e.by)}. Morale falls in the whole country.`;
+    }
     case 'treatyBroken':
       return `${nation(e.nation, true)} broke off ${TREATY_NAME[e.kind]} with ${nation(e.target)}.`;
     case 'proposed':

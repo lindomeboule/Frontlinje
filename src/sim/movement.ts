@@ -1,6 +1,7 @@
 import { railPercent } from './buildings';
 import { HERO_PERCENT, EVENTS_PER_NATION, MAX_EVENTS, RIVER_ROUNDS, RIVER_STEP_PERCENT, SPEED_M_PER_STEP, FORCED_LOSS_PERCENT, FORCED_PACE_PERCENT, STEPS_PER_DAY } from './balance';
-import { areAtWar, canEnter, trainMayEnter } from './relations';
+import { beginWar } from './diplomacy';
+import { areAtWar, canEnter, mayStep, mayStrike, trainMayEnter } from './relations';
 import { isHolding } from './march';
 import { bridged, crossesRiver } from './rivers';
 import { fleetSpeed, sailKm } from './sea';
@@ -78,10 +79,13 @@ export function stepSpeed(state: GameState, army: Army, route: Route): number {
 export function moveArmies(state: GameState): void {
   for (const army of state.armies) {
     // no march left (it was sent home, say): the place it was to stop at is forgotten
-    if (army.path.length === 0) delete army.stopM;
+    if (army.path.length === 0) {
+      delete army.stopM;
+      delete army.sneak;
+    }
     if (army.inBattle || army.path.length === 0) continue;
     // the land ahead has closed (changed owner or relation) since the march began: stop on this side
-    if (!canEnter(state, army.owner, army.path[0]) || (army.hp.train > 0 && !trainMayEnter(state.provinces[army.path[0]], army.owner))) {
+    if (!mayStep(state, army, army.path[0]) || (army.hp.train > 0 && !trainMayEnter(state.provinces[army.path[0]], army.owner))) {
       army.path = [];
       army.routes = [];
       army.progressM = 0;
@@ -123,6 +127,10 @@ export function moveArmies(state: GameState): void {
     army.at = army.path.shift()!;
     army.routes?.shift();
     army.progressM = 0;
+    // it has come without a word: from now on there is war
+    const owner = state.provinces[army.at].owner;
+    const struck = army.sneak?.includes(owner) === true && mayStrike(state, army.owner, owner);
+    if (struck) beginWar(state, army.owner, owner, true);
     // ships without troops have no business in an enemy port: they have shown the flag, and turn for home
     if (route === 'sail' && landUnits(army) === 0 && areAtWar(state, army.owner, state.provinces[army.at].owner)) {
       const own = (id: number) => state.provinces[id].owner === army.owner;
@@ -134,10 +142,11 @@ export function moveArmies(state: GameState): void {
     if (state.armies.some((o) => o.at === army.at && o.path.length === 0 && areAtWar(state, o.owner, army.owner)))
       army.path = [];
     // the border ahead has closed since the march began: stop here
-    if (army.path.length && (!canEnter(state, army.owner, army.path[0]) || (army.hp.train > 0 && !trainMayEnter(state.provinces[army.path[0]], army.owner)))) army.path = [];
+    if (army.path.length && (!mayStep(state, army, army.path[0]) || (army.hp.train > 0 && !trainMayEnter(state.provinces[army.path[0]], army.owner)))) army.path = [];
     if (army.path.length === 0) {
       army.routes = [];
-      if (route === 'track' && !wasReturning && !paved) army.surprise = true;
+      delete army.sneak;
+      if (struck || (route === 'track' && !wasReturning && !paved)) army.surprise = true;
       if (crossed && !bridged(army)) army.riverRounds = RIVER_ROUNDS;
       pushEvent(state, { tick: state.tick, type: 'arrived', nation: army.owner, army: army.id, province: army.at });
     }

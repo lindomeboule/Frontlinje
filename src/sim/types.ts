@@ -176,6 +176,8 @@ export interface Nation {
   /** its player's secret mission (see missions.ts), and the tick it was done */
   mission?: Mission;
   missionDone?: number;
+  /** the capital it has lost and not taken back; it is ruled from another town meanwhile */
+  lostCapital?: ProvinceId;
 }
 
 /** a standing work order of engineers: dig in where they stand, or pave the track to a neighbour; `done` is the tick it is finished */
@@ -201,6 +203,8 @@ export interface Army {
   riverRounds?: number;
   /** metres of the last step after which it stands and holds the road; missing = it goes all the way */
   stopM?: number;
+  /** countries at peace it means to attack without a declaration: the war begins when it enters their land */
+  sneak?: NationId[];
   /** turned back on the march: never gets surprise */
   returning?: true;
   /** engineers at work where the army stands; ends when it moves */
@@ -255,7 +259,10 @@ export type GameEvent =
   | { tick: number; type: 'today'; kind: DayEventKind; region: number }
   | { tick: number; type: 'mission'; nation: NationId; mission: Mission }
   | { tick: number; type: 'victory'; nation: NationId; allies: NationId[] }
-  | { tick: number; type: 'warDeclared'; nation: NationId; target: NationId }
+  /** `surprise`: no declaration, the army just came */
+  | { tick: number; type: 'warDeclared'; nation: NationId; target: NationId; surprise?: true }
+  /** a nation has lost its capital, or taken it back: the whole country hears of it */
+  | { tick: number; type: 'capital'; nation: NationId; by: NationId; province: ProvinceId; what: 'lost' | 'back' }
   | { tick: number; type: 'treatyBroken'; nation: NationId; target: NationId; kind: 'passage' | 'alliance' }
   | { tick: number; type: 'proposed'; nation: NationId; target: NationId; kind: ProposalKind }
   | { tick: number; type: 'rejected'; nation: NationId; target: NationId; kind: ProposalKind }
@@ -358,14 +365,14 @@ export interface GameState {
 }
 
 export type Order =
-  | { type: 'move'; nation: NationId; army: ArmyId; to: ProvinceId; tracks?: boolean; stop?: MarchStop; ahead?: boolean }
+  | { type: 'move'; nation: NationId; army: ArmyId; to: ProvinceId; tracks?: boolean; stop?: MarchStop; ahead?: boolean; surprise?: NationId[] }
   | { type: 'route'; nation: NationId; army: ArmyId; step: number; route: Route }
   | { type: 'turnBack'; nation: NationId; army: ArmyId }
   | { type: 'halt'; nation: NationId; army: ArmyId }
   | { type: 'merge'; nation: NationId; army: ArmyId; into: ArmyId }
   /** `units`: how many of each kind go to the new army, or only how many (the first kinds are taken first) */
   | { type: 'split'; nation: NationId; army: ArmyId; units: number | Partial<Record<UnitType, number>> }
-  | { type: 'sail'; nation: NationId; army: ArmyId; to: ProvinceId }
+  | { type: 'sail'; nation: NationId; army: ArmyId; to: ProvinceId; surprise?: NationId[] }
   | { type: 'bombard'; nation: NationId; army: ArmyId; target: ProvinceId | null }
   | { type: 'patrol'; nation: NationId; army: ArmyId; on: boolean }
   | { type: 'dig'; nation: NationId; army: ArmyId }

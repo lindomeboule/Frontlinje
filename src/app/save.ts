@@ -21,7 +21,7 @@ export function serialize(state: GameState): string {
 }
 
 const TERRAINS = ['plain', 'forest', 'mountain', 'coast'];
-const EVENT_TYPES = ['arrived', 'battle', 'armyDestroyed', 'conquered', 'eliminated', 'region', 'today', 'mission', 'victory', 'built', 'recruited', 'starving', 'shortage', 'unpaid', 'drone', 'air', 'hero', 'spy', 'plot', 'uprising', 'warDeclared', 'treatyBroken', 'proposed', 'rejected', 'treaty'];
+const EVENT_TYPES = ['arrived', 'battle', 'armyDestroyed', 'conquered', 'eliminated', 'region', 'today', 'mission', 'capital', 'victory', 'built', 'recruited', 'starving', 'shortage', 'unpaid', 'drone', 'air', 'hero', 'spy', 'plot', 'uprising', 'warDeclared', 'treatyBroken', 'proposed', 'rejected', 'treaty'];
 const RELATIONS = ['war', 'peace', 'passage', 'alliance'];
 const KINDS = ['peace', 'passage', 'alliance', 'trade'];
 const RESOURCES = ['food', 'wood', 'iron', 'coal', 'oil'];
@@ -160,6 +160,7 @@ function read(json: string, versions: number[]): GameState {
     check([a.forcedSteps, a.xp, a.met].every((v) => v === undefined || isNat(v)), 'army experience');
     check(a.bombard === undefined || isProvince(a.bombard), 'army bombard');
     check(a.stopM === undefined || (isNat(a.stopM) && a.stopM > 0), 'army stop');
+    check(a.sneak === undefined || (Array.isArray(a.sneak) && a.sneak.length > 0 && a.sneak.every(isNation)), 'army attacking');
     check(a.returning === undefined || a.returning === true, 'army turning back');
     check(
       a.work === undefined ||
@@ -171,11 +172,12 @@ function read(json: string, versions: number[]): GameState {
   check(s.sighted === undefined || (Array.isArray(s.sighted) && s.sighted.every((v: unknown) => isObj(v) && isNation(v.nation) && isProvince(v.province) && isNat(v.until))), 'sightings');
   const isMission = (m: unknown) =>
     isObj(m) && (m.kind === 'region' ? isNat(m.region) : m.kind === 'capital' ? isProvince(m.province) : ['build', 'land', 'army'].includes(m.kind) && isNat(m.count) && m.count >= 1 && (m.kind !== 'build' || BUILDINGS.includes(m.building)));
-  for (const n of s.nations as Record<string, any>[]) check((n.mission === undefined || isMission(n.mission)) && (n.missionDone === undefined || (n.mission !== undefined && isNat(n.missionDone))), 'mission');
+  for (const n of s.nations as Record<string, any>[]) check((n.lostCapital === undefined || isProvince(n.lostCapital)) && (n.mission === undefined || isMission(n.mission)) && (n.missionDone === undefined || (n.mission !== undefined && isNat(n.missionDone))), 'mission');
   check(s.today === undefined || (isObj(s.today) && isDayEvent(s.today)), 'event of the day');
   for (const e of s.events as unknown[]) {
     check(isObj(e) && isNat(e.tick) && EVENT_TYPES.includes(e.type), 'event');
     if (e.type === 'today') check(isDayEvent(e), 'event of the day');
+    if (e.type === 'capital') check(isNation(e.nation) && isNation(e.by) && isProvince(e.province) && (e.what === 'lost' || e.what === 'back'), 'capital event');
     if (e.type === 'mission') check(isNation(e.nation) && isMission(e.mission), 'mission event');
     if (e.type === 'battle') check(Array.isArray(e.nations) && e.nations.every(isNation), 'battle event');
     if (e.type === 'region') check(isNation(e.nation) && isNat(e.region) && typeof e.held === 'boolean', 'region event');

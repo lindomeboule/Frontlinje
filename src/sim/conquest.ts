@@ -1,12 +1,12 @@
 import {
-  CONQUERED_MORALE, VICTORY_OWN_PERCENT, VICTORY_PERCENT,
+  CAPITAL_BACK_MORALE, CAPITAL_LOST_MORALE, CAPITAL_MORALE_FLOOR, CONQUERED_MORALE, VICTORY_OWN_PERCENT, VICTORY_PERCENT,
 } from './balance';
 import { earnSlots } from './heroes';
 import { pushEvent } from './movement';
 import { OPINION_PROVINCE_TAKEN } from './balance';
 import { regionStandings } from './regions';
 import { alliesOf, areAtWar, remember, sendHomeFrom } from './relations';
-import { landUnits, type GameState, type Nation } from './types';
+import { landUnits, type GameState, type Nation, type ProvinceId } from './types';
 
 /** A nation that lost its capital rules from its province with the highest morale; with no provinces it is out. */
 function afterLoss(state: GameState, loser: Nation): void {
@@ -19,6 +19,21 @@ function afterLoss(state: GameState, loser: Nation): void {
     pushEvent(state, { tick: state.tick, type: 'eliminated', nation: loser.id });
   } else if (state.provinces[loser.capital].owner !== loser.id) {
     loser.capital = best;
+  }
+}
+
+/** The capital has fallen, or is back: morale in the whole country. Only the true capital counts, not a town it is ruled from meanwhile. */
+function capitalChanged(state: GameState, province: ProvinceId, from: Nation | undefined, to: Nation): void {
+  if (from?.alive && from.capital === province && from.lostCapital === undefined) {
+    from.lostCapital = province;
+    for (const p of state.provinces) if (p.owner === from.id && p.morale > CAPITAL_MORALE_FLOOR) p.morale = Math.max(CAPITAL_MORALE_FLOOR, p.morale - CAPITAL_LOST_MORALE);
+    pushEvent(state, { tick: state.tick, type: 'capital', nation: from.id, by: to.id, province, what: 'lost' });
+  }
+  if (to.lostCapital === province) {
+    delete to.lostCapital;
+    to.capital = province;
+    for (const p of state.provinces) if (p.owner === to.id && p.id !== province) p.morale = Math.min(100, p.morale + CAPITAL_BACK_MORALE);
+    pushEvent(state, { tick: state.tick, type: 'capital', nation: to.id, by: from?.id ?? to.id, province, what: 'back' });
   }
 }
 
@@ -76,6 +91,7 @@ export function resolveConquest(state: GameState): void {
       }
     }
     const loser = state.nations[from];
+    capitalChanged(state, province.id, loser, state.nations[army.owner]);
     if (loser && loser.alive) afterLoss(state, loser);
     changed = true;
   }

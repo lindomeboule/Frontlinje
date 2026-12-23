@@ -243,7 +243,7 @@ function nearSets(state: GameState, seers: boolean[]): { standing: boolean[]; ma
 
 function eventSeer(nation: NationId, visible: boolean[]): (e: GameEvent) => boolean {
   return (e) => {
-    if (e.type === 'eliminated' || e.type === 'region' || e.type === 'today' || e.type === 'mission' || e.type === 'victory' || e.type === 'warDeclared' || e.type === 'treatyBroken') return true;
+    if (e.type === 'eliminated' || e.type === 'region' || e.type === 'today' || e.type === 'mission' || e.type === 'capital' || e.type === 'victory' || e.type === 'warDeclared' || e.type === 'treatyBroken') return true;
     if (e.type === 'treaty') return e.kind !== 'trade' || e.nation === nation || e.target === nation;
     if (e.type === 'proposed' || e.type === 'rejected') return e.nation === nation || e.target === nation;
     if (e.type === 'battle') return e.nations.includes(nation) || visible[e.province];

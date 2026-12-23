@@ -1,6 +1,7 @@
 // Which special orders an army can be given, and the provinces they can be aimed at. Pure, and shared by the desktop card
 // and the phone sheet. It mirrors the sim's checks (orders.ts, sea.ts, works.ts) on what a view shows, like mobile/rules.ts `canEnter`.
 import { PATROL_KM, BOMBARD_KM, ENTRENCH_PERCENT, ENTRENCH_STEPS, FIELDWORKS_DEFENSE, FORCED_LOSS_PERCENT, FORCED_PACE_PERCENT, SHIP_CAPACITY, STEPS_PER_HOUR } from '../../sim/balance';
+import { attackable } from './surprise';
 import { isPaved } from '../../sim/tracks';
 import { LAND_UNIT_TYPES, WARSHIPS, UNIT_TYPES, type ArmyView, type NationView, type Order, type ProvinceId } from '../../sim';
 
@@ -58,10 +59,10 @@ const landUnits = (army: ArmyView): number => LAND_UNIT_TYPES.reduce((n, t) => n
 
 const warships = (army: ArmyView): number => WARSHIPS.reduce((n, t) => n + count(army, t), 0);
 
-/** the sim's `canEnter`: own land, or the land of a nation that is not at peace with us */
+/** own land, or land it may go to: also that of a country at peace, as an attack without warning (the player is asked first) */
 function mayEnter(view: NationView, to: ProvinceId): boolean {
   const owner = view.provinces[to].owner;
-  return owner === view.me || view.nations[owner]?.relation !== 'peace';
+  return owner === view.me || view.nations[owner]?.relation !== 'peace' || attackable(view, owner);
 }
 
 const near = (a: Pt, b: Pt, km: number): boolean => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 <= km * km;

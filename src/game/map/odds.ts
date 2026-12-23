@@ -2,6 +2,7 @@
 // province with an army selected, and before a march is confirmed on a phone.
 import { forecast, planMarch, type ArmyView, type Forecast, type MarchRequest, type NationView, type Odds, type ProvinceId } from '../../sim';
 import { marchWorld } from './marchWorld';
+import { foesOnWay } from './surprise';
 
 export interface OddsLine { odds: Odds; text: string }
 
@@ -12,13 +13,13 @@ export function oddsText(f: Forecast): string {
 }
 
 /** what is known of the battle at the end of a planned march; null when there is none */
-export function oddsOf(view: NationView, army: ArmyView, plan: Pick<ArmyView, 'path' | 'routes'>): OddsLine | null {
+export function oddsOf(view: NationView, army: ArmyView, plan: Pick<ArmyView, 'path' | 'routes'>, foes: readonly number[] = []): OddsLine | null {
   const n = plan.path.length;
   if (!n) return null;
   const to = plan.path[n - 1], from = n > 1 ? plan.path[n - 2] : army.at;
   const route = plan.routes?.[n - 1] ?? 'road', edge = view.provinces[from].neighbors.find((e) => e.to === to);
   const paved = view.paved.some(([a, b]) => a === Math.min(from, to) && b === Math.max(from, to));
-  const f = forecast(view, army, to, { river: route !== 'sail' && edge?.river === true && !army.bridged, track: route === 'track' && !paved });
+  const f = forecast(view, army, to, { river: route !== 'sail' && edge?.river === true && !army.bridged, track: route === 'track' && !paved, foes });
   return f && { odds: f.odds, text: oddsText(f) };
 }
 
@@ -32,8 +33,9 @@ export function marchOdds(view: NationView, army: ArmyView, to: ProvinceId, trac
   let line = seen.get(key);
   if (line === undefined) {
     const req: MarchRequest = { to, ...(tracks ? { tracks: true } : {}) };
-    const plan = planMarch(marchWorld(view, army), army, req);
-    seen.set(key, (line = typeof plan === 'string' ? null : oddsOf(view, army, plan as Pick<ArmyView, 'path' | 'routes'>)));
+    const foes = foesOnWay(view, army, to) ?? [];
+    const plan = planMarch(marchWorld(view, army, foes), army, req);
+    seen.set(key, (line = typeof plan === 'string' ? null : oddsOf(view, army, plan as Pick<ArmyView, 'path' | 'routes'>, foes)));
   }
   return line;
 }

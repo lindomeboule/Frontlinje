@@ -109,9 +109,16 @@ export function makeNewspaper(state: GameState, dayEvents: GameEvent[], yesterda
         break;
       }
       case 'warDeclared': {
-        const text = `War! ${Name(e.nation)} declares war on ${name(e.target)}`;
+        const text = e.surprise ? `${Name(e.nation)} attacks ${name(e.target)} without warning!` : `War! ${Name(e.nation)} declares war on ${name(e.target)}`;
         lines.push(text);
         offer(3, text);
+        break;
+      }
+      case 'capital': {
+        const town = state.provinces[e.province]?.name ?? '';
+        const text = e.what === 'back' ? `${Name(e.nation)} takes back its capital, ${town}` : `${town} has fallen! ${Name(e.nation)} loses its capital to ${name(e.by)}`;
+        lines.push(text);
+        offer(1.5, text);
         break;
       }
       case 'treatyBroken':

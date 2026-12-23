@@ -6,6 +6,7 @@ import type { ArmyView, NationView, Order, ProvinceId } from '../../sim';
 import { sample } from '../glmap/geom';
 import { marchWorld } from './marchWorld';
 import { etaLabel, hoursLeft } from './marks';
+import { foesOnWay } from './surprise';
 import { marchOdds, type OddsLine } from './odds';
 import { legPoint, type LegKind } from './roads';
 import { routeLegs } from './routeOrders';
@@ -23,6 +24,8 @@ export interface DragPlan {
   label: string;
   /** how a battle there would go, when there is one */
   odds?: OddsLine;
+  /** it marches into a country at peace: that would be war */
+  attack?: true;
 }
 
 export { marchWorld } from './marchWorld';
@@ -49,10 +52,12 @@ export function dragPlan(view: NationView, army: ArmyView, at: P, kmPerPx: numbe
   const world = marchWorld(view, army), closed = world.rails ? MSG.trainNeedsRails.split('.')[0] : MSG.noAccess;
   const tracks = preferTracks ? { tracks: true } : {};
   const weigh = (req: MarchRequest) => {
-    const plan = planMarch(world, army, req);
+    // a town in a country at peace can be marched on too: an attack without warning
+    const foes = req.stop ? [] : (foesOnWay(view, army, req.to) ?? []);
+    const plan = planMarch(foes.length ? marchWorld(view, army, foes) : world, army, req);
     if (typeof plan === 'string') return plan;
     const next = { ...army, routes: undefined, stopM: undefined, ...plan } as ArmyView & Marching;
-    return { req, next, hours: hoursLeft(view, next) ?? 0 };
+    return { req, foes, next, hours: hoursLeft(view, next) ?? 0 };
   };
 
   // the town under the pointer, else the road under it, else the land under it
@@ -98,10 +103,11 @@ export function dragPlan(view: NationView, army: ArmyView, at: P, kmPerPx: numbe
   const odds = road ? null : marchOdds(view, army, best.req.to, preferTracks);
   const where = road ? 'Stop on the road' : provinces[best.req.to].name;
   return {
-    order: { type: 'move', nation: view.me, army: army.id, ...best.req },
+    order: { type: 'move', nation: view.me, army: army.id, ...best.req, ...(best.foes.length ? { surprise: best.foes } : {}) },
     line,
     end: line[line.length - 1] ?? at,
     label: isHolding(best.next) ? 'Stop here' : `${where} · ${etaLabel(best.hours)}`,
     ...(odds ? { odds } : {}),
+    ...(best.foes.length ? { attack: true as const } : {}),
   };
 }

@@ -178,11 +178,18 @@ export const TRADE_MAX = 10000;
 /** changes to what a nation thinks of another */
 export const OPINION_WAR_DECLARED = -40;
 export const OPINION_TREATY_BROKEN = -30;
+/** what every country thinks of one that attacks without a declaration */
+export const OPINION_SURPRISE = -15;
 export const OPINION_PROVINCE_TAKEN = -10;
 export const OPINION_REJECTED = -2;
 export const OPINION_TRADE = 5;
 export const OPINION_COMMON_ENEMY_PER_DAY = 2;
 export const OPINION_MAX = 100;
+
+/** morale every province loses when the capital falls (not below the floor), and gets back when it is retaken */
+export const CAPITAL_LOST_MORALE = 20;
+export const CAPITAL_BACK_MORALE = 10;
+export const CAPITAL_MORALE_FLOOR = 15;
 
 export const CONQUEST_RULES: MatchRules = { victory: 'conquest', lastDay: null, maxAllies: null };
 export const SCORE_RULES: MatchRules = { victory: 'score', lastDay: 80, maxAllies: 3 };
