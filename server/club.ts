@@ -66,6 +66,11 @@ export class Club {
     return this.one<{ n: number | null }>('SELECT SUM(amount) AS n FROM medals WHERE account = ?', account)?.n ?? 0;
   }
 
+  /** what a game gave when it ended */
+  medalsFrom(account: number, code: string): number {
+    return this.one<{ n: number | null }>("SELECT SUM(amount) AS n FROM medals WHERE account = ? AND ref = ? AND kind IN ('win', 'top')", account, code)?.n ?? 0;
+  }
+
   /** the highest membership that has not run out */
   tier(account: number): { tier: Tier; until: number | null } {
     const rows = this.raw.prepare('SELECT tier, until FROM members WHERE account = ? AND until > ?').all(account, this.now()) as unknown as { tier: Tier; until: number }[];

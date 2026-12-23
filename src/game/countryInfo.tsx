@@ -10,7 +10,8 @@ import { averageMorale, stateContext } from './text';
 import type { CountryInfo, DiplomacyRow, Relation } from './ui/CountryPanel';
 import type { AirBase } from './ui/AirPanel';
 import { HeroHere, HeroSpot } from './ui/Heroes';
-import { BooksReport, SpiesAbroad, SpiesHome } from './ui/Spies';
+import type { SavedReport } from '../match/history';
+import { BooksReport, OldReports, SpiesAbroad, SpiesHome } from './ui/Spies';
 import { ProvinceSection } from './ui/ProvinceSection';
 import type { RegionProgress } from './ui/Regions';
 
@@ -30,7 +31,7 @@ export function airBasesFor(view: NationView, to: ProvinceView): AirBase[] {
 }
 
 /** The panel's contents for the nation owning `province`, or null. Orders go through `order`. */
-export function countryInfo(view: NationView, province: number, canOrder: boolean, order: (o: Order) => unknown): CountryInfo | null {
+export function countryInfo(view: NationView, province: number, canOrder: boolean, order: (o: Order) => unknown, reports: readonly SavedReport[] = []): CountryInfo | null {
   const pv = view.provinces[province];
   const n = view.nations[pv.owner];
   if (!n || pv.out) return null;
@@ -83,7 +84,7 @@ export function countryInfo(view: NationView, province: number, canOrder: boolea
     relationToPlayer: isPlayer ? null : n.relation,
     opinionOfMe: isPlayer ? undefined : n.opinionOfMe,
     spies: !canOrder ? undefined : isPlayer ? <SpiesHome view={view} order={order} /> : n.alive ? <SpiesAbroad key={n.id} view={view} nation={n.id} order={order} /> : undefined,
-    books: view.books.some((b) => b.nation === n.id) ? <BooksReport view={view} nation={n.id} /> : undefined,
+    books: view.books.some((b) => b.nation === n.id) || reports.some((r) => r.nation === n.id) ? <><BooksReport view={view} nation={n.id} /><OldReports reports={reports.filter((r) => r.nation === n.id)} /></> : undefined,
     actions: canOrder ? actionsFor(view, n.id) : [],
     diplomacy: rows,
     province: (

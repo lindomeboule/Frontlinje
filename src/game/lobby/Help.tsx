@@ -118,6 +118,7 @@ export function Help() {
           <p>You earn medals by playing, and can change them for a membership for {TIER_DAYS} days on your account page. A membership lets you play more games and plan further ahead. Money, goods and troops can never be bought.</p>
           <MedalRules />
           <TierTable />
+          <p>The results of all your finished games are kept on your account page. With Silver and Gold the reports of your spies are kept too, one for every game day: see Economy in the country's file.</p>
           <p>Whoever creates a game can make it a fair game. Then memberships give no advantage in it.</p>
         </div>
       </Sheet>

@@ -17,6 +17,8 @@ const ROWS: [string, (t: Tier) => string][] = [
   ['Games of your own', (t) => count(TIER_GIVES[t].own)],
   ['Waiting in each queue', (t) => String(TIER_GIVES[t].queue)],
   ['Buildings finished sooner', (t) => (TIER_GIVES[t].faster ? `${TIER_GIVES[t].faster}%` : '–')],
+  ['Finished games day by day', (t) => (TIER_GIVES[t].curves ? 'Yes' : '–')],
+  ['Old spy reports kept', (t) => (TIER_GIVES[t].reports ? 'Yes' : '–')],
 ];
 
 export function TierTable({ mine }: { mine?: Tier }) {

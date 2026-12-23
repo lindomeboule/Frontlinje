@@ -4,7 +4,8 @@ import { Home, Newspaper as PaperIcon, Trophy, WifiOff } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Newspaper } from '../match/newspaper';
 import type { AwaySummary, Clock, MatchInfo } from '../match/protocol';
-import { ApiError, rejoin } from '../net/api';
+import { ApiError, rejoin, savedReports } from '../net/api';
+import type { SavedReport } from '../match/history';
 import { CLOSE_REPLACED, MatchConnection, type ConnectionStatus } from '../net/connection';
 import { colorNations, project, STEPS_PER_DAY, type NationId, type NationView, type Order, type Trade } from '../sim';
 import { WORLD } from '../world/world';
@@ -333,9 +334,21 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
   };
 
   // ---- the country panel ----
+  // what spies reported before: asked for once a game day, and only while there are or have been any
+  const [reports, setReports] = useState<SavedReport[]>([]);
+  const today = view ? Math.floor(view.tick / STEPS_PER_DAY) : -1, spying = (view?.spies.length ?? 0) > 0;
+  useEffect(() => {
+    if (today < 0) return;
+    let live = true;
+    savedReports(code, playerKey).then((r) => live && setReports(r), () => {});
+    return () => {
+      live = false;
+    };
+  }, [code, playerKey, today, spying]);
+  const infoFor = useCallback<typeof countryInfo>((v, p, can, give) => countryInfo(v, p, can, give, reports), [reports]);
   const info = useMemo<CountryInfo | null>(
-    () => (view && selection.province !== null ? countryInfo(view, selection.province, canOrder, order) : null),
-    [view, selection.province, canOrder, order],
+    () => (view && selection.province !== null ? countryInfo(view, selection.province, canOrder, order, reports) : null),
+    [view, selection.province, canOrder, order, reports],
   );
 
   const onDiplomacy = (action: DiplomacyAction, target: number, trade?: Trade) => {
@@ -458,7 +471,7 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
         onSelection={setSelection}
         order={shellOrder}
         canOrder={canOrder}
-        countryInfo={countryInfo}
+        countryInfo={infoFor}
         onDiplomacy={onDiplomacy}
         onMarket={(good, amount) => void order({ type: 'market', nation: view.me, good, amount })}
         onAutoFood={(on) => void order({ type: 'autoFood', nation: view.me, on })}

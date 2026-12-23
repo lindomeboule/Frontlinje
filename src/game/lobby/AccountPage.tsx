@@ -4,6 +4,7 @@ import { useState, type FormEvent } from 'react';
 import { logOut, removeAccount, resetPassword, useSession } from '../../net/account';
 import { ApiError } from '../../net/api';
 import { AccountForm } from './AccountForm';
+import { FinishedGames } from './FinishedGames';
 import { Membership } from './Membership';
 import { ErrorText, Field, inputClass, primaryButton, secondaryButton } from './LobbyParts';
 import { Sheet, SitePage } from './SitePage';
@@ -47,7 +48,7 @@ export function AccountPage({ resetToken }: { resetToken: string | null }) {
   };
   return (
     <SitePage here="account">
-      <div className="mx-auto flex w-full max-w-[560px] flex-col gap-4">
+      <div className="mx-auto flex w-full max-w-[1000px] flex-col gap-4">
         {token ? (
           <Sheet title={ACCOUNT.newPasswordTitle}>
             <PasswordForm isNew label={ACCOUNT.newPassword} button={ACCOUNT.savePassword} action={(p) => resetPassword(token, p).then(done)} />
@@ -67,6 +68,7 @@ export function AccountPage({ resetToken }: { resetToken: string | null }) {
               <PasswordForm isNew={false} label={ACCOUNT.password} button={ACCOUNT.removeButton} action={removeAccount} />
             </details>
           </Sheet>
+          <FinishedGames tier={me.tier} />
           <Membership standing={me} />
           </>
         )}

@@ -1,4 +1,5 @@
 // The lobby's HTTP calls to the game server. A key is only ever sent in the x-player-key header.
+import type { SavedReport } from '../match/history';
 import type { MatchInfo } from '../match/protocol';
 import type { OpenMatch, Pace } from '../match/settings';
 import type { MapId } from '../world/scenarios';
@@ -82,6 +83,9 @@ export function joinMatch(code: string, nation: NationId): Promise<{ key: string
 export function startMatch(code: string, key: string): Promise<{ ok: true }> {
   return call(`${at(code)}/start`, { method: 'POST', key, body: {} });
 }
+
+/** what this player's spies have reported on earlier days (kept for silver and gold members) */
+export const savedReports = async (code: string, key: string): Promise<SavedReport[]> => (await call<{ reports: SavedReport[] }>(`${at(code)}/reports`, { key })).reports;
 
 /** The server's public key for push notices, or null when notices are off on the server. */
 export async function getPushKey(): Promise<string | null> {

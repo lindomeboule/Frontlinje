@@ -1,6 +1,7 @@
 // The account behind this browser: who is signed in, signing in and out. The session itself is a cookie no script sees.
 import { useEffect, useState } from 'react';
 import { call, type LobbyInfo } from './api';
+import type { Curve, FinishedGame } from '../match/history';
 import type { EarnedTier, Standing } from '../match/tiers';
 import { forgetKeys, inviter, keepInviter } from './routes';
 
@@ -47,6 +48,10 @@ export const forgotPassword = (email: string): Promise<unknown> => post('forgot'
 export async function accountMatches(): Promise<LobbyInfo[]> {
   return (await call<{ matches: LobbyInfo[] }>('/api/account/matches')).matches;
 }
+
+/** the games the account has finished, and one of them day by day */
+export const finishedGames = async (): Promise<FinishedGame[]> => (await call<{ games: FinishedGame[] }>('/api/account/history')).games;
+export const gameCurves = async (code: string): Promise<Curve[]> => (await call<{ curves: Curve[] }>(`/api/account/history/${encodeURIComponent(code)}`)).curves;
 
 /** leaves the account, and lets go of the keys to its matches so that the next person at this browser cannot play them */
 async function leave(action: 'logout' | 'remove', body: object): Promise<void> {

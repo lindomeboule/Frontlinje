@@ -1,9 +1,10 @@
 // Spies in the country panel: sending one, what it does and what it has found out; at home, the guards and where the others are.
 import { useState } from 'react';
-import { guardsOf, isHostile, MISSIONS, SPIES_FROM_DAY, SPIES_MOST, SPY_COST, SPY_PAY, STEPS_PER_DAY, STEPS_PER_HOUR, STOCK_KEYS, type NationView, type Order, type Resource, type Spy, type SpyMission } from '../../sim';
+import { guardsOf, isHostile, MISSIONS, SPIES_FROM_DAY, SPIES_MOST, SPY_COST, SPY_PAY, STEPS_PER_DAY, STEPS_PER_HOUR, STOCK_KEYS, type NationView, type Order, type Resource, type Spy, type SpyMission, type UnitType } from '../../sim';
 import { GUARD_RISK, SPY_RISK, SPY_TRAVEL_STEPS } from '../../sim/balance';
+import type { SavedReport } from '../../match/history';
 import { goodsSprite, Sprite } from '../art/sprites';
-import { BUILDING_NAME, buildingName, HERO_NAME, MISSION_HELP, MISSION_NAME, UNIT_NAME } from '../words';
+import { BUILDING_NAME, buildingName, HERO_NAME, MISSION_HELP, MISSION_NAME, unitNamed, UNIT_NAME } from '../words';
 import { Section } from './parts';
 
 const button = 'min-h-11 rounded-sm border border-ink/40 px-3 text-[14px] font-semibold hover:bg-ink/10 disabled:opacity-45';
@@ -97,6 +98,24 @@ export function SpiesHome({ view, order }: { view: NationView; order(o: Order): 
           {home.length > 0 && <button type="button" className={button} onClick={() => order({ type: 'dismissSpy', nation: view.me, spy: home[0].id })}>Dismiss a guard</button>}
         </div>
       </div>
+    </Section>
+  );
+}
+
+/** What spies reported on earlier days, the latest first (kept for silver and gold members). */
+export function OldReports({ reports }: { reports: SavedReport[] }) {
+  if (!reports.length) return null;
+  return (
+    <Section title="Earlier reports">
+      <ul className="max-h-80 space-y-1.5 overflow-y-auto font-body text-[14px]">
+        {reports.map((r) => (
+          <li key={r.day} className="rounded-sm border border-ink/15 bg-parchment-light/60 px-2 py-1.5">
+            <div className="font-bold">Day {r.day}</div>
+            {r.stock && <div className="flex flex-wrap gap-x-2.5">{STOCK_KEYS.map((k) => <span key={k} className="flex items-center gap-0.5"><Sprite name={goodsSprite(k as Resource | 'money')} size={18} />{r.stock![k]}</span>)}</div>}
+            {r.units && <div>{Object.entries(r.units).map(([t, n]) => unitNamed(t as UnitType, n)).join(', ') || 'No armies'}</div>}
+          </li>
+        ))}
+      </ul>
     </Section>
   );
 }

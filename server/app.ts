@@ -18,6 +18,7 @@ import { createMatch, Match, type MatchStatus, type Player } from './match';
 import { sendPush, type PushResult } from './push';
 import { Accounts, type Account, type MailSender } from './accounts';
 import { Club } from './club';
+import { History } from './history';
 import { isEarned, TIER_GIVES, TIER_NAME, TIERS, type Tier } from '../src/match/tiers';
 
 export type PushSender = (subscription: string, payload: { text: string; url: string }) => Promise<PushResult>;
@@ -236,6 +237,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
   const maxWaiting = opts.maxWaiting ?? MAX_WAITING;
   const maxLive = opts.maxLive ?? MAX_LIVE;
   const accounts = new Accounts(db.raw, now), club = new Club(db.raw, now);
+  const history = new History(db.raw, (account, code) => club.medalsFrom(account, code));
   const lives = new Map<string, Live>();
   const throttle = new Throttle();
   const pending = new Set<Promise<void>>();
@@ -276,14 +278,21 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
     if (own && gives.own !== null && mine >= gives.own) return `You have ${mine === 1 ? 'a game' : `${mine} games`} of your own going already.${above(mine, (t) => TIER_GIVES[t].own)}`;
     return null;
   }
-  /** a game has ended: medals for whoever won, and for the best */
-  function giveMedals(m: Match): void {
-    if (!m.settings.open || m.oldMap || m.status !== 'over') return;
+  /** a game has ended: medals for whoever won, and for the best, and the result for everyone's history */
+  function finish(m: Match, ended: number): void {
+    if (m.oldMap || m.status !== 'over') return;
     const won = new Set<NationId>(m.state.winner === null ? [] : [m.state.winner, ...winnersAllies(m)]);
-    club.finished(m.code, m.players.flatMap((p) => {
-      const account = accounts.accountOf(p.id);
-      return account === null ? [] : [{ account, points: m.state.scores[p.nation]?.total ?? 0, alive: m.state.nations[p.nation]?.alive ?? false, won: won.has(p.nation) }];
-    }));
+    const endings = m.players.map((p) => ({ account: accounts.accountOf(p.id), nation: p.nation, points: m.state.scores[p.nation]?.total ?? 0, alive: m.state.nations[p.nation]?.alive ?? false, won: won.has(p.nation) }));
+    if (m.settings.open) club.finished(m.code, endings.flatMap(({ account, ...e }) => (account === null ? [] : [{ account, ...e }])));
+    history.finish({ code: m.code, name: m.name, map: m.state.map ?? 'world', days: m.day, ended }, endings);
+  }
+  /** a game day is over: how the countries stand, and what the spies of silver and gold members have seen */
+  function recordDay(m: Match): void {
+    history.recordDay(m.code, m.day, m.state, m.players.map((p) => p.nation));
+    for (const p of m.players) {
+      const account = m.state.nations[p.nation]?.spies ? accounts.accountOf(p.id) : null;
+      if (account !== null && TIER_GIVES[club.tier(account).tier].reports) history.saveReports(m.code, p.id, m.day, m.state, p.nation);
+    }
   }
   /** player id -> the day it was last noted as playing, so that not every order asks the database */
   const notedDay = new Map<number, number>();
@@ -317,8 +326,8 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
       if (old) match.closeAsOldMap();
       const live = addLive(match);
       if (!old) for (const p of match.players) setPerks(match, p);
-      // the server may have stopped between the last step and the medals: they are given only once
-      giveMedals(match);
+      // the server may have stopped between the last step and the medals: everything is written only once
+      finish(match, m.ended ?? now());
       if (match.status === 'over' && m.status !== 'finished') db.setStatus(m.code, 'finished', now());
       for (const p of match.players) if (match.isAway(p, now())) live.away.add(p.id);
       // no catch-up: the first step comes a whole step after the start
@@ -376,7 +385,8 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
     try {
       // memberships run out, and new ones are bought: looked at once a game day
       if (paper) for (const p of m.players) setPerks(m, p);
-      if (r.over) giveMedals(m);
+      if (paper) db.transaction(() => recordDay(m));
+      if (r.over) db.transaction(() => finish(m, t));
       for (const conn of live.conns.values()) {
         try {
           sendView(conn);
@@ -735,7 +745,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
   /** the account as its own page shows it */
   const meOf = (a: Account) => ({ name: a.name, email: a.email, ...club.standing(a.id) });
 
-  async function accountRoute(req: IncomingMessage, res: ServerResponse, action: string): Promise<void> {
+  async function accountRoute(req: IncomingMessage, res: ServerResponse, action: string, code?: string): Promise<void> {
     const token = sessionToken(req);
     if (req.method === 'GET') {
       const a = accounts.bySession(token);
@@ -744,6 +754,13 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
         if (!a) return json(res, 401, { error: SIGN_IN });
         const mine = accounts.playersOf(a.id).flatMap((p) => { const live = lives.get(p.code); return live ? [matchInfo(live, p.id)] : []; });
         return json(res, 200, { matches: mine });
+      }
+      if (action === 'history') {
+        if (!a) return json(res, 401, { error: SIGN_IN });
+        if (code === undefined) return json(res, 200, { games: history.games(a.id) });
+        if (!TIER_GIVES[club.tier(a.id).tier].curves) return json(res, 403, { error: 'Bronze or better shows a game day by day.' });
+        const curves = history.curves(a.id, code);
+        return curves ? json(res, 200, { curves }) : json(res, 404, { error: 'You were not in that game.' });
       }
       return json(res, 404, { error: 'Not found.' });
     }
@@ -797,6 +814,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
       const r = await accounts.remove(a, body.password);
       if (!r.ok) return json(res, r.status, { error: r.reason });
       club.forget(a.id);
+      history.forget(a.id);
       for (const live of lives.values()) for (const p of live.match.players) if (r.players.includes(p.id)) p.name = 'Former player';
       hangUp(r.players);
       setSession(res, null);
@@ -901,6 +919,11 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
       if (req.method !== 'GET') return json(res, 405, { error: 'Wrong method.' });
       const who = playerByHeader(req);
       return json(res, 200, matchInfo(live, who && who.live === live ? who.player.id : null));
+    }
+    if (action === 'reports') {
+      const who = req.method === 'GET' ? playerByHeader(req) : null;
+      if (!who || who.live !== live) return json(res, 401, { error: UNKNOWN_KEY });
+      return json(res, 200, { reports: history.reports(who.player.id) });
     }
     if (req.method !== 'POST') return json(res, 405, { error: 'Wrong method.' });
     if ((action === 'join' || action === 'rejoin') && !allowRequest(req, 'joins')) return json(res, 429, { error: TOO_MANY_TRIES });
@@ -1015,11 +1038,13 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
     const url = new URL(req.url ?? '/', 'http://localhost');
     const path = url.pathname;
     if (path.startsWith('/api/') && req.method !== 'GET' && !ownPage(req)) return json(res, 403, { error: 'Not from this page.' });
+    const hm = /^\/api\/account\/history\/([A-Za-z0-9]{1,16})$/.exec(path);
+    if (hm) return accountRoute(req, res, 'history', hm[1].toUpperCase());
     const am = /^\/api\/account(?:\/([a-z]+))?$/.exec(path);
     if (am) return accountRoute(req, res, am[1] ?? '');
     if (path === '/api/matches' && req.method === 'POST') return createRoute(req, res);
     if (path === '/api/matches' && req.method === 'GET') return json(res, 200, { matches: openMatches() });
-    const mm = /^\/api\/matches\/([A-Za-z0-9]{1,16})(?:\/(join|start|rejoin|enter))?$/.exec(path);
+    const mm = /^\/api\/matches\/([A-Za-z0-9]{1,16})(?:\/(join|start|rejoin|enter|reports))?$/.exec(path);
     if (mm) return matchRoute(req, res, mm[1].toUpperCase(), mm[2]);
     if (path === '/api/push-key' && req.method === 'GET') {
       return opts.pushKey ? json(res, 200, { key: opts.pushKey }) : json(res, 404, { error: 'Notices are switched off.' });
@@ -1115,6 +1140,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
           lives.delete(code);
         }
         db.deleteMatch(code, t);
+        history.dropGame(code);
       }
       return codes;
     },
