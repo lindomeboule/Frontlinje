@@ -92,8 +92,9 @@ Amsterdam (`europe-west4-drams3a`) sedan 2026-12-23.
 
 ## Publicera en ny version
 
-Railway följer grenen `master` sedan 2026-12-23. Allt som pushas dit byggs och läggs ut på den riktiga sidan direkt, så pusha bara
-det som ska publiceras. Sidan är borta några sekunder vid varje ny version. GitHubs standardgren `main` har bara den första versionen
+Railway bygger från grenen `master` sedan 2026-12-23. En push dit kan publiceras direkt, så pusha bara det som ska ut. Första gången
+(2026-12-23) startade bygget inte av sig själv. Kontrollera därför alltid att den nya versionen syns, och starta den annars för hand i
+Railway (*Deploy Latest Commit*). Sidan är borta några sekunder vid varje ny version. GitHubs standardgren `main` har bara den första versionen
 och används inte.
 
 ## Matcher från äldre kartor eller sparversioner
