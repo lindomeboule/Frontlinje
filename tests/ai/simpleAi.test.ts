@@ -78,7 +78,7 @@ test('100 nations: setup plus 1000 steps with AI for everyone runs in under 10 s
   runWithAi(g, 1000);
   expect(performance.now() - t).toBeLessThan(10_000);
   expect(g.tick).toBe(1000);
-});
+}, 20_000); // the limit is the one above, not the five seconds a test gets by itself
 
 // ---- stage 2: the computer builds and recruits ----
 const econ = (g: ReturnType<typeof tiny>) => decideOrders(viewFor(g, 0)).filter((o) => o.type === 'build' || o.type === 'recruit');

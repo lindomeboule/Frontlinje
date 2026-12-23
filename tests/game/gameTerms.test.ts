@@ -32,3 +32,8 @@ test('every term has its own line', () => {
   const html = renderToStaticMarkup(h(GameTerms, { game: game() }));
   expect(html.match(/<dt/g)).toHaveLength(gameTerms(game()).length);
 });
+
+test('secret missions and the event of the day are named only in games that have them', () => {
+  expect(gameTerms(game()).some((t) => t.name === 'Secret missions')).toBe(false);
+  expect(value('Secret missions', { cards: true })).toBe('One each, worth 75 points');
+});

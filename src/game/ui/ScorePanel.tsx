@@ -1,11 +1,14 @@
 import { Trophy, X } from 'lucide-react';
 import { ALLIANCE_WIN, SCORE_PART_MAX, SOLO_WIN, type NationView } from '../../sim';
 import { UNKNOWN_NATION } from '../screenText';
+import { InfoDot } from './InfoDot';
+import { MissionCard } from './MissionCard';
 import { PART_NAMES, PARTS, rankGroups, rankNations, toGoal } from '../scoreText';
 
 const YOU = '(you)';
 const NO_SCORES = 'Scores are first counted when the day ends.';
 const YOUR_NATION = 'Your nation';
+const MISSION = 'Secret mission';
 const TOTAL = 'Total';
 const NATIONS = 'Nations';
 const PLAYER = ' · player';
@@ -40,7 +43,7 @@ export function ScoreBody({ view }: { view: NationView }) {
       {noScores && <p className="text-[15px] italic text-ink/75">{NO_SCORES}</p>}
 
       <section className="space-y-2">
-        <h3 className="border-b border-ink/25 pb-1 font-display text-[15px] font-semibold tracking-wide text-ink/85">{YOUR_NATION}</h3>
+        <h3 className="border-b border-ink/25 pb-1 font-display text-[15px] font-semibold tracking-wide text-ink/85">{YOUR_NATION}<InfoDot about="points" /></h3>
         <div className="flex items-baseline justify-between text-[15px]">
           <span className="font-semibold">{TOTAL}</span>
           <span>{toGoal(mine?.total ?? 0, SOLO_WIN)}</span>
@@ -58,6 +61,9 @@ export function ScoreBody({ view }: { view: NationView }) {
               <Bar value={mine?.[part] ?? 0} of={SCORE_PART_MAX} />
             </li>
           ))}
+          {mine?.mission !== undefined && (
+            <li className="flex items-baseline justify-between text-[14px]"><span>{MISSION}</span><span className="text-ink/75">+{mine.mission}</span></li>
+          )}
         </ul>
       </section>
 
@@ -129,6 +135,7 @@ export function ScorePanel({ view, onClose }: { view: NationView; onClose(): voi
           </header>
 
           <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 py-4 font-body">
+            <MissionCard view={view} />
             <ScoreBody view={view} />
           </div>
         </div>

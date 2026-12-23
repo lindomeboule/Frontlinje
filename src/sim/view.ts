@@ -6,6 +6,8 @@ import { heroSlots } from './heroes';
 import type { FlagDesign } from './looks';
 import { isHolding } from './march';
 import { regionBonuses } from './regions';
+import { missionProgress } from './missions';
+import { dayPercent } from './today';
 import { countryBonuses } from './buildings';
 import { dailyNeeds, dailyPay, type Needs } from './upkeep';
 import { armySpeed, routeAt, stepM, trackSpeed } from './movement';
@@ -16,7 +18,7 @@ import { dailyProjection } from './score';
 import { armyPosition, atSea, onPatrol, submerged, within } from './sea';
 import { type ArmyWork } from './types';
 import { type Projection, type Statecraft } from './statecraft';
-import { noUnits, STOCK_KEYS, UNIT_TYPES, unitCount, type Stock, type UnitType, type ArmyId, type Flight, type HeroId, type HeroPost, type Perks, type Spy, type Building, type Recruit, type GameEvent, type GameState, type MatchRules, type NationId, type Proposal, type Province, type ProvinceId, type Relation, type Resource, type ScoreCard } from './types';
+import { noUnits, STOCK_KEYS, UNIT_TYPES, unitCount, type Stock, type UnitType, type ArmyId, type Flight, type HeroId, type HeroPost, type Perks, type Spy, type Building, type DayEvent, type Mission, type Recruit, type GameEvent, type GameState, type MatchRules, type NationId, type Proposal, type Province, type ProvinceId, type Relation, type Resource, type ScoreCard } from './types';
 
 export interface ProvinceView extends Omit<Province, 'morale'> {
   /** null when the province is out of sight */
@@ -181,7 +183,11 @@ export interface NationView {
   rules: MatchRules;
   /** per nation, only the total: the parts of other nations' scores are secret */
   scores: ScoreTotal[];
-  /** the viewer's own score with its six parts; null before the first day is scored */
+  /** what has happened today (public) */
+  today?: DayEvent;
+  /** the viewer's own secret mission: how far it has come, and whether it is done */
+  mission?: { mission: Mission; has: number; needs: number; done: boolean };
+  /** the viewer's own score with its parts; null before the first day is scored */
   myScore: ScoreCard | null;
 }
 
@@ -237,7 +243,7 @@ function nearSets(state: GameState, seers: boolean[]): { standing: boolean[]; ma
 
 function eventSeer(nation: NationId, visible: boolean[]): (e: GameEvent) => boolean {
   return (e) => {
-    if (e.type === 'eliminated' || e.type === 'region' || e.type === 'victory' || e.type === 'warDeclared' || e.type === 'treatyBroken') return true;
+    if (e.type === 'eliminated' || e.type === 'region' || e.type === 'today' || e.type === 'mission' || e.type === 'victory' || e.type === 'warDeclared' || e.type === 'treatyBroken') return true;
     if (e.type === 'treaty') return e.kind !== 'trade' || e.nation === nation || e.target === nation;
     if (e.type === 'proposed' || e.type === 'rejected') return e.nation === nation || e.target === nation;
     if (e.type === 'battle') return e.nations.includes(nation) || visible[e.province];
@@ -290,13 +296,19 @@ export function eventFilterFor(state: GameState, nation: NationId): (event: Game
   return eventSeer(nation, visibleProvinces(state, nation));
 }
 
+function missionView(state: GameState, mission: Mission, nation: NationId): NonNullable<NationView['mission']> {
+  const units = state.armies.reduce((n, a) => n + (a.owner === nation ? unitCount(a) : 0), 0);
+  const [has, needs] = missionProgress(state.provinces, nation, units, mission);
+  return { mission: { ...mission }, has, needs, done: state.nations[nation].missionDone !== undefined };
+}
+
 /** what comes in a day: goods before they are used, money after tax and pay */
 function incomeOf(state: GameState, nation: NationId): Stock {
   const income = zeroStock();
   const regions = regionBonuses(state.provinces), country = countryBonuses(state.provinces, state.nations.length)[nation] ?? 0;
   for (const p of state.provinces) {
     if (p.owner !== nation) continue;
-    const [amount, money] = dailyYield(p, regions[p.id], country);
+    const [amount, money] = dailyYield(p, regions[p.id], country, dayPercent(state.today, p));
     income[p.resource] += amount;
     income.money += money;
   }
@@ -377,7 +389,7 @@ export function viewFor(state: GameState, nation: NationId, readOnly = false): N
   const regions = regionBonuses(state.provinces), factoryBonus = countryBonuses(state.provinces, state.nations.length)[nation] ?? 0;
   for (const p of state.provinces)
     if (p.owner === nation) {
-      const [amount, money] = dailyYield(p, regions[p.id], factoryBonus);
+      const [amount, money] = dailyYield(p, regions[p.id], factoryBonus, dayPercent(state.today, p));
       income[p.resource] += amount;
       income.money += money;
     }
@@ -516,5 +528,7 @@ export function viewFor(state: GameState, nation: NationId, readOnly = false): N
     rules: { ...state.rules },
     scores: state.scores.map((c) => ({ total: c.total })),
     myScore: state.scores[nation] ? { ...state.scores[nation] } : null,
+    ...(state.today ? { today: { ...state.today } } : {}),
+    ...(self?.mission ? { mission: missionView(state, self.mission, nation) } : {}),
   };
 }

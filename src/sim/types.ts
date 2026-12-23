@@ -132,6 +132,21 @@ export interface Spy {
   ready: number;
 }
 
+/** what a secret mission asks for */
+export type Mission =
+  | { kind: 'region'; region: number }
+  | { kind: 'capital'; province: ProvinceId }
+  | { kind: 'build'; building: Building; count: number }
+  | { kind: 'land'; count: number }
+  | { kind: 'army'; count: number };
+
+export type DayEventKind = 'poorHarvest' | 'richHarvest' | 'oilFind' | 'strike';
+/** what has happened today, in one region (see today.ts) */
+export interface DayEvent {
+  kind: DayEventKind;
+  region: number;
+}
+
 export interface Perks {
   queue: number;
   faster: number;
@@ -158,6 +173,9 @@ export interface Nation {
   look?: NationLook;
   /** what its player's membership gives here: places in the queues, and percent less time for buildings */
   perks?: Perks;
+  /** its player's secret mission (see missions.ts), and the tick it was done */
+  mission?: Mission;
+  missionDone?: number;
 }
 
 /** a standing work order of engineers: dig in where they stand, or pave the track to a neighbour; `done` is the tick it is finished */
@@ -233,6 +251,9 @@ export type GameEvent =
   | { tick: number; type: 'eliminated'; nation: NationId }
   /** a nation now holds every province of a region, or no longer does */
   | { tick: number; type: 'region'; nation: NationId; region: number; held: boolean }
+  /** the event of the day that begins; and a secret mission somebody has done */
+  | { tick: number; type: 'today'; kind: DayEventKind; region: number }
+  | { tick: number; type: 'mission'; nation: NationId; mission: Mission }
   | { tick: number; type: 'victory'; nation: NationId; allies: NationId[] }
   | { tick: number; type: 'warDeclared'; nation: NationId; target: NationId }
   | { tick: number; type: 'treatyBroken'; nation: NationId; target: NationId; kind: 'passage' | 'alliance' }
@@ -252,15 +273,19 @@ export interface MatchRules {
   aiCanWin?: boolean;
   /** for so many game days from the start nobody can go to war with a player's country; absent: no such time */
   peaceDays?: number;
+  /** players have secret missions and something happens every day; absent in games from before that */
+  cards?: true;
 }
 
-/** A nation's daily score: six parts of 0–500 each, `total` is their sum. */
+/** A nation's daily score: five parts of 0–500 each and what a mission gave; `total` is their sum. */
 export interface ScoreCard {
   land: number;
   building: number;
   army: number;
   morale: number;
   economy: number;
+  /** for a secret mission that is done; absent otherwise */
+  mission?: number;
   total: number;
 }
 
@@ -311,6 +336,8 @@ export interface GameState {
   nextArmyId: number;
   events: GameEvent[];
   winner: NationId | null;
+  /** the event of the day, if any */
+  today?: DayEvent;
   /** one entry per pair of nations a < b, in the order (0,1), (0,2) … (1,2) …; see relations.ts */
   relations: Relation[];
   /** per pair as in relations: the tick the pair last made peace, -1 if never */

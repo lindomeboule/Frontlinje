@@ -44,7 +44,7 @@ export function SpiesAbroad({ view, nation, order }: { view: NationView; nation:
   const war = view.nations[nation].relation === 'war', chosen = isHostile(mission) && !war ? 'watch' : mission;
   const early = view.tick < SPIES_FROM_DAY * STEPS_PER_DAY, full = spies.length >= SPIES_MOST;
   return (
-    <Section title="Spies">
+    <Section title="Spies" info="spies">
       <div className="rounded-sm border border-ink/20 bg-parchment-light/60 font-body">
         {there.length > 0 && <ul className="divide-y divide-ink/10">{there.map((s) => <AtWork key={s.id} view={view} spy={s} war={war} order={order} />)}</ul>}
         {early ? (
@@ -80,7 +80,7 @@ export function SpiesHome({ view, order }: { view: NationView; order(o: Order): 
   const spies = view.spies, home = spies.filter((s) => s.at === view.me), away = spies.filter((s) => s.at !== view.me);
   const guards = guardsOf({ nations: view.nations.map((n) => (n.id === view.me ? { spies } : {})) as never, tick: view.tick }, view.me);
   return (
-    <Section title={`Spies · ${spies.length} of ${SPIES_MOST}`}>
+    <Section title={`Spies · ${spies.length} of ${SPIES_MOST}`} info="spies">
       <div className="space-y-2 rounded-sm border border-ink/20 bg-parchment-light/60 px-2 py-2 font-body">
         <div className="flex items-center gap-2.5">
           <Sprite name="spy" size={44} />

@@ -1,6 +1,7 @@
 import { levelOf } from './buildings';
 import { ALLIANCE_WIN, FULL_LAND_PERCENT, SCORE_ARMY_UNITS, SCORE_BUILDINGS_PER_PROVINCE, SCORE_INCOME, SCORE_PART_MAX, SOLO_WIN, STEPS_PER_DAY } from './balance';
 import { dailyYield } from './economy';
+import { missionPoints } from './missions';
 import { pushEvent } from './movement';
 import { regionBonuses } from './regions';
 import { areAtWar, relationOf } from './relations';
@@ -72,7 +73,8 @@ export function scoreNation(state: GameState, nation: NationId, by = measure(sta
   const army = part(units, SCORE_ARMY_UNITS * by.share);
   const moraleScore = part(morale, m * 80);
   const economy = part(dailyNet(state, nation), SCORE_INCOME * by.share);
-  return { land, building, army, morale: moraleScore, economy, total: land + building + army + moraleScore + economy };
+  const mission = missionPoints(self);
+  return { land, building, army, morale: moraleScore, economy, ...(mission ? { mission } : {}), total: land + building + army + moraleScore + economy + mission };
 }
 
 export function scoreAll(state: GameState): ScoreCard[] {

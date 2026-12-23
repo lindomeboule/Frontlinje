@@ -1,13 +1,12 @@
 // Dragging an army: what letting go of it here would do. A town or its land is a march there; a point on a road is a
 // march to that point, where the army stops and holds the road. Pure; the map draws what it returns while the pointer moves.
-import { RIVER_STEP_PERCENT } from '../../sim/balance';
 import { MSG } from '../../sim/messages';
-import { isHolding, planMarch, type MarchRequest, type MarchWorld, type Marching } from '../../sim/march';
-import { trainMayEnter } from '../../sim/relations';
-import { sailKm } from '../../sim/sea';
-import type { ArmyView, NationView, Order, Province, ProvinceId } from '../../sim';
+import { isHolding, planMarch, type MarchRequest, type Marching } from '../../sim/march';
+import type { ArmyView, NationView, Order, ProvinceId } from '../../sim';
 import { sample } from '../glmap/geom';
+import { marchWorld } from './marchWorld';
 import { etaLabel, hoursLeft } from './marks';
+import { marchOdds, type OddsLine } from './odds';
 import { legPoint, type LegKind } from './roads';
 import { routeLegs } from './routeOrders';
 
@@ -22,7 +21,11 @@ export interface DragPlan {
   end: P;
   /** "Kalmar · 5 h", or why not */
   label: string;
+  /** how a battle there would go, when there is one */
+  odds?: OddsLine;
 }
+
+export { marchWorld } from './marchWorld';
 
 /** px from a town's centre that still mean the town, and from a road that mean the road */
 const TOWN_PX = 18, ROAD_PX = 12;
@@ -39,25 +42,6 @@ function onRoad(a: P, b: P, kind: LegKind, at: P): { km: number; share: number }
     if (d < km) (km = d), (share = i);
   }
   return { km, share };
-}
-
-/** what a march of this army is planned on, as far as the view shows it */
-export function marchWorld(view: NationView, army: ArmyView): MarchWorld {
-  const provinces = view.provinces;
-  const train = (army.composition?.train ?? 0) > 0;
-  const open = (p: ProvinceId) => train ? trainMayEnter(provinces[p], view.me) : provinces[p].owner === view.me || view.nations[provinces[p].owner]?.relation !== 'peace';
-  const edge = (a: ProvinceId, b: ProvinceId) => provinces[a].neighbors.find((e) => e.to === b);
-  return {
-    provinces: provinces as unknown as Province[],
-    open,
-    rails: train,
-    hasTrack: (a: ProvinceId, b: ProvinceId) => edge(a, b)?.track === true,
-    length: (a: ProvinceId, b: ProvinceId, route: string) => {
-      if (route === 'sail') return sailKm(provinces[a].center, provinces[b].center) * 1000;
-      const e = edge(a, b), m = (e?.km ?? 0) * 1000;
-      return e?.river && !army.bridged ? Math.round((m * RIVER_STEP_PERCENT) / 100) : m;
-    },
-  };
 }
 
 export function dragPlan(view: NationView, army: ArmyView, at: P, kmPerPx: number, province: ProvinceId | null, preferTracks: boolean): DragPlan {
@@ -111,11 +95,13 @@ export function dragPlan(view: NationView, army: ArmyView, at: P, kmPerPx: numbe
   }
 
   const legs = routeLegs(view, { ...best.next, stepM: undefined }), line = legs.flatMap((l) => sample((t) => legPoint(l.a, l.b, t, l.track ? 'track' : 'road'), 12, l.from, l.to));
+  const odds = road ? null : marchOdds(view, army, best.req.to, preferTracks);
   const where = road ? 'Stop on the road' : provinces[best.req.to].name;
   return {
     order: { type: 'move', nation: view.me, army: army.id, ...best.req },
     line,
     end: line[line.length - 1] ?? at,
     label: isHolding(best.next) ? 'Stop here' : `${where} · ${etaLabel(best.hours)}`,
+    ...(odds ? { odds } : {}),
   };
 }

@@ -15,6 +15,9 @@ import type { Found } from '../mapSearch';
 import { inboxCount, postBadgeCount } from '../ui/inboxCount';
 import { ACTION_LABEL, armyActions, plainOrder, targetsOf, type ArmyAction, isPlain } from '../map/armyActions';
 import { etaLabel } from '../map/marks';
+import { marchOdds } from '../map/odds';
+import type { Odds } from '../../sim';
+import { InfoDot } from '../ui/InfoDot';
 import { MAP_MODE_LABEL, MAP_MODES, type MapMode } from '../map/relations';
 import { marchOrders, trackMarchOrders } from '../map/routeOrders';
 import { PREFER_TRACKS } from '../screenText';
@@ -32,6 +35,8 @@ import { SHEET, TAB_LABEL } from './text';
 export type { MobileTab } from './TabBar';
 
 const NONE: Selection = { army: null, province: null };
+/** the colour of the odds, on parchment */
+const ODDS_TONE: Record<Odds, string> = { free: 'text-[#4b5a22]', good: 'text-[#4b5a22]', even: 'text-[#7a5a1d]', poor: 'text-[#8a2a22]', unknown: 'text-ink/70' };
 const OFF: TargetMode = { kind: 'off' };
 const TITLE: Record<Exclude<MobileTab, 'map'>, string> = { armies: TAB_LABEL.armies, realm: TAB_LABEL.realm, paper: TAB_LABEL.paper, post: TAB_LABEL.post };
 
@@ -211,6 +216,7 @@ export function MobileShell(p: MobileShellProps) {
   const choices = target.kind === 'confirm' && choosing && !target.action ? routeChoices(view, choosing, target.to) : [];
   // "Prefer tracks" is offered when some new step has a track; on, it is one march by track wherever there is one
   const prefer = target.kind === 'confirm' && choosing && !target.action ? preferTracksChoice(view, choosing, target.to) : null;
+  const odds = target.kind === 'confirm' && choosing && !target.action ? marchOdds(view, choosing, target.to, prefer !== null && preferTracks) : null;
   if (target.kind !== 'off') {
     title = SHEET.chooseTarget;
     const cancel = (
@@ -226,6 +232,7 @@ export function MobileShell(p: MobileShellProps) {
     ) : (
       <div className="space-y-2 pt-1">
         <p className="text-[16px]">{SHEET.target}: <b>{view.provinces[target.to]?.name}</b></p>
+        {odds && <p role="status" className={`flex items-center text-[16px] font-semibold ${ODDS_TONE[odds.odds]}`}>{odds.text}<InfoDot about="odds" /></p>}
         {prefer && (
           <label className="flex min-h-11 cursor-pointer items-center gap-2 text-[16px]">
             <input type="checkbox" className="h-5 w-5 accent-[#7a231d]" checked={preferTracks} onChange={(e) => setPreferTracks(e.target.checked)} />

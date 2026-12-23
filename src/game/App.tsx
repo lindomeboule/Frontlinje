@@ -37,6 +37,7 @@ import { TopBar, type GameSpeed } from './ui/TopBar';
 import { WorldMap, type ArmyMarker, type WorldMapProps } from './WorldMap';
 import { armyMarker, provinceMarks, provinceMarksKey } from './map/marks';
 import { gameMapProps, harbourProvinces } from './map/mapProps';
+import { marchOdds } from './map/odds';
 import { nationSides } from './map/relations';
 import { STOCK_NAME } from './words';
 
@@ -294,7 +295,7 @@ export function App() {
   const describe = (p: number): string | undefined => {
     if (!view) return undefined;
     if (pick.picking) return pick.candidates?.has(p) ? PICK_HERE : undefined;
-    if (selectedArmy && selectedArmy.owner === view.me && canOrder && !selectedArmy.inBattle) return CLICK_TO_MARCH;
+    if (selectedArmy && selectedArmy.owner === view.me && canOrder && !selectedArmy.inBattle) return marchOdds(view, selectedArmy, p, preferTracks)?.text ?? CLICK_TO_MARCH;
     const pv = view.provinces[p];
     const owner = view.nations[pv.owner];
     return provinceHint(relationText(pv.owner === view.me, owner?.relation), TERRAIN_NAME[pv.terrain], STOCK_NAME[pv.resource]);

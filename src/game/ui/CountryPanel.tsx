@@ -88,6 +88,8 @@ export interface CountryInfo {
   /** the player's spies here (or, at home, the guards), and what a spy has read in the books; drawn by the caller */
   spies?: ReactNode;
   books?: ReactNode;
+  /** the player's own secret mission, drawn by the caller */
+  mission?: ReactNode;
   /** the selected province, drawn by the caller */
   province?: ReactNode;
 }
@@ -244,9 +246,10 @@ function Overview({ info }: { info: CountryInfo }) {
           <GoodsMade goods={info.goods} />
         </Section>
       )}
+      {info.mission}
       {info.province}
       {info.regions.length > 1 && (
-        <Section title="Regions">
+        <Section title="Regions" info="regions">
           <div className="space-y-1.5">
             {info.regions.slice(0, REGIONS_SHOWN).map((r) => <RegionRow key={r.region} r={r} mine={info.own !== null} />)}
           </div>
@@ -258,7 +261,7 @@ function Overview({ info }: { info: CountryInfo }) {
           {info.units === null ? `${info.armies} (sizes: ${info.sizes})` : `${info.armies} (${unitsText(info.units)})`}
         </Stat>
       </div>
-      {info.own && p && <Section title="State of the realm">
+      {info.own && p && <Section title="State of the realm" info="morale">
         <Meter label="Morale" value={info.own.morale} target={p.moraleLimit} tone="good" hint={moraleNote(p)} />
       </Section>}
     </>
@@ -285,7 +288,7 @@ function Economy({ info, onPolicy, onMarket, onAutoFood }: { info: CountryInfo; 
   const now = project(sc, context);
   return (
     <>
-      <Section title="Taxes">
+      <Section title="Taxes" info="taxes">
         <Slider id="tax" label="Tax rate" value={sc.tax} min={0} max={TAX_MAX} onChange={(tax) => onPolicy({ tax })} effect={<Effect now={now} />} />
         <p className="copy font-body text-[13px] italic text-ink/70">{TAX_NOTE}</p>
       </Section>
@@ -299,7 +302,7 @@ function Economy({ info, onPolicy, onMarket, onAutoFood }: { info: CountryInfo; 
         {now.net < info.own.pay && <p className="copy font-body text-[14px] font-semibold text-[#8e2a22]">{stock.money > 0 ? `The treasury lasts ${Math.max(1, Math.floor(stock.money / (info.own.pay - now.net)))} more days.` : 'The armies cannot be paid.'} Unpaid armies cost morale.</p>}
       </Section>
 
-      <Section title="Stores">
+      <Section title="Stores" info="stores">
         <StoresTable goods={info.own.stores} extra={(g) => <Rescue good={g} own={info.own!} onMarket={onMarket} />} />
         <details className="copy font-body text-[13px] text-ink/75">
           <summary className="cursor-pointer font-semibold">What the goods are used for</summary>
@@ -311,7 +314,7 @@ function Economy({ info, onPolicy, onMarket, onAutoFood }: { info: CountryInfo; 
       </Section>
 
       {onMarket && (
-        <Section title="World market">
+        <Section title="World market" info="market">
           <Market goods={info.own.stores} stock={stock} prices={info.own.prices} step={info.own.marketStep} days={info.own.marketDays} autoFood={info.own.autoFood} onMarket={onMarket} onAutoFood={onAutoFood} />
         </Section>
       )}
@@ -335,7 +338,7 @@ function Diplomacy({ info, onDiplomacy }: { info: CountryInfo; onDiplomacy: Coun
     const r = info.relationToPlayer;
     return (
       <>
-        <Section title={`You and ${theNation(info.name)}`}>
+        <Section title={`You and ${theNation(info.name)}`} info="relations">
           <p className="font-body text-[15px]">
             Relation: <span className={`rounded-sm px-2 py-0.5 text-[14px] font-semibold ${RELATION_STYLE[r]}`}>{RELATION_NAME[r]}</span>
             {info.opinionOfMe !== undefined && (

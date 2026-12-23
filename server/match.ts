@@ -2,8 +2,9 @@ import { decideOrders } from '../src/ai/simpleAi';
 import { AI_INTERVAL_STEPS } from '../src/app/loop';
 import type { AwaySummary, MatchInfo } from '../src/match/protocol';
 import { makeNewspaper, type Newspaper } from '../src/match/newspaper';
-import { SCORE_RULES, STEPS_PER_DAY } from '../src/sim/balance';
+import { MATCH_RULES, STEPS_PER_DAY } from '../src/sim/balance';
 import { peaceForPlayer } from '../src/sim/diplomacy';
+import { giveMission } from '../src/sim/missions';
 import { applyOrder } from '../src/sim/orders';
 import { step } from '../src/sim/step';
 import type { GameEvent, GameState, NationId, Order, OrderResult, ScoreCard } from '../src/sim/types';
@@ -125,6 +126,7 @@ export class Match {
     this.players.push(player);
     this.state.nations[nation].isHuman = true;
     peaceForPlayer(this.state, nation);
+    giveMission(this.state, nation);
     return { ok: true, player };
   }
 
@@ -145,6 +147,7 @@ export class Match {
     player.nation = nation;
     this.state.nations[nation].isHuman = true;
     peaceForPlayer(this.state, nation);
+    giveMission(this.state, nation);
     this.touch(playerId, now);
     return { ok: true, player };
   }
@@ -230,6 +233,7 @@ export class Match {
       open: this.settings.open,
       ...(this.settings.fair ? { fair: true as const } : {}),
       ...(this.own && this.status === 'waiting' ? { startsBy: { players: OWN_STARTS_WITH, at: this.startsAt } } : {}),
+      ...(this.state.rules.cards ? { cards: true as const } : {}),
       ...(this.state.rules.peaceDays ? { peace: this.state.rules.peaceDays } : {}),
       ...(this.oldMap ? { note: OLD_MAP_TEXT } : {}),
     };
@@ -275,7 +279,7 @@ export const OWN_STARTS_AFTER_MS = 24 * 3600 * 1000;
 /** A match nobody made, which waits for players: the whole world at an even pace, the same for everyone. */
 export function createOwnMatch(seed: number, now: number): Match {
   const settings: MatchSettings = { stepMs: paceStepMs('4x'), maxPlayers: mapInfo('world').maxPlayers, open: true, fair: true, peace: 2 };
-  const state = createWorldGame(WORLD, { seed, human: null, rules: { ...SCORE_RULES, peaceDays: settings.peace }, map: 'world' });
+  const state = createWorldGame(WORLD, { seed, human: null, rules: { ...MATCH_RULES, peaceDays: settings.peace }, map: 'world' });
   const day = new Date(now).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' });
   return new Match({ code: newCode(), name: `Open world, ${day}`, state, players: [], creator: OWN, settings });
 }
@@ -292,7 +296,7 @@ export function createMatch(
   const clean = typeof name === 'string' ? name.trim() : '';
   if (clean.length === 0) return refuse('Enter a name for the match.');
   if (clean.length > MATCH_NAME_MAX) return refuse('The match name is too long.');
-  const state = createWorldGame(worldOf(settings.map), { seed, human: null, rules: settings.peace ? { ...SCORE_RULES, peaceDays: settings.peace } : SCORE_RULES, map: settings.map });
+  const state = createWorldGame(worldOf(settings.map), { seed, human: null, rules: settings.peace ? { ...MATCH_RULES, peaceDays: settings.peace } : MATCH_RULES, map: settings.map });
   const match = new Match({ code: newCode(), name: clean, state, players: [], creator: 0, settings });
   const joined = match.join(creatorName, nation, now);
   if (!joined.ok) return joined;

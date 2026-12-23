@@ -13,6 +13,8 @@ export * from './buildings';
 export * from './power';
 export * from './drones';
 export { guardsOf, isHostile, MISSIONS, spyRisk } from './spies';
+export { forecast, type Forecast, type Odds } from './forecast';
+export { dayPercent, DAY_EVENT_PERCENT, touches } from './today';
 export { plannedLevel, queuePlaces } from './queue';
 export { ARMY_HEROES, HERO_IDS, heroesOut, heroSlots, isAway, PROVINCE_HEROES } from './heroes';
 export { airfieldRoom, flightRange, isPlane, planeCount, planesIn, planesOf, planeSteps } from './planes';

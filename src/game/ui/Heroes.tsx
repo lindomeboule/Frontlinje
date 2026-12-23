@@ -1,5 +1,6 @@
 // Heroes on the screen: who is with an army or a province and who can be sent there, and all fourteen in one list.
 import { UserRound, X } from 'lucide-react';
+import { InfoDot } from './InfoDot';
 import { useState } from 'react';
 import { ARMY_HEROES, heroesOut, HEROES_MOST, isAway, PROVINCE_HEROES, STEPS_PER_DAY, STEPS_PER_HOUR, type HeroId, type HeroPost, type NationView, type Order } from '../../sim';
 import { DAYS_HERO_AWAY, HERO_TRAVEL_STEPS } from '../../sim/balance';
@@ -156,7 +157,7 @@ export function HeroesPanel({ view, order, onClose }: { view: NationView; order(
       <div className="wood-frame flex min-h-0 flex-1 flex-col rounded-sm border border-amber-500/50 p-1.5 shadow-[0_10px_40px_rgba(0,0,0,0.6)]">
         <div className="parchment flex min-h-0 flex-1 flex-col rounded-[2px] border border-amber-600/40 text-ink">
           <header className="flex items-center gap-3 border-b border-ink/20 px-4 py-3">
-            <h2 className="min-w-0 flex-1 font-display text-[26px] font-bold leading-[1.05] tracking-wide">{HEROES}</h2>
+            <h2 className="min-w-0 flex-1 font-display text-[26px] font-bold leading-[1.05] tracking-wide">{HEROES}<InfoDot about="heroes" /></h2>
             <button type="button" onClick={onClose} aria-label="Close" className="-mr-1 flex h-11 w-11 items-center justify-center rounded-sm hover:bg-ink/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-700">
               <X className="h-5 w-5" aria-hidden />
             </button>

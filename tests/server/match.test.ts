@@ -1,4 +1,4 @@
-import { SCORE_RULES, STEPS_PER_DAY } from '../../src/sim/balance';
+import { MATCH_RULES, STEPS_PER_DAY } from '../../src/sim/balance';
 import { relationOf } from '../../src/sim/relations';
 import type { GameEvent, NationId, Order } from '../../src/sim/types';
 import { AWAY_MS, JOIN_LAST_DAY, MAX_PLAYERS, NAME_MAX, createMatch, Match } from '../../server/match';
@@ -38,7 +38,7 @@ describe('createMatch', () => {
     expect(r.match.name).toBe('Testworld');
     expect(r.match.code).toMatch(/^[A-Z2-9]{6}$/);
     expect(r.match.status).toBe('waiting');
-    expect(r.match.state.rules).toEqual(SCORE_RULES);
+    expect(r.match.state.rules).toEqual(MATCH_RULES);
     expect(r.player).toMatchObject({ nation: 4, name: 'Anna', lastSeen: T0 });
     expect(r.match.creator).toBe(r.player.id);
     expect(r.match.state.nations[4].isHuman).toBe(true);
@@ -365,7 +365,7 @@ describe('info', () => {
     expect(mine).toEqual({
       code: m.code, name: 'Testworld', status: 'running', creator: true,
       players: [{ name: 'Anna', nation: 0 }, { name: 'Bo', nation: 1 }], joinUntilDay: JOIN_LAST_DAY,
-      map: 'world', maxPlayers: 60, open: false,
+      map: 'world', maxPlayers: 60, open: false, cards: true,
     });
     expect(m.info(bo.player.id).creator).toBe(false);
     expect(m.info(null).creator).toBe(false);

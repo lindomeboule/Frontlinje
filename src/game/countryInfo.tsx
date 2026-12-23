@@ -12,6 +12,7 @@ import type { AirBase } from './ui/AirPanel';
 import { HeroHere, HeroSpot } from './ui/Heroes';
 import type { SavedReport } from '../match/history';
 import { BooksReport, OldReports, SpiesAbroad, SpiesHome } from './ui/Spies';
+import { MissionCard } from './ui/MissionCard';
 import { ProvinceSection } from './ui/ProvinceSection';
 import type { RegionProgress } from './ui/Regions';
 
@@ -57,7 +58,7 @@ export function countryInfo(view: NationView, province: number, canOrder: boolea
   const standings = regionStandings(view.provinces);
   const progress = (region: number | undefined): RegionProgress | undefined => {
     const r = region === undefined ? undefined : standings.get(region);
-    return r && { region: r.region, size: r.size, percent: r.percent, owned: r.owned.get(n.id) ?? 0, holder: r.holder === null ? null : r.holder === view.me ? 'You' : view.nations[r.holder].name };
+    return r && { region: r.region, size: r.size, percent: r.percent, owned: r.owned.get(n.id) ?? 0, holder: r.holder === null ? null : r.holder === view.me ? 'You' : view.nations[r.holder].name, ...(view.today?.region === r.region ? { today: view.today.kind } : {}) };
   };
   // the regions it has land in, the nearest to whole first
   const regions = [...standings.keys()].map((k) => progress(k)!).filter((r) => r.owned > 0).sort((a, b) => b.owned / b.size - a.owned / a.size || b.size - a.size);
@@ -88,6 +89,7 @@ export function countryInfo(view: NationView, province: number, canOrder: boolea
     books: view.books.some((b) => b.nation === n.id) || reports.some((r) => r.nation === n.id) ? <><BooksReport view={view} nation={n.id} /><OldReports reports={reports.filter((r) => r.nation === n.id)} /></> : undefined,
     actions: canOrder ? actionsFor(view, n.id) : [],
     diplomacy: rows,
+    mission: isPlayer ? <MissionCard view={view} /> : undefined,
     province: (
       <ProvinceSection
         province={pv}

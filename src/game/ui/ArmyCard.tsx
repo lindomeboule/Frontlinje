@@ -2,6 +2,7 @@ import { Anchor, Pencil, Ban, Radar, Bomb, ChevronsRight, Footprints, Shield, Co
 import { useState, type ReactNode } from 'react';
 import { isHolding, RANK_PERCENT, rankOf, winsToNext, STEPS_PER_HOUR, UNIT_TYPES, unitsAtLeast, type ArmyView, type NationView, type Order } from '../../sim';
 import { ENTRENCH_PERCENT, FORCED_LOSS_PERCENT, PATROL_KM } from '../../sim/balance';
+import { InfoDot } from './InfoDot';
 import { ACTION_LABEL, ACTION_TIP, PICK_HINT, type ArmyAction, type PickAction } from '../map/armyActions';
 import { hoursLeft } from '../map/marks';
 import { isFleet } from '../map/routeOrders';
@@ -134,7 +135,7 @@ export function ArmyCardBody({ view, army, onHalt, onSplit, onMerge, onChooseTar
         <span className="mt-1 h-4 w-5 shrink-0 border border-black/60" style={{ background: owner?.color }} aria-hidden />
         <div className="min-w-0 flex-1">
           <h3 className="font-display break-words text-[16px] font-semibold leading-tight text-amber-200">
-            {army.name ? army.name : mine ? (fleet ? YOUR_FLEET : YOUR_ARMY) : armyOf(owner?.name ?? UNKNOWN_NATION)}{army.units === undefined ? '' : ` · ${unitsText(army.units)}`}
+            {army.name ? army.name : mine ? (fleet ? YOUR_FLEET : YOUR_ARMY) : armyOf(owner?.name ?? UNKNOWN_NATION)}{army.units === undefined ? '' : ` · ${unitsText(army.units)}`}{mine && <InfoDot about="strength" dark />}
           </h3>
           <p className="copy text-[14px] text-amber-50/80">
             {army.inBattle ? inBattleAt(where) : isHolding(army) ? holdingRoad(where, goal!) : goal ? marchingTo(goal, mine ? wholeHours(hoursLeft(view, army)) : null) : standingIn(where)}

@@ -21,7 +21,7 @@ export function serialize(state: GameState): string {
 }
 
 const TERRAINS = ['plain', 'forest', 'mountain', 'coast'];
-const EVENT_TYPES = ['arrived', 'battle', 'armyDestroyed', 'conquered', 'eliminated', 'region', 'victory', 'built', 'recruited', 'starving', 'shortage', 'unpaid', 'drone', 'air', 'hero', 'spy', 'plot', 'uprising', 'warDeclared', 'treatyBroken', 'proposed', 'rejected', 'treaty'];
+const EVENT_TYPES = ['arrived', 'battle', 'armyDestroyed', 'conquered', 'eliminated', 'region', 'today', 'mission', 'victory', 'built', 'recruited', 'starving', 'shortage', 'unpaid', 'drone', 'air', 'hero', 'spy', 'plot', 'uprising', 'warDeclared', 'treatyBroken', 'proposed', 'rejected', 'treaty'];
 const RELATIONS = ['war', 'peace', 'passage', 'alliance'];
 const KINDS = ['peace', 'passage', 'alliance', 'trade'];
 const RESOURCES = ['food', 'wood', 'iron', 'coal', 'oil'];
@@ -34,6 +34,8 @@ const UNITS = ['infantry', 'cavalry', 'artillery', 'armored', 'engineer', 'mount
 /** unit types added after the first saves: an army without them has none */
 const NEW_UNITS = UNITS.slice(4);
 
+const DAY_EVENTS = ['poorHarvest', 'richHarvest', 'oilFind', 'strike'];
+
 function check(ok: boolean, what: string): asserts ok {
   if (!ok) throw new Error(`saved game is damaged: ${what}`);
 }
@@ -44,6 +46,7 @@ const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFin
 const isPlanes = (v: unknown) => isObj(v) && Object.entries(v).every(([t, hp]) => PLANES.includes(t) && isNat(hp));
 /** a hero's name, or none */
 const isHero = (v: unknown) => v === undefined || (HERO_IDS as readonly unknown[]).includes(v);
+const isDayEvent = (v: Record<string, any>) => DAY_EVENTS.includes(v.kind) && isNat(v.region);
 const isPoint = (v: unknown) => Array.isArray(v) && v.length === 2 && isNum(v[0]) && isNum(v[1]);
 
 /**
@@ -166,8 +169,14 @@ function read(json: string, versions: number[]): GameState {
   }
   check(s.flights === undefined || (Array.isArray(s.flights) && s.flights.every((f: unknown) => isObj(f) && isNation(f.owner) && isProvince(f.from) && isProvince(f.target) && isNat(f.left) && isNat(f.done) && (f.planes === undefined || isPlanes(f.planes)) && (f.home === undefined || f.home === true) && (f.rebase === undefined || f.rebase === true) && (f.ace === undefined || f.ace === true))), 'flights');
   check(s.sighted === undefined || (Array.isArray(s.sighted) && s.sighted.every((v: unknown) => isObj(v) && isNation(v.nation) && isProvince(v.province) && isNat(v.until))), 'sightings');
+  const isMission = (m: unknown) =>
+    isObj(m) && (m.kind === 'region' ? isNat(m.region) : m.kind === 'capital' ? isProvince(m.province) : ['build', 'land', 'army'].includes(m.kind) && isNat(m.count) && m.count >= 1 && (m.kind !== 'build' || BUILDINGS.includes(m.building)));
+  for (const n of s.nations as Record<string, any>[]) check((n.mission === undefined || isMission(n.mission)) && (n.missionDone === undefined || (n.mission !== undefined && isNat(n.missionDone))), 'mission');
+  check(s.today === undefined || (isObj(s.today) && isDayEvent(s.today)), 'event of the day');
   for (const e of s.events as unknown[]) {
     check(isObj(e) && isNat(e.tick) && EVENT_TYPES.includes(e.type), 'event');
+    if (e.type === 'today') check(isDayEvent(e), 'event of the day');
+    if (e.type === 'mission') check(isNation(e.nation) && isMission(e.mission), 'mission event');
     if (e.type === 'battle') check(Array.isArray(e.nations) && e.nations.every(isNation), 'battle event');
     if (e.type === 'region') check(isNation(e.nation) && isNat(e.region) && typeof e.held === 'boolean', 'region event');
     if (e.type === 'built') check(BUILDINGS.includes(e.building), 'built event');
@@ -219,7 +228,8 @@ function read(json: string, versions: number[]): GameState {
       (r.lastDay === null || (isInt(r.lastDay) && r.lastDay >= 1)) &&
       (r.maxAllies === null || (isInt(r.maxAllies) && r.maxAllies >= 1)) &&
       (r.aiCanWin === undefined || typeof r.aiCanWin === 'boolean') &&
-      (r.peaceDays === undefined || (isInt(r.peaceDays) && r.peaceDays >= 1 && r.peaceDays <= 100)),
+      (r.peaceDays === undefined || (isInt(r.peaceDays) && r.peaceDays >= 1 && r.peaceDays <= 100)) &&
+      (r.cards === undefined || r.cards === true),
     'rules',
   );
   check(Array.isArray(s.scores) && (s.scores.length === 0 || s.scores.length === nations), 'scores');
@@ -230,7 +240,7 @@ function read(json: string, versions: number[]): GameState {
       delete c.rule;
     }
     const parts = isObj(c) ? SCORE_PARTS.map((k) => c[k]) : [];
-    check(isObj(c) && parts.every((v) => isInt(v) && v >= 0 && v <= 500) && c.total === parts.reduce((a, b) => a + b, 0), 'scores');
+    check(isObj(c) && parts.every((v) => isInt(v) && v >= 0 && v <= 500) && (c.mission === undefined || (isNat(c.mission) && c.mission <= 500)) && c.total === parts.reduce((a, b) => a + b, 0) + (c.mission ?? 0), 'scores');
   }
   return s as unknown as GameState;
 }

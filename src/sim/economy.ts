@@ -5,6 +5,7 @@ import {
 import { feedFromMarket } from './market';
 import { pushEvent } from './movement';
 import { regionBonuses } from './regions';
+import { dayPercent } from './today';
 import { randInt } from './rng';
 import { areAtWar } from './relations';
 import { project } from './statecraft';
@@ -75,12 +76,12 @@ export function finishWork(state: GameState): void {
 }
 
 /** What a province yields in a day at its present morale: [of its resource, money]. `region`: percent more for a region held whole (see regions.ts); it is added to what the buildings give.
- * `country`: percent more goods for the country's factories (see countryBonuses). */
-export function dailyYield(p: Built & { morale: number }, region = 0, country = 0): [number, number] {
+ * `country`: percent more goods for the country's factories (see countryBonuses). `day`: percent of it all that the event of the day leaves (see today.ts). */
+export function dailyYield(p: Built & { morale: number }, region = 0, country = 0, day = { goods: 100, money: 100 }): [number, number] {
   const hero = p.hero === 'finch' ? HERO_PERCENT.finch : 100;
   return [
-    Math.floor((RESOURCE_PER_DAY * p.morale * (100 + goodsPercent(p) + region + country) * (p.rich ?? 100) * hero) / 100000000),
-    Math.floor((MONEY_PER_DAY * p.morale * (100 + moneyPercent(p) + region) * (p.rich ?? 100) * hero) / 100000000),
+    Math.floor((RESOURCE_PER_DAY * p.morale * (100 + goodsPercent(p) + region + country) * (p.rich ?? 100) * hero * day.goods) / 10000000000),
+    Math.floor((MONEY_PER_DAY * p.morale * (100 + moneyPercent(p) + region) * (p.rich ?? 100) * hero * day.money) / 10000000000),
   ];
 }
 
@@ -112,7 +113,7 @@ export function dailyUpdate(state: GameState): void {
       pushEvent(state, { tick: state.tick, type: 'uprising', nation: owner.id, province: p.id });
       continue;
     }
-    const [amount, money] = dailyYield(p, regions[p.id], factories[p.owner]);
+    const [amount, money] = dailyYield(p, regions[p.id], factories[p.owner], dayPercent(state.today, p));
     owner.stock[p.resource] += amount;
     made[owner.id][p.resource] += amount;
     baseMoney[owner.id] += money;

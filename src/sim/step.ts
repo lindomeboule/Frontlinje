@@ -10,6 +10,8 @@ import { settleMarket } from './market';
 import { moveArmies } from './movement';
 import { resolveBombard } from './sea';
 import { scoreDay } from './score';
+import { checkMissions } from './missions';
+import { drawDayEvent } from './today';
 import { dailyService } from './veterans';
 import { finishArmyWork } from './works';
 import type { GameState } from './types';
@@ -36,6 +38,8 @@ export function step(state: GameState): void {
     dailyService(state);
     settleMarket(state);
     dailyDiplomacy(state);
+    checkMissions(state);
+    drawDayEvent(state);
     if (state.rules.victory === 'score') scoreDay(state);
   }
 }

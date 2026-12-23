@@ -8,6 +8,7 @@ const RICH: Record<number, number> = { 8: 150, 10: 125 };
 /** on the other maps countries have anything from six to eighty provinces: what each yields is set so that all begin about equal */
 export const richOn = (provinces: number): number => (provinces < 8 ? 100 : Math.max(20, Math.min(150, Math.round(1200 / provinces))));
 import { CONQUEST_RULES, RESOURCE_ODDS, START_MORALE, START_STOCK, START_UNITS, UNIT_HP } from './balance';
+import { giveMission } from './missions';
 import { pairCount } from './relations';
 import { randInt } from './rng';
 import { START_STATECRAFT } from './statecraft';
@@ -162,7 +163,7 @@ export function createWorldGame(world: World, opts: WorldGameOptions): GameState
   }
 
   const count = nations.length;
-  return {
+  const state: GameState = {
     version: 7,
     mapVersion: WORLD_MAP_VERSION,
     ...(map ? { map } : {}),
@@ -193,6 +194,8 @@ export function createWorldGame(world: World, opts: WorldGameOptions): GameState
     rules: { ...(opts.rules ?? CONQUEST_RULES) },
     scores: [],
   };
+  for (const n of state.nations) if (n.isHuman) giveMission(state, n.id);
+  return state;
 }
 
 /**

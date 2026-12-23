@@ -27,6 +27,8 @@ export interface MatchInfo {
   startsBy?: { players: number; at: number | null };
   /** game days of peace for the players from the start; absent: none */
   peace?: number;
+  /** played with secret missions and an event every day */
+  cards?: true;
   /** why the match is closed, when it is (a match from an older map) */
   note?: string;
 }

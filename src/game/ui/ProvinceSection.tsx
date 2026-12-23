@@ -1,7 +1,7 @@
 import { X } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import {
-  BUILDINGS, buildCost, canRecruit, levelOf, plannedLevel, queuePlaces, MAX_LEVEL, recruitCost, recruitSteps, STEPS_PER_HOUR, SEA_UNIT_TYPES, UNIT_TYPES, PLANE_TYPES, dailyYield, workSteps,
+  BUILDINGS, buildCost, dayPercent, canRecruit, levelOf, plannedLevel, queuePlaces, MAX_LEVEL, recruitCost, recruitSteps, STEPS_PER_HOUR, SEA_UNIT_TYPES, UNIT_TYPES, PLANE_TYPES, dailyYield, workSteps,
   normalPrices, purchasesFor, type Building, type Perks, type Prices, type ProvinceView, type Purchase, type Recruit, type Stock,
 } from '../../sim';
 import { buildingSprite, goodsSprite, Sprite, unitSprite, type SpriteName } from '../art/sprites';
@@ -233,7 +233,7 @@ export function ProvinceSection({ province: p, ownerName, isCapital, stock, tick
   const hours = (done: number) => Math.max(1, Math.ceil((done - tick) / STEPS_PER_HOUR));
   // a harbour is for the coast, and ships (like the harbour) only where a fleet has water to sail: not inland, not on a closed coast
   const sails = p.terrain === 'coast' && (p.sails?.length ?? 0) > 0;
-  const yieldNow = p.morale === null ? null : dailyYield({ morale: p.morale, buildings: p.buildings, levels: p.levels, rich: p.rich, hero: p.hero }, region && region.owned === region.size ? region.percent : 0, mine ? factoryBonus : 0);
+  const yieldNow = p.morale === null ? null : dailyYield({ morale: p.morale, buildings: p.buildings, levels: p.levels, rich: p.rich, hero: p.hero }, region && region.owned === region.size ? region.percent : 0, mine ? factoryBonus : 0, dayPercent(region?.today && { kind: region.today, region: region.region }, p));
   const good = cap(STOCK_NAME[p.resource]);
 
   const work = (b: Building): Choice => {
@@ -265,7 +265,7 @@ export function ProvinceSection({ province: p, ownerName, isCapital, stock, tick
         )}
       </div>
 
-      {region && <RegionRow r={region} mine={mine} />}
+      {region && <RegionRow r={region} mine={mine} info />}
 
       {p.visible && p.buildings.length > 0 && (
         <ul className="flex flex-wrap gap-x-3 gap-y-1 font-body text-[14px]">

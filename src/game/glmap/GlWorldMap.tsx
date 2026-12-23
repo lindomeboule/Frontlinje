@@ -5,6 +5,7 @@ import type { ArmyMarker } from '../mapModel';
 import { MapModes, MapTip, ZoomButtons } from '../map/MapChrome';
 import { nationLabels, regionLabels } from '../map/nationLabels';
 import type { DragPlan } from '../map/dragMarch';
+import type { Odds } from '../../sim';
 import type { MapMode } from '../map/relations';
 import { trackNeighbours } from '../map/routeOrders';
 import { SEA_COLOR } from '../map/staticLayer';
@@ -79,6 +80,8 @@ const calm = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').match
 const typing = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName));
 
 /** the way an army being dragged would take, over the map */
+const ODDS_TONE: Record<Odds, string> = { free: 'text-[#b9d98a]', good: 'text-[#b9d98a]', even: 'text-[#ffd98a]', poor: 'text-[#ff9d8a]', unknown: 'text-amber-50/75' };
+
 function DragLine({ plan, toPx }: { plan: DragPlan; toPx(p: [number, number]): [number, number] }) {
   const points = plan.line.map((p) => toPx(p).map((v) => v.toFixed(1)).join(',')).join(' '), [x, y] = toPx(plan.end), ok = plan.order !== null;
   return (
@@ -92,6 +95,7 @@ function DragLine({ plan, toPx }: { plan: DragPlan; toPx(p: [number, number]): [
       {plan.label && (
         <div role="status" className={`pointer-events-none absolute -translate-x-1/2 whitespace-nowrap rounded-sm border border-amber-500/50 px-2.5 py-1 font-body text-[15px] font-semibold text-amber-50 ${ok ? 'bg-[#14232e]' : 'bg-[#7a231d]'}`} style={{ left: x, top: y > 90 ? y - 52 : y + 22 }}>
           {plan.label}
+          {plan.odds && <div className={`text-center ${ODDS_TONE[plan.odds.odds]}`}>{plan.odds.text}</div>}
         </div>
       )}
     </>

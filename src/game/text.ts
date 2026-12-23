@@ -1,5 +1,6 @@
 // Pure helpers for the game screen: dates, words and where things are drawn. No React, no DOM.
-import { DAYS_HERO_AWAY } from '../sim/balance';
+import { dayEventEffect, dayEventTitle, missionText } from '../match/cards';
+import { DAYS_HERO_AWAY, MISSION_POINTS } from '../sim/balance';
 import { HERO_NAME, MISSION_NAME } from './words';
 import { mapInfo, type MapId } from '../world/scenarios';
 import { regionName } from '../world/regions';
@@ -132,6 +133,12 @@ export function describeEvent(view: NationView, e: GameEvent): string | null {
       if (e.held) return e.nation === view.me ? `You hold all of ${place}! Every province there yields more.` : `${nation(e.nation, true)} now holds all of ${place}.`;
       return e.nation === view.me ? `You no longer hold all of ${place}. The extra yield is gone until you do.` : `${nation(e.nation, true)} no longer holds all of ${place}.`;
     }
+    case 'today':
+      return `${dayEventTitle(e)}. ${dayEventEffect(e.kind)}.`;
+    case 'mission': {
+      const what = missionText(e.mission, province);
+      return e.nation === view.me ? `Your secret mission is done: ${what.charAt(0).toLowerCase()}${what.slice(1)}. ${MISSION_POINTS} points!` : `${nation(e.nation, true)} has done a secret mission: ${what.charAt(0).toLowerCase()}${what.slice(1)}.`;
+    }
     case 'victory': {
       const together = e.allies.length ? ` together with ${list(e.allies)}` : '';
       if (e.nation === view.me) return `You have won${together}!`;
@@ -162,7 +169,8 @@ export function nearbyNations(view: NationView): Set<number> {
 
 /** Whether a piece of news belongs in the player's chronicle: it is about the player or a neighbour, or someone has won. */
 export function concernsMe(view: NationView, e: GameEvent, near: ReadonlySet<number>): boolean {
-  if (e.type === 'victory') return true;
+  if (e.type === 'victory' || e.type === 'mission') return true;
+  if (e.type === 'today') return view.provinces.some((p) => p.region === e.region && (p.owner === view.me || near.has(p.owner)));
   const who: number[] = [];
   if ('nation' in e) who.push(e.nation);
   if ('target' in e) who.push(e.target);

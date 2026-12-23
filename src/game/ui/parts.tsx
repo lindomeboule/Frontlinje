@@ -1,4 +1,6 @@
 import type { ReactNode } from 'react';
+import { InfoDot } from './InfoDot';
+import type { InfoKey } from './infoTexts';
 
 const headingFor = (target: number): string => `Heading for ${target}`;
 
@@ -99,10 +101,10 @@ export function Stat({ icon, label, children }: { icon: ReactNode; label: string
   );
 }
 
-export function Section({ title, children }: { title: string; children: ReactNode }) {
+export function Section({ title, info, children }: { title: string; info?: InfoKey; children: ReactNode }) {
   return (
     <section className="space-y-3">
-      <h3 className="border-b border-ink/25 pb-1 font-display text-[15px] font-semibold tracking-wide text-ink/85">{title}</h3>
+      <h3 className="border-b border-ink/25 pb-1 font-display text-[15px] font-semibold tracking-wide text-ink/85">{title}{info && <InfoDot about={info} />}</h3>
       {children}
     </section>
   );

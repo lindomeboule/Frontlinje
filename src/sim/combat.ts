@@ -166,7 +166,8 @@ function stormed(state: GameState, battle: Battle, nation: NationId): number {
   return all > 0 ? Math.floor((STORM_PERCENT * storm) / all) : 0;
 }
 
-function fightRound(state: GameState, battle: Battle): void {
+/** One round of a battle: everyone strikes at once, and what is destroyed leaves the state. */
+export function fightRound(state: GameState, battle: Battle): void {
   const province = state.provinces[battle.province];
   const sea = battle.atSea === true;
   const nations = [...new Set(battle.armies.map((a) => a.owner))].sort((x, y) => x - y);
