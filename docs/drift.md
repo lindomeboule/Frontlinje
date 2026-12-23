@@ -81,9 +81,9 @@ Amsterdam (`europe-west4-drams3a`) sedan 2026-12-23.
 
 ## Publicera en ny version
 
-Spelet ligger på grenen `master`, men GitHubs standardgren är `main`, som bara har den första tomma versionen. Välj därför alltid
-commit från `master` när du publicerar. Ändras en inställning så att Railway bygger om av sig själv tar den `main`, och bygget
-misslyckas. Den gamla versionen fortsätter då att köra.
+Railway följer grenen `master` sedan 2026-12-23. Allt som pushas dit byggs och läggs ut på den riktiga sidan direkt, så pusha bara
+det som ska publiceras. Sidan är borta några sekunder vid varje ny version. GitHubs standardgren `main` har bara den första versionen
+och används inte.
 
 ### Återställa en säkerhetskopia
 
