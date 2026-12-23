@@ -1,7 +1,7 @@
 // Which screen an address means, and the links a match hands out.
 // A player key only ever travels after '#': the browser never sends that part to a server.
 
-export type Route = { kind: 'home' } | { kind: 'single' } | { kind: 'create' } | { kind: 'help' } | { kind: 'account'; reset: string | null } | { kind: 'invite'; code: string } | { kind: 'play'; code: string; key: string | null };
+export type Route = { kind: 'home' } | { kind: 'single' } | { kind: 'create' } | { kind: 'help' } | { kind: 'privacy' } | { kind: 'account'; reset: string | null } | { kind: 'invite'; code: string } | { kind: 'play'; code: string; key: string | null };
 
 /** keys are base64url, as made by the server */
 const KEY_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
@@ -10,6 +10,7 @@ const CODE = '([A-Za-z0-9]{1,16})';
 export const SOLO_PATH = '/solo';
 export const CREATE_PATH = '/new';
 export const HELP_PATH = '/help';
+export const PRIVACY_PATH = '/privacy';
 export const ACCOUNT_PATH = '/account';
 
 /** The screen for an address. Only the hash can carry a key; a query string never counts. */
@@ -26,6 +27,7 @@ export function parseRoute(pathname: string, hash: string): Route {
   if (path === SOLO_PATH) return { kind: 'single' };
   if (path === CREATE_PATH) return { kind: 'create' };
   if (path === HELP_PATH) return { kind: 'help' };
+  if (path === PRIVACY_PATH) return { kind: 'privacy' };
   if (path === ACCOUNT_PATH) return { kind: 'account', reset: /^#reset=([A-Za-z0-9_-]{1,64})$/.exec(hash)?.[1] ?? null };
   return { kind: 'home' };
 }

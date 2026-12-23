@@ -2,7 +2,8 @@
 import { Bot, CircleHelp, CircleUser, Crown, List as ListIcon, Plus } from 'lucide-react';
 import { useEffect, useMemo, type ReactNode } from 'react';
 import { useSession } from '../../net/account';
-import { ACCOUNT_PATH, CREATE_PATH, HELP_PATH, SOLO_PATH } from '../../net/routes';
+import { ACCOUNT_PATH, CREATE_PATH, HELP_PATH, PRIVACY_PATH, SOLO_PATH } from '../../net/routes';
+import { privacyShown } from './privacy';
 import { ACCOUNT, SITE } from './text';
 import { worldPicture } from './worldPicture';
 
@@ -13,11 +14,13 @@ const PLACES = [
   { id: 'help', href: HELP_PATH, name: SITE.help, Icon: CircleHelp },
 ] as const;
 
-export function SitePage({ here, children }: { here: 'games' | 'help' | 'account'; children: ReactNode }) {
+const TITLE = { games: null, help: SITE.help, account: ACCOUNT.title, privacy: SITE.privacy };
+
+export function SitePage({ here, children }: { here: keyof typeof TITLE; children: ReactNode }) {
   const session = useSession();
   const map = useMemo(() => worldPicture(1600, 900), []);
   useEffect(() => {
-    document.title = here !== 'games' ? `${here === 'help' ? SITE.help : ACCOUNT.title} – Frontlinje` : 'Frontlinje';
+    document.title = TITLE[here] ? `${TITLE[here]} – Frontlinje` : 'Frontlinje';
   }, [here]);
   return (
     <div className="flex h-full flex-col bg-cover bg-center" style={{ backgroundImage: map ? `linear-gradient(rgba(15,28,38,.35), rgba(15,28,38,.55)), url(${map})` : undefined }}>
@@ -47,6 +50,11 @@ export function SitePage({ here, children }: { here: 'games' | 'help' | 'account
       </header>
       <main className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto flex max-w-[1120px] flex-col gap-4 p-3 sm:p-5">{children}</div>
+        {privacyShown() && here !== 'privacy' && (
+          <footer className="pb-3 text-center font-body text-[15px]">
+            <a href={PRIVACY_PATH} className="inline-flex min-h-11 items-center px-3 text-amber-50 underline [text-shadow:0_1px_3px_#000]">{SITE.privacy}</a>
+          </footer>
+        )}
       </main>
     </div>
   );

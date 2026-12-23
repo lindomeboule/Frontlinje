@@ -4,6 +4,9 @@
 > låt någon som kan dataskydd läsa den innan den läggs ut. Allt inom **[hakparentes]** måste fyllas i eller bestämmas.
 > Först kommer det som behöver bestämmas, sedan texten på svenska och sist samma text på engelska (spelet är på engelska).
 
+> **Sidan är byggd** (`/privacy`, `src/game/lobby/PrivacyPage.tsx`). Uppgifterna fylls i i `src/game/lobby/privacy.ts`. Så länge någon
+> saknas visar den riktiga sidan varken texten eller länkarna. Ändras texten här ska den ändras där också.
+
 ## Att bestämma eller ordna först
 
 1. **Vem som ansvarar.** Företagsnamn, organisationsnummer, adress och en mejladress som någon läser.

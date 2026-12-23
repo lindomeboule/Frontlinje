@@ -6,6 +6,7 @@ test('/solo is the game against the computer and /new makes a match', () => {
   expect(parseRoute('/solo', '')).toEqual({ kind: 'single' });
   expect(parseRoute('/new/', '')).toEqual({ kind: 'create' });
   expect(parseRoute('/help', '')).toEqual({ kind: 'help' });
+  expect(parseRoute('/privacy', '')).toEqual({ kind: 'privacy' });
 });
 
 test('any other path is the home page', () => {

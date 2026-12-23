@@ -4,7 +4,9 @@ import { useState, type FormEvent } from 'react';
 import { ApiError } from '../../net/api';
 import { createAccount, forgotPassword, logIn } from '../../net/account';
 import { ErrorText, Field, inputClass, primaryButton } from './LobbyParts';
-import { ACCOUNT, SENDING_ERROR } from './text';
+import { PRIVACY_PATH } from '../../net/routes';
+import { PRIVACY, privacyShown } from './privacy';
+import { ACCOUNT, SENDING_ERROR, SITE } from './text';
 
 type Way = 'create' | 'login' | 'forgot';
 const linkButton = 'min-h-11 font-body text-[15px] text-ink/75 underline';
@@ -75,6 +77,12 @@ export function AccountForm({ start = 'create', mail, onDone }: { start?: 'creat
           </Field>
         )}
         {way === 'create' && <p className="-mt-1 font-body text-[14px] text-ink/70">{ACCOUNT.createNote}</p>}
+        {way === 'create' && privacyShown() && (
+          <p className="-mt-1 font-body text-[14px] text-ink/70">
+            {PRIVACY.minAge && `${ACCOUNT.minAge(PRIVACY.minAge)} `}
+            <a href={PRIVACY_PATH} target="_blank" rel="noopener" className="underline">{SITE.privacy}</a>
+          </p>
+        )}
         {error && <ErrorText>{error}</ErrorText>}
         {note && <p role="status" className="rounded-sm bg-[#55602f]/15 px-3 py-2 font-body text-[15px]">{note}</p>}
         <button type="submit" disabled={busy} className={primaryButton}>

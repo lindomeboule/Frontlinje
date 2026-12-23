@@ -9,6 +9,7 @@ import { Help } from './lobby/Help';
 import { Home } from './lobby/Home';
 import { JoinMatch } from './lobby/JoinMatch';
 import { ErrorText, LobbyMap, LobbyPanel, secondaryButton } from './lobby/LobbyParts';
+import { PrivacyPage } from './lobby/PrivacyPage';
 import { WaitingRoom } from './lobby/WaitingRoom';
 import { MatchApp } from './MatchApp';
 import { ACCOUNT, NO_KEY } from './lobby/text';
@@ -68,6 +69,7 @@ function Root() {
   if (route.kind === 'create') return <CreateMatch />;
   if (route.kind === 'single') return <App />;
   if (route.kind === 'help') return <Help />;
+  if (route.kind === 'privacy') return <PrivacyPage />;
   if (route.kind === 'account') return <AccountPage resetToken={route.reset} />;
   return <Home />;
 }

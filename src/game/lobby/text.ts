@@ -30,6 +30,7 @@ export const ACCOUNT = {
   email: 'Email',
   password: 'Password',
   createNote: 'Your email is only used to log in and to get a new password. Other players never see it.',
+  minAge: (years: number): string => `You must be at least ${years} years old.`,
   forgot: 'Forgotten your password?',
   backToLogin: 'Back to log in',
   send: 'Send me a link',
@@ -106,7 +107,7 @@ export const takenText = (names: string[]): string => `Countries taken: ${joinNa
 /** shown while fewer than two players are in */
 export const NEED_TWO = 'At least two players are needed. Send the invitation link to a friend.';
 
-export const SITE = { nav: 'Pages', games: 'Games', create: 'New game', solo: 'Practise', help: 'Guide' };
+export const SITE = { nav: 'Pages', games: 'Games', create: 'New game', solo: 'Practise', help: 'Guide', privacy: 'How we handle your information' };
 
 export const HOME = {
   mine: 'My games',
