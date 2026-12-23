@@ -12,6 +12,7 @@ import { ErrorText, LobbyMap, LobbyPanel, secondaryButton } from './lobby/LobbyP
 import { WaitingRoom } from './lobby/WaitingRoom';
 import { MatchApp } from './MatchApp';
 import { ACCOUNT, NO_KEY } from './lobby/text';
+import './fonts/fonts.css';
 import './styles.css';
 
 /** A match the player is in: the waiting room until the start, then the match itself. */

@@ -11,7 +11,8 @@
    men Railway är fortfarande ett amerikanskt bolag, så stycket om överföring behövs ändå i kortare form.
 3. **Avtal med Railway.** Railway har ett färdigt personuppgiftsbiträdesavtal på railway.com/legal/dpa. Kontrollera att det gäller för
    kontot, och vilken grund för överföring till USA som gäller (standardavtalsklausuler eller Data Privacy Framework).
-4. **Typsnitten.** De hämtas i dag från Google, som då får besökarens IP-adress. Läggs de på den egna servern kan hela det stycket strykas.
+4. **Typsnitten.** Klart: de ligger på vår egen server, så Google får inte längre besökarnas IP-adress. Gäller på den riktiga sidan först
+   när den versionen är publicerad.
 5. **Åldersgräns.** Texten föreslår 13 år. Det behöver bestämmas, och i så fall också stå där man skapar konto.
 6. **Gamla konton.** De ligger i dag kvar tills ägaren tar bort dem. Överväg att ta bort konton som inte har använts på till exempel två år.
 7. **Mejl.** När Resend kopplas in ska det stycket vara med. Fram till dess ska det strykas.
@@ -56,7 +57,6 @@ Andra ser ditt namn och vilket land du leder. De ser aldrig din mejladress. Arm�
 
 - **Railway** driver servern där allt lagras. Servern står i [USA / Nederländerna].
 - **Google, Mozilla, Microsoft eller Apple** förmedlar notiser, om du har slagit på dem. Vilket det blir beror på din webbläsare.
-- **Google Fonts** levererar typsnitten och får då din IP-adress. [Stryks om typsnitten flyttas till vår server.]
 - **Resend** skickar mejl när du har glömt ditt lösenord, och får då din mejladress. [Tas med först när det används.]
 
 Vi lämnar inte ut uppgifter till någon annan, om inte lagen kräver det.
@@ -130,7 +130,6 @@ Choose another name than your real one if you do not want to be recognised.
 
 - **Railway** runs the server where everything is stored. The server is in [the USA / the Netherlands].
 - **Google, Mozilla, Microsoft or Apple** deliver notices, if you have switched them on. Which one depends on your browser.
-- **Google Fonts** delivers the typefaces and then receives your IP address. [To be removed if the typefaces are moved to our server.]
 - **Resend** sends an email when you have forgotten your password, and then receives your email address. [To be included once it is used.]
 
 We give the information to nobody else, unless the law requires it.
