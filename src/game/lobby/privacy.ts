@@ -17,7 +17,7 @@ export interface PrivacyFacts {
   changed: string | null;
 }
 
-export const PRIVACY: PrivacyFacts = { company: null, number: null, address: null, email: null, transfer: null, hostLogs: null, minAge: null, changed: null };
+export const PRIVACY: PrivacyFacts = { company: null, number: null, address: null, email: null, transfer: null, hostLogs: null, minAge: 13, changed: null };
 
 export const privacyReady = (facts: PrivacyFacts = PRIVACY): boolean => Object.values(facts).every((v) => v !== null && v !== '');
 /** on the real site only when every fact is there; while developing always, with the gaps marked */

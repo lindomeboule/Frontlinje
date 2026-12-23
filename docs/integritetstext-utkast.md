@@ -16,7 +16,7 @@
    kontot, och vilken grund för överföring till USA som gäller (standardavtalsklausuler eller Data Privacy Framework).
 4. **Typsnitten.** Klart: de ligger på vår egen server, så Google får inte längre besökarnas IP-adress. Gäller på den riktiga sidan först
    när den versionen är publicerad.
-5. **Åldersgräns.** Texten föreslår 13 år. Det behöver bestämmas, och i så fall också stå där man skapar konto.
+5. **Åldersgräns.** Klart: 13 år, bestämt 2026-12-23. Den visas också där man skapar konto.
 6. **Gamla konton.** De ligger i dag kvar tills ägaren tar bort dem. Överväg att ta bort konton som inte har använts på till exempel två år.
 7. **Mejl.** När Resend kopplas in ska det stycket vara med. Fram till dess ska det strykas.
 8. **Betalningar.** Texten säger inget om dem. Den måste utökas innan något säljs.
@@ -89,7 +89,7 @@ Skriv till [mejladress] så svarar vi inom en månad. Är du inte nöjd kan du k
 
 ### Ålder
 
-Du behöver ha fyllt [13] år för att ha ett konto.
+Du behöver ha fyllt 13 år för att ha ett konto.
 
 ### Ändringar
 
@@ -164,7 +164,7 @@ Protection, imy.se, or to the authority in your own country.
 
 ### Age
 
-You must be at least [13] years old to have an account.
+You must be at least 13 years old to have an account.
 
 ### Changes
 
