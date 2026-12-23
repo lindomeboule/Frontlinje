@@ -10,6 +10,8 @@ export const SHEET = {
   pave: 'Build road',
   cancel: 'Cancel',
   close: 'Close',
+  larger: 'Make it larger',
+  smaller: 'Make it smaller',
   myCountry: 'My country',
   target: 'Target',
   army: 'Army',

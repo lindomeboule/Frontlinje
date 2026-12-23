@@ -11,6 +11,7 @@ import { PREFER_TRACKS, sizeText, UNKNOWN_NATION } from '../screenText';
 import { heroSprite, Sprite, unitSprite } from '../art/sprites';
 import { HeroHere, HeroSpot } from './Heroes';
 import { ARMY_NAME_MAX } from '../../sim/looks';
+import { useIsPhone } from '../mobile/useIsPhone';
 import { SplitPicker, type UnitPick } from './SplitPicker';
 import { HERO_NAME, unitNamed, unitsText } from '../words';
 
@@ -41,6 +42,8 @@ const PATROL = `On patrol: fights enemies at sea within ${PATROL_KM} km.`;
 const FORCED = `Forced march: loses ${FORCED_LOSS_PERCENT}% hp a day while it marches.`;
 const paving = (to: string, hours: number): string => `Building a road to ${to}, done in ${hours} h.`;
 const bombarding = (target: string): string => `Bombarding ${target}.`;
+/** on a phone, where the row of buttons has little room */
+const mergeShort = (units: number): string => `Join ${unitsText(units)}`;
 const mergeWith = (units: number): string => `Merge with the army of ${unitsText(units)} here`;
 
 export interface ArmyCardProps {
@@ -128,7 +131,9 @@ export function ArmyCardBody({ view, army, onHalt, onSplit, onMerge, onChooseTar
   const partners = mine && !army.path.length && !army.inBattle
     ? view.armies.filter((a) => a.owner === view.me && a.id !== army.id && a.at === army.at && !a.path.length && !a.inBattle)
     : [];
-  const btn = 'flex h-11 items-center justify-center gap-1.5 rounded-sm border border-amber-500/40 px-3 font-display text-[13px] font-semibold tracking-wide text-amber-50 hover:bg-wood-light disabled:cursor-not-allowed disabled:opacity-50';
+  const phone = useIsPhone();
+  const btn = `flex items-center justify-center rounded-sm border border-amber-500/40 font-semibold text-amber-50 hover:bg-wood-light disabled:cursor-not-allowed disabled:opacity-50 ${phone ? 'h-[50px] flex-col gap-1 px-0.5 text-center font-body text-[13px] leading-none' : 'h-11 gap-1.5 px-3 font-display text-[13px] tracking-wide'}`;
+  const hero = order && <HeroSpot key={army.id} view={view} target={{ army: army.id }} order={order} dark tile={phone} />;
   return (
     <>
       <header className="mb-2 flex items-start gap-2">
@@ -159,7 +164,7 @@ export function ArmyCardBody({ view, army, onHalt, onSplit, onMerge, onChooseTar
         <ul className="mb-2 flex flex-wrap gap-2" aria-label={UNIT_TYPES.filter((t) => composition[t] > 0).map((t) => unitNamed(t, composition[t])).join(', ')}>
           {UNIT_TYPES.filter((t) => composition[t] > 0).map((t) => (
             <li key={t} className="flex items-end rounded-sm bg-black/25 px-1.5 pt-0.5" title={unitNamed(t, composition[t])}>
-              <Sprite name={t === 'hero' && army.hero ? heroSprite(army.hero) : unitSprite(t)} size={40} />
+              <Sprite name={t === 'hero' && army.hero ? heroSprite(army.hero) : unitSprite(t)} size={phone ? 32 : 40} />
               <span className="mb-1 ml-0.5 font-display text-[15px] font-semibold text-amber-200">×{composition[t]}</span>
             </li>
           ))}
@@ -198,7 +203,7 @@ export function ArmyCardBody({ view, army, onHalt, onSplit, onMerge, onChooseTar
               />
             </div>
           )}
-          <div className="flex flex-wrap gap-2">
+          <div className={phone ? 'grid grid-cols-4 gap-1.5' : 'flex flex-wrap gap-2'}>
             {onChooseTarget && !army.inBattle && (
               <button type="button" className={btn} onClick={onChooseTarget}>
                 <Crosshair className="h-4 w-4" aria-hidden /> {CHOOSE_TARGET}
@@ -214,7 +219,7 @@ export function ArmyCardBody({ view, army, onHalt, onSplit, onMerge, onChooseTar
             })}
             {army.path.length > 1 && (
               <button type="button" className={btn} onClick={onHalt} disabled={army.inBattle}>
-                <Square className="h-4 w-4" aria-hidden /> {HALT}
+                <Square className="h-4 w-4" aria-hidden /> {phone ? 'Halt' : HALT}
               </button>
             )}
             {canSplit && splitting !== army.id && (
@@ -223,12 +228,13 @@ export function ArmyCardBody({ view, army, onHalt, onSplit, onMerge, onChooseTar
               </button>
             )}
             {partners.map((p) => (
-              <button key={p.id} type="button" className={btn} onClick={() => onMerge(p.id)}>
-                <Merge className="h-4 w-4" aria-hidden /> {mergeWith(unitsAtLeast(p))}
+              <button key={p.id} type="button" title={mergeWith(unitsAtLeast(p))} className={btn} onClick={() => onMerge(p.id)}>
+                <Merge className="h-4 w-4" aria-hidden /> {(phone ? mergeShort : mergeWith)(unitsAtLeast(p))}
               </button>
             ))}
+            {phone && hero}
           </div>
-          {order && <div className="mt-2"><HeroSpot key={army.id} view={view} target={{ army: army.id }} order={order} dark /></div>}
+          {order && !phone && <div className="mt-2">{hero}</div>}
         </>
       )}
     </>

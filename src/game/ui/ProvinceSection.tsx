@@ -2,7 +2,7 @@ import { X } from 'lucide-react';
 import { useRef, useState, type ReactNode } from 'react';
 import {
   BUILDINGS, buildCost, dayPercent, canRecruit, levelOf, plannedLevel, opensOn, type MatchRules, queuePlaces, MAX_LEVEL, recruitCost, recruitSteps, STEPS_PER_HOUR, SEA_UNIT_TYPES, TROOP_TYPES, PLANE_TYPES, dailyYield, workSteps,
-  normalPrices, purchasesFor, type Building, type Perks, type Prices, type ProvinceView, type Purchase, type Recruit, type Stock,
+  normalPrices, purchasesFor, type Building, type Perks, type Prices, type ProvinceView, type Purchase, type Recruit, type Stock, type UnitType,
 } from '../../sim';
 import { buildingSprite, goodsSprite, Sprite, unitSprite, type SpriteName } from '../art/sprites';
 import { missingFor, missingText, unlockText } from '../costText';
@@ -10,7 +10,8 @@ import { TERRAIN_NAME } from '../text';
 import { buildingHelp, buildingName, STOCK_NAME, strengthText, UNIT_HELP, UNIT_NAME } from '../words';
 import { Section } from './parts';
 import { Bar, GoodsCost } from './panelArt';
-import { UnitCard } from './UnitCards';
+import { useIsPhone } from '../mobile/useIsPhone';
+import { DailyKeep, StrongAgainst, UnitCard, UnitLine } from './UnitCards';
 import { PlanesHere, SendPlanes, type AirBase, type PlanePick } from './AirPanel';
 import { useJump } from './jump';
 import { RegionRow, type RegionProgress } from './Regions';
@@ -143,8 +144,62 @@ function Waiting({ list, onOff }: { list: { sprite: SpriteName; name: string }[]
   );
 }
 
+const orderClass = (c: Choice): string => `${c.lack.length ? 'seal-gold text-ink' : 'seal-green text-amber-50'} min-h-11 shrink-0 rounded-sm px-1 text-[14px] font-semibold leading-tight`;
+const orderLabel = (c: Choice, verb: string): string => `${c.lack.length ? `Buy and ${verb.toLowerCase()}` : verb}: ${c.name}`;
+
+/** The phone's list: a short row each. A tap on it tells more, the button orders. */
+function ShortRows({ list, verb, line, more }: { list: Choice[]; verb: string; /** what stands beside the name */ line?(c: Choice): ReactNode; more(c: Choice): ReactNode }) {
+  const [open, setOpen] = useState<string | null>(null);
+  return (
+    <ul className="divide-y divide-ink/10 rounded-sm border border-ink/20 bg-parchment-light/60">
+      {list.map((c) => (
+        <li key={c.key} className="px-2 py-1">
+          <div className="flex items-center gap-2">
+            <button type="button" aria-expanded={open === c.key} onClick={() => setOpen(open === c.key ? null : c.key)} className="flex min-h-11 min-w-0 flex-1 items-center gap-2 text-left">
+              <Sprite name={c.sprite} size={36} />
+              <span className="min-w-0 flex-1 space-y-0.5">
+                <span className="flex flex-wrap items-center gap-x-2 text-[16px] font-semibold leading-tight">{c.name}{c.level && <Level level={c.level} />}{line?.(c)}</span>
+                <span className="flex flex-wrap items-center gap-x-2 text-[14px] leading-tight">
+                  <GoodsCost cost={c.cost} lacking={c.lack.map((m) => m.good)} size={16} />
+                  <span className="text-ink/70">{c.hours} h</span>
+                </span>
+              </span>
+            </button>
+            <button type="button" onClick={c.order} aria-label={orderLabel(c, verb)} className={`${orderClass(c)} w-[66px]`}>{c.lack.length ? `Buy & ${verb.toLowerCase()}` : verb}</button>
+          </div>
+          {open === c.key && <div className="copy space-y-1 pb-1 pl-11 text-[15px] leading-snug text-ink/80">{more(c)}</div>}
+          {open === c.key && c.lack.length > 0 && c.buy && <div className="copy pb-1 pl-11 text-[14px] font-semibold text-[#7a5a1d]">{purchaseText(c.buy)}</div>}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** what cannot be ordered yet, folded away with what it waits for */
+function NotYet({ list, open }: { list: Choice[]; open: boolean }) {
+  if (!list.length) return null;
+  return (
+    <details open={open} className="rounded-sm border border-ink/15">
+      <summary className="flex min-h-11 cursor-pointer items-center px-3 text-[14px] font-semibold text-ink/75 hover:bg-ink/5">{notYet(list.length)}</summary>
+      <ul className="divide-y divide-ink/10 border-t border-ink/10">
+        {list.map((c) => (
+          <li key={c.key} title={c.help} className="flex items-center gap-2.5 px-2 py-1.5">
+            <span className="opacity-50 grayscale"><Sprite name={c.sprite} size={32} /></span>
+            <span className="min-w-0 flex-1 text-[15px] leading-tight text-ink/80">
+              {c.name}
+              <span className="block text-[13px] text-[#8e2a22]">{c.first ?? cap(missingText(c.lack))}</span>
+            </span>
+            <span className="text-[13px] text-ink/75"><GoodsCost cost={c.cost} lacking={c.lack.map((m) => m.good)} size={14} /></span>
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
 /** One list of choices: what can be ordered now with a button each, and the rest folded away with what they wait for. */
 function Choices({ list, verb, busy, done }: { list: Choice[]; verb: string; busy?: string; done: string }) {
+  const phone = useIsPhone();
   if (!list.length) return <p className="copy font-body text-[14px] italic text-ink/70">{done}</p>;
   if (busy) return <p className="copy font-body text-[14px] italic text-ink/70">{busy}</p>;
   const can = (c: Choice) => !c.first && (!c.lack.length || c.buy !== null);
@@ -152,7 +207,7 @@ function Choices({ list, verb, busy, done }: { list: Choice[]; verb: string; bus
   const ready = list.filter(can).sort((a, b) => Number(a.lack.length > 0) - Number(b.lack.length > 0)), waiting = list.filter((c) => !can(c));
   return (
     <div className="space-y-2 font-body">
-      {ready.length > 0 ? (
+      {ready.length > 0 && phone ? <ShortRows list={ready} verb={verb} more={(c) => c.help} /> : ready.length > 0 ? (
         <ul className="divide-y divide-ink/10 rounded-sm border border-ink/20 bg-parchment-light/60">
           {ready.map((c) => (
             <li key={c.key} className="flex items-center gap-2.5 px-2 py-2">
@@ -166,7 +221,7 @@ function Choices({ list, verb, busy, done }: { list: Choice[]; verb: string; bus
                 </div>
                 {c.lack.length > 0 && c.buy && <div className="copy text-[13px] font-semibold text-[#7a5a1d]">{purchaseText(c.buy)}</div>}
               </div>
-              <button type="button" onClick={c.order} aria-label={`${c.lack.length ? `Buy and ${verb.toLowerCase()}` : verb}: ${c.name}`} className={`${c.lack.length ? 'seal-gold text-ink' : 'seal-green text-amber-50'} min-h-11 w-[78px] shrink-0 rounded-sm px-1 text-[14px] font-semibold leading-tight`}>
+              <button type="button" onClick={c.order} aria-label={orderLabel(c, verb)} className={`${orderClass(c)} w-[78px]`}>
                 {c.lack.length ? `Buy & ${verb.toLowerCase()}` : verb}
               </button>
             </li>
@@ -175,23 +230,7 @@ function Choices({ list, verb, busy, done }: { list: Choice[]; verb: string; bus
       ) : (
         <p className="copy text-[14px] italic text-ink/70">{NOTHING_YET}</p>
       )}
-      {waiting.length > 0 && (
-        <details open={ready.length === 0} className="rounded-sm border border-ink/15">
-          <summary className="flex min-h-11 cursor-pointer items-center px-3 text-[14px] font-semibold text-ink/75 hover:bg-ink/5">{notYet(waiting.length)}</summary>
-          <ul className="divide-y divide-ink/10 border-t border-ink/10">
-            {waiting.map((c) => (
-              <li key={c.key} title={c.help} className="flex items-center gap-2.5 px-2 py-1.5">
-                <span className="opacity-50 grayscale"><Sprite name={c.sprite} size={32} /></span>
-                <span className="min-w-0 flex-1 text-[15px] leading-tight text-ink/80">
-                  {c.name}
-                  <span className="block text-[13px] text-[#8e2a22]">{c.first ?? cap(missingText(c.lack))}</span>
-                </span>
-                <span className="text-[13px] text-ink/75"><GoodsCost cost={c.cost} lacking={c.lack.map((m) => m.good)} size={14} /></span>
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
+      <NotYet list={waiting} open={ready.length === 0} />
     </div>
   );
 }
@@ -200,6 +239,22 @@ function Choices({ list, verb, busy, done }: { list: Choice[]; verb: string; bus
 function Units({ list, verb, busy }: { list: Choice[]; verb: string; busy?: string }) {
   const can = (c: Choice) => !c.first && (!c.lack.length || c.buy !== null);
   const rank = (c: Choice) => (can(c) ? (c.lack.length ? 1 : 0) : c.first ? 3 : 2);
+  const phone = useIsPhone();
+  if (phone) {
+    const sorted = [...list].sort((a, b) => rank(a) - rank(b)), ready = sorted.filter(can);
+    if (busy) return <p className="copy font-body text-[14px] italic text-ink/70">{busy}</p>;
+    return (
+      <div className="space-y-2 font-body">
+        {ready.length > 0 ? (
+          <ShortRows
+            list={ready} verb={verb} line={(c) => <UnitLine unit={c.key as Recruit} />}
+            more={(c) => <>{c.help}<StrongAgainst unit={c.key as Recruit} />{c.key !== 'drone' && <DailyKeep unit={c.key as UnitType} />}</>}
+          />
+        ) : <p className="copy text-[14px] italic text-ink/70">{NOTHING_YET}</p>}
+        <NotYet list={sorted.filter((c) => !can(c))} open={ready.length === 0} />
+      </div>
+    );
+  }
   return (
     <div className="space-y-2">
       {busy && <p className="copy font-body text-[14px] italic text-ink/70">{busy}</p>}
@@ -210,7 +265,7 @@ function Units({ list, verb, busy }: { list: Choice[]; verb: string; busy?: stri
             unit={c.key as Recruit}
             locked={can(c) ? undefined : (c.first ?? cap(missingText(c.lack)))}
             action={can(c) && !busy && (
-              <button type="button" onClick={c.order} aria-label={`${c.lack.length ? `Buy and ${verb.toLowerCase()}` : verb}: ${c.name}`} title={c.lack.length && c.buy ? purchaseText(c.buy) : undefined} className={`${c.lack.length ? 'seal-gold text-ink' : 'seal-green text-amber-50'} min-h-11 w-[78px] shrink-0 rounded-sm px-1 text-[14px] font-semibold leading-tight`}>
+              <button type="button" onClick={c.order} aria-label={orderLabel(c, verb)} title={c.lack.length && c.buy ? purchaseText(c.buy) : undefined} className={`${orderClass(c)} w-[78px]`}>
                 {c.lack.length ? `Buy & ${verb.toLowerCase()}` : verb}
               </button>
             )}
@@ -227,6 +282,9 @@ function Units({ list, verb, busy }: { list: Choice[]; verb: string; busy?: stri
     </div>
   );
 }
+
+/** on a phone the name stands in the sheet's title already */
+const Plain = ({ children }: { title: string; children: ReactNode }) => <section className="space-y-2.5">{children}</section>;
 
 /** A province: what it gives and has, what is under way, and for the player's own one list at a time of what it can build or recruit. */
 export function ProvinceSection({ rules, province: p, ownerName, isCapital, stock, tick, perks, region, prices = normalPrices(), marketStep = 5, factoryBonus = 0, drones = null, airBases = [], hero, onUnqueue, onFly, onAirPatrol, onBuild, onRecruit, onDrone }: ProvinceSectionProps) {
@@ -257,8 +315,10 @@ export function ProvinceSection({ rules, province: p, ownerName, isCapital, stoc
     first: canRecruit(p, u) ? undefined : unlockText(u), lack: missingFor(recruitCost(u), stock), buy: buyFor(recruitCost(u)), order: () => onRecruit(u, missingFor(recruitCost(u), stock).length > 0),
   }));
 
+  const phone = useIsPhone(), Frame = phone ? Plain : Section;
+
   return (
-    <Section title={p.name}>
+    <Frame title={p.name}>
       <div className="flex divide-x divide-ink/15 rounded-sm border border-ink/20 bg-parchment-light/60 font-body">
         <Fact picture={<Sprite name={goodsSprite(p.resource)} size={38} />} value={yieldNow ? `${yieldNow[0]}/day` : good} label={yieldNow ? good : 'Makes'} />
         <Fact picture={<Sprite name={isCapital ? 'capital' : 'town'} size={38} />} value={TERRAIN_NAME[p.terrain]} label={isCapital ? 'Capital' : mine ? 'Your land' : ownerName} />
@@ -326,6 +386,6 @@ export function ProvinceSection({ rules, province: p, ownerName, isCapital, stoc
           </div>
         </div>
       )}
-    </Section>
+    </Frame>
   );
 }

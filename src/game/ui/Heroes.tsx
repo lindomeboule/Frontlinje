@@ -41,7 +41,7 @@ export function HeroHere({ hero }: { hero: HeroId }) {
 }
 
 /** The hero with one of the player's armies or provinces, or the choice of one to send. */
-export function HeroSpot({ view, target, order, dark = false }: { view: NationView; target: { army: number } | { province: number }; order(o: Order): unknown; dark?: boolean }) {
+export function HeroSpot({ view, target, order, dark = false, tile = false }: { view: NationView; target: { army: number } | { province: number }; order(o: Order): unknown; dark?: boolean; /** a small square among the army's other buttons, on a phone; opened, or with a hero, it takes the whole row */ tile?: boolean }) {
   const [open, setOpen] = useState(false);
   const { posts, slots } = view.heroes;
   const here = posts.find((p) => ('army' in target ? p.army === target.army : p.province === target.province));
@@ -51,7 +51,7 @@ export function HeroSpot({ view, target, order, dark = false }: { view: NationVi
   const mayLeave = !!here && here.ready <= view.tick && !here.alone && (withArmy ? !withArmy.path.length && !withArmy.inBattle && !withArmy.composition?.hero : true);
   if (here)
     return (
-      <div className={`flex items-center gap-2.5 rounded-sm border px-2 py-1.5 font-body ${dark ? 'border-amber-500/40 bg-black/25' : 'border-ink/20 bg-parchment-light/60'}`}>
+      <div className={`${tile ? 'col-span-full ' : ''}flex items-center gap-2.5 rounded-sm border px-2 py-1.5 font-body ${dark ? 'border-amber-500/40 bg-black/25' : 'border-ink/20 bg-parchment-light/60'}`}>
         <Portrait hero={here.hero} size={52} />
         <div className="min-w-0 flex-1 leading-tight">
           <div className="text-[16px] font-bold">{HERO_NAME[here.hero]}</div>
@@ -66,12 +66,12 @@ export function HeroSpot({ view, target, order, dark = false }: { view: NationVi
   const free = heroesOut(posts) < slots;
   if (!open)
     return (
-      <button type="button" className={`${btn} w-full`} onClick={() => setOpen(true)}>
-        <UserRound className="h-4 w-4" aria-hidden /> Send a hero
+      <button type="button" className={tile ? 'flex h-[50px] flex-col items-center justify-center gap-1 rounded-sm border border-amber-500/40 font-body text-[13px] font-semibold leading-none text-amber-50 hover:bg-wood-light' : `${btn} w-full`} onClick={() => setOpen(true)}>
+        <UserRound className="h-4 w-4" aria-hidden /> {tile ? 'Hero' : 'Send a hero'}
       </button>
     );
   return (
-    <div className={`rounded-sm border px-2 py-1.5 font-body ${dark ? 'border-amber-500/40 bg-black/25' : 'border-ink/20 bg-parchment-light/60'}`}>
+    <div className={`${tile ? 'col-span-full ' : ''}rounded-sm border px-2 py-1.5 font-body ${dark ? 'border-amber-500/40 bg-black/25' : 'border-ink/20 bg-parchment-light/60'}`}>
       <div className="flex items-center justify-between gap-2">
         <p className="copy text-[13px] opacity-80">{free ? `Choose a hero. It takes ${TRAVEL_HOURS} h to get here.` : `You have ${slots} out, as many as you may. You can move one here, or call one home first.`}</p>
         <button type="button" aria-label="Close" className="flex h-11 w-11 shrink-0 items-center justify-center" onClick={() => setOpen(false)}><X className="h-4 w-4" aria-hidden /></button>

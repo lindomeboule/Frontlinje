@@ -604,17 +604,15 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
         showPost={showPost}
         extraTabs={{
           paper: paperTab,
-          realmExtra: (
-            <div className="space-y-4 pt-3 font-body">
-              <div className="wood-bar inline-flex rounded-sm empty:hidden">
-                <NoticeButton code={code} playerKey={playerKey} onMessage={flash} />
-              </div>
-              <HeroesBody view={view} order={canOrder ? order : undefined} />
-              <ScoreBody view={view} />
-            </div>
-          ),
+          realmTabs: [
+            { id: 'heroes', label: 'Heroes', body: <HeroesBody view={view} order={canOrder ? order : undefined} /> },
+            { id: 'score', label: 'Score', body: <ScoreBody view={view} /> },
+          ],
           postExtra: (
             <>
+              <div className="wood-bar inline-flex self-start rounded-sm empty:hidden">
+                <NoticeButton code={code} playerKey={playerKey} onMessage={flash} />
+              </div>
               {away && (
                 <div className="flex flex-col border-t border-ink/25 pt-3">
                   <AwaySummaryBody view={view} away={away} />

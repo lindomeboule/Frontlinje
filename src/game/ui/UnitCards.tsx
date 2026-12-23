@@ -66,6 +66,17 @@ export function DailyKeep({ unit }: { unit: UnitType | PlaneType }) {
   );
 }
 
+/** the three values on one line, for a short row on a phone */
+export function UnitLine({ unit }: { unit: Recruit }) {
+  if (unit === 'drone' || unit === 'ship') return null;
+  const v = isPlane(unit) ? [PLANES[unit].attack, PLANES[unit].defence, PLANES[unit].hp] : [ATTACK_PER_UNIT[unit], DEFENSE_PER_UNIT[unit], UNIT_HP[unit]];
+  return (
+    <span className="flex items-center gap-2 text-[15px] font-bold leading-none" role="img" aria-label={`Attack ${v[0]}, defence ${v[1]}, HP ${v[2]}`}>
+      {([[Swords, '#b23a2b'], [Shield, '#35688c'], [Heart, '#55752f']] as const).map(([Icon, color], i) => <span key={color} className="flex items-center gap-0.5"><Icon className="h-3.5 w-3.5" style={{ color }} aria-hidden />{v[i]}</span>)}
+    </span>
+  );
+}
+
 export function UnitCard({ unit, locked, action, foot }: { unit: Recruit; /** what must be built first */ locked?: string; action?: ReactNode; foot?: ReactNode }) {
   return (
     <li className={`rounded-md border border-ink/20 bg-parchment-light/75 p-2.5 font-body ${locked ? 'opacity-80' : ''}`}>

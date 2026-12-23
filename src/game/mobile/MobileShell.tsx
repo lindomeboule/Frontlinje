@@ -8,7 +8,7 @@ import type { DiplomacyAction } from '../diplomacy';
 import type { Selection } from '../input';
 import { ArmyCardBody } from '../ui/ArmyCard';
 import { Flag } from '../art/flags';
-import { CountryPanelBody, countrySubtitle, type CountryInfo, type CountryPanelProps } from '../ui/CountryPanel';
+import { CountryPanelBody, countrySubtitle, type CountryInfo, type ExtraTab, type CountryPanelProps } from '../ui/CountryPanel';
 import { InboxList } from '../ui/Inbox';
 import { FIND, MapSearch } from '../ui/MapSearch';
 import type { Found } from '../mapSearch';
@@ -29,7 +29,7 @@ import { BottomSheet } from './BottomSheet';
 import { goodsStatus } from '../goods';
 import { MobileTopBar, topBarHeight, type MobileTopBarProps } from './MobileTopBar';
 import { lowGoods, preferTracksChoice, routeChoices, targetStep, type TargetMode } from './rules';
-import { peekFor, PROVINCE_PEEK_H, sheetHeights, TARGET_PEEK_H, type SheetStop } from './sheet';
+import { CHOOSING_PEEK_H, peekFor, PROVINCE_PEEK_H, sheetHeights, TARGET_PEEK_H, type SheetStop } from './sheet';
 import { armyPeekNeed, homeProvince, mayChooseTarget, routeTap, type MapTap } from './shell';
 import { TAB_BAR_H, TabBar, type MobileTab } from './TabBar';
 import { SHEET, TAB_LABEL } from './text';
@@ -61,8 +61,8 @@ export interface MobileShellProps {
   onAutoFood?: CountryPanelProps['onAutoFood'];
   topBar: MobileTopBarProps;
   tabs: MobileTab[];
-  /** what a match adds: the newspaper tab, and extra content under Rike and Post */
-  extraTabs?: { paper?: ReactNode; realmExtra?: ReactNode; postExtra?: ReactNode };
+  /** what a match adds: the newspaper tab, more tabs under Realm, and extra content under Post */
+  extraTabs?: { paper?: ReactNode; realmTabs?: ExtraTab[]; postExtra?: ReactNode };
   /** hint, ribbon, toasts and end dialog: laid between the bars, above the sheet. The wrapper is a Tailwind
    *  `group` with data-sheet set to the sheet stop, so a part can hide under a full sheet. */
   overlay?: ReactNode;
@@ -162,7 +162,7 @@ export function MobileShell(p: MobileShellProps) {
     }
     setModeMenu(false);
     setTab(t);
-    setStop('full');
+    setStop(t === 'paper' ? 'full' : 'half'); // the paper is read; over a list the map stays in view
   };
 
   // asked for from outside: a letter is to be written
@@ -170,7 +170,7 @@ export function MobileShell(p: MobileShellProps) {
     if (!p.showPost) return;
     setTarget(OFF);
     setTab('post');
-    setStop('full');
+    setStop('half');
   }, [p.showPost]);
 
   // asked for from outside: the province, with its orders in view
@@ -179,7 +179,7 @@ export function MobileShell(p: MobileShellProps) {
     setTarget(OFF);
     setModeMenu(false);
     setTab('map');
-    setStop('full');
+    setStop('half');
   }, [p.jump]);
 
   const pickArmy = (id: ArmyId) => {
@@ -220,21 +220,15 @@ export function MobileShell(p: MobileShellProps) {
     [p.countryInfo, tab, view, canOrder, order], // eslint-disable-line react-hooks/exhaustive-deps
   );
 
-  const panel = (info: CountryInfo | null) => (
+  const panel = (info: CountryInfo | null, extra?: ExtraTab[]) => (
     <div className="-mx-3 flex flex-col font-body">
-      {info && (
-        // the desktop panel's header line: flag and relation (the name is the sheet title)
-        <div className="flex items-center gap-2 px-3 pb-1">
-          <Flag nation={info.flag} own={info.banner} width={36} />
-          <span className="h-5 w-1.5 shrink-0 rounded-full border border-ink/50" style={{ background: info.color }} aria-hidden />
-          <p className="min-w-0 font-body text-[15px] italic text-ink/75">{countrySubtitle({ ...info, place: undefined })}</p>
-        </div>
-      )}
-      <CountryPanelBody info={info} onPolicy={p.onPolicy} onMarket={p.onMarket} onAutoFood={p.onAutoFood} onDiplomacy={p.onDiplomacy} jump={p.jump} />
+      <CountryPanelBody info={info} onPolicy={p.onPolicy} onMarket={p.onMarket} onAutoFood={p.onAutoFood} onDiplomacy={p.onDiplomacy} jump={p.jump} compact extra={extra} />
     </div>
   );
 
   // ---- what the sheet shows ----
+  // the flag and the relation stand in the sheet's title row
+  let head: CountryInfo | null = null;
   let title = '';
   let body: ReactNode = null;
   let action: ReactNode = null;
@@ -252,11 +246,9 @@ export function MobileShell(p: MobileShellProps) {
         {SHEET.cancel}
       </button>
     );
+    if (target.kind === 'choosing') action = <div className="flex w-24 shrink-0">{cancel}</div>;
     body = target.kind === 'choosing' ? (
-      <div className="space-y-3 pt-1">
-        <p role="status" className="text-[16px]">{target.hint}</p>
-        <div className="flex gap-2">{cancel}</div>
-      </div>
+      <p role="status" className="text-[16px] leading-snug">{target.hint}</p>
     ) : (
       <div className="space-y-2 pt-1">
         <p className="text-[16px]">{SHEET.target}: <b>{view.provinces[target.to]?.name}</b></p>
@@ -328,12 +320,8 @@ export function MobileShell(p: MobileShellProps) {
     body = <ToDoBody view={view} onProvince={p.onToDo} onArmy={pickArmy} />;
   } else if (tab === 'realm') {
     title = view.nations[view.me]?.name ?? TITLE.realm;
-    body = (
-      <>
-        {panel(realmInfo)}
-        {p.extraTabs?.realmExtra}
-      </>
-    );
+    head = realmInfo;
+    body = panel(realmInfo, p.extraTabs?.realmTabs);
   } else if (tab === 'post') {
     title = TITLE.post;
     body = (
@@ -366,7 +354,7 @@ export function MobileShell(p: MobileShellProps) {
       );
     }
     body = (
-      <div className="rounded-sm bg-wood p-3 font-body text-amber-50">
+      <div className="rounded-sm bg-wood p-2 font-body text-amber-50">
         <ArmyCardBody
           view={view}
           army={selectedArmy}
@@ -384,15 +372,21 @@ export function MobileShell(p: MobileShellProps) {
       </div>
     );
   } else if (provinceInfo) {
-    title = `${provinceInfo.name}${provinceInfo.place ? ` · ${provinceInfo.place}` : ''}`; // in view however far down the list is
+    head = provinceInfo;
+    title = provinceInfo.place ?? provinceInfo.name; // in view however far down the list is
     body = panel(provinceInfo);
   }
-  const shown: SheetStop = body === null ? 'closed' : stop;
+  const heights = sheetHeights(viewportH, TOP_BAR_H, tabH);
+  // a phone on its side has no half way
+  const shown: SheetStop = body === null ? 'closed' : stop === 'half' && heights.half === undefined ? 'full' : stop;
 
   // the target being confirmed is drawn as the selected province
   const mapSel = target.kind === 'confirm' ? target.to : p.mapProps.selectedProvince;
   const minPeek = target.kind !== 'off' ? TARGET_PEEK_H : armyNeed ?? (tab === 'map' && provinceInfo ? Math.min(PROVINCE_PEEK_H, Math.floor((viewportH - TOP_BAR_H - tabH) * 0.45)) : undefined);
-  const peekH = peekFor(sheetHeights(viewportH, TOP_BAR_H, tabH), minPeek);
+  const exactPeek = target.kind === 'choosing' ? CHOOSING_PEEK_H : undefined;
+  const peekH = exactPeek ?? peekFor(heights, minPeek);
+  /** how far up the round buttons over the map must stand */
+  const sheetH = shown === 'closed' ? 0 : shown === 'half' ? Math.max(peekH, heights.half ?? heights.full) : peekH;
 
   return (
     // touch-action: no double-tap zoom anywhere in the shell
@@ -407,7 +401,7 @@ export function MobileShell(p: MobileShellProps) {
           setTarget(OFF);
           setModeMenu(false);
           setTab('realm');
-          setStop('full');
+          setStop('half');
         }}
       />
       <main className="absolute inset-x-0" style={{ top: TOP_BAR_H, bottom: tabH }}>
@@ -423,9 +417,15 @@ export function MobileShell(p: MobileShellProps) {
           onArmyClick={(army) => tap({ kind: 'army', army })}
           onTapEmpty={() => tap({ kind: 'sea' })}
           focusArmy={focusArmy}
+          covered={sheetH}
         />
       </main>
-      <BottomSheet stop={shown} onStop={onStop} title={title} bottomOffset={tabH} topOffset={TOP_BAR_H} minPeek={minPeek} action={action}>
+      <BottomSheet
+        content={tab}
+        stop={shown === 'half' && target.kind !== 'off' ? 'peek' : shown} onStop={onStop} title={title} exactPeek={exactPeek}
+        icon={head && <span className="flex shrink-0 items-center gap-1"><Flag nation={head.flag} own={head.banner} width={30} /><span className="h-5 w-1 rounded-full border border-ink/50" style={{ background: head.color }} aria-hidden /></span>}
+        sub={head ? [head.place === title ? head.name : '', countrySubtitle({ ...head, place: undefined })].filter(Boolean).join(' · ') : undefined}
+        bottomOffset={tabH} topOffset={TOP_BAR_H} minPeek={minPeek} action={action}>
         {body}
       </BottomSheet>
       {modeMenu && shown === 'closed' && tab === 'map' && (
@@ -462,7 +462,7 @@ export function MobileShell(p: MobileShellProps) {
           aria-label={SHEET.myCountry}
           title={SHEET.myCountry}
           className="wood-bar fixed right-3 z-30 flex h-11 w-11 items-center justify-center rounded-full border border-amber-500/60 text-amber-200 shadow-lg"
-          style={{ bottom: tabH + (shown === 'peek' ? peekH : 0) + 10, transition: 'bottom 160ms ease-out' }}
+          style={{ bottom: tabH + sheetH + 10, transition: 'bottom 160ms ease-out' }}
         >
           <Home className="h-5 w-5" aria-hidden />
         </button>
@@ -478,7 +478,7 @@ export function MobileShell(p: MobileShellProps) {
           aria-label={FIND}
           title={FIND}
           className="wood-bar fixed right-3 z-30 flex h-11 w-11 items-center justify-center rounded-full border border-amber-500/60 text-amber-200 shadow-lg"
-          style={{ bottom: tabH + (shown === 'peek' ? peekH : 0) + 62, transition: 'bottom 160ms ease-out' }}
+          style={{ bottom: tabH + sheetH + 62, transition: 'bottom 160ms ease-out' }}
         >
           <Search className="h-5 w-5" aria-hidden />
         </button>

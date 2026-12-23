@@ -92,8 +92,8 @@ test('the army card peek grows with its rows of buttons, so no order hides behin
   expect(armyButtonCount(v, { ...a, owner: 1 }, ['sail'])).toBe(0);
   const one = armyPeekNeed(v, a, []);
   const two = armyPeekNeed(v, a, ['sail']);
-  const three = armyPeekNeed(v, a, ['sail', 'dig']);
-  expect(two).toBe(one); // two buttons share a row
-  expect(three).toBe(one + 52);
+  const three = armyPeekNeed(v, a, ['sail', 'dig', 'pave']);
+  expect(two).toBe(one); // split, sail and the hero share a row of four
+  expect(three).toBe(one + 56);
   expect(armyPeekNeed(v, { ...a, work: { kind: 'dig', done: 99 } }, [])).toBe(one + 20);
 });

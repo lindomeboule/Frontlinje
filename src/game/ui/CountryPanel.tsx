@@ -118,6 +118,9 @@ export interface CountryPanelProps {
   jump?: Jump | null;
 }
 
+/** a tab the caller adds after the three */
+export interface ExtraTab { id: string; label: string; body: ReactNode }
+
 export type Tab = 'overview' | 'economy' | 'diplomacy';
 const TABS: { id: Tab; label: string; sprite: SpriteName }[] = [
   { id: 'overview', label: 'Overview', sprite: TAB_SPRITE.overview },
@@ -160,14 +163,18 @@ const ACTION_ICON: Record<DiplomacyAction, ReactNode> = {
 };
 
 /** The panel's content without a frame: the three tabs and what each shows. */
-export function CountryPanelBody({ info, onPolicy, onDiplomacy, onMarket, onAutoFood, jump = null, tab: controlled, onTab }: Omit<CountryPanelProps, 'onClose'> & {
+export function CountryPanelBody({ info, onPolicy, onDiplomacy, onMarket, onAutoFood, jump = null, tab: controlled, onTab, compact = false, extra = [] }: Omit<CountryPanelProps, 'onClose'> & {
   /** Pass both to keep the chosen tab outside the body (the desktop frame does); otherwise the body keeps it. */
   tab?: Tab;
   onTab?(tab: Tab): void;
+  /** the phone: tabs without pictures, and no headline that repeats the title */
+  compact?: boolean;
+  extra?: ExtraTab[];
 }) {
-  const [own, setOwn] = useState<Tab>('overview');
-  const tab = controlled ?? own;
-  const setTab = onTab ?? setOwn;
+  const [own, setOwn] = useState<string>('overview');
+  const tab: string = controlled ?? own;
+  const setTab = (t: string) => (onTab ? onTab(t as Tab) : setOwn(t));
+  const tabs: { id: string; label: string; sprite?: SpriteName }[] = [...TABS, ...extra];
   useEffect(() => {
     if (isFresh(jump)) setTab('overview');
   }, [jump]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -176,28 +183,31 @@ export function CountryPanelBody({ info, onPolicy, onDiplomacy, onMarket, onAuto
     <JumpContext.Provider value={jump}>
       {/* the nation's colour is a soft band behind the little pictures */}
       <nav className="flex border-b border-ink/25 px-2" role="tablist" aria-label={TAB_LABEL} style={{ background: `linear-gradient(${bandColour(info.color)}, transparent)` }}>
-        {TABS.map((t) => (
+        {tabs.map((t) => (
           <button
             key={t.id}
             type="button"
             role="tab"
             aria-selected={tab === t.id}
             onClick={() => setTab(t.id)}
-            className={`-mb-px flex min-h-11 min-w-0 flex-1 flex-col items-center justify-end gap-0 border-b-2 pt-0.5 font-display text-[13px] font-semibold transition-colors ${tab === t.id ? 'border-[#7a231d] text-ink' : 'border-transparent text-ink/55 hover:text-ink'}`}
+            className={`-mb-px flex min-h-11 min-w-0 flex-col items-center gap-0 border-b-2 font-semibold transition-colors ${compact ? 'flex-auto justify-center px-1 font-body text-[15px]' : 'flex-1 justify-end pt-0.5 font-display text-[13px]'} ${tab === t.id ? 'border-[#7a231d] text-ink' : 'border-transparent text-ink/55 hover:text-ink'}`}
           >
-            <span className={tab === t.id ? '' : 'opacity-70'}>
-              <Sprite name={t.sprite} size={26} />
-            </span>
+            {!compact && t.sprite && (
+              <span className={tab === t.id ? '' : 'opacity-70'}>
+                <Sprite name={t.sprite} size={26} />
+              </span>
+            )}
             {t.label}
           </button>
         ))}
       </nav>
 
-      <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 py-4">
+      <div className={`min-h-0 flex-1 overflow-y-auto ${compact ? 'space-y-4 px-3 py-2.5' : 'space-y-5 px-4 py-4'}`}>
         {tab === 'overview' && <Overview info={info} />}
         {tab === 'economy' && <Economy info={info} onPolicy={onPolicy} onMarket={onMarket} onAutoFood={onAutoFood} />}
         {tab === 'diplomacy' && <Diplomacy info={info} onDiplomacy={onDiplomacy} />}
         {tab === 'diplomacy' && info.spies}
+        {extra.find((t) => t.id === tab)?.body}
       </div>
     </JumpContext.Provider>
   );

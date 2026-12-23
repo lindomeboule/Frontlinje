@@ -1,4 +1,4 @@
-import { X } from 'lucide-react';
+import { ChevronDown, ChevronUp, X } from 'lucide-react';
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import { peekFor, releaseVelocity, sheetHeights, snapSheet, type DragSample, type SheetStop } from './sheet';
 import { SHEET } from './text';
@@ -14,6 +14,13 @@ export interface BottomSheetProps {
   topOffset?: number;
   /** px the content needs at peek; a short peek is raised to it (see peekFor) */
   minPeek?: number;
+  /** px at peek whatever the usual peek is, for content of one line */
+  exactPeek?: number;
+  /** what is in it: when it changes, the reading starts from the top */
+  content?: string;
+  /** a small picture before the title, and a line under it */
+  icon?: ReactNode;
+  sub?: string;
   /** a button shown in the handle row, so it stays in view at every height */
   action?: ReactNode;
 }
@@ -21,7 +28,7 @@ export interface BottomSheetProps {
 interface Drag { pointerId: number; startY: number; startH: number; samples: DragSample[] }
 
 /** A card that slides up from the tab bar: drag the handle to resize, flick to move one stop. */
-export function BottomSheet({ stop, onStop, title, children, bottomOffset, topOffset = 0, minPeek, action }: BottomSheetProps) {
+export function BottomSheet({ stop, onStop, title, children, bottomOffset, topOffset = 0, minPeek, exactPeek, content, icon, sub, action }: BottomSheetProps) {
   const [viewportH, setViewportH] = useState(() => window.innerHeight);
   const [dragH, setDragH] = useState<number | null>(null);
   const drag = useRef<Drag | null>(null);
@@ -47,9 +54,9 @@ export function BottomSheet({ stop, onStop, title, children, bottomOffset, topOf
   }, [stop, onStop]);
 
   const base = sheetHeights(viewportH, topOffset, bottomOffset);
-  const heights = { ...base, peek: peekFor(base, minPeek) };
+  const heights = { ...base, peek: exactPeek ?? peekFor(base, minPeek) };
   if (stop === 'closed') return null;
-  const height = dragH ?? (stop === 'full' ? heights.full : heights.peek);
+  const height = dragH ?? (stop === 'full' ? heights.full : stop === 'half' ? Math.max(heights.peek, heights.half ?? heights.full) : heights.peek);
 
   const down = (e: PointerEvent<HTMLDivElement>) => {
     if (drag.current || !e.isPrimary) return;
@@ -88,12 +95,21 @@ export function BottomSheet({ stop, onStop, title, children, bottomOffset, topOf
           <div
             data-testid="sheet-handle"
             onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={cancel}
-            className="flex h-11 min-w-0 flex-1 cursor-grab items-center gap-3 px-3 touch-none select-none"
+            className="flex h-11 min-w-0 flex-1 cursor-grab items-center gap-2 px-2.5 touch-none select-none"
           >
-            <span aria-hidden className="h-1.5 w-10 shrink-0 rounded-full bg-ink/40" />
-            <span className="min-w-0 line-clamp-2 font-display text-[17px] leading-tight">{title}</span>
+            <span aria-hidden className="h-1.5 w-6 shrink-0 rounded-full bg-ink/40" />
+            {icon}
+            <span className="min-w-0 leading-tight">
+              <span className={`font-display text-[17px] leading-tight ${sub ? 'line-clamp-1' : 'line-clamp-2'}`}>{title}</span>
+              {sub && <span className="block truncate font-body text-[14px] italic leading-tight text-ink/75">{sub}</span>}
+            </span>
           </div>
           {action}
+          {exactPeek === undefined && !action && (
+            <button type="button" onClick={() => onStop(stop === 'full' ? (heights.half ? 'half' : 'peek') : 'full')} aria-label={stop === 'full' ? SHEET.smaller : SHEET.larger} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-sm hover:bg-parchment-light/60">
+              {stop === 'full' ? <ChevronDown size={20} aria-hidden /> : <ChevronUp size={20} aria-hidden />}
+            </button>
+          )}
           <button
             type="button" onClick={() => onStop('closed')} aria-label={SHEET.close}
             className="flex h-11 w-11 shrink-0 items-center justify-center rounded-sm hover:bg-parchment-light/60"
@@ -101,7 +117,7 @@ export function BottomSheet({ stop, onStop, title, children, bottomOffset, topOf
             <X size={20} aria-hidden />
           </button>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-3 font-body text-[15px] sheet-body">{children}</div>
+        <div key={content} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-3 font-body text-[15px] sheet-body">{children}</div>
       </div>
     </div>
   );

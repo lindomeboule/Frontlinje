@@ -41,6 +41,8 @@ export interface WorldMapProps {
   focusPlayer?: number;
   /** a counter: when it changes the map flies to the selected army */
   focusArmy?: number;
+  /** px at the bottom that something lies over */
+  covered?: number;
   /** a place that was searched for: the map flies there, to the whole country or to the town */
   place?: MapPlace | null;
   /** armies to draw, in map km */

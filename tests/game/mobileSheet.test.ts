@@ -48,3 +48,16 @@ test('peekFor keeps a peek that is already tall enough', () => {
 test('peekFor never passes the full height', () => {
   expect(peekFor({ peek: 60, full: 120 }, TARGET_PEEK_H)).toBe(120);
 });
+test('a tall phone has a stop half way, a phone on its side has none', () => {
+  const tall = sheetHeights(844, 76, 56);
+  expect(tall.half).toBeGreaterThan(tall.peek);
+  expect(tall.half).toBeLessThan(tall.full * 0.6);
+  expect(sheetHeights(375, 48, 56).half).toBeUndefined();
+});
+test('a drag stops half way, and a flick goes one stop at a time', () => {
+  const h = { peek: 200, half: 390, full: 700 };
+  expect(snapSheet(400, 0, h)).toBe('half');
+  expect(snapSheet(210, 0.9, h)).toBe('half');
+  expect(snapSheet(400, 0.9, h)).toBe('full');
+  expect(snapSheet(690, -0.9, h)).toBe('half');
+});

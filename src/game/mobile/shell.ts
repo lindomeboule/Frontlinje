@@ -75,7 +75,7 @@ export function routeTap(
   return r.select ? { ...r, sheet: 'peek' } : r;
 }
 
-/** the buttons the army card lays out in rows of two on a 375 px phone: its special orders, halt, split and each merge */
+/** the buttons the army card lays out four in a row on a phone, beside the one for a hero: its special orders, halt, split and each merge */
 export function armyButtonCount(view: NationView, army: ArmyView, actions: ArmyAction[]): number {
   if (army.owner !== view.me) return 0;
   const partners = !army.path.length && !army.inBattle
@@ -86,10 +86,11 @@ export function armyButtonCount(view: NationView, army: ArmyView, actions: ArmyA
 
 /**
  * The sheet height in px that shows the whole army card at peek, its buttons too, so no order sits behind a scroll:
- * handle row, header (a line more for work or a bombardment under way), the figures, and 52 px a row of buttons.
+ * handle row, header (a line more for work or a bombardment under way), the figures, and 56 px a row of buttons.
  */
 export function armyPeekNeed(view: NationView, army: ArmyView, actions: ArmyAction[]): number {
-  const rows = Math.ceil(armyButtonCount(view, army, actions) / 2);
+  const buttons = armyButtonCount(view, army, actions), own = army.owner === view.me;
+  const rows = Math.ceil((buttons + (own && !army.hero ? 1 : 0)) / 4), hero = own && army.hero ? 110 : 0; // a hero with it has a row of its own
   const lines = (army.work ? 1 : 0) + (army.bombard !== undefined ? 1 : 0);
-  return 44 + 6 + 12 + 24 + 48 + lines * 20 + 60 + rows * 52 + 12;
+  return 44 + 8 + 48 + lines * 20 + 46 + rows * 56 + hero + 14;
 }
