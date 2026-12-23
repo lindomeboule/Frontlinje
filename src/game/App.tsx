@@ -17,6 +17,8 @@ import { OLD_MAP_TEXT, WORLD } from '../world/world';
 import { countryInfo, diplomacyOrder } from './countryInfo';
 import { type DiplomacyAction } from './diplomacy';
 import { armyClicked, type Selection } from './input';
+import { SettingsButton, SettingsDialog } from './ui/SettingsDialog';
+import { useSounds } from './useSounds';
 import { useSurprise } from './useSurprise';
 import { MobileShell } from './mobile/MobileShell';
 import { useIsPhone } from './mobile/useIsPhone';
@@ -232,7 +234,9 @@ export function App() {
     dirty.current = true;
     return loop.submit(o).ok;
   }, []);
-  const { order, dialog: surprise } = useSurprise(view, send, false, () => setSelection(NONE));
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const closeSettings = useCallback(() => setSettingsOpen(false), []);
+  const { order, dialog: surprise } = useSurprise(view, useSounds(view, send), false, () => setSelection(NONE));
 
   // keys: space pauses and resumes, Escape lets go of what is selected
   useEffect(() => {
@@ -490,6 +494,7 @@ export function App() {
         selection={selection}
         onSelection={setSelection}
         onFind={onFind}
+        onSettings={() => setSettingsOpen(true)}
         order={order}
         canOrder={canOrder}
         countryInfo={countryInfo}
@@ -533,6 +538,7 @@ export function App() {
             {awayDialog}
             {endDialog}
             {surprise}
+            {settingsOpen && <SettingsDialog onClose={closeSettings} />}
           </>
         }
       />
@@ -578,6 +584,7 @@ export function App() {
             >
               <Trophy className="h-5 w-5" aria-hidden />
             </button>
+            <SettingsButton onClick={() => setSettingsOpen(true)} />
             <button type="button" onClick={toMenu} aria-label={MENU} title={MENU} className="flex h-11 w-11 items-center justify-center rounded-sm text-amber-100/90 hover:bg-wood-light">
               <Menu className="h-5 w-5" aria-hidden />
             </button>
@@ -634,6 +641,7 @@ export function App() {
         {awayDialog}
         {endDialog}
         {surprise}
+        {settingsOpen && <SettingsDialog onClose={closeSettings} />}
       </main>
     </div>
   );

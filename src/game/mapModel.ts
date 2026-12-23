@@ -172,4 +172,6 @@ export interface ArmyMarker {
   /** own, and may be given orders: it can be dragged */
   movable?: true;
   title: string;
+  /** it stands for so many armies of one country that lie too close to be told apart from here: a click comes closer */
+  gathered?: number;
 }

@@ -1,5 +1,4 @@
 import { STEPS_PER_DAY, type NationSummary, type NationView, type Order, type Proposal, type Stock, type Trade } from '../sim';
-import { startPeace } from '../sim/relations';
 
 /** No computer nation starts a war during the first days of a game. */
 export const AI_PEACEFUL_DAYS = 3;
@@ -17,6 +16,9 @@ export const AI_FOOD_ORDER = 20;
 export const AI_PEACE_KEPT_DAYS = 10;
 /** A nation holding more than this percent of all provinces is a threat others ally against. */
 export const AI_THREAT_PERCENT = 30;
+
+/** a computer nation with this many provinces starts no more wars */
+export const AI_ENOUGH_LAND = 16;
 
 const tradeValue = (good: keyof Stock, amount: number) => AI_VALUE[good] * amount;
 
@@ -84,20 +86,21 @@ export function diplomacyOrders(view: NationView, budget: Stock): Order[] {
     for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return x[i] < y[i];
     return false;
   };
-  const peaceful = startPeace(view);
   let target: NationSummary | null = null;
-  if (enemies.length === 0 && view.tick >= AI_PEACEFUL_DAYS * STEPS_PER_DAY)
+  // the computer never goes for a player, does not grow without end, and begins no wars for a player who is away
+  const mayAttack = !self.isHuman && self.provinces < AI_ENOUGH_LAND;
+  if (mayAttack && enemies.length === 0 && view.tick >= AI_PEACEFUL_DAYS * STEPS_PER_DAY)
     for (const n of others) {
       if (!borders.has(n.id) || n.relation !== 'peace' || friendly.has(n.id) || n.provinces > self.provinces) continue;
       if (proposed(n.id, 'alliance') || proposed(n.id, 'passage') || proposed(n.id, 'trade') || keptPeace(n)) continue;
-      if (n.isHuman && peaceful) continue; // nobody goes to war with a player during the peace at the start
+      if (n.isHuman) continue;
       if (!target || before(n, target)) target = n;
     }
   if (target) orders.push({ type: 'declareWar', nation: me, target: target.id });
 
   // 3. ask for peace from an enemy that is clearly stronger
   for (const e of enemies)
-    if (e.provinces * 5 > self.provinces * 6 && !friendly.has(e.id) && !proposed(e.id, 'peace'))
+    if ((e.provinces * 5 > self.provinces * 6 || (e.isHuman && !self.isHuman)) && !friendly.has(e.id) && !proposed(e.id, 'peace'))
       orders.push({ type: 'propose', nation: me, target: e.id, kind: 'peace' });
 
   // 4. seek allies: against a nation grown too big, or against a shared enemy (one offer at a time)
@@ -131,6 +134,8 @@ function wants(
   const like = from.myOpinion;
   switch (p.kind) {
     case 'peace':
+      // a player who wants peace gets it from the computer
+      if (from.relation === 'war' && from.isHuman && !self.isHuman) return true;
       return from.relation === 'war' && like > -50 && (self.provinces * 5 <= from.provinces * 6 || self.atWarWith.length >= 2);
     case 'passage':
       return from.relation === 'peace' && like >= 10;

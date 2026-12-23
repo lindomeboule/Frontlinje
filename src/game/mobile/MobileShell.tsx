@@ -1,6 +1,6 @@
 // The phone layout: the map between a slim top bar and a tab bar, with a sheet that slides up from below.
 // It owns only what is on screen (tab, sheet stop, target mode); the game, the selection and orders stay with the caller.
-import { Crosshair, Home, Search } from 'lucide-react';
+import { Crosshair, Home, Search, Settings } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { ArmyId, ArmyView, NationView, Order, Trade } from '../../sim';
 import type { World } from '../../world/world';
@@ -49,6 +49,7 @@ export interface MobileShellProps {
   onSelection(s: Selection): void;
   /** a country or town chosen in the search */
   onFind(place: Found): void;
+  onSettings(): void;
   order(o: Order): boolean;
   canOrder: boolean;
   countryInfo(view: NationView, province: number, canOrder: boolean, order: (o: Order) => unknown): CountryInfo | null;
@@ -433,6 +434,7 @@ export function MobileShell(p: MobileShellProps) {
               {MAP_MODE_LABEL[m]}
             </button>
           ))}
+          <button type="button" onClick={() => { setModeMenu(false); p.onSettings(); }} className="flex h-11 items-center gap-2 border-t border-amber-500/40 px-4 text-left font-display text-[15px] text-amber-100 hover:bg-white/10"><Settings className="h-4 w-4" aria-hidden /> Settings</button>
         </div>
       )}
       {shown !== 'full' && (

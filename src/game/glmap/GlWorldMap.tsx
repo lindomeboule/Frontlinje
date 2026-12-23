@@ -5,6 +5,7 @@ import type { ArmyMarker } from '../mapModel';
 import { MapModes, MapTip, ZoomButtons } from '../map/MapChrome';
 import { nationLabels, regionLabels } from '../map/nationLabels';
 import type { DragPlan } from '../map/dragMarch';
+import { LOOK_FILTER, onSettings, settings } from '../settings';
 import type { Odds } from '../../sim';
 import type { MapMode } from '../map/relations';
 import { trackNeighbours } from '../map/routeOrders';
@@ -249,6 +250,11 @@ export function GlWorldMap(props: WorldMapProps & { onFail(): void }) {
     };
     const click = (x: number, y: number) => {
       const p = latest.current, hit = map.look(x, y);
+      if (hit.army?.gathered) {
+        // several armies on one spot of the screen: come so close that they part
+        camera.flyTo(hit.army.x, hit.army.y, Math.max(camera.s * 2.2, 1 / 2.4), calm() ? 0 : 0.6);
+        return map.wake();
+      }
       if (hit.army) return p.onArmyClick?.(hit.army.id);
       if (hit.track !== null) return p.onTrackClick?.(hit.track);
       if (hit.province !== null && latest.current.owners[hit.province] === layoutOf(p.map).nowhere) hit.province = null; // land outside the map is as good as sea
@@ -371,6 +377,17 @@ export function GlWorldMap(props: WorldMapProps & { onFail(): void }) {
       letGo();
     };
   }, [map, touch]);
+
+  // the player's settings: the look lies over the finished picture
+  useEffect(() => {
+    if (!map) return;
+    const apply = () => {
+      map.canvas.style.filter = LOOK_FILTER[settings().look];
+      map.restyle();
+    };
+    apply();
+    return onSettings(apply);
+  }, [map]);
 
   const { camera } = map ?? {};
   const over = !touch && hover && map ? hover : null;

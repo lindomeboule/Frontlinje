@@ -270,6 +270,7 @@ export function loadFromBrowser(): GameState | null {
     const state = deserialize(text);
     // a game saved under the old conquest rules goes on by points
     if (state.rules.victory === 'conquest') state.rules = { ...SOLO_RULES };
+    delete state.rules.aiCanWin; // it could once; the computer only fills the map now
     refreshFromWorld(state);
     return state;
   } catch {

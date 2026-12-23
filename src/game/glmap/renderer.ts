@@ -21,6 +21,7 @@ import { Atlas } from './atlas';
 import { Camera } from './camera';
 import { BorderField } from './field';
 import { borderEdges, boxesOf, distanceTo, provinceAt, pushLine, sample, shoresOf, triangulate, type Edge, type P } from './geom';
+import { settings } from '../settings';
 import { layoutArmies, layoutFlights, layoutMarks, layoutTowns, pieceScale, type ArmyLayout, type Item } from './layout';
 import * as S from './shaders';
 
@@ -121,7 +122,11 @@ export class MapRenderer {
   private readonly fieldW: number;
   private readonly fieldH: number;
   private readonly stateData: Uint8Array;
-  private readonly lively: boolean;
+  /** the sea moves and armies glide: not on a phone unless asked for, and never when the player wants little */
+  private get lively(): boolean {
+    const { graphics } = settings();
+    return !this.calm && graphics !== 'light' && (!this.touch || graphics === 'high');
+  }
   /** the person wants no movement */
   private readonly calm: boolean;
   /** provinces the new colour is spreading over, and how far (0–1) */
@@ -170,7 +175,6 @@ export class MapRenderer {
       this.onLost?.();
     });
     this.calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
-    this.lively = !touch && !this.calm;
     this.camera = new Camera({ width: world.width, height: world.height, maxScale: touch ? MAX_SCALE_TOUCH : MAX_SCALE_DESKTOP, cover: !touch });
     this.boxes = boxesOf(world);
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
@@ -255,13 +259,20 @@ export class MapRenderer {
   /** the canvas has a new place or size */
   resize(width: number, height: number): void {
     if (width < 1 || height < 1) return;
-    this.dpr = Math.min(2, window.devicePixelRatio || 1);
+    const { graphics } = settings(), density = window.devicePixelRatio || 1;
+    this.dpr = graphics === 'light' ? Math.min(1, density) : Math.min(graphics === 'high' ? 3 : 2, density);
     this.canvas.width = Math.round(width * this.dpr);
     this.canvas.height = Math.round(height * this.dpr);
     this.camera.resize(width, height);
     // at once: a resized canvas is empty until it is drawn
     if (this.running && this.scene) this.draw();
     this.wake();
+  }
+
+  /** the player's settings have changed: everything is laid out anew */
+  restyle(): void {
+    this.dirty.towns = this.dirty.marks = this.dirty.armies = true;
+    this.resize(this.camera.vw, this.camera.vh);
   }
 
   /** false once the browser has taken the graphics away: this renderer is of no more use */
@@ -694,7 +705,7 @@ export class MapRenderer {
       if (d.decor) this.fill(this.meshes.decor, this.layDecor(s));
       if (d.towns) {
         const data: number[] = [];
-        this.pack(data, layoutTowns({ world: this.world, capitals: s.capitals, harbours: s.harbours, holderOf: (p) => ({ nation: this.layout.flags[s.owners[p]], color: s.colors[s.owners[p]], own: s.banners?.[s.owners[p]] }), occupied: this.occupied, quiet: s.mode === 'regions' }, bucket, this.cull));
+        this.pack(data, layoutTowns({ world: this.world, capitals: s.capitals, harbours: s.harbours, holderOf: (p) => ({ nation: this.layout.flags[s.owners[p]], color: s.colors[s.owners[p]], own: s.banners?.[s.owners[p]] }), occupied: this.occupied, capitalsOnly: settings().towns === 'capitals', quiet: s.mode === 'regions' }, bucket, this.cull));
         this.fill(this.meshes.towns, data);
       }
       if (d.marks) {
@@ -704,7 +715,7 @@ export class MapRenderer {
         this.fill(this.meshes.marks, data);
       }
       if (d.armies) {
-        this.army = layoutArmies(s.armies, bucket, s.selectedArmy, s.touch, s.mode === 'regions');
+        this.army = layoutArmies(s.armies, bucket, s.selectedArmy, s.touch, s.mode === 'regions', settings().armies === 'badges');
         const data: number[] = [];
         this.pack(data, this.army.fixed);
         if (s.flights?.length) this.pack(data, layoutFlights(s.flights, bucket));
@@ -757,7 +768,7 @@ export class MapRenderer {
     this.spread(dt);
     if (this.scene) this.draw();
     if (moving || this.gliding || this.waves.size) this.wake();
-    else if (this.lively || this.battles) this.timer = window.setTimeout(() => this.wake(), this.battles ? BATTLE_MS : IDLE_MS);
+    else if (this.lively || this.battles) this.timer = window.setTimeout(() => this.wake(), (this.battles ? BATTLE_MS : IDLE_MS) * (settings().graphics === 'high' ? 0.5 : settings().graphics === 'light' ? 3 : 1));
     else this.last = 0;
   }
 

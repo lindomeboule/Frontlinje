@@ -35,12 +35,16 @@ function boost(g: GameState, nation: number): void {
 }
 
 test('newSoloGameUsesPoints', () => {
-  expect(SOLO_RULES).toEqual({ victory: 'score', lastDay: null, maxAllies: 3, aiCanWin: true, cards: true });
+  expect(SOLO_RULES).toEqual({ victory: 'score', lastDay: null, maxAllies: 3, cards: true });
   expect(SCORE_RULES.aiCanWin).toBeUndefined();
 });
 
-test('aiCanWinSolo', () => {
-  const solo = soloGame();
+test('a computer nation can win only where the rules say so, and new games do not', () => {
+  const now = soloGame();
+  boost(now, 1);
+  scoreDay(now);
+  expect(now.winner).toBeNull();
+  const solo = soloGame({ ...SOLO_RULES, aiCanWin: true });
   boost(solo, 1);
   scoreDay(solo);
   expect(solo.scores[1].total).toBeGreaterThanOrEqual(SOLO_WIN);
@@ -54,7 +58,7 @@ test('aiCanWinSolo', () => {
 });
 
 test('a computer winner with allies is the member with most points', () => {
-  const g = soloGame();
+  const g = soloGame({ ...SOLO_RULES, aiCanWin: true });
   boost(g, 2);
   scoreDay(g);
   expect(g.winner).toBe(2);

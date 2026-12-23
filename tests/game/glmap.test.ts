@@ -1,7 +1,7 @@
 import { Camera } from '../../src/game/glmap/camera';
 import { BorderField, FIELD_KM } from '../../src/game/glmap/field';
 import { borderEdges, boxesOf, distanceTo, provinceAt, shoresOf, triangulate, type P } from '../../src/game/glmap/geom';
-import { barShare, layoutArmies, layoutMarks, layoutTowns, pieceScale, type Item } from '../../src/game/glmap/layout';
+import { barShare, gatherArmies, layoutArmies, layoutMarks, layoutTowns, pieceScale, type Item } from '../../src/game/glmap/layout';
 import { zoomBucket } from '../../src/game/map/lod';
 import type { ProvinceMark } from '../../src/game/map/marks';
 import { nationCapitals } from '../../src/game/map/towns';
@@ -214,13 +214,13 @@ describe('what stands on the map', () => {
   });
 
   test('armiesOnOneSpotStandSideBySide', () => {
-    const [a, b] = layoutArmies([army(1), army(2)], zoomBucket(4), null).pieces;
+    const [a, b] = layoutArmies([army(1), army(2)], zoomBucket(2), null).pieces;
     expect(a.hit.x1).toBeLessThanOrEqual(b.hit.x0);
   });
 
   test('tagsThatWouldLieOnEachOtherAreLeftOut', () => {
     const at = (list: ArmyMarker[], selected: number | null = null) => {
-      const l = layoutArmies(list, zoomBucket(2), selected);
+      const l = layoutArmies(list, zoomBucket(1.4), selected);
       return { etas: l.pieces.filter((p) => kinds(p.items, 'eta').length).map((p) => p.army.id), goals: kinds(l.fixed, 'goal').length };
     };
     const march = (id: number, x: number, over: Partial<ArmyMarker> = {}) => army(id, { x, y: 0, anchor: undefined, eta: '100 h', goal: [900, 900], ...over });
@@ -259,5 +259,23 @@ describe('what stands on the map', () => {
     expect(barShare(0)).toBe(1 / 16);
     expect(barShare(0.51)).toBe(0.5);
     expect(barShare(2)).toBe(1);
+  });
+});
+
+describe('armies too close to be told apart', () => {
+  const at = (id: number, x: number, over: Partial<ArmyMarker> = {}): ArmyMarker => ({ id, x, y: 0, color: '#333', units: 2, side: 'self', inBattle: false, lead: 'infantry', far: false, boat: false, title: '', movable: true, plate: [['infantry', 2]], power: 4, ...over });
+  test('are drawn as one with all their units, and parted again close by', () => {
+    const list = [at(1, 0), at(2, 40, { units: 5, plate: [['cavalry', 5]], power: 15 }), at(3, 900)];
+    const far = gatherArmies(list, 4, null);
+    expect(far.map((a) => a.id)).toEqual([2, 3]);
+    expect(far[0]).toMatchObject({ units: 7, power: 19, gathered: 2, plate: [['cavalry', 5], ['infantry', 2]] });
+    expect(far[0].movable).toBeUndefined(); // a drag would not know which one is meant
+    expect(gatherArmies(list, 1, null)).toEqual(list);
+  });
+  test('the chosen one, one in battle and those of others keep to themselves', () => {
+    expect(gatherArmies([at(1, 0), at(2, 10)], 4, 1)).toHaveLength(2);
+    expect(gatherArmies([at(1, 0), at(2, 10, { inBattle: true })], 4, null)).toHaveLength(2);
+    expect(gatherArmies([at(1, 0), at(2, 10, { color: '#999', side: 'enemy' })], 4, null)).toHaveLength(2);
+    expect(gatherArmies([at(1, 0), at(2, 10, { units: undefined, size: 'small' })], 4, null)[0]).toMatchObject({ gathered: 2, size: 'large' });
   });
 });

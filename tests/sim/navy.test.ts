@@ -237,6 +237,9 @@ describe('the computer', () => {
   test('a battleship shells the coast across the water', () => {
     const g = sea(army(0, 1, 2, { battleship: 1 }), army(2, 0, 1, { infantry: 3 }));
     g.provinces[2].center = [450, 0];
+    // never at a player's coast
+    expect(decideOrders(viewFor(g, 1)).some((o) => o.type === 'bombard')).toBe(false);
+    g.nations[0].isHuman = false;
     expect(decideOrders(viewFor(g, 1))).toContainEqual({ type: 'bombard', nation: 1, army: 0, target: 1 });
   });
 });

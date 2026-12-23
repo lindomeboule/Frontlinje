@@ -15,6 +15,8 @@ import { type DiplomacyAction } from './diplomacy';
 import { armyClicked, type Selection } from './input';
 import { readLastPaper, shouldOpenPaper, storeLastPaper } from './paperDay';
 import { eliminatedText, rejoinChoices } from './rejoin';
+import { SettingsButton, SettingsDialog } from './ui/SettingsDialog';
+import { useSounds } from './useSounds';
 import { useSurprise } from './useSurprise';
 import { MobileShell } from './mobile/MobileShell';
 import { useIsPhone } from './mobile/useIsPhone';
@@ -228,7 +230,9 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
     },
     [flash],
   );
-  const { order, dialog: surprise } = useSurprise(view, send, NOT_SENT, () => setSelection(NONE));
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const closeSettings = useCallback(() => setSettingsOpen(false), []);
+  const { order, dialog: surprise } = useSurprise(view, useSounds(view, send), NOT_SENT, () => setSelection(NONE));
 
   /** the shell wants a sync boolean; always true because a server refusal reaches the player as a toast through flash() */
   const shellOrder = useCallback(
@@ -537,6 +541,7 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
         selection={selection}
         onSelection={setSelection}
         onFind={onFind}
+        onSettings={() => setSettingsOpen(true)}
         order={shellOrder}
         canOrder={canOrder}
         countryInfo={infoFor}
@@ -605,6 +610,7 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
               </div>
             )}
             {surprise}
+            {settingsOpen && <SettingsDialog onClose={closeSettings} />}
             {stoppedDialog}
             <div className={`absolute inset-x-0 z-30 flex flex-col items-center gap-2 px-3 ${out ? 'top-40' : 'top-14'}`}>
               {!stopped && status !== 'open' && connectionNotice}
@@ -687,6 +693,7 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
               }}
             />
             <NoticeButton code={code} playerKey={playerKey} onMessage={flash} />
+            <SettingsButton onClick={() => setSettingsOpen(true)} />
             <a href="/" aria-label={TO_START} title={TO_START} className="flex h-11 w-11 items-center justify-center rounded-sm text-amber-100/90 hover:bg-wood-light">
               <Home className="h-5 w-5" aria-hidden />
             </a>
@@ -769,6 +776,7 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
         )}
         {view && away && <AwayDialog view={view} away={away} onClose={() => setAway(null)} />}
         {surprise}
+        {settingsOpen && <SettingsDialog onClose={closeSettings} />}
         {stoppedDialog ?? (
           status !== 'open' && <div className="absolute left-1/2 top-14 z-30 -translate-x-1/2">{connectionNotice}</div>
         )}

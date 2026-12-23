@@ -6,6 +6,7 @@ import {
 import { diplomacyOrders } from './diplomacyAi';
 import { marketOrders } from './marketAi';
 import { within } from '../sim/sea';
+import { layoutOf } from '../world/scenarios';
 
 /** Units the capital always keeps at home. */
 export const AI_GARRISON = 3;
@@ -30,6 +31,9 @@ const AI_CAPITAL_ONLY: Building[] = ['factory', 'barracks', 'airdefence', 'harbo
 const AI_PLANES: [PlaneType, number][] = [['fighter', 2], ['bomber', 2]];
 /** percent of its income a computer nation spends on pay at most */
 const AI_PAY_PERCENT = 60;
+/** the computer's own countries fill the map, they are not there to win: small armies, plain buildings (one that looks after an absent player's country does its best) */
+const AI_FILLER_PAY_PERCENT = 30;
+const AI_FILLER_GROWTH = 4;
 const AI_UNIT_PREFERENCE: UnitType[] = ['tank', 'armored', 'storm', 'artillery', 'cavalry', 'machinegun', 'infantry'];
 /** A nation with this many mountain or forest provinces recruits mountain troops before cavalry and infantry. */
 export const AI_MOUNTAIN_PROVINCES = 3;
@@ -97,7 +101,8 @@ function economyOrders(view: NationView, budget: Stock): Order[] {
   const mine = view.provinces.filter((p) => p.owner === me);
   let mouths = view.upkeep + mine.filter((p) => p.recruiting).length;
   // the armies take at most this share of what comes in, so that there is money left to build and recruit with
-  let spare = Math.floor(((view.income.money + view.pay) * AI_PAY_PERCENT) / 100) - view.pay;
+  const filler = !view.nations[me].isHuman;
+  let spare = Math.floor(((view.income.money + view.pay) * (filler ? AI_FILLER_PAY_PERCENT : AI_PAY_PERCENT)) / 100) - view.pay;
   const capital = view.provinces[view.nations[me].capital];
   const overseas = overseasWar(view);
   const ships = overseas ? shipsWanted(view, capital) : 0;
@@ -161,7 +166,7 @@ function economyOrders(view: NationView, budget: Stock): Order[] {
       orders.push({ type: 'build', nation: me, province: capital.id, building: 'fortress' });
     else if (view.income.wood > view.needs.wood || view.stock.wood > view.needs.wood * AI_BUILD_WOOD_DAYS) {
       // with money to spare: more goods and money from the land, a level at a time, the capital first
-      const growth = naval ? [...AI_HARBOUR.slice(0, 2), ...AI_GROWTH.slice(0, 3), ...AI_HARBOUR.slice(2), ...AI_GROWTH.slice(3)] : AI_GROWTH;
+      const growth = filler ? AI_GROWTH.slice(0, AI_FILLER_GROWTH) : naval ? [...AI_HARBOUR.slice(0, 2), ...AI_GROWTH.slice(0, 3), ...AI_HARBOUR.slice(2), ...AI_GROWTH.slice(3)] : AI_GROWTH;
       const next = growth.flatMap(([building, top]) => (AI_CAPITAL_ONLY.includes(building) ? [capital] : [capital, ...mine]).map((p) => ({ p, building, top }))).find(({ p, building, top }) => wants(p, building, AI_CAPITAL_ONLY.includes(building) ? 1 : 3, top)); // what leads to better troops comes before savings
       if (next) orders.push({ type: 'build', nation: me, province: next.p.id, building: next.building });
     }
@@ -294,6 +299,12 @@ export function decideOrders(view: NationView): Order[] {
       if (p && p.kind === 'peace') madePeace.add(p.from);
     }
   const atWar = (n: number) => n !== me && view.nations[n]?.relation === 'war' && !madePeace.has(n);
+  // a player's land is safe from the computer: it only takes back what was its own when the game began
+  const filler = !self.isHuman, layout = layoutOf(view.map);
+  const was = (p: ProvinceId) => (layout.owners.length === view.provinces.length ? layout.owners[p] : -1);
+  const prey = (p: ProvinceView) => atWar(p.owner) && (!filler || !view.nations[p.owner].isHuman || was(p.id) === me);
+  const closed = new Set(madePeace);
+  if (filler) for (const n of view.nations) if (n.isHuman && n.relation === 'war') closed.add(n.id);
   const capital = self.capital;
 
   // visible enemy units standing in, or heading for, each province
@@ -302,7 +313,8 @@ export function decideOrders(view: NationView): Order[] {
     if (atWar(a.owner)) enemyUnits[a.path.length ? a.path[0] : a.at] += landOf(a); // ships hold no land
 
   orders.push(...heroOrders(view));
-  orders.push(...airOrders(view, enemyUnits, atWar));
+  const bombed = (n: number) => atWar(n) && !(filler && view.nations[n].isHuman);
+  orders.push(...airOrders(view, enemyUnits, bombed));
 
   const standing = view.armies
     .filter((a) => a.owner === me && a.path.length === 0 && !a.inBattle)
@@ -324,7 +336,7 @@ export function decideOrders(view: NationView): Order[] {
     if (shipsOf(fleet) > 0) orders.push({ type: 'split', nation: me, army: fleet.id, units: { ship: shipsOf(fleet) } });
     if (!fleet.patrol && view.provinces[fleet.at].terrain === 'coast') orders.push({ type: 'patrol', nation: me, army: fleet.id, on: true });
     if (fleet.bombard === undefined && fleet.composition!.battleship > 0) {
-      const target = shelled(view, fleet, enemyUnits, atWar);
+      const target = shelled(view, fleet, enemyUnits, bombed);
       if (target !== -1) orders.push({ type: 'bombard', nation: me, army: fleet.id, target });
     }
   }
@@ -372,7 +384,7 @@ export function decideOrders(view: NationView): Order[] {
   let threat = enemyUnits[capital];
   for (const e of view.provinces[capital].neighbors) threat += enemyUnits[e.to];
   if (threat > garrisonUnits) {
-    const fromCapital = hops(view, capital, madePeace);
+    const fromCapital = hops(view, capital, closed);
     let nearest: ArmyView | null = null;
     for (const army of ready) {
       if (used.has(army.id) || army.at === capital || fromCapital[army.at] < 0 || landOf(army) === 0) continue;
@@ -389,7 +401,7 @@ export function decideOrders(view: NationView): Order[] {
     // weakest enemy province next door
     let target = -1;
     for (const e of view.provinces[army.at].neighbors) {
-      if (!atWar(view.provinces[e.to].owner)) continue;
+      if (!prey(view.provinces[e.to])) continue;
       if (target === -1 || enemyUnits[e.to] < enemyUnits[target]) target = e.to;
     }
     if (target !== -1) {
@@ -398,7 +410,7 @@ export function decideOrders(view: NationView): Order[] {
       else if (!army.dugIn && !army.work) orders.push({ type: 'entrench', nation: me, army: army.id });
       continue;
     }
-    const dist = hops(view, army.at, madePeace);
+    const dist = hops(view, army.at, closed);
     // a few soldiers alone do not set out for a front far away: they gather in the capital, and leave when they are an army
     if (landOf(army) < AI_FIELD_ARMY_MIN && !carries(army) && dist[capital] >= 0 && dist[capital] <= AI_GATHER_HOPS) {
       if (army.at !== capital) orders.push({ type: 'move', nation: me, army: army.id, to: capital });
@@ -407,10 +419,10 @@ export function decideOrders(view: NationView): Order[] {
     // nothing next door: head for the nearest enemy province it can reach
     let goal = -1;
     for (const p of view.provinces)
-      if (atWar(p.owner) && dist[p.id] > 0 && (goal === -1 || dist[p.id] < dist[goal])) goal = p.id;
+      if (prey(p) && dist[p.id] > 0 && (goal === -1 || dist[p.id] < dist[goal])) goal = p.id;
     if (goal !== -1) orders.push({ type: 'move', nation: me, army: army.id, to: goal });
     else if (carries(army)) {
-      const to = sailTarget(view, army, enemyUnits, atWar);
+      const to = sailTarget(view, army, enemyUnits, bombed);
       if (to !== -1) orders.push({ type: 'sail', nation: me, army: army.id, to });
     }
   }

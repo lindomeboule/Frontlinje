@@ -278,6 +278,8 @@ describe('on the screen', () => {
 test('the computer puts its fighters on patrol and sends its bombers at troops in sight', () => {
   const g = game({}, { fighter: 2, bomber: 2 });
   g.armies = [{ id: 0, owner: 0, hp: { ...noUnits(), infantry: 50 }, at: 1, path: [], progressM: 0, inBattle: false }];
+  expect(decideOrders(viewFor(g, 1)).some((o) => o.type === 'fly')).toBe(false); // never at a player
+  g.nations[0].isHuman = false;
   const orders = decideOrders(viewFor(g, 1));
   expect(orders).toContainEqual({ type: 'airPatrol', nation: 1, province: 3, on: true });
   expect(orders).toContainEqual({ type: 'fly', nation: 1, province: 3, target: 1, planes: { bomber: 2 } });

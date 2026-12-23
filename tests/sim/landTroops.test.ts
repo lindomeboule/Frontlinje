@@ -39,6 +39,7 @@ describe('pay', () => {
     const g = tiny();
     g.provinces[3].buildings = ['barracks'];
     const recruits = () => decideOrders(viewFor(g, 1)).some((o) => o.type === 'recruit');
+    g.armies[1].hp.infantry = 20;
     expect(recruits()).toBe(true);
     g.armies[1].hp.infantry = 90;
     expect(recruits()).toBe(false);

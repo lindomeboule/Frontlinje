@@ -78,6 +78,8 @@ export interface TownInput {
   occupied?: ReadonlySet<number>;
   /** the names of the towns are left out (the regions map has names of its own) */
   quiet?: boolean;
+  /** only the capitals have names */
+  capitalsOnly?: boolean;
 }
 
 /** size on screen of a capital's flag, or 0 while it is only a dot */
@@ -103,6 +105,7 @@ export function layoutTowns(t: TownInput, bucket: number, view: Box | null): Ite
     // a harbour is a building the player has paid for: it shows beside whatever stands there
     if (t.harbours?.has(p.id) && kmPerPx <= DOTS_FROM) out.push(item(x, y, { kind: 'sprite', name: 'harbour' }, -(px / 2 + 13), 4, 24, 0.5, 1));
     if (t.quiet && kmPerPx > NAMES_FROM / 2) continue;
+    if (t.capitalsOnly && !nation) continue;
     if (kmPerPx > (nation ? CAPITAL_NAMES_FROM_KM_PER_PX : NAMES_FROM)) continue;
     const text = nation ? `${t.quiet ? '★ ' : ''}${cityOf(t.world, p.id) ?? p.name}` : capitalName(p.name, false, across / kmPerPx, kmPerPx);
     if (text) names.push({ id: p.id, text, x, y: y + (px ? 13 : 9 + placePx(kmPerPx, across) / 2) * kmPerPx, rank: nation ? 0 : 1 + 1e5 / p.areaKm2, px: nation ? fontPx + 2 : fontPx, bold: nation });
@@ -216,11 +219,51 @@ function thinTags(pieces: Piece[], fixed: Item[], selected: number | null, kmPer
   };
 }
 
+/** armies nearer each other than this on the screen would hide each other's badges */
+const GATHER_PX = 34;
+/** from here on every army is shown for itself, however tight they stand */
+const GATHER_FROM = 1.5;
+
+/**
+ * Armies of one country that lie too close to be told apart are drawn as one, with all their units on the badge. The chosen
+ * army and those in battle stay as they are, and so do the ones on one spot close by, which stand in a row.
+ */
+export function gatherArmies(armies: readonly ArmyMarker[], kmPerPx: number, selected: number | null): ArmyMarker[] {
+  if (kmPerPx < GATHER_FROM) return [...armies];
+  const near = GATHER_PX * pieceScale(kmPerPx) * kmPerPx;
+  const free = (a: ArmyMarker) => a.id !== selected && !a.inBattle;
+  // the biggest first: the small ones around it join it, and it is its place and figure that show
+  const order = [...armies].sort((a, b) => (b.units ?? 0) - (a.units ?? 0) || a.id - b.id);
+  const taken = new Set<number>(), stands = new Map<number, ArmyMarker>();
+  for (const a of order) {
+    if (taken.has(a.id)) continue;
+    taken.add(a.id);
+    const with_ = free(a) ? order.filter((b) => !taken.has(b.id) && free(b) && !(kmPerPx <= PLATES_FROM && spotOf(a) === spotOf(b)) && b.color === a.color && b.side === a.side && b.boat === a.boat && Math.hypot(a.x - b.x, a.y - b.y) < near) : [];
+    if (!with_.length) {
+      stands.set(a.id, a);
+      continue;
+    }
+    for (const b of with_) taken.add(b.id);
+    const all = [a, ...with_], known = all.every((b) => b.units !== undefined);
+    const kinds = new Map<UnitType, number>();
+    for (const b of all) for (const [t, n] of b.plate ?? []) kinds.set(t, (kinds.get(t) ?? 0) + n);
+    const units = all.reduce((n, b) => n + (b.units ?? 0), 0);
+    stands.set(a.id, {
+      id: a.id, x: a.x, y: a.y, color: a.color, side: a.side, inBattle: false, anchor: a.anchor, lead: a.lead, hero: a.hero, far: a.far, boat: a.boat,
+      ...(known ? { units, plate: [...kinds].sort((x, y) => y[1] - x[1]), power: all.reduce((n, b) => n + (b.power ?? 0), 0) } : { size: 'large' as const }),
+      title: `${all.length} armies${known ? `, ${units} units` : ''}: click to come closer`,
+      gathered: all.length,
+    });
+  }
+  // in the order they came in, so that nothing changes place on the screen from one step to the next
+  return armies.flatMap((a) => stands.get(a.id) ?? []);
+}
+
 const spotOf = (a: ArmyMarker) => (a.anchor !== undefined ? 'p' + a.anchor : Math.round(a.x) + ',' + Math.round(a.y));
 
-export function layoutArmies(armies: readonly ArmyMarker[], bucket: number, selected: number | null, touch = false, quiet = false): ArmyLayout {
+export function layoutArmies(armies: readonly ArmyMarker[], bucket: number, selected: number | null, touch = false, quiet = false, badges = false): ArmyLayout {
   const kmPerPx = kmPerPxOfBucket(bucket), k = pieceScale(kmPerPx);
-  const shown = armies.filter((a) => a.side !== 'neutral' || a.inBattle || a.id === selected || (!quiet && kmPerPx <= NEUTRAL_FROM_KM_PER_PX));
+  const shown = gatherArmies(armies.filter((a) => a.side !== 'neutral' || a.inBattle || a.id === selected || (!quiet && kmPerPx <= NEUTRAL_FROM_KM_PER_PX)), kmPerPx, selected);
   const spots = new Map<string, number>(), seen = new Map<string, number>();
   for (const a of shown) spots.set(spotOf(a), (spots.get(spotOf(a)) ?? 0) + 1);
   const fixed: Item[] = [];
@@ -232,7 +275,8 @@ export function layoutArmies(armies: readonly ArmyMarker[], bucket: number, sele
     const spot = spotOf(a), n = seen.get(spot) ?? 0, of = spots.get(spot)!;
     seen.set(spot, n + 1);
     // a stranger from afar is its badge alone: it is there, and it is not in the way
-    const slight = a.side === 'neutral' && !a.inBattle && a.id !== selected && kmPerPx > STRANGER_FIGURE_FROM;
+    // (and so is everybody, for a player who wants it so)
+    const slight = (badges || (a.side === 'neutral' && kmPerPx > STRANGER_FIGURE_FROM)) && !a.inBattle && a.id !== selected;
     if (slight) {
       const label = pillLabel(a.units, a.size), size = k * 0.8, w = (badgeWidth(label.length) / 2) * size, at = pieceX(n, of) * k * 0.5;
       return {
