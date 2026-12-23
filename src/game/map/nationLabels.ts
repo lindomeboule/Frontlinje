@@ -18,9 +18,10 @@ const REGION_REACH_KM = 2600;
 
 /** The names of the regions: straight, in the middle of each one's land and as large as it is wide. They may cross the water between its countries. */
 export function regionLabels(world: World, regionOf: readonly number[], names: readonly string[]): NationLabel[] {
-  return names.map((name, region) => {
+  return names.flatMap((name, region) => {
     let area = 0, x = 0, y = 0;
     const land = world.provinces.filter((p) => regionOf[p.id] === region);
+    if (!land.length) return []; // a region of another map, or one that lies only partly on this one
     const far = (a: (typeof land)[number], b: (typeof land)[number]) => Math.hypot(a.center[0] - b.center[0], a.center[1] - b.center[1]);
     const middle = land.reduce((best, p) => (land.reduce((s, q) => s + far(p, q), 0) < land.reduce((s, q) => s + far(best, q), 0) ? p : best));
     for (const p of land) {
@@ -31,7 +32,7 @@ export function regionLabels(world: World, regionOf: readonly number[], names: r
       y += p.center[1] * p.areaKm2;
     }
     const size = Math.max(42, Math.min(330, (Math.sqrt(area) * 1.3) / (name.length * 0.84)));
-    return { nation: region, x: x / area, y: y / area, size, angle: 0, span: name.length * size };
+    return [{ nation: region, x: x / area, y: y / area, size, angle: 0, span: name.length * size }];
   });
 }
 
