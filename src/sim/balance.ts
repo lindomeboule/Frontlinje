@@ -98,6 +98,8 @@ export const HERO_TRAVEL_STEPS = STEPS_PER_DAY;
 export const DAYS_HERO_AWAY = 5;
 /** what each gives, in percent of the usual (work and recruiting: of the usual time) */
 export const HERO_PERCENT = { falk: 130, orlov: 140, brandt: 140, moreau: 125, lindqvistRoads: 50, haleSpeed: 150, hale: 125, stahl: 140, varga: 160, finch: 200, okoye: 50, ruiz: 50, vega: 140 } as const;
+/** how many buildings, and how many units, may wait in a province while one is being made */
+export const QUEUE_PLACES = 2;
 /** the level a unit's building must have; 1 where it is not listed */
 export const UNIT_LEVEL: Partial<Record<UnitType, number>> = { machinegun: 2, armored: 2, tank: 3, storm: 3, train: 3, destroyer: 2, submarine: 3, battleship: 4 };
 export const DRONE_LEVEL = 4;

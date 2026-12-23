@@ -11,6 +11,7 @@ import { project } from './statecraft';
 import { dailyNeeds, dailyPay } from './upkeep';
 import { mixIn } from './veterans';
 import { DRONES_MAX } from './drones';
+import { startNext } from './queue';
 import { addPlanes, isPlane, mendPlanes } from './planes';
 import { countryBonuses, goodsPercent, levelOf, MAX_LEVEL, moneyPercent, moraleCap, setLevel, type Built } from './buildings';
 import { BUILDINGS, landUnits, WARSHIPS, noUnits, RESOURCES, STOCK_KEYS, UNIT_TYPES, type GameState, type NationId, type Resource, type Stock } from './types';
@@ -26,7 +27,9 @@ export function pay(stock: Stock, cost: Partial<Stock>): void {
 
 /** Buildings and recruits whose time is up are delivered. */
 export function finishWork(state: GameState): void {
+  const waiting: GameState['provinces'] = [];
   for (const p of state.provinces) {
+    if (p.buildQueue || p.recruitQueue) waiting.push(p);
     if (p.construction && p.construction.done <= state.tick) {
       const { building } = p.construction;
       const level = Math.min(MAX_LEVEL, levelOf(p, building) + 1);
@@ -68,6 +71,7 @@ export function finishWork(state: GameState): void {
       pushEvent(state, { tick: state.tick, type: 'recruited', nation: p.owner, province: p.id, unit });
     }
   }
+  for (const p of waiting) startNext(state, p);
 }
 
 /** What a province yields in a day at its present morale: [of its resource, money]. `region`: percent more for a region held whole (see regions.ts); it is added to what the buildings give.

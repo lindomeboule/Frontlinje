@@ -102,6 +102,9 @@ export interface Province {
   construction: { building: Building; done: number } | null;
   /** the unit being recruited and the tick it is ready */
   recruiting: { unit: Recruit; done: number } | null;
+  /** ordered and paid for, waiting for the one before (see queue.ts); a building with the level that was paid for */
+  buildQueue?: { building: Building; level: number }[];
+  recruitQueue?: Recruit[];
   /** drones ready to be sent from here (its owner sees them) */
   drones?: number;
   /** planes that stand here (its owner sees them), and whether the fighters among them patrol (see planes.ts) */
@@ -319,6 +322,8 @@ export type Order =
   /** `buyMissing`: goods that are lacking are bought on the market in the same order */
   | { type: 'build'; nation: NationId; province: ProvinceId; building: Building; buyMissing?: boolean }
   | { type: 'recruit'; nation: NationId; province: ProvinceId; unit: Recruit; buyMissing?: boolean }
+  /** takes a waiting building or unit off its list, and pays it back */
+  | { type: 'unqueue'; nation: NationId; province: ProvinceId; list: 'build' | 'recruit'; index: number }
   | { type: 'launchDrone'; nation: NationId; province: ProvinceId; target: ProvinceId }
   | { type: 'fly'; nation: NationId; province: ProvinceId; target: ProvinceId; planes: Partial<Record<PlaneType, number>> }
   /** the fighters of an airfield meet enemy planes and drones in reach, or rest */

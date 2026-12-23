@@ -130,7 +130,7 @@ const refusals: [string, Prep, (g: GameState) => { ok: boolean }][] = [
   ['a building called __proto__', none, (g) => build(g, 1, '__proto__')],
   ['a building called constructor', none, (g) => build(g, 1, 'constructor')],
   ['a building at its highest level', (g) => ((g.provinces[1].buildings = ['barracks']), (g.provinces[1].levels = { barracks: 4 })), (g) => build(g, 1, 'barracks')],
-  ['a province already building', (g) => build(g, 1, 'barracks'), (g) => build(g, 1, 'factory')],
+  ['a province with a full building queue', (g) => { for (let i = 0; i < 3; i++) build(g, 1, 'barracks'); }, (g) => build(g, 1, 'factory')],
   ['a nation that cannot pay', (g) => (g.nations[0].stock.wood = 39), (g) => build(g, 1, 'barracks')],
   ['a missing province field', none, (g) => applyOrder(g, { type: 'build', nation: 0, building: 'barracks' } as unknown as Order)],
   ['recruiting without the building', none, (g) => recruit(g, 1, 'infantry')],
@@ -138,7 +138,7 @@ const refusals: [string, Prep, (g: GameState) => { ok: boolean }][] = [
   ['recruiting a unit called null', (g) => (g.provinces[1].buildings = ['barracks']), (g) => applyOrder(g, { type: 'recruit', nation: 0, province: 1, unit: null } as unknown as Order)],
   ['recruiting tanks in a barracks', (g) => (g.provinces[1].buildings = ['barracks']), (g) => recruit(g, 1, 'armored')],
   ['recruiting what it cannot pay', (g) => ((g.provinces[1].buildings = ['barracks']), (g.nations[0].stock.money = 19)), (g) => recruit(g, 1, 'infantry')],
-  ['recruiting twice in one province', (g) => ((g.provinces[1].buildings = ['barracks']), recruit(g, 1, 'infantry')), (g) => recruit(g, 1, 'cavalry')],
+  ['a province with a full recruiting queue', (g) => { g.provinces[1].buildings = ['barracks']; for (let i = 0; i < 3; i++) recruit(g, 1, 'infantry'); }, (g) => recruit(g, 1, 'cavalry')],
   ['recruiting in another nation\'s province', (g) => (g.provinces[2].buildings = ['barracks']), (g) => recruit(g, 2, 'infantry')],
 ];
 test.each(refusals)('refuses %s and leaves everything as it was', (_name, prep, act) => {
@@ -171,7 +171,6 @@ test('a recruited unit joins the army standing in the province', () => {
   g.provinces[0].buildings = ['barracks'];
   expect(recruit(g, 0, 'cavalry')).toEqual({ ok: true });
   expect(g.nations[0].stock).toMatchObject({ food: 980, money: 960 });
-  expect(recruit(g, 0, 'infantry').ok).toBe(false); // one at a time
   for (let i = 0; i < 216; i++) step(g);
   expect(g.armies[0].hp).toEqual({ ...noUnits(), infantry: 50, cavalry: 12, artillery: 0, armored: 0 });
   expect(g.provinces[0].recruiting).toBeNull();

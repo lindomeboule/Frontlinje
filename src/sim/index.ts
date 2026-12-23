@@ -12,6 +12,7 @@ export * from './upkeep';
 export * from './buildings';
 export * from './power';
 export * from './drones';
+export { plannedLevel, queuePlaces } from './queue';
 export { ARMY_HEROES, HERO_IDS, heroesOut, heroSlots, isAway, PROVINCE_HEROES } from './heroes';
 export { airfieldRoom, flightRange, isPlane, planeCount, planesIn, planesOf, planeSteps } from './planes';
 export { areAtWar, canEnter, relationOf } from './relations';

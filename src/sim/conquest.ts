@@ -60,6 +60,8 @@ export function resolveConquest(state: GameState): void {
     delete province.fieldworks;
     province.construction = null;
     province.recruiting = null;
+    delete province.buildQueue;
+    delete province.recruitQueue;
     delete province.drones;
     delete province.planes; // what stands on the field is lost
     delete province.airPatrol;

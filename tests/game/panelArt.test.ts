@@ -77,17 +77,17 @@ test('armyCardShowsFiguresWithCounts, far armies only the unknown figure', () =>
   expect(far).toContain('A medium army');
 });
 
-test('while a building is under way nothing else can be built, and the province says so once', () => {
+test('while a building is under way others can wait their turn, until the list is full', () => {
   const g = tiny();
   const rich = { food: 1000, wood: 1000, iron: 1000, coal: 1000, oil: 1000, money: 1000 };
   g.provinces[0].construction = { building: 'barracks', done: 50 };
   const p = viewFor(g, 0).provinces[0];
   const html = renderToStaticMarkup(h(ProvinceSection, { province: p, ownerName: 'Noll', isCapital: true, stock: rich, tick: 0, onBuild: noop, onRecruit: noop }));
-  expect(html.match(/already building/g)?.length).toBe(1);
   expect(html).not.toContain('Build: ');
+  expect(html).toContain('Queue: Factory');
   expect(html).toContain('done in 9 h');
   const idle = renderToStaticMarkup(h(ProvinceSection, { province: viewFor(tiny(), 0).provinces[0], ownerName: 'Noll', isCapital: true, stock: rich, tick: 0, onBuild: noop, onRecruit: noop }));
-  expect(idle).not.toContain('already building');
+  expect(idle).not.toContain('Queue: ');
   expect(idle).toContain('Build: Barracks');
 });
 

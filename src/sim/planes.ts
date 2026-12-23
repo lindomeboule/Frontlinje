@@ -26,9 +26,9 @@ export const airfieldRoom = (p: Pick<Province, 'buildings' | 'levels'>): number 
 /** the kinds there are any of */
 const kindsOf = (planes: PlaneHp | undefined): PlaneType[] => PLANE_TYPES.filter((t) => (planes?.[t] ?? 0) > 0);
 
-/** planes that live at an airfield: those that stand there, are out from it or on their way to it, or are being built */
-export function planesOf(state: Pick<GameState, 'flights'>, p: Pick<Province, 'id' | 'planes' | 'recruiting'>): number {
-  let n = planesIn(p.planes) + (p.recruiting && isPlane(p.recruiting.unit) ? 1 : 0);
+/** planes that live at an airfield: those that stand there, are out from it or on their way to it, or are being built or waited for */
+export function planesOf(state: Pick<GameState, 'flights'>, p: Pick<Province, 'id' | 'planes' | 'recruiting' | 'recruitQueue'>): number {
+  let n = planesIn(p.planes) + (p.recruiting && isPlane(p.recruiting.unit) ? 1 : 0) + (p.recruitQueue ?? []).filter(isPlane).length;
   for (const f of state.flights ?? []) if (f.planes && (f.home || f.rebase ? f.target : f.from) === p.id) n += planesIn(f.planes);
   return n;
 }

@@ -100,6 +100,7 @@ export function countryInfo(view: NationView, province: number, canOrder: boolea
         airBases={canOrder ? airBasesFor(view, pv) : []}
         onFly={(from, planes) => void order({ type: 'fly', nation: view.me, province: from, target: pv.id, planes })}
         onAirPatrol={(on) => void order({ type: 'airPatrol', nation: view.me, province: pv.id, on })}
+        onUnqueue={(list, index) => void order({ type: 'unqueue', nation: view.me, province: pv.id, list, index })}
         onBuild={(building, buyMissing) => void order({ type: 'build', nation: view.me, province: pv.id, building, ...(buyMissing ? { buyMissing } : {}) })}
         onRecruit={(unit, buyMissing) => void order({ type: 'recruit', nation: view.me, province: pv.id, unit, ...(buyMissing ? { buyMissing } : {}) })}
       />

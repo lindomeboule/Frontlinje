@@ -280,6 +280,8 @@ function quickView(p: Province, seen: boolean, own: boolean, spied: boolean): Pr
     hero: seen ? p.hero : undefined,
     construction: own ? p.construction : null,
     recruiting: own ? p.recruiting : null,
+    buildQueue: own ? p.buildQueue : undefined,
+    recruitQueue: own ? p.recruitQueue : undefined,
     drones: own ? p.drones : undefined,
     airPatrol: own ? p.airPatrol : undefined,
     planes: own || spied ? p.planes : undefined,
@@ -396,9 +398,13 @@ export function viewFor(state: GameState, nation: NationId, readOnly = false): N
       if (p.owner !== nation) {
         if (view.drones !== undefined) delete view.drones;
         if (view.airPatrol !== undefined) delete view.airPatrol;
+        if (view.buildQueue) delete view.buildQueue;
+        if (view.recruitQueue) delete view.recruitQueue;
         if (view.planes && !spied.has(p.id)) delete view.planes; // only scouts see what stands on an airfield
       }
       if (view.planes) view.planes = { ...view.planes };
+      if (view.buildQueue) view.buildQueue = view.buildQueue.map((q) => ({ ...q }));
+      if (view.recruitQueue) view.recruitQueue = [...view.recruitQueue];
       return view;
     }),
     armies: state.armies.filter((a) => armySeen(state, a, seers, visible)).map((a) => {

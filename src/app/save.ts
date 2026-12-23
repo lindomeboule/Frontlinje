@@ -122,6 +122,8 @@ function read(json: string, versions: number[]): GameState {
     check(p.planes === undefined || isPlanes(p.planes), 'planes');
     check(p.airPatrol === undefined || p.airPatrol === true, 'air patrol');
     check(isHero(p.hero), 'hero in a province');
+    check(p.buildQueue === undefined || (Array.isArray(p.buildQueue) && p.buildQueue.length > 0 && p.buildQueue.every((q: unknown) => isObj(q) && BUILDINGS.includes(q.building) && isNat(q.level) && q.level >= 1 && q.level <= 4)), 'building queue');
+    check(p.recruitQueue === undefined || (Array.isArray(p.recruitQueue) && p.recruitQueue.length > 0 && p.recruitQueue.every((u: unknown) => u === 'drone' || PLANES.includes(u as string) || UNITS.includes(u as string))), 'recruiting queue');
     check(p.recruiting === null || (isObj(p.recruiting) && (p.recruiting.unit === 'drone' || PLANES.includes(p.recruiting.unit) || UNITS.includes(p.recruiting.unit)) && isNat(p.recruiting.done)), 'recruiting');
   });
   s.nations.forEach((n: unknown, i: number) => {

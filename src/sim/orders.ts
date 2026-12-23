@@ -7,6 +7,7 @@ import { applyDiplomacy } from './diplomacy';
 import { canAfford, pay } from './economy';
 import { carryOut, MARKET_LOT, MARKET_MAX, marketStep, nationsTrading, pricesOf, purchasesFor, quote } from './market';
 import { MSG } from './messages';
+import { plannedLevel, queuePlaces, takeOff } from './queue';
 import { routeAt, stepM } from './movement';
 import { findPath } from './path';
 import { areAtWar, canEnter, trainMayEnter } from './relations';
@@ -101,21 +102,30 @@ export function applyOrder(state: GameState, order: Order): OrderResult {
     if (order.type === 'build') {
       if (!BUILDINGS.includes(order.building)) return no(MSG.unknownBuilding);
       if (order.building === 'harbour' && province.terrain !== 'coast') return no(MSG.notCoastal);
-      const level = levelOf(province, order.building) + 1;
+      const level = plannedLevel(province, order.building) + 1, waits = province.construction !== null;
       if (level > MAX_LEVEL) return no(MSG.fullyBuilt);
-      if (province.construction) return no(MSG.alreadyBuilding);
+      if (waits && (province.buildQueue?.length ?? 0) >= queuePlaces(nation)) return no(MSG.queueFull(queuePlaces(nation)));
       if (!settle(state, nation, buildCost(order.building, level), order.buyMissing)) return no(MSG.cantAfford);
-      province.construction = { building: order.building, done: state.tick + workSteps(province, order.building) };
+      if (waits) province.buildQueue = [...(province.buildQueue ?? []), { building: order.building, level }];
+      else province.construction = { building: order.building, done: state.tick + workSteps(province, order.building) };
       return OK;
     }
     if (order.unit !== 'drone' && !isPlane(order.unit) && !UNIT_TYPES.includes(order.unit)) return no(MSG.unknownUnit);
     if (!canRecruit(province, order.unit)) return no(MSG.buildingMissing);
-    if (order.unit === 'drone' && (province.drones ?? 0) >= DRONES_MAX) return no(MSG.dronesFull(DRONES_MAX));
-    if (province.recruiting) return no(MSG.alreadyRecruiting);
+    if (order.unit === 'drone' && (province.drones ?? 0) + [province.recruiting?.unit, ...(province.recruitQueue ?? [])].filter((u) => u === 'drone').length >= DRONES_MAX) return no(MSG.dronesFull(DRONES_MAX));
+    if (province.recruiting && (province.recruitQueue?.length ?? 0) >= queuePlaces(nation)) return no(MSG.queueFull(queuePlaces(nation)));
     if (isPlane(order.unit) && planesOf(state, province) >= airfieldRoom(province)) return no(MSG.airfieldFull(airfieldRoom(province)));
     if (!settle(state, nation, recruitCost(order.unit), order.buyMissing)) return no(MSG.cantAfford);
-    province.recruiting = { unit: order.unit, done: state.tick + recruitSteps(province, order.unit) };
+    if (province.recruiting) province.recruitQueue = [...(province.recruitQueue ?? []), order.unit];
+    else province.recruiting = { unit: order.unit, done: state.tick + recruitSteps(province, order.unit) };
     return OK;
+  }
+  if (order.type === 'unqueue') {
+    const province = isId(order.province) ? state.provinces[order.province] : undefined;
+    if (!province) return no(MSG.unknownProvince);
+    if (province.owner !== nation.id) return no(MSG.notYourProvince);
+    if ((order.list !== 'build' && order.list !== 'recruit') || !isId(order.index)) return no(MSG.invalidOrder);
+    return takeOff(nation, province, order.list, order.index) ? OK : no(MSG.notInQueue);
   }
   if (order.type === 'launchDrone') {
     if (!isId(order.province) || !isId(order.target)) return no(MSG.invalidOrder);
