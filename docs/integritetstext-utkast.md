@@ -17,7 +17,8 @@
 4. **Typsnitten.** Klart: de ligger på vår egen server, så Google får inte längre besökarnas IP-adress. Gäller på den riktiga sidan först
    när den versionen är publicerad.
 5. **Åldersgräns.** Klart: 13 år, bestämt 2026-12-23. Den visas också där man skapar konto.
-6. **Gamla konton.** De ligger i dag kvar tills ägaren tar bort dem. Överväg att ta bort konton som inte har använts på till exempel två år.
+6. **Gamla konton.** Klart: konton som inte har använts på två år tas bort, bestämt 2026-12-23. Ägaren varnas per mejl en månad innan. Det
+   börjar gälla först när mejlen (punkt 7) är inkopplad; till dess tas inga konton bort, och sidan nämner det inte.
 7. **Mejl.** När Resend kopplas in ska det stycket vara med. Fram till dess ska det strykas.
 8. **Betalningar.** Texten säger inget om dem. Den måste utökas innan något säljs.
 
@@ -38,13 +39,15 @@ uppgifter. Du kan ta bort ditt konto när du vill, på kontosidan.
 
 | Uppgift | Varför | Rättslig grund | Hur länge |
 |---|---|---|---|
-| Namn, mejladress och lösenord. Lösenordet sparas bara i en form som inte går att läsa ut | För att du ska kunna ha ett konto och logga in | Avtal: vi kan inte ge dig ett konto annars | Tills du tar bort kontot |
+| Namn, mejladress och lösenord. Lösenordet sparas bara i en form som inte går att läsa ut | För att du ska kunna ha ett konto och logga in | Avtal: vi kan inte ge dig ett konto annars | Tills du tar bort kontot, eller inte har använt det på två år |
 | Inloggningar på dina enheter | För att du ska slippa logga in varje gång | Avtal | Tills du loggar ut, eller efter 90 dagar utan användning |
 | Dina spel: land, order, arménamn och när du senast var inne | För att spelet ska fungera, och för att datorn ska kunna ta över när du är borta | Avtal | Spelet tas bort en vecka efter att det är slut |
-| Resultat från avslutade spel, medaljer, medlemskap, vilka dagar du har spelat, och din valda färg och flagga | För att visa din historik och ge dig det du har tjänat ihop | Avtal | Tills du tar bort kontot |
+| Resultat från avslutade spel, medaljer, medlemskap, vilka dagar du har spelat, och din valda färg och flagga | För att visa din historik och ge dig det du har tjänat ihop | Avtal | Tills du tar bort kontot, eller inte har använt det på två år |
 | Vem som bjöd in dig, om du kom via en väns länk | För att vännen ska få sin belöning | Berättigat intresse: att kunna belöna den som bjuder in, utan att det går att fuska | Tills du eller vännen tar bort kontot |
 | Adress till din webbläsare för notiser | För att skicka de notiser du själv har slagit på | Samtycke, som du kan ta tillbaka genom att stänga av notiserna | Tills du stänger av dem eller spelet tas bort |
 | Din IP-adress | För att stoppa den som försöker gissa lösenord eller överbelasta servern | Berättigat intresse: att skydda spelet och kontona | Högst ungefär en timme i vår server. Vårt webbhotell kan ha egna loggar: [kontrollera hur länge] |
+
+Ett konto som inte har använts på två år tas bort. Vi mejlar dig en månad innan, och du behåller kontot genom att logga in.
 
 När ett spel har tagits bort sparar vi i ett år en kod som inte går att koppla till ditt namn, så att en gammal länk kan svara att
 spelet är borttaget.
@@ -61,7 +64,7 @@ Andra ser ditt namn och vilket land du leder. De ser aldrig din mejladress. Arm�
 
 - **Railway** driver servern där allt lagras. Servern står i Nederländerna.
 - **Google, Mozilla, Microsoft eller Apple** förmedlar notiser, om du har slagit på dem. Vilket det blir beror på din webbläsare.
-- **Resend** skickar mejl när du har glömt ditt lösenord, och får då din mejladress. [Tas med först när det används.]
+- **Resend** skickar mejl när du har glömt ditt lösenord eller när ditt konto snart tas bort, och får då din mejladress. [Tas med först när det används.]
 
 Vi lämnar inte ut uppgifter till någon annan, om inte lagen kräver det.
 
@@ -112,13 +115,15 @@ delete your account whenever you like, on the account page.
 
 | Information | Why | Legal basis | How long |
 |---|---|---|---|
-| Name, email address and password. The password is only kept in a form that cannot be read | So that you can have an account and log in | Contract: we cannot give you an account otherwise | Until you delete the account |
+| Name, email address and password. The password is only kept in a form that cannot be read | So that you can have an account and log in | Contract: we cannot give you an account otherwise | Until you delete the account, or have not used it for two years |
 | Logins on your devices | So that you do not have to log in every time | Contract | Until you log out, or after 90 days without use |
 | Your games: country, orders, names of armies and when you were last there | For the game to work, and for the computer to take over while you are away | Contract | The game is deleted a week after it has ended |
-| Results of finished games, medals, memberships, the days you have played, and the colour and flag you have chosen | To show your history and give you what you have earned | Contract | Until you delete the account |
+| Results of finished games, medals, memberships, the days you have played, and the colour and flag you have chosen | To show your history and give you what you have earned | Contract | Until you delete the account, or have not used it for two years |
 | Who invited you, if you came by a friend's link | To give your friend the reward | Legitimate interest: rewarding those who invite others, without cheating | Until you or your friend delete the account |
 | Your browser's address for notices | To send the notices you have switched on yourself | Consent, which you take back by switching them off | Until you switch them off or the game is deleted |
 | Your IP address | To stop anyone who tries to guess passwords or overload the server | Legitimate interest: protecting the game and the accounts | About an hour at most in our server. Our hosting company may have logs of its own: [check how long] |
+
+An account that has not been used for two years is deleted. We send you an email a month before, and you keep the account by logging in.
 
 When a game has been deleted we keep, for a year, a code that cannot be linked to your name, so that an old link can answer that the game
 is gone.
@@ -135,7 +140,7 @@ Choose another name than your real one if you do not want to be recognised.
 
 - **Railway** runs the server where everything is stored. The server is in the Netherlands.
 - **Google, Mozilla, Microsoft or Apple** deliver notices, if you have switched them on. Which one depends on your browser.
-- **Resend** sends an email when you have forgotten your password, and then receives your email address. [To be included once it is used.]
+- **Resend** sends an email when you have forgotten your password or your account is about to be deleted, and then receives your email address. [To be included once it is used.]
 
 We give the information to nobody else, unless the law requires it.
 

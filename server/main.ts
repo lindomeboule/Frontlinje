@@ -81,6 +81,12 @@ function cleanup(): void {
   } catch (e) {
     console.error('Cleanup failed', e);
   }
+  server.tidyAccounts().then(
+    ({ warned, removed }) => {
+      if (warned || removed) console.log(`Unused accounts: ${warned} warned, ${removed} removed`);
+    },
+    (e) => console.error('Tidying accounts failed', e),
+  );
 }
 
 backup();

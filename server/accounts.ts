@@ -17,6 +17,8 @@ export type MailSender = (to: string, subject: string, text: string) => Promise<
 const HOUR = 3600 * 1000, DAY = 24 * HOUR;
 export const SESSION_MS = 90 * DAY;
 export const RESET_MS = HOUR;
+/** an account unused for this long is removed, after a warning by email this long before */
+export const ACCOUNT_IDLE_MS = 730 * DAY, WARN_BEFORE_MS = 30 * DAY;
 export const PASSWORD_MIN = 8, PASSWORD_MAX = 200;
 export const ACCOUNT_NAME_MIN = 3, ACCOUNT_NAME_MAX = 20;
 /** wrong passwords for one email before it has to wait, and for how long */
@@ -37,7 +39,9 @@ CREATE TABLE IF NOT EXISTS accounts (
   email TEXT NOT NULL UNIQUE,
   salt TEXT NOT NULL,
   hash TEXT NOT NULL,
-  created INTEGER NOT NULL
+  created INTEGER NOT NULL,
+  seen INTEGER NOT NULL DEFAULT 0,
+  warned INTEGER
 );
 CREATE TABLE IF NOT EXISTS sessions (
   token_hash TEXT PRIMARY KEY,
@@ -87,6 +91,11 @@ export class Accounts {
     // null: a player from before there were accounts
     if (!columns.includes('account')) raw.exec('ALTER TABLE players ADD COLUMN account INTEGER');
     raw.exec('CREATE INDEX IF NOT EXISTS players_account ON players (account)');
+    // when the account was last used, and when it was warned of being removed; older accounts are counted from now
+    if (!(raw.prepare('PRAGMA table_info(accounts)').all() as unknown as { name: string }[]).some((c) => c.name === 'seen')) {
+      raw.exec('ALTER TABLE accounts ADD COLUMN seen INTEGER NOT NULL DEFAULT 0; ALTER TABLE accounts ADD COLUMN warned INTEGER');
+      raw.prepare('UPDATE accounts SET seen = ?').run(now());
+    }
   }
 
   private one<T>(sql: string, ...args: (string | number)[]): T | undefined {
@@ -103,8 +112,14 @@ export class Accounts {
     }
   }
 
+  /** the account is in use: a warning no longer counts */
+  private seen(account: number): void {
+    this.raw.prepare('UPDATE accounts SET seen = ?, warned = NULL WHERE id = ?').run(this.now(), account);
+  }
+
   private session(account: number): string {
     const token = newToken();
+    this.seen(account);
     this.raw.prepare('INSERT INTO sessions (token_hash, account, used) VALUES (?, ?, ?)').run(sha(token), account, this.now());
     return token;
   }
@@ -168,7 +183,10 @@ export class Accounts {
       this.raw.prepare('DELETE FROM sessions WHERE token_hash = ?').run(h);
       return null;
     }
-    if (t - s.used >= DAY) this.raw.prepare('UPDATE sessions SET used = ? WHERE token_hash = ?').run(t, h);
+    if (t - s.used >= DAY) {
+      this.raw.prepare('UPDATE sessions SET used = ? WHERE token_hash = ?').run(t, h);
+      this.seen(s.account);
+    }
     const a = this.one<Row>('SELECT * FROM accounts WHERE id = ?', s.account);
     return a ? { id: a.id, name: a.name, email: a.email } : null;
   }
@@ -221,11 +239,35 @@ export class Accounts {
   async remove(account: Account, password: unknown): Promise<Answer<{ players: number[] }>> {
     const r = await this.check(account.email, password);
     if (!r.ok) return r;
-    const players = this.shutOut(account.id);
-    this.raw.prepare('UPDATE players SET name = ?, push = NULL, account = NULL WHERE account = ?').run('Former player', account.id);
-    this.raw.prepare('DELETE FROM resets WHERE account = ?').run(account.id);
-    this.raw.prepare('DELETE FROM accounts WHERE id = ?').run(account.id);
-    return { ok: true, players };
+    return { ok: true, players: this.erase(account.id) };
+  }
+
+  /** removes an account without asking for its password; returns the players it was */
+  erase(account: number): number[] {
+    const players = this.shutOut(account);
+    this.raw.prepare('UPDATE players SET name = ?, push = NULL, account = NULL WHERE account = ?').run('Former player', account);
+    this.raw.prepare('DELETE FROM resets WHERE account = ?').run(account);
+    this.raw.prepare('DELETE FROM accounts WHERE id = ?').run(account);
+    return players;
+  }
+
+  // ---- accounts nobody uses ----
+
+  /** accounts to warn that they will be removed; those with a place in a game are in use */
+  toWarn(): (Account & { seen: number })[] {
+    return this.raw.prepare('SELECT id, name, email, seen FROM accounts WHERE warned IS NULL AND seen <= ? AND id NOT IN (SELECT account FROM players WHERE account IS NOT NULL) ORDER BY seen')
+      .all(this.now() - ACCOUNT_IDLE_MS + WARN_BEFORE_MS) as unknown as (Account & { seen: number })[];
+  }
+
+  /** the warning has been sent, unless the account was used meanwhile */
+  setWarned(a: { id: number; seen: number }): void {
+    this.raw.prepare('UPDATE accounts SET warned = ? WHERE id = ? AND seen = ?').run(this.now(), a.id, a.seen);
+  }
+
+  /** accounts whose time is up: unused for long enough, and warned long enough ago */
+  toRemove(): number[] {
+    return (this.raw.prepare('SELECT id FROM accounts WHERE seen <= ? AND warned <= ? AND id NOT IN (SELECT account FROM players WHERE account IS NOT NULL)')
+      .all(this.now() - ACCOUNT_IDLE_MS, this.now() - WARN_BEFORE_MS) as unknown as { id: number }[]).map((r) => r.id);
   }
 
   // ---- its places in matches ----

@@ -7,11 +7,11 @@ import { PRIVACY, privacyShown, type PrivacyFacts } from './privacy';
 import { Sheet, SitePage } from './SitePage';
 
 /** what is kept: the information, why, the legal basis, how long */
-const kept = (hostLogs: ReactNode): [string, string, string, ReactNode][] => [
-  ['Name, email address and password. The password is only kept in a form that cannot be read', 'So that you can have an account and log in', 'Contract: we cannot give you an account otherwise', 'Until you delete the account'],
+const kept = (hostLogs: ReactNode, account: string): [string, string, string, ReactNode][] => [
+  ['Name, email address and password. The password is only kept in a form that cannot be read', 'So that you can have an account and log in', 'Contract: we cannot give you an account otherwise', account],
   ['Logins on your devices', 'So that you do not have to log in every time', 'Contract', 'Until you log out, or after 90 days without use'],
   ['Your games: country, orders, names of armies and when you were last there', 'For the game to work, and for the computer to take over while you are away', 'Contract', 'The game is deleted a week after it has ended'],
-  ['Results of finished games, medals, memberships, the days you have played, and the colour and flag you have chosen', 'To show your history and give you what you have earned', 'Contract', 'Until you delete the account'],
+  ['Results of finished games, medals, memberships, the days you have played, and the colour and flag you have chosen', 'To show your history and give you what you have earned', 'Contract', account],
   ["Who invited you, if you came by a friend's link", 'To give your friend the reward', 'Legitimate interest: rewarding those who invite others, without cheating', 'Until you or your friend delete the account'],
   ["Your browser's address for notices", 'To send the notices you have switched on yourself', 'Consent, which you take back by switching them off', 'Until you switch them off or the game is deleted'],
   ['Your IP address', 'To stop anyone who tries to guess passwords or overload the server', 'Legitimate interest: protecting the game and the accounts', <>About an hour at most in our server. Our hosting company keeps logs of its own for {hostLogs}</>],
@@ -42,7 +42,7 @@ export function PrivacyText({ facts = PRIVACY, shown = privacyShown(facts), mail
             <tr>{HEADS.map((t) => <th key={t} scope="col" className="border-b border-ink/40 py-1 pr-4 text-left font-display text-[14px]">{t}</th>)}</tr>
           </thead>
           <tbody className="block md:table-row-group">
-            {kept(fact(facts.hostLogs, 'how long')).map((row) => (
+            {kept(fact(facts.hostLogs, 'how long'), sendsMail ? 'Until you delete the account, or have not used it for two years' : 'Until you delete the account').map((row) => (
               <tr key={row[0]} className="block border-b border-ink/20 py-2 align-top md:table-row md:py-0">
                 {row.map((cell, i) => (
                   <td key={HEADS[i]} className={`block py-0.5 md:table-cell md:py-2 md:pr-4 ${i === 0 ? 'font-semibold md:w-[32%]' : ''}`}>
@@ -54,6 +54,7 @@ export function PrivacyText({ facts = PRIVACY, shown = privacyShown(facts), mail
           </tbody>
         </table>
         <div className={text}>
+          {sendsMail && <p>An account that has not been used for two years is deleted. We send you an email a month before, and you keep the account by logging in.</p>}
           <p>When a game has been deleted we keep, for a year, a code that cannot be linked to your name, so that an old link can answer that the game is gone.</p>
           <p>We make backups every day and every week. The oldest are kept for 27 days. What you delete may therefore remain there for about four weeks.</p>
         </div>
@@ -65,7 +66,7 @@ export function PrivacyText({ facts = PRIVACY, shown = privacyShown(facts), mail
           <ul className={list}>
             <li><b>Railway</b> runs the server where everything is stored. The server is in the Netherlands.</li>
             <li><b>Google, Mozilla, Microsoft or Apple</b> deliver notices, if you have switched them on. Which one depends on your browser.</li>
-            {sendsMail && <li><b>Resend</b> sends an email when you have forgotten your password, and then receives your email address.</li>}
+            {sendsMail && <li><b>Resend</b> sends an email when you have forgotten your password or your account is about to be deleted, and then receives your email address.</li>}
           </ul>
           <p>We give the information to nobody else, unless the law requires it.</p>
           <p>Some of these companies are in the USA. The transfer is protected by {fact(facts.transfer, 'what protects the transfer')}. Contact us if you would like to see the agreements.</p>

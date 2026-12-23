@@ -37,6 +37,9 @@ Pushnotiser är avstängda om inte alla tre `VAPID_*` är satta. Spelet fungerar
 Mejl om glömt lösenord är avstängt om inte `RESEND_API_KEY`, `MAIL_FROM` och `SITE_URL` alla är satta. Konton och
 inloggning fungerar ändå, men den som glömt sitt lösenord kan då inte byta det själv.
 
+Konton som inte har använts på två år tas bort, en månad efter en varning per mejl. Den som är med i ett spel eller har ett
+medlemskap räknas som aktiv. Utan mejl skickas ingen varning, och då tas inte heller några konton bort.
+
 Databasen innehåller spelarnas mejladresser, och det gör säkerhetskopiorna också. Lösenord sparas bara som scrypt-hashar.
 Ett borttaget konto finns kvar i serverns egna kopior i upp till sju dagar och i Railways kopior i upp till 27 dagar.
 

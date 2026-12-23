@@ -60,9 +60,14 @@ export interface RunningServer {
   close(): Promise<void>;
   /** deletes matches over for more than 7 days, and matches never started within 3 days; returns their codes */
   removeOldMatches(): string[];
+  /** warns accounts that have long been unused, and removes those warned a month ago; returns how many of each */
+  tidyAccounts(): Promise<{ warned: number; removed: number }>;
 }
 
 const MAX_BODY = 16 * 1024;
+/** warnings sent by email in one go, and how long before one that failed is tried again */
+const WARNINGS_AT_ONCE = 20;
+const WARN_AGAIN_MS = 24 * 3600 * 1000;
 const MAX_ORDERS_PER_SECOND = 20;
 const KEEP_FINISHED_MS = 7 * 24 * 3600 * 1000;
 const KEEP_WAITING_MS = 3 * 24 * 3600 * 1000;
@@ -833,14 +838,53 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
       if (!a) return json(res, 401, { error: SIGN_IN });
       const r = await accounts.remove(a, body.password);
       if (!r.ok) return json(res, r.status, { error: r.reason });
-      club.forget(a.id);
-      history.forget(a.id);
-      for (const live of lives.values()) for (const p of live.match.players) if (r.players.includes(p.id)) p.name = 'Former player';
-      hangUp(r.players);
+      forgetAccount(a.id, r.players);
       setSession(res, null);
       return json(res, 200, { ok: true });
     }
     json(res, 404, { error: 'Not found.' });
+  }
+
+  /** what is left of an account when its own rows are gone */
+  function forgetAccount(id: number, players: number[]): void {
+    club.forget(id);
+    history.forget(id);
+    for (const live of lives.values()) for (const p of live.match.players) if (players.includes(p.id)) p.name = 'Former player';
+    hangUp(players);
+  }
+
+  /** when a warning last failed, by account */
+  const failedWarnings = new Map<number, number>();
+  let tidying = false;
+  async function tidyAccounts(): Promise<{ warned: number; removed: number }> {
+    const done = { warned: 0, removed: 0 };
+    if (tidying) return done;
+    tidying = true;
+    try {
+      const member = (id: number): boolean => club.tier(id).tier !== 'free';
+      for (const id of accounts.toRemove()) {
+        if (member(id)) continue;
+        forgetAccount(id, accounts.erase(id));
+        done.removed++;
+      }
+      // without mail nobody is warned, and so nobody is removed
+      if (!opts.mail || !opts.siteUrl) return done;
+      const due = accounts.toWarn().filter((a) => !member(a.id) && now() - (failedWarnings.get(a.id) ?? -Infinity) >= WARN_AGAIN_MS);
+      for (const a of due.slice(0, WARNINGS_AT_ONCE)) {
+        if (closing) break;
+        const text = `Hello ${a.name},\n\nYou have not used your Frontlinje account for almost two years. In a month we will delete it, with your medals and results.\n\nTo keep it, just log in:\n${opts.siteUrl}/account\n\nIf you do not want it any more, you need not do anything.`;
+        const ok = await opts.mail(a.email, 'Your Frontlinje account will be deleted', text).catch(() => false);
+        if (closing) break;
+        if (ok) {
+          accounts.setWarned(a);
+          failedWarnings.delete(a.id);
+          done.warned++;
+        } else failedWarnings.set(a.id, now());
+      }
+      return done;
+    } finally {
+      tidying = false;
+    }
   }
 
   function matchInfo(live: Live, viewer: number | null): unknown {
@@ -1150,6 +1194,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
 
   return {
     port: (http.address() as AddressInfo).port,
+    tidyAccounts,
     removeOldMatches() {
       const t = now();
       const codes = [...db.endedBefore(t - KEEP_FINISHED_MS), ...db.waitingCreatedBefore(t - KEEP_WAITING_MS)];

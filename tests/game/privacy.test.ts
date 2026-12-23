@@ -25,6 +25,6 @@ test('gaps are marked in a draft, and a finished text has none', () => {
 });
 
 test('the mail service is named only when it is used', () => {
-  expect(page({ facts: FACTS, mail: false })).not.toContain('Resend');
-  expect(page({ facts: FACTS, mail: true })).toContain('Resend');
+  expect(page({ facts: FACTS, mail: false })).not.toMatch(/Resend|two years/);
+  expect(page({ facts: FACTS, mail: true })).toMatch(/two years[\s\S]*Resend/);
 });
