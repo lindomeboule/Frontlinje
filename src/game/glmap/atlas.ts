@@ -105,6 +105,7 @@ const keyOf = (p: Pic): string => {
     case 'badge': return `b${p.side}${p.color}|${p.label}`;
     case 'plate': return `P${p.side}${p.color}|${p.power}|${p.stars?.join('') ?? ''}|${p.rows.join()}`;
     case 'eta': return `e|${p.text}`;
+    case 'yield': return `y${p.extra ? 1 : 0}|${p.text}`;
     case 'goal': return `g${p.color}|${p.text}`;
     case 'bar': return `r${p.width}|${p.share}`;
     case 'dot': return `d${p.color}`;
@@ -352,6 +353,24 @@ export class Atlas {
             c.font = `700 11.5px ${BODY}`;
             c.fillStyle = '#ffe3a0';
             c.fillText(p.power > 9999 ? `${Math.floor(p.power / 1000)}k` : String(p.power), w - 5, foot + 8.3);
+          },
+        };
+      }
+      case 'yield': {
+        const font = `700 11px ${BODY}`, w = measure(font, p.text) + 8, h = 14;
+        return {
+          w: w + 2, h: h + 2,
+          paint: (c) => {
+            c.beginPath();
+            c.roundRect(1, 1, w, h, 3);
+            c.fillStyle = p.extra ? '#4b5a22' : 'rgba(241,230,201,0.94)';
+            c.fill();
+            c.strokeStyle = p.extra ? '#e8dcb4' : PENCIL;
+            c.lineWidth = 0.8;
+            c.stroke();
+            c.font = font;
+            c.fillStyle = p.extra ? '#fff8dc' : INK;
+            c.fillText(p.text, 1 + w / 2, 1.6 + h / 2);
           },
         };
       }

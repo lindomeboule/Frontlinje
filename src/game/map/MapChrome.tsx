@@ -1,5 +1,6 @@
 // What lies round the map on a desktop: the label by the pointer, the map modes, the zoom buttons. Both maps use it.
 import { ZOOM_IN, ZOOM_OUT, ZOOM_RESET } from '../screenText';
+import { InfoDot } from '../ui/InfoDot';
 import { MAP_MODE_LABEL, MAP_MODES, type MapMode } from './relations';
 
 /** the label by the pointer; `x`, `y` are px of the window */
@@ -31,6 +32,7 @@ export function MapModes({ mode, onMode }: { mode: MapMode; onMode(m: MapMode): 
           {MAP_MODE_LABEL[m]}
         </button>
       ))}
+      <span className="flex items-center"><InfoDot about="mapModes" dark /></span>
     </div>
   );
 }

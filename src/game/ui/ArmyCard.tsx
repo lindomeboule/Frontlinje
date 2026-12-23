@@ -133,7 +133,7 @@ export function ArmyCardBody({ view, army, onHalt, onSplit, onMerge, onChooseTar
         <span className="mt-1 h-4 w-5 shrink-0 border border-black/60" style={{ background: owner?.color }} aria-hidden />
         <div className="min-w-0 flex-1">
           <h3 className="font-display break-words text-[16px] font-semibold leading-tight text-amber-200">
-            {army.name ? army.name : composition?.hero && army.hero ? HERO_NAME[army.hero] : mine ? (fleet ? YOUR_FLEET : YOUR_ARMY) : armyOf(owner?.name ?? UNKNOWN_NATION)}{army.units === undefined ? '' : ` · ${unitsText(army.units)}`}{mine && <InfoDot about="strength" dark />}
+            {army.name ? army.name : composition?.hero && army.hero ? HERO_NAME[army.hero] : mine ? (fleet ? YOUR_FLEET : YOUR_ARMY) : armyOf(owner?.name ?? UNKNOWN_NATION)}{army.units === undefined ? '' : ` · ${unitsText(army.units)}`}{mine && <InfoDot about={fleet ? 'fleet' : 'strength'} dark />}
           </h3>
           <p className="copy text-[14px] text-amber-50/80">
             {army.inBattle ? inBattleAt(where) : isHolding(army) ? holdingRoad(where, goal!) : goal ? marchingTo(goal, mine ? wholeHours(hoursLeft(view, army)) : null) : standingIn(where)}
@@ -163,6 +163,7 @@ export function ArmyCardBody({ view, army, onHalt, onSplit, onMerge, onChooseTar
               {UNIT_TYPES.some((u) => composition[u] > 0 && rankOf(army.xp?.[u]) > 0) && <Stars xp={army.xp?.[t]} />}
             </li>
           ))}
+          {mine && <li className="flex items-center"><InfoDot about="experience" dark /></li>}
         </ul>
       ) : (
         // far or foreign armies: the unknown figure and a size band only, never a split
@@ -183,7 +184,7 @@ export function ArmyCardBody({ view, army, onHalt, onSplit, onMerge, onChooseTar
           {onPreferTracks && !army.inBattle && !fleet && (
             <label className="mb-2 flex min-h-11 cursor-pointer items-center gap-2 font-display text-[13px] font-semibold tracking-wide text-amber-50">
               <input type="checkbox" className="h-4 w-4 accent-amber-500" checked={!!preferTracks} onChange={(e) => onPreferTracks(e.target.checked)} />
-              {PREFER_TRACKS}
+              {PREFER_TRACKS}<InfoDot about="tracks" dark />
             </label>
           )}
           {canSplit && splitting === army.id && (
@@ -198,6 +199,7 @@ export function ArmyCardBody({ view, army, onHalt, onSplit, onMerge, onChooseTar
               />
             </div>
           )}
+          {!!actions?.length && <p className="mb-1 text-[14px] text-amber-50/80">Orders<InfoDot about="armyOrders" dark /></p>}
           <div className={phone ? 'grid grid-cols-4 gap-1.5' : 'flex flex-wrap gap-2'}>
             {onChooseTarget && !army.inBattle && (
               <button type="button" className={btn} onClick={onChooseTarget}>

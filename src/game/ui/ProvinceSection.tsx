@@ -14,6 +14,10 @@ import { useIsPhone } from '../mobile/useIsPhone';
 import { DailyKeep, StrongAgainst, UnitCard, UnitLine } from './UnitCards';
 import { PlanesHere, SendPlanes, type AirBase, type PlanePick } from './AirPanel';
 import { useJump } from './jump';
+import { WORKS_PERCENT } from '../../sim/buildings';
+import { extrasOf } from '../extras';
+import { InfoDot } from './InfoDot';
+import type { InfoKey } from './infoTexts';
 import { RegionRow, type RegionProgress } from './Regions';
 
 export interface ProvinceSectionProps {
@@ -284,7 +288,7 @@ function Units({ list, verb, busy }: { list: Choice[]; verb: string; busy?: stri
 }
 
 /** on a phone the name stands in the sheet's title already */
-const Plain = ({ children }: { title: string; children: ReactNode }) => <section className="space-y-2.5">{children}</section>;
+const Plain = ({ children }: { title: string; info?: InfoKey; children: ReactNode }) => <section className="space-y-2.5">{children}</section>;
 
 /** A province: what it gives and has, what is under way, and for the player's own one list at a time of what it can build or recruit. */
 export function ProvinceSection({ rules, province: p, ownerName, isCapital, stock, tick, perks, region, prices = normalPrices(), marketStep = 5, factoryBonus = 0, drones = null, airBases = [], hero, onUnqueue, onFly, onAirPatrol, onBuild, onRecruit, onDrone }: ProvinceSectionProps) {
@@ -296,7 +300,9 @@ export function ProvinceSection({ rules, province: p, ownerName, isCapital, stoc
   const hours = (done: number) => Math.max(1, Math.ceil((done - tick) / STEPS_PER_HOUR));
   // a harbour is for the coast, and ships (like the harbour) only where a fleet has water to sail: not inland, not on a closed coast
   const sails = p.terrain === 'coast' && (p.sails?.length ?? 0) > 0;
-  const yieldNow = p.morale === null ? null : dailyYield({ morale: p.morale, buildings: p.buildings, levels: p.levels, rich: p.rich, hero: p.hero }, region && region.owned === region.size ? region.percent : 0, mine ? factoryBonus : 0, dayPercent(region?.today && { kind: region.today, region: region.region }, p));
+  const whole = region && region.owned === region.size ? region.percent : 0, today = dayPercent(region?.today && { kind: region.today, region: region.region }, p);
+  const yieldNow = p.morale === null ? null : dailyYield({ morale: p.morale, buildings: p.buildings, levels: p.levels, rich: p.rich, hero: p.hero }, whole, mine ? factoryBonus : 0, today);
+  const extras = mine ? extrasOf(p, whole, factoryBonus, today) : [];
   const good = cap(STOCK_NAME[p.resource]);
 
   const work = (b: Building): Choice => {
@@ -318,17 +324,29 @@ export function ProvinceSection({ rules, province: p, ownerName, isCapital, stoc
   const phone = useIsPhone(), Frame = phone ? Plain : Section;
 
   return (
-    <Frame title={p.name}>
+    <Frame title={p.name} info="province">
       <div className="flex divide-x divide-ink/15 rounded-sm border border-ink/20 bg-parchment-light/60 font-body">
-        <Fact picture={<Sprite name={goodsSprite(p.resource)} size={38} />} value={yieldNow ? `${yieldNow[0]}/day` : good} label={yieldNow ? good : 'Makes'} />
+        <Fact picture={<Sprite name={goodsSprite(p.resource)} size={38} />} value={yieldNow ? `+${yieldNow[0]} ${STOCK_NAME[p.resource]}` : good} label={yieldNow ? 'a day' : 'Makes'} />
         <Fact picture={<Sprite name={isCapital ? 'capital' : 'town'} size={38} />} value={TERRAIN_NAME[p.terrain]} label={isCapital ? 'Capital' : mine ? 'Your land' : ownerName} />
         {p.morale !== null && (
-          <div className="min-w-[92px] flex-1 space-y-1.5 px-2.5 py-2 leading-tight">
-            <div className="whitespace-nowrap text-[17px] font-bold">{p.morale}% <span className="text-[13px] font-normal text-ink/65">morale</span></div>
+          <div className="min-w-[72px] flex-1 space-y-1 px-2.5 py-1.5 leading-tight">
+            <div className="text-[17px] font-bold">{p.morale}%</div>
             <Bar value={p.morale / 100} tone={p.morale < 35 ? 'red' : 'ink'} />
+            <div className="text-[13px] text-ink/65">Morale</div>
           </div>
         )}
       </div>
+
+      {mine && (
+        <div className="rounded-sm border border-ink/20 bg-parchment-light/60 px-2.5 py-1.5 font-body">
+          <p className="text-[15px] font-semibold leading-tight">{extras.length ? 'What it gives extra' : 'Nothing extra yet'}<InfoDot about="extra" /></p>
+          {extras.length ? (
+            <ul className="text-[15px] leading-snug">
+              {extras.map((x) => <li key={x.from + x.of} className="flex justify-between gap-2"><span>{x.from}</span><span className={`shrink-0 font-semibold ${x.percent > 0 ? 'text-[#4b5a22]' : 'text-[#8e2a22]'}`}>{x.percent > 0 ? '+' : '−'}{Math.abs(x.percent)}% {x.of}</span></li>)}
+            </ul>
+          ) : <p className="copy text-[14px] text-ink/75">Build a {buildingName('works', p.resource)} here for {WORKS_PERCENT[0]}% more {STOCK_NAME[p.resource]}.</p>}
+        </div>
+      )}
 
       {region && <RegionRow r={region} mine={mine} info />}
 
@@ -353,7 +371,7 @@ export function ProvinceSection({ rules, province: p, ownerName, isCapital, stoc
       {mine && p.recruitQueue && <Waiting list={p.recruitQueue.map((u) => ({ sprite: unitSprite(u), name: UNIT_NAME[u] }))} onOff={onUnqueue && ((i) => onUnqueue('recruit', i))} />}
       {mine && (p.drones ?? 0) > 0 && (
         <p className="copy flex items-center gap-2 rounded-sm border border-ink/20 bg-parchment-light/60 px-2 py-1.5 font-body text-[15px]">
-          <Sprite name="drone" size={36} /> {dronesReady(p.drones!)}
+          <Sprite name="drone" size={36} /> <span>{dronesReady(p.drones!)}<InfoDot about="drones" /></span>
         </p>
       )}
       {hero}
@@ -368,12 +386,15 @@ export function ProvinceSection({ rules, province: p, ownerName, isCapital, stoc
 
       {mine && (
         <div ref={orders} className="space-y-2">
-          <div role="tablist" aria-label="Orders" className="flex overflow-hidden rounded-sm border border-ink/35 font-display text-[15px] font-semibold">
+          <div className="flex items-center">
+          <div role="tablist" aria-label="Orders" className="flex min-w-0 flex-1 overflow-hidden rounded-sm border border-ink/35 font-display text-[15px] font-semibold">
             {([['build', BUILD, 'barracks'], ['upgrade', UPGRADE, 'factory'], ['recruit', RECRUIT, 'soldier']] as const).map(([id, label, sprite]) => (
               <button key={id} type="button" role="tab" aria-selected={shown === id} onClick={() => setShown(id)} className={`flex h-11 flex-1 items-center justify-center gap-2 ${shown === id ? 'bg-wood text-amber-50' : 'hover:bg-ink/10'}`}>
                 <Sprite name={sprite} size={26} /> {label}
               </button>
             ))}
+          </div>
+          <InfoDot about={shown} />
           </div>
           <div role="tabpanel" hidden={shown !== 'build'}>
             <Choices list={buildings} verb={p.construction ? QUEUE : BUILD} busy={buildFull} done={ALL_BUILT} />

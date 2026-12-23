@@ -62,7 +62,7 @@ export interface MobileShellProps {
   topBar: MobileTopBarProps;
   tabs: MobileTab[];
   /** what a match adds: the newspaper tab, more tabs under Realm, and extra content under Post */
-  extraTabs?: { paper?: ReactNode; realmTabs?: ExtraTab[]; postExtra?: ReactNode };
+  extraTabs?: { paper?: ReactNode; realmTabs?: ExtraTab[]; /** the first thing under Post */ postTop?: ReactNode; postExtra?: ReactNode };
   /** hint, ribbon, toasts and end dialog: laid between the bars, above the sheet. The wrapper is a Tailwind
    *  `group` with data-sheet set to the sheet stop, so a part can hide under a full sheet. */
   overlay?: ReactNode;
@@ -256,7 +256,7 @@ export function MobileShell(p: MobileShellProps) {
         {prefer && (
           <label className="flex min-h-11 cursor-pointer items-center gap-2 text-[16px]">
             <input type="checkbox" className="h-5 w-5 accent-[#7a231d]" checked={preferTracks} onChange={(e) => setPreferTracks(e.target.checked)} />
-            {PREFER_TRACKS}
+            {PREFER_TRACKS}<InfoDot about="tracks" />
           </label>
         )}
         <div className="flex gap-2">
@@ -326,6 +326,7 @@ export function MobileShell(p: MobileShellProps) {
     title = TITLE.post;
     body = (
       <div className="flex flex-col gap-2 pt-1">
+        {p.extraTabs?.postTop}
         {inboxCount(view) === 0 && !p.awayPending && <p className="text-[15px] italic text-ink/75">{SHEET.noProposals}</p>}
         <InboxList view={view} onRespond={(proposal, accept) => order({ type: 'respond', nation: view.me, proposal, accept })} />
         {p.extraTabs?.postExtra}
@@ -449,6 +450,7 @@ export function MobileShell(p: MobileShellProps) {
               {MAP_MODE_LABEL[m]}
             </button>
           ))}
+          <div className="flex h-9 items-center px-4 text-[14px] text-amber-100/80">What is this?<InfoDot about="mapModes" dark /></div>
           <button type="button" onClick={() => { setModeMenu(false); p.onSettings(); }} className="flex h-11 items-center gap-2 border-t border-amber-500/40 px-4 text-left font-display text-[15px] text-amber-100 hover:bg-white/10"><Settings className="h-4 w-4" aria-hidden /> Settings</button>
         </div>
       )}

@@ -23,6 +23,8 @@ export type Pic =
   | { kind: 'badge'; label: string; side: Side; color: string }
   | { kind: 'plate'; rows: [UnitType, number][]; power: number; /** the stars of each row */ stars?: number[]; side: Side; color: string }
   | { kind: 'eta'; text: string }
+  /** what a province gives a day; `extra`: more than by itself */
+  | { kind: 'yield'; text: string; extra: boolean }
   | { kind: 'goal'; text: string; color: string }
   | { kind: 'bar'; width: number; share: number }
   | { kind: 'dot'; color: string }
@@ -149,7 +151,8 @@ export function layoutMarks(marks: readonly ProvinceMark[], bucket: number, view
     if (goods === 'sprite') {
       const g = goodsPlacement(n, goodsPx(mode), shrink, close);
       out.push(item(m.x, m.y, { kind: 'sprite', name: goodsSprite(m.resource) }, g.x, g.y, g.px, 0.5, 1));
-      if (m.bonus) out.push(item(m.x, m.y, { kind: 'text', text: `+${m.bonus}%`, px: 10, bold: true }, g.x, g.y - g.px - 5));
+      // an own province tells what it gives a day, in green when its buildings add to it
+      if (m.perDay !== undefined) out.push(item(m.x, m.y, { kind: 'yield', text: `+${m.perDay}${m.bonus && close > 1.2 ? ` (+${m.bonus}%)` : ''}`, extra: m.bonus > 0 }, g.x, g.y - g.px + 1, 1, 0.5, 1));
     }
     if (!vis.buildings) continue;
     const s = markSlots([0, 0], m.buildings, !!m.construction, n, m.fieldworks);

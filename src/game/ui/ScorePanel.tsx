@@ -67,7 +67,7 @@ export function ScoreBody({ view }: { view: NationView }) {
       <section className="space-y-2">
         <h3 className="border-b border-ink/25 pb-1 font-display text-[15px] font-semibold tracking-wide text-ink/85">{YOUR_NATION}<InfoDot about="points" /></h3>
         <div className="flex items-baseline justify-between text-[15px]">
-          <span className="font-semibold">{TOTAL}</span>
+          <span className="font-semibold">{TOTAL}<InfoDot about="scoreParts" /></span>
           <span>{points(mine?.total ?? 0)}</span>
         </div>
         <Bar value={mine?.total ?? 0} of={line} tone="green" />
@@ -119,7 +119,7 @@ export function ScoreBody({ view }: { view: NationView }) {
       </section>
 
       {!size && <section className="space-y-2">
-        <h3 className="border-b border-ink/25 pb-1 font-display text-[15px] font-semibold tracking-wide text-ink/85">{ALLIANCES}</h3>
+        <h3 className="border-b border-ink/25 pb-1 font-display text-[15px] font-semibold tracking-wide text-ink/85">{ALLIANCES}<InfoDot about="alliances" /></h3>
         {groups.length === 0 ? (
           <p className="text-[15px] italic text-ink/70">{NO_ALLIANCES}</p>
         ) : (

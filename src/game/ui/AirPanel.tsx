@@ -3,6 +3,7 @@ import { Minus, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { PLANE_TYPES, planeCount, planeSteps, PLANES, STEPS_PER_HOUR, type PlaneHp, type PlaneType, type ProvinceView } from '../../sim';
 import { Sprite, unitSprite } from '../art/sprites';
+import { InfoDot } from './InfoDot';
 import { planesNamed } from '../words';
 
 export type PlanePick = Partial<Record<PlaneType, number>>;
@@ -20,6 +21,7 @@ export function PlanesHere({ planes, patrol, onPatrol }: { planes: PlaneHp; patr
         {PLANE_TYPES.filter((t) => planes[t]).map((t) => (
           <li key={t} className="flex items-center gap-1.5"><Sprite name={unitSprite(t)} size={36} /> {planesNamed(t, planeCount(planes, t))}</li>
         ))}
+        <li><InfoDot about="planes" /></li>
       </ul>
       {onPatrol && !!planes.fighter && (
         <label className="flex min-h-11 cursor-pointer items-center gap-2 text-[15px]">

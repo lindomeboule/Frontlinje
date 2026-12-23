@@ -10,16 +10,18 @@ import { useSession } from '../../net/account';
 import { AccountForm } from './AccountForm';
 import { MapPicker } from './MapPicker';
 import { ACCOUNT, mapTitle, CREATE, BACK, SENDING_ERROR } from './text';
+import { InfoDot } from '../ui/InfoDot';
+import type { InfoKey } from '../ui/infoTexts';
 import { ErrorText, Field, firstFree, inputClass, LobbyMap, LobbyPanel, NationPicker, nationName, primaryButton, secondaryButton } from './LobbyParts';
 
 const STEPS = ['Map', 'Country', 'Game'];
 const NOBODY: ReadonlySet<number> = new Set();
 
 /** a row of choices, one of them taken */
-export function Pick<T extends string | number>({ label, options, value, onChange, note }: { label: string; options: { value: T; name: string; detail: string; disabled?: boolean }[]; value: T; onChange(v: T): void; note?: string }) {
+export function Pick<T extends string | number>({ label, options, value, onChange, note, info }: { label: string; info?: InfoKey; options: { value: T; name: string; detail: string; disabled?: boolean }[]; value: T; onChange(v: T): void; note?: string }) {
   return (
     <fieldset className="flex flex-col gap-1">
-      <legend className="mb-1 font-display text-[13px] font-semibold tracking-wide text-ink/80">{label}</legend>
+      <legend className="mb-1 font-display text-[13px] font-semibold tracking-wide text-ink/80">{label}{info && <InfoDot about={info} />}</legend>
       <div className="flex overflow-hidden rounded-sm border border-ink/35">
         {options.map((o) => (
           <label key={o.value} className={`flex min-h-12 flex-1 cursor-pointer flex-col items-center justify-center border-l border-ink/20 px-1 py-1 text-center leading-tight first:border-l-0 focus-within:outline focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-amber-500 ${o.value === value ? 'bg-wood text-amber-50' : 'hover:bg-ink/10'} ${o.disabled ? 'pointer-events-none opacity-50' : ''}`}>
@@ -104,11 +106,11 @@ export function CreateMatch() {
                 <Field label={CREATE.matchName}>
                   <input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} required className={inputClass} placeholder={CREATE.placeholder} />
                 </Field>
-                <Pick<Pace> label={CREATE.pace} value={pace} onChange={setPace} options={PACE_NAMES.map((p) => ({ value: p, name: paceLabel(p), detail: dayLength(PACES[p]) }))} note={CREATE.paceNote(dayLength(PACES[pace]), matchDays(PACES[pace]))} />
-                <Pick<PeaceDays> label={CREATE.peace} value={peace} onChange={setPeace} options={PEACE_DAYS.map((d) => ({ value: d, name: d ? CREATE.peaceDays(d) : CREATE.noPeace, detail: d ? dayLength(d * PACES[pace]) : CREATE.noPeaceDetail }))} note={CREATE.peaceNote} />
-                <Pick<TeamChoice> label={CREATE.teams} value={teams} onChange={setTeams} options={TEAM_SIZES.map((n) => ({ value: n, ...(n ? CREATE.teamsOf(n) : CREATE.noTeams) }))} note={teams ? CREATE.teamsNote(teams) : undefined} />
+                <Pick<Pace> label={CREATE.pace} info="pace" value={pace} onChange={setPace} options={PACE_NAMES.map((p) => ({ value: p, name: paceLabel(p), detail: dayLength(PACES[p]) }))} note={CREATE.paceNote(dayLength(PACES[pace]), matchDays(PACES[pace]))} />
+                <Pick<PeaceDays> label={CREATE.peace} info="peace" value={peace} onChange={setPeace} options={PEACE_DAYS.map((d) => ({ value: d, name: d ? CREATE.peaceDays(d) : CREATE.noPeace, detail: d ? dayLength(d * PACES[pace]) : CREATE.noPeaceDetail }))} note={CREATE.peaceNote} />
+                <Pick<TeamChoice> label={CREATE.teams} info="teams" value={teams} onChange={setTeams} options={TEAM_SIZES.map((n) => ({ value: n, ...(n ? CREATE.teamsOf(n) : CREATE.noTeams) }))} note={teams ? CREATE.teamsNote(teams) : undefined} />
                 <Pick<'open' | 'private'> label={CREATE.who} value={open} onChange={setOpen} options={[{ value: 'open', ...CREATE.openGame }, { value: 'private', ...CREATE.privateGame }]} />
-                <Pick<'on' | 'off'> label={CREATE.fair} value={fair} onChange={setFair} options={[{ value: 'off', ...CREATE.fairOff }, { value: 'on', ...CREATE.fairOn }]} />
+                <Pick<'on' | 'off'> label={CREATE.fair} info="fair" value={fair} onChange={setFair} options={[{ value: 'off', ...CREATE.fairOff }, { value: 'on', ...CREATE.fairOn }]} />
               </>
             )}
             {error && <ErrorText>{error}</ErrorText>}

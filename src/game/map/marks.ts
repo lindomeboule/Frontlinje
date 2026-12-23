@@ -7,7 +7,7 @@ import { DIG_STEPS, RIVER_STEP_PERCENT, STEPS_PER_HOUR } from '../../sim/balance
 import { fleetSpeed, sailKm } from '../../sim/sea';
 import { isPaved } from '../../sim/tracks';
 import { PLANE_TYPES, type PlaneType, noUnits, SEA_UNIT_TYPES, UNIT_TYPES, type Building, type Resource, type UnitType } from '../../sim/types';
-import type { ArmyView, NationView } from '../../sim';
+import { dailyYield, dayPercent, regionBonuses, type ArmyView, type NationView, type ProvinceView } from '../../sim';
 import type { ArmyMarker } from '../mapModel';
 import { armyTitle } from '../screenText';
 import { armyPoint } from '../text';
@@ -260,12 +260,17 @@ export interface ProvinceMark {
   construction?: { building: Building; progress: number };
   /** percent more goods an owned province makes with its buildings */
   bonus: number;
+  /** what an own province gives of its good in a day */
+  perDay?: number;
   /** the province is dug in (the viewer sees it only where it sees the province) */
   fieldworks: boolean;
 }
 
+const perDay = (view: NationView, p: ProvinceView, region: number): number => dailyYield({ ...p, morale: p.morale ?? 0 }, region, view.factoryBonus, dayPercent(view.today, p))[0];
+
 /** what every province shows besides its name: its goods, and the buildings the viewer may see */
 export function provinceMarks(view: NationView): ProvinceMark[] {
+  const regions = regionBonuses(view.provinces);
   return view.provinces.map((p) => {
     const c = p.construction;
     return {
@@ -276,6 +281,7 @@ export function provinceMarks(view: NationView): ProvinceMark[] {
       buildings: p.buildings,
       construction: c ? { building: c.building, progress: Math.max(0, Math.min(1, 1 - (c.done - view.tick) / workSteps(p, c.building, undefined, view.perks?.faster))) } : undefined,
       bonus: p.owner === view.me ? goodsPercent(p) : 0,
+      ...(p.owner === view.me && p.morale !== null ? { perDay: perDay(view, p, regions[p.id]) } : {}),
       fieldworks: p.fieldworks === true,
     };
   });
@@ -284,9 +290,10 @@ export function provinceMarks(view: NationView): ProvinceMark[] {
 /** changes when what the map draws on provinces changes (progress in eighths), so a step that built nothing redraws nothing */
 export function provinceMarksKey(view: NationView): string {
   let k = '';
+  const regions = regionBonuses(view.provinces);
   for (const p of view.provinces) {
     const c = p.construction;
-    k += `${p.owner === view.me ? 1 : 0}${p.fieldworks ? 'w' : ''}${p.buildings.join(',')}${p.owner === view.me ? goodsPercent(p) : ''}${c ? `+${c.building}${Math.floor((1 - (c.done - view.tick) / workSteps(p, c.building, undefined, view.perks?.faster)) * 8)}` : ''}|`;
+    k += `${p.owner === view.me ? 1 : 0}${p.fieldworks ? 'w' : ''}${p.buildings.join(',')}${p.owner === view.me ? `${goodsPercent(p)}/${perDay(view, p, regions[p.id])}` : ''}${c ? `+${c.building}${Math.floor((1 - (c.done - view.tick) / workSteps(p, c.building, undefined, view.perks?.faster)) * 8)}` : ''}|`;
   }
   return k;
 }

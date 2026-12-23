@@ -1,5 +1,8 @@
 // What the info dots say. Short, and the numbers come from the rules so they cannot fall behind.
-import { ALLIANCE_WIN, BOUNTY_FROM_DAY, BOUNTY_MOST, BOUNTY_POINTS, MISSION_POINTS, MORALE_CAP, MORALE_PER_DAY, RANK_MOST, SHORTAGE_MORALE_LOSS, SOLO_WIN, TEAM_WIN_EACH, SPIES_MOST, TAX_FREE, UPRISING_BELOW_MORALE } from '../../sim';
+import { CONQUERED_MORALE, DAYS_HERO_AWAY, ENTRENCH_PERCENT, FORCED_LOSS_PERCENT, FORCED_PACE_PERCENT, QUEUE_PLACES, SCORE_PART_MAX } from '../../sim/balance';
+import { DRONE_RANGE_KM } from '../../sim/drones';
+import { FIELDWORKS_DEFENSE, PATROL_KM, BOMBARD_KM } from '../../sim/balance';
+import { ALLIANCE_WIN, BOUNTY_FROM_DAY, BOUNTY_MOST, BOUNTY_POINTS, MISSION_POINTS, MORALE_CAP, MORALE_PER_DAY, RANK_MOST, RANK_PERCENT, RANK_XP, XP_WIN, SHORTAGE_MORALE_LOSS, SOLO_WIN, TEAM_WIN_EACH, SPIES_MOST, TAX_FREE, UPRISING_BELOW_MORALE } from '../../sim';
 
 export const INFO = {
   mission: { title: 'Your secret mission', text: `Only you can see it. Do it once, at any time, and you get ${MISSION_POINTS} points for the rest of the game. It is counted at the end of the day, and then everyone is told what it was.` },
@@ -12,11 +15,33 @@ export const INFO = {
   stores: { title: 'Stores', text: `Your provinces fill the stores and your country uses goods every day. For every good that runs out, morale falls by ${SHORTAGE_MORALE_LOSS} a day.` },
   market: { title: 'World market', text: 'The prices are the same for everyone. Buying drives a price up and selling drives it down; then it slowly goes back to normal.' },
   spies: { title: 'Spies', text: `You can have ${SPIES_MOST}. A spy abroad has a mission and may be caught. A spy at home stands guard and makes it harder for the spies of others.` },
-  heroes: { title: 'Heroes', text: 'A hero goes with an army or stays in a province and makes it better at one thing. It can also march and fight alone. If the hero, the army or the province is lost, the hero is away for some days.' },
+  heroes: { title: 'Heroes', text: 'A hero goes with an army or stays in a province and makes it better at one thing. It can also march and fight alone. If the hero, the army or the province is lost, the hero is away for ' + DAYS_HERO_AWAY + ' days.' },
   relations: { title: 'Relations', text: 'Your armies can pass a country that gives you right of passage or is your ally. Marching into a country at peace is an attack without warning: it starts a war, and all others trust you less. A promise of peace lasts for some days, and breaking it costs morale. Allies see what you see, and can win together.' },
   letters: { title: 'Letters', text: 'Only you and the player you write to can read them. Promises are not binding. You can block a player, and report a letter that is wrong. Never tell anyone your address, phone number or password.' },
   odds: { title: 'The odds', text: 'A guess from what you can see now: the units on both sides, the land, fortresses, trenches, rivers, veterans and heroes. More troops may arrive before you do, on either side.' },
-  strength: { title: 'Armies', text: `Stars under a unit show its experience: up to ${RANK_MOST}, and each makes it 5% stronger. They come with won battles; long service in the field gives the first. New recruits of the same kind thin it out. Drag an army on the map to send it. An army that stands still can dig in and take less damage. Two armies in the same town can join, and a big one can be split.` },
+  strength: { title: 'Armies', text: `Drag an army on the map to send it. An army that stands still can dig in and take less damage. Two armies in the same town can join, and a big one can be split.` },
+  experience: { title: 'Experience', text: `Stars show what each kind of unit has learned: up to ${RANK_MOST}, and each makes it ${RANK_PERCENT[1]}% stronger. They come after ${RANK_XP.slice(0, -1).map((x) => x / XP_WIN).join(', ')} and ${RANK_XP[RANK_MOST - 1] / XP_WIN} won battles; long service in the field gives the first. New recruits of the same kind thin it out.` },
+  armyOrders: { title: 'Orders', text: `Dig in: ${ENTRENCH_PERCENT}% less damage until the army moves. Forced march: ${FORCED_PACE_PERCENT - 100}% faster, but it costs ${FORCED_LOSS_PERCENT}% hp a day. Engineers can also dig trenches (${FIELDWORKS_DEFENSE}% less damage in the province) and make a track into a road.` },
+  fleet: { title: 'Fleets', text: `Ships sail from coast to coast. Troops aboard go down with their ships, so send warships along. Warships in port can patrol, and then meet every enemy within ${PATROL_KM} km. Battleships shell coasts within ${BOMBARD_KM} km.` },
+  tracks: { title: 'Tracks', text: 'The dashed lines are tracks: half as fast as a road, but the enemy is taken by surprise and you hit 25% harder in the first round. A track that engineers have made into a road gives no surprise.' },
+  toDo: { title: 'To do', text: 'What waits for you. Choose a line to go there. The number on the button is how many provinces can build something you can pay for now. An army that has dug in is on guard and is not counted.' },
+  production: { title: 'Your provinces', text: 'Every province makes one kind of goods. How much depends on its morale, its buildings, on holding a whole region and on what happens there today. A green figure is what its own buildings add. Below each is what is being built or recruited.' },
+  province: { title: 'The province', text: `What it makes a day, what the land is like and its morale. Morale decides how much it gives and how well it is defended. Land you have just taken starts at ${CONQUERED_MORALE}%.` },
+  extra: { title: 'Extra', text: 'What makes this province give more than it would by itself: its own farm, mine or well, a factory, a whole region or a hero. On the map the plate beside its goods shows what it gives a day; a green one has extra from buildings.' },
+  build: { title: 'Building', text: `One building at a time, and ${QUEUE_PLACES} more can wait their turn. You pay when you order, and get it all back if you take it off the list. If something is missing you can buy it along with the order.` },
+  upgrade: { title: 'Upgrading', text: 'Buildings have four levels. Each costs more and gives more. In most games the higher levels open day by day; those that are not open yet say when.' },
+  recruit: { title: 'Recruiting', text: `The buildings here decide what you can recruit: barracks for most troops, a factory for artillery and armour, a harbour for ships, an airfield for planes. ${QUEUE_PLACES} more units can wait their turn. Every unit is paid and fed each day, so do not take more than you can keep.` },
+  planes: { title: 'Planes', text: 'Planes live at an airfield, fly to one province and come home again. Bombers hit troops and buildings, fighters protect them, scouts show the land. Fighters on patrol meet enemy planes and drones.' },
+  drones: { title: 'Drones', text: `A drone flies up to ${DRONE_RANGE_KM} km to a province of a country you are at war with, and damages a building or morale there. It is used up. Air defence can shoot it down.` },
+  pay: { title: 'Money every day', text: 'Taxes come in once a day, and your armies and spies are paid out of them. If the treasury is empty when it is time to pay, morale falls in the whole country.' },
+  ties: { title: 'What they think of you', text: 'The number goes from −100 to +100. Trade and a shared enemy make it better; war, attacks without warning, broken promises, spies and land you take make it worse. With time it goes back towards 0. A country that likes you says yes more often.' },
+  alliances: { title: 'Alliances', text: `Allies see what you see, can cross your land and can win together with ${ALLIANCE_WIN} points. An alliance of computers only cannot win.` },
+  scoreParts: { title: 'Where points come from', text: `Five parts of at most ${SCORE_PART_MAX} each: land, buildings, army, morale and economy. A secret mission and land taken from the leader come on top.` },
+  mapModes: { title: 'Map modes', text: 'Four ways to see the same map: whose land it is, who is friend and foe, what each province makes, and which regions there are.' },
+  computer: { title: 'The computer', text: 'Calm fills the map and leaves you alone, so you can play at your own pace. Challenge arms itself, may attack you after the first days, and can win. You cannot change it once the game has begun.' },
+  pace: { title: 'Pace', text: 'How long a game day takes. Everything follows it: marches, building and income. The game goes on while you are away, so a slow pace suits those who look in once or twice a day.' },
+  peace: { title: 'Peace at the start', text: 'For these days nobody can go to war with a player, so everyone has time to build up. The computer countries can be attacked as usual.' },
+  fair: { title: 'Advantages', text: 'Members can have small advantages in a game, such as a longer waiting list. Here you decide whether they count, or everyone plays on the same terms.' },
 } as const satisfies Record<string, { title: string; text: string }>;
 
 export type InfoKey = keyof typeof INFO;

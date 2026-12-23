@@ -1,3 +1,4 @@
+import { InfoDot } from './ui/InfoDot';
 import { ArrowLeft, Play, RotateCcw } from 'lucide-react';
 import { COMPUTER_WINS_FROM_DAY } from '../sim/balance';
 import { layoutOf, type MapId } from '../world/scenarios';
@@ -46,7 +47,7 @@ export function StartScreen({ map, onMap, choice, onChoose, challenge, onChallen
           )}
           <MapPicker solo strip={phone} value={map} onChange={onMap} />
           <fieldset className="shrink-0">
-            <legend className="mb-1 font-display text-[13px] font-semibold tracking-wide text-ink/80">The computer</legend>
+            <legend className="mb-1 font-display text-[13px] font-semibold tracking-wide text-ink/80">The computer<InfoDot about="computer" /></legend>
             <div className="grid grid-cols-2 gap-2">
               {([[false, 'Calm', 'Never attacks you, and cannot win'], [true, 'Challenge', `Arms itself, may attack you, and can win from day ${COMPUTER_WINS_FROM_DAY}`]] as const).map(([on, name, note]) => (
                 <button key={name} type="button" aria-pressed={challenge === on} onClick={() => onChallenge(on)} className={`min-h-12 rounded-sm border-2 px-2.5 py-1.5 text-left font-body leading-tight ${challenge === on ? 'border-[#c98f2b] bg-wood text-amber-50' : 'border-ink/25 bg-parchment-light/60 hover:border-ink/50'}`}>

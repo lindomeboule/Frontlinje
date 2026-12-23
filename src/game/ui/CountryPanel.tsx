@@ -268,7 +268,7 @@ function Overview({ info }: { info: CountryInfo }) {
   return (
     <>
       {!info.own && (
-        <Section title="What the country makes">
+        <Section title="What the country makes" info="production">
           <GoodsMade goods={info.goods} />
         </Section>
       )}
@@ -320,7 +320,7 @@ function Economy({ info, onPolicy, onMarket, onAutoFood }: { info: CountryInfo; 
         <p className="copy font-body text-[13px] italic text-ink/70">{TAX_NOTE}</p>
       </Section>
 
-      <Section title="Money every day">
+      <Section title="Money every day" info="pay">
         <dl className="space-y-1 rounded-sm border border-ink/20 bg-parchment-light/60 px-3 py-2 font-body text-[16px]">
           <div className="flex justify-between"><dt>Taxes</dt><dd className="font-semibold">+{now.net}</dd></div>
           <div className="flex justify-between"><dt>Pay to armies and spies</dt><dd className="font-semibold">−{info.own.pay}</dd></div>
@@ -456,7 +456,7 @@ function TradeForm({ stock, onSend }: { stock: Stock; onSend(t: Trade): void }) 
 
 function RelationList({ rows, title }: { rows: DiplomacyRow[]; title: string }) {
   return (
-    <Section title={title}>
+    <Section title={title} info="ties">
       {!rows.length && <p className="copy font-body text-[14px] italic text-ink/70">No neighbours.</p>}
       <ul className="divide-y divide-ink/10">
         {rows.map((r) => (

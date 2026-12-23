@@ -1,6 +1,6 @@
 // What waits for the player: provinces that build nothing, armies that stand still, and what is being made. No React.
 import {
-  BUILDINGS, buildCost, canAfford, dailyYield, dayPercent, levelOf, MAX_LEVEL, moraleCap, opensOn, plannedLevel, project, regionBonuses, RESOURCES, SHORTAGE_MORALE_FLOOR, SHORTAGE_MORALE_LOSS, STEPS_PER_HOUR,
+  BUILDINGS, buildCost, canAfford, dailyYield, dayPercent, goodsPercent, levelOf, MAX_LEVEL, moraleCap, opensOn, plannedLevel, project, regionBonuses, RESOURCES, SHORTAGE_MORALE_FLOOR, SHORTAGE_MORALE_LOSS, STEPS_PER_HOUR,
   type ArmyId, type Building, type NationView, type ProvinceId, type ProvinceView, type Recruit, type Resource,
 } from '../sim';
 import { stateContext } from './text';
@@ -63,6 +63,8 @@ export interface ProvinceRow {
   name: string;
   /** of its good, in a day as things stand today */
   perDay: number;
+  /** percent more its own buildings give */
+  extra: number;
   morale: number;
   /** where its morale ends up if nothing changes; the same as `morale` when it stands still */
   towards: number;
@@ -98,7 +100,7 @@ export function provincesByGood(view: NationView): GoodGroup[] {
       .filter((p) => p.resource === good)
       .map((p): ProvinceRow => {
         const morale = p.morale ?? 0;
-        return { id: p.id, name: p.name, morale, towards: moraleTowards(p, morale, trend), perDay: dailyYield({ ...p, morale }, regions[p.id], view.factoryBonus, dayPercent(view.today, p))[0], work: work.filter((w) => w.id === p.id) };
+        return { id: p.id, name: p.name, extra: goodsPercent(p), morale, towards: moraleTowards(p, morale, trend), perDay: dailyYield({ ...p, morale }, regions[p.id], view.factoryBonus, dayPercent(view.today, p))[0], work: work.filter((w) => w.id === p.id) };
       })
       .sort((a, b) => b.perDay - a.perDay || a.name.localeCompare(b.name, 'en'));
     return { good, perDay: provinces.reduce((n, p) => n + p.perDay, 0), provinces };

@@ -369,11 +369,11 @@ export function App() {
   };
 
   /** a province chosen in the list of what waits: the map goes there and its orders are shown. The list stays behind the panel. */
-  const onToDo = (province: number, to: 'build' | 'recruit') => {
+  const onToDo = (province: number, to?: 'build' | 'recruit') => {
     pick.end();
     setSelection({ army: null, province });
     setPlace((p) => ({ province, country: false, n: (p?.n ?? 0) + 1 }));
-    setJump({ to, at: Date.now() });
+    if (to) setJump({ to, at: Date.now() });
   };
   const onToDoArmy = (army: number) => {
     const at = view?.armies.find((a) => a.id === army)?.at;
@@ -493,7 +493,7 @@ export function App() {
     <div role="status" className="pointer-events-none absolute left-1/2 top-3 z-30 -translate-x-1/2 rounded-sm border border-amber-500/50 bg-wood/95 px-4 py-2 font-body text-[15px] text-amber-50 shadow-lg">
       Playing what happened while you were away… {Math.ceil(catching / 6)} h left
     </div>
-  ) : away && <AwayDialog view={view} away={away} onClose={() => setAway(null)} />;
+  ) : away && <AwayDialog view={view} away={away} onClose={() => setAway(null)} onGo={onToDo} />;
   const firstHint = gear === 0 && view.tick === 0 && selection.province === null && selection.army === null;
   const finale = view.finale && !endSeen ? <FinalePage view={view} finale={view.finale} onClose={() => setEndSeen(true)} /> : null;
   const nameOf = (id: number) => view.nations[id]?.name ?? UNKNOWN_NATION;

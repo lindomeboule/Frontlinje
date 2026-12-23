@@ -6,6 +6,7 @@ import { buildingSprite, Sprite, unitSprite } from '../art/sprites';
 import { ArmyList } from '../mobile/ArmyList';
 import { idleArmies, idleProvinces, moraleTrend, provincesByGood, readyCount, underWay, type Work } from '../toDo';
 import { buildingName, STOCK_NAME, UNIT_NAME } from '../words';
+import { InfoDot } from './InfoDot';
 import { Section } from './parts';
 
 export const TO_DO = 'To do';
@@ -52,6 +53,7 @@ function Provinces({ view, onProvince }: ListProps) {
   const held = [trend.tax && `−${trend.tax} for your tax`, trend.wars && `−${trend.wars} for your wars`].filter(Boolean).join(' and ');
   return (
     <div className="space-y-4 font-body">
+      <p className="text-[15px] text-ink/80">Sorted by what they make<InfoDot about="production" /></p>
       {trend.lost > 0 ? <p className="copy text-[15px] font-semibold text-[#8e2a22]">Goods or pay are missing: morale falls by {trend.lost} a day in every province.</p>
         : held && <p className="copy text-[15px] text-ink/75">Morale can rise to {Math.max(0, MORALE_CAP - trend.tax - trend.wars)}% at most: {held}. A hospital raises it.</p>}
       {groups.filter((g) => g.provinces.length).map((g) => (
@@ -70,7 +72,7 @@ function Provinces({ view, onProvince }: ListProps) {
                     <span className={`block truncate text-[14px] ${p.work.length ? 'text-ink/75' : 'italic text-ink/70'}`}>{p.work.map((w) => `${workName(view, w)}, ${w.hours} h`).join(' · ') || 'Nothing under way'}</span>
                   </span>
                   <span className="shrink-0 text-right leading-tight">
-                    <span className="block font-bold">+{p.perDay}</span>
+                    <span className="block font-bold">{p.extra > 0 && <span className="mr-1.5 rounded-sm bg-[#4b5a22] px-1 text-[13px] font-semibold text-amber-50">+{p.extra}%</span>}+{p.perDay}</span>
                     <span className={`block text-[13px] ${p.morale < 35 ? 'font-semibold text-[#8e2a22]' : 'text-ink/70'}`}>{p.morale}% morale</span>
                     {p.towards !== p.morale && <span className={`block text-[13px] font-semibold ${p.towards > p.morale ? 'text-[#4b5a22]' : 'text-[#8e2a22]'}`}>{p.towards > p.morale ? 'rises' : 'falls'} to {p.towards}%</span>}
                   </span>
@@ -90,7 +92,7 @@ function Waiting({ view, onProvince, onArmy }: ListProps) {
   const idle = idleProvinces(view), still = idleArmies(view).length, work = underWay(view);
   return (
     <div className="space-y-5">
-      <Section title={idle.length ? `Building nothing (${idle.length})` : 'Provinces'}>
+      <Section title={idle.length ? `Building nothing (${idle.length})` : 'Provinces'} info="toDo">
         {idle.length ? (
           <Rows>
             {idle.map((p) => (

@@ -392,11 +392,11 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
   };
 
   /** a province chosen in the list of what waits: the map goes there and its orders are shown. The list stays behind the panel. */
-  const onToDo = (province: number, to: 'build' | 'recruit') => {
+  const onToDo = (province: number, to?: 'build' | 'recruit') => {
     pick.end();
     setSelection({ army: null, province });
     setPlace((p) => ({ province, country: false, n: (p?.n ?? 0) + 1 }));
-    setJump({ to, at: Date.now() });
+    if (to) setJump({ to, at: Date.now() });
   };
   const onToDoArmy = (army: number) => {
     const at = view?.armies.find((a) => a.id === army)?.at;
@@ -608,19 +608,19 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
             { id: 'heroes', label: 'Heroes', body: <HeroesBody view={view} order={canOrder ? order : undefined} /> },
             { id: 'score', label: 'Score', body: <ScoreBody view={view} /> },
           ],
+          postTop: away && (
+            <div className="flex flex-col border-b border-ink/25 pb-3">
+              <AwaySummaryBody view={view} away={away} onGo={onToDo} />
+              <button type="button" onClick={() => setAway(null)} className="mt-4 h-11 w-full shrink-0 rounded-sm seal font-display text-[15px] font-semibold text-amber-50">
+                {KEEP_PLAYING}
+              </button>
+            </div>
+          ),
           postExtra: (
             <>
               <div className="wood-bar inline-flex self-start rounded-sm empty:hidden">
                 <NoticeButton code={code} playerKey={playerKey} onMessage={flash} />
               </div>
-              {away && (
-                <div className="flex flex-col border-t border-ink/25 pt-3">
-                  <AwaySummaryBody view={view} away={away} />
-                  <button type="button" onClick={() => setAway(null)} className="mt-4 h-11 w-full shrink-0 rounded-sm seal font-display text-[15px] font-semibold text-amber-50">
-                    {KEEP_PLAYING}
-                  </button>
-                </div>
-              )}
               <OnScreen onShow={() => letters.setShown(true)} onHide={() => letters.setShown(false)}>
                 <section className="border-t border-ink/25 pt-3">
                   <h3 className="mb-2 font-display text-[17px] font-semibold">Letters<InfoDot about="letters" /></h3>
@@ -823,7 +823,7 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
             onClose={closePaper}
           />
         )}
-        {view && away && <AwayDialog view={view} away={away} onClose={() => setAway(null)} />}
+        {view && away && <AwayDialog view={view} away={away} onClose={() => setAway(null)} onGo={onToDo} />}
         {finale}
         {surprise}
         {settingsOpen && <SettingsDialog onClose={closeSettings} />}
