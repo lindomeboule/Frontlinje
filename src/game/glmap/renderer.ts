@@ -78,6 +78,8 @@ const FLASHES = 3, PUFFS = 6;
 const GLIDE_MAX_KM = 500;
 const NONE: readonly never[] = [];
 
+/** a name that is moved when the flags come in is drawn twice, each for its own zooms (see NAME_VS) */
+const FAR_ONLY = 1e6, NEAR_ONLY = -1;
 const rgb = (hex: string): [number, number, number] => {
   const v = parseInt(hex.slice(1), 16);
   return [(v >> 16) / 255, ((v >> 8) & 255) / 255, (v & 255) / 255];
@@ -209,7 +211,7 @@ export class MapRenderer {
       land: this.mesh(land, [2, 1], 0), province: lines(provinceLines), coast: lines(coast), river: lines(rivers), border: lines(borders),
       road: lines(), track: lines(), sea: lines(), chosen: lines(), regions: lines(), wonMine: lines(), wonOther: lines(), regionHere: lines(), walls: lines(), litRoad: lines(), litTrack: lines(),
       pencilRoad: lines(), pencilTrack: lines(), routeRoad: lines(), routeTrack: lines(),
-      decor: quads(), towns: quads(), marks: quads(), fixed: quads(), armies: quads(), fire: this.mesh(NONE, [2, 2, 2], 1), smoke: this.mesh(NONE, [2, 2, 2], 1), names: this.mesh(NONE, [2, 2, 1], 0),
+      decor: quads(), towns: quads(), marks: quads(), fixed: quads(), armies: quads(), fire: this.mesh(NONE, [2, 2, 2], 1), smoke: this.mesh(NONE, [2, 2, 2], 1), names: this.mesh(NONE, [2, 2, 2], 0),
     };
 
     // the grid of provinces, and from it the distances to borders and coasts
@@ -583,7 +585,7 @@ export class MapRenderer {
     sheet.width = sheet.height = size;
     const c = sheet.getContext('2d')!;
     const all = s.labels.map((l) => ({ ...l, text: s.names[l.nation].toUpperCase() }));
-    const shown = visibleLabels(all, 1, 0), labels = all.filter((_, i) => shown.has(i));
+    const shown = visibleLabels(all, 1, 0), labels = all.filter((_, i) => shown.has(i)).flatMap(({ near, ...l }) => (near ? [{ ...l, when: FAR_ONLY }, { ...l, ...near, when: NEAR_ONLY }] : [{ ...l, when: l.clearFrom ?? 0 }]));
     let data: number[] = [];
     for (const px of [44, 38, 32, 26]) {
       c.clearRect(0, 0, size, size);
@@ -611,7 +613,7 @@ export class MapRenderer {
         const left = x, top = y;
         const at = (t: number, side: number) => {
           const u = (t - 0.5) * long, v = side * tall + bend * ((t - 0.5) ** 2 * 4 - 0.5);
-          return [l.x + u * cos - v * sin, l.y + u * sin + v * cos, (left + w * t) / size, (top + (side < 0 ? 0 : h)) / size, l.size];
+          return [l.x + u * cos - v * sin, l.y + u * sin + v * cos, (left + w * t) / size, (top + (side < 0 ? 0 : h)) / size, l.size, l.when];
         };
         for (let i = 0; i < 12; i++) {
           const [p, q, r, t] = [at(i / 12, -0.5), at((i + 1) / 12, -0.5), at(i / 12, 0.5), at((i + 1) / 12, 0.5)];

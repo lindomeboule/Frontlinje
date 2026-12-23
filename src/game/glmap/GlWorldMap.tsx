@@ -165,13 +165,14 @@ export function GlWorldMap(props: WorldMapProps & { onFail(): void }) {
   const names = useMemo(() => nameKey.split('|'), [nameKey]);
   const ownerKey = owners.join(',');
   const heldOwners = useMemo(() => owners, [ownerKey]); // eslint-disable-line react-hooks/exhaustive-deps
-  const nationNames = useMemo(() => nationLabels(world, layout.nowhere < 0 ? heldOwners : heldOwners.map((o) => (o === layout.nowhere ? -1 : o)), names), [world, layout, heldOwners, names]);
+  const capKey = props.nationCapitals?.join(',');
+  const capitalOf = useMemo(() => props.nationCapitals ?? (props.map ? layout.capitals.map((c) => c ?? -1) : worldCapitals(world)), [world, layout, props.map, capKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const nationNames = useMemo(() => nationLabels(world, layout.nowhere < 0 ? heldOwners : heldOwners.map((o) => (o === layout.nowhere ? -1 : o)), names, capitalOf), [world, layout, heldOwners, names, capitalOf]);
   // the regions map names the regions instead
   const regions = mode === 'regions' && world.provinces.length === layout.regions.length;
   const regionNames = useMemo(() => (regions ? { labels: regionLabels(world, layout.regions as number[], REGION_NAMES), names: REGION_NAMES } : null), [world, layout, regions]);
   const labels = regionNames?.labels ?? nationNames;
-  const capKey = props.nationCapitals?.join(',');
-  const capitals = useMemo(() => new Set((props.nationCapitals ?? (props.map ? layout.capitals.map((c) => c ?? -1) : worldCapitals(world))).filter((_, n) => props.map === undefined || layout.sizes[n] > 0)), [world, props.map, capKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const capitals = useMemo(() => new Set(capitalOf.filter((_, n) => props.map === undefined || layout.sizes[n] > 0)), [capitalOf]); // eslint-disable-line react-hooks/exhaustive-deps
   const orderFrom = props.armies?.find((a) => a.id === props.selectedArmy)?.orderFrom;
   const tracks = useMemo(() => (orderFrom === undefined || touch ? null : { from: orderFrom, to: trackNeighbours(world, orderFrom) }), [world, orderFrom, touch]);
   const scene: Scene = {

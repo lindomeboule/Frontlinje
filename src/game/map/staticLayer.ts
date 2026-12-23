@@ -4,7 +4,7 @@
 // pan or zoom has settled; during one the browser only moves and scales the finished canvas.
 import type { World } from '../../world/world';
 import type { Terrain } from '../../sim/types';
-import { grey, mix } from '../art/palette';
+import { mix } from '../art/palette';
 import { insideShapes } from '../mapModel';
 import type { SpriteName } from '../art/sprites';
 import { DECOR_THIN_ABOVE_KM_PER_PX, lodFor } from './lod';
@@ -24,7 +24,7 @@ export const RIVER_STYLE = { color: '#5b8fb0', width: 1.3, alpha: 0.9 } as const
 
 /** today's nation colour, lightened and desaturated: flat pastel land */
 export function landColor(c: string): string {
-  return mix(mix(c, grey(c), 0.12), '#ffffff', 0.62);
+  return mix(c, '#fff6e0', 0.46);
 }
 
 export type DecorSprite = Extract<SpriteName, 'forest' | 'mountains' | 'hills'>;

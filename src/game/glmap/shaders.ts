@@ -130,9 +130,12 @@ void main() {
   if (more.z > 0.5) { vec2 o = (at - cam.xy) * cam.z + view * 0.5 + mid - size * 0.5; p += (floor(o * dpr + 0.5) / dpr) - o; }
   gl_Position = alpha <= 0.0 ? vec4(2, 2, 2, 1) : project(at, p);
 }`;
-/** nation names: strips bent along an arc, sized in km; they fade as they grow past reading size */
-export const NAME_VS = `${HEAD} layout(location=0) in vec2 at; layout(location=1) in vec2 tex; layout(location=2) in float size; out vec2 uv; flat out float alpha;
-void main() { uv = tex; float px = size * cam.z; alpha = smoothstep(9.0, 12.0, px) * mix(0.92, 0.0, smoothstep(38.0, 84.0, px)); gl_Position = alpha <= 0.0 ? vec4(2, 2, 2, 1) : project(at, vec2(0)); }`;
+/** nation names: strips bent along an arc, sized in km; they fade as they grow past reading size. `size`: km, and the zoom its capital leaves room from (0: always, below 0: only once the flags are in) */
+export const NAME_VS = `${HEAD} layout(location=0) in vec2 at; layout(location=1) in vec2 tex; layout(location=2) in vec2 size; out vec2 uv; flat out float alpha;
+void main() { uv = tex; float px = size.x * cam.z; alpha = smoothstep(9.0, 12.0, px) * mix(0.92, 0.0, smoothstep(34.0, 72.0, px));
+  // where its capital's flag and name would lie on it, it waits: from the zoom they come in to the one where there is room beside them
+  if (size.y < 0.0) alpha *= smoothstep(0.17, 0.2, cam.z);
+  else if (size.y > 0.0) alpha *= max(1.0 - smoothstep(0.17, 0.2, cam.z), smoothstep(size.y, size.y * 1.15, cam.z)); gl_Position = alpha <= 0.0 ? vec4(2, 2, 2, 1) : project(at, vec2(0)); }`;
 export const PICTURE_FS = `${HEAD} in vec2 uv; flat in float alpha; out vec4 color; uniform sampler2D atlas; void main() { color = texture(atlas, uv, -0.4) * alpha; }`;
 
 /** the smoke and fire of a battle, one quad a puff: `at` km, `off` px, `kind` 0 the glow on the ground, 1 a muzzle flash, 2 smoke; `seed` sets each going at its own time */

@@ -2,6 +2,14 @@
 import type { World } from '../../world/world';
 import { insideShapes, interiorPoints, labelAxis } from '../mapModel';
 
+/** what stands at a capital, in px from its point: the flag and an army with its plate above, the city's name below */
+const CAPITAL_BOX = { x0: -46, x1: 58, y0: -70, y1: 22 };
+/** px a km: the flags come in at 0.19, and most play is done from here on */
+const PLAY_ZOOM = 0.3;
+/** past this the names have faded anyway */
+const CLOSEST_ZOOM = 1.4;
+
+
 export interface NationLabel {
   nation: number;
   x: number;
@@ -12,6 +20,10 @@ export interface NationLabel {
   angle: number;
   /** length of the arc the name is centred on, km */
   span: number;
+  /** px a km from which the capital's flag and name no longer lie on it; missing: they never do */
+  clearFrom?: number;
+  /** where it goes once the flags have come in, when that is another place: the first is then only for the far view */
+  near?: { x: number; y: number; size: number; angle: number; span: number };
 }
 
 const REGION_REACH_KM = 2600;
@@ -36,8 +48,65 @@ export function regionLabels(world: World, regionOf: readonly number[], names: r
   });
 }
 
-export function nationLabels(world: World, owners: readonly number[], names: readonly string[]): NationLabel[] {
+interface Spot { x: number; y: number; angle: number; size: number }
+
+/** whether a name written there would touch what stands at one of the capitals, seen at `zoom` px a km */
+function touches(s: Spot, length: number, capitals: readonly (readonly [number, number])[], zoom: number): boolean {
+  const r = (s.angle * Math.PI) / 180, cos = Math.cos(r), sin = Math.sin(r), half = (length * s.size * 0.84) / 2;
+  for (let k = -8; k <= 8; k++)
+    for (const side of [-0.45, 0, 0.45]) {
+      const u = (half * k) / 8, v = side * s.size;
+      for (const [cx, cy] of capitals) {
+        const px = (s.x + u * cos - v * sin - cx) * zoom, py = (s.y + u * sin + v * cos - cy) * zoom;
+        if (px > CAPITAL_BOX.x0 && px < CAPITAL_BOX.x1 && py > CAPITAL_BOX.y0 && py < CAPITAL_BOX.y1) return true;
+      }
+    }
+  return false;
+}
+
+/**
+ * Moves a name off the capitals, its own and those of the neighbours: the largest place on its own land that is free, preferring one that reads straight and lies near the
+ * middle. Where there is none it stays, and waits until the view is close enough (`clearFrom`).
+ */
+function besideCapital(first: Spot, length: number, land: { x: number; y: number }[], step: number, axis: number, all: readonly (readonly [number, number])[]): Spot & { clearFrom?: number } {
+  const far = Math.sqrt(land.length) * step * 1.6 + 90 / PLAY_ZOOM, capital = all.filter(([x, y]) => Math.hypot(x - first.x, y - first.y) < far);
+  if (!touches(first, length, capital, PLAY_ZOOM)) return first;
+  const cell = (x: number, y: number) => Math.round(x / step) * 100003 + Math.round(y / step);
+  const own = new Set(land.map((p) => cell(p.x, p.y)));
+  const onLand = (s: Spot) => {
+    const r = (s.angle * Math.PI) / 180, cos = Math.cos(r), sin = Math.sin(r), half = (length * s.size * 0.86) / 2;
+    let miss = 0;
+    for (let k = -4; k <= 4; k++)
+      for (const side of [-0.36, 0.36]) {
+        const u = (half * k) / 4, v = side * s.size;
+        if (!own.has(cell(s.x + u * cos - v * sin, s.y + u * sin + v * cos)) && ++miss > 1) return false;
+      }
+    return true;
+  };
+  const reach = Math.sqrt(land.length) * step;
+  let best: Spot | null = null, worth = 0;
+  for (const angle of new Set([first.angle, axis, 0]))
+    for (const share of [1, 0.85, 0.72, 0.6, 0.5]) {
+      const size = first.size * share;
+      if (size < 40) break;
+      for (const p of land) {
+        // a name on its side is harder to read, and one far from the middle harder to connect with the country
+        const value = size * (Math.abs(angle) > 50 ? 0.72 : 1) * (1 - 0.35 * Math.min(1, Math.hypot(p.x - first.x, p.y - first.y) / reach));
+        if (value <= worth) continue;
+        const s = { x: p.x, y: p.y, angle, size };
+        if (onLand(s) && !touches(s, length, capital, PLAY_ZOOM)) (best = s), (worth = value);
+      }
+    }
+  if (best) return best;
+  let zoom = PLAY_ZOOM;
+  while (zoom < CLOSEST_ZOOM && touches(first, length, capital, zoom)) zoom *= 1.15;
+  return { ...first, clearFrom: zoom };
+}
+
+/** `capitals`: the province with each nation's capital, or -1; the names keep clear of what stands there */
+export function nationLabels(world: World, owners: readonly number[], names: readonly string[], capitals: readonly number[] = []): NationLabel[] {
   const out: NationLabel[] = [];
+  const flags = capitals.filter((c, id) => c >= 0 && owners.includes(id)).map((c) => world.provinces[c].center as [number, number]);
   world.nations.forEach((_, id) => {
     const ps = world.provinces.filter((p) => owners[p.id] === id);
     if (!ps.length) return;
@@ -113,7 +182,15 @@ export function nationLabels(world: World, owners: readonly number[], names: rea
       if (!w.ok) ({ ax, w } = first);
     }
     const { angle, size, room, chars } = w;
-    out.push({ nation: id, x: ax.x, y: ax.y, size, angle, span: Math.max(room, chars * size * 0.9) * 1.15 });
+    const first: Spot = { x: ax.x, y: ax.y, size, angle };
+    let spot: Spot & { clearFrom?: number } = first;
+    if (flags.length) {
+      const step = Math.sqrt(mainArea) / 20;
+      spot = besideCapital(first, chars, interiorPoints(shapes, step).map((p) => ({ x: Math.round(p.x / step) * step, y: Math.round(p.y / step) * step })), step, Math.abs(ax.angle) >= 6 ? ax.angle : 0, flags);
+    }
+    const spanOf = (s: Spot) => Math.max(room * (s.size / size), chars * s.size * 0.9) * 1.15;
+    if (spot === first || spot.clearFrom) out.push({ nation: id, ...spot, span: spanOf(first) });
+    else out.push({ nation: id, ...first, span: spanOf(first), near: { ...spot, span: spanOf(spot) } });
   });
   return out;
 }

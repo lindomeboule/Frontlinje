@@ -1,3 +1,4 @@
+import { clearColor } from '../sim/worldSetup';
 import { HEROES_MOST } from '../sim/balance';
 import { HERO_IDS } from '../sim/heroes';
 import { cleanArmyName, COUNTRY_COLORS, readFlag } from '../sim/looks';
@@ -133,6 +134,7 @@ function read(json: string, versions: number[]): GameState {
   });
   s.nations.forEach((n: unknown, i: number) => {
     check(isObj(n) && n.id === i && typeof n.name === 'string' && typeof n.color === 'string', 'nation');
+    n.color = clearColor(n.color as string);
     check(isProvince(n.capital) && typeof n.isHuman === 'boolean' && typeof n.alive === 'boolean' && (n.autoFood === undefined || n.autoFood === true), 'nation state');
     check(isObj(n.stock) && STOCK.every((k) => isNat(n.stock[k])), 'stock');
     check(n.heroSlots === undefined || (isNat(n.heroSlots) && n.heroSlots >= 1 && n.heroSlots <= HEROES_MOST), 'hero places');

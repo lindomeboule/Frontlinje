@@ -14,19 +14,23 @@ import { randInt } from './rng';
 import { START_STATECRAFT } from './statecraft';
 import { noUnits, RESOURCES, type GameState, type MatchRules, type Nation, type NationId, type Province, type Resource, type Terrain } from './types';
 
-/** Muted, earthy nation colours: olive, ochre, wine, slate blue and their kin. */
+/** The nations' colours: clear enough to tell neighbours apart, soft enough for names and troops to stand out on them. */
 export const NATION_PALETTE = [
-  '#6f7b45', // olive
-  '#b48a3e', // ochre
-  '#7c3530', // wine
-  '#536a7e', // slate blue
-  '#8c5c3b', // sienna
-  '#859066', // sage
-  '#6d4c5f', // plum
-  '#a67b4f', // tan
-  '#4f6b5a', // pine
-  '#9a6a6a', // dusty rose
+  '#839a35', // olive
+  '#dba42c', // amber
+  '#a04858', // wine
+  '#4a7fae', // blue
+  '#bd6a35', // terracotta
+  '#8dbb74', // light green
+  '#7f5a96', // plum
+  '#d2ab74', // sand
+  '#3a8c79', // teal
+  '#d1899a', // rose
 ] as const;
+/** the muted colours games had before, in the same order */
+const OLD_PALETTE = ['#6f7b45', '#b48a3e', '#7c3530', '#536a7e', '#8c5c3b', '#859066', '#6d4c5f', '#a67b4f', '#4f6b5a', '#9a6a6a'];
+/** a game from before the colours were made clearer gets the new one of the same kind; a player's own colour is left alone */
+export const clearColor = (c: string): string => NATION_PALETTE[OLD_PALETTE.indexOf(c)] ?? c;
 
 /**
  * A colour per nation such that nations sharing a land border differ. Greedy, most-connected first,
@@ -44,13 +48,10 @@ export function colorNations(world: World, owners: readonly number[] = world.pro
   const color = new Array<number>(n).fill(-1);
   for (const id of order) {
     const taken = new Set([...around[id]].map((o) => color[o]));
-    for (let k = 0; k < NATION_PALETTE.length; k++) {
-      const c = (id * 3 + k) % NATION_PALETTE.length;
-      if (!taken.has(c)) {
-        color[id] = c;
-        break;
-      }
-    }
+    // two that nearly meet, or meet across a small country, look like one if they are alike: avoided where there are colours enough
+    const close = new Set([...around[id]].flatMap((o) => [...around[o]]).filter((o) => o !== id).map((o) => color[o]));
+    const free = NATION_PALETTE.map((_, k) => (id * 3 + k) % NATION_PALETTE.length).filter((c) => !taken.has(c));
+    color[id] = free.find((c) => !close.has(c)) ?? free[0] ?? -1;
     if (color[id] === -1) color[id] = id % NATION_PALETTE.length;
   }
   return color.map((c) => NATION_PALETTE[c]);
