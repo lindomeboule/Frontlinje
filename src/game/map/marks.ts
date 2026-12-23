@@ -1,5 +1,6 @@
 // What the map draws on and around a province, as pure data: the army pieces, and where buildings and goods stand.
 // Sizes and offsets are in screen pixels (the layers keep them fixed at any zoom); only `armyMarker` and `provinceMarks` read a view.
+import { HERO_NAME } from '../words';
 import { armyPower } from '../../sim/power';
 import { goodsPercent, railPercent, workSteps } from '../../sim/buildings';
 import { DIG_STEPS, RIVER_STEP_PERCENT, STEPS_PER_HOUR } from '../../sim/balance';
@@ -105,7 +106,7 @@ export function armyMarker(view: NationView, a: ArmyView, ctx: { selected: boole
     // an army on the water is drawn as a boat, whoever it is (a distant one too: the figure gives nothing away)
     boat: a.atSea === true,
     far: a.composition === undefined,
-    title: armyTitle(mine, owner?.name, a.units, a.size, a.name),
+    title: armyTitle(mine, owner?.name, a.units, a.size, a.name ?? (a.composition?.hero && a.hero ? HERO_NAME[a.hero] : undefined)),
   };
   if (a.composition) {
     m.plate = UNIT_TYPES.filter((t) => a.composition![t] > 0).map((t): [UnitType, number] => [t, a.composition![t]]).sort((x, y) => y[1] - x[1]);

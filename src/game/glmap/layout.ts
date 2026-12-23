@@ -247,8 +247,8 @@ export function layoutArmies(armies: readonly ArmyMarker[], bucket: number, sele
     add({ kind: 'shadow' }, x + 2, -S * 0.04, S * 0.95, 0.5, 0.5, { squash: 0.36 });
     if (a.marching) add({ kind: 'arrow' }, x, 0, k, 0, 0.5, { angle: (Math.atan2(a.marching[1] - a.y, a.marching[0] - a.x) * 180) / Math.PI });
     // a boat at sea whoever it is (a distant army too); otherwise the figure, or the unknown one for a distant army
-    add({ kind: 'sprite', name: unitSprite(a.boat ? boatOf(a.lead) : a.far ? 'unknown' : a.lead) }, x, S * 0.02, S, 0.5, 1);
-    if (a.hero) add({ kind: 'sprite', name: heroSprite(a.hero) }, x + S * 0.52, S * 0.06, S * 0.62, 0.5, 1);
+    add({ kind: 'sprite', name: a.lead === 'hero' && a.hero && !a.boat ? heroSprite(a.hero) : unitSprite(a.boat ? boatOf(a.lead) : a.far ? 'unknown' : a.lead) }, x, S * 0.02, S, 0.5, 1);
+    if (a.hero && a.lead !== 'hero') add({ kind: 'sprite', name: heroSprite(a.hero) }, x + S * 0.52, S * 0.06, S * 0.62, 0.5, 1);
     if (a.digging !== undefined) add({ kind: 'bar', width: 22, share: barShare(a.digging) }, x, 4 * k, k);
     if (a.inBattle) add({ kind: 'sprite', name: 'battle' }, x, S * 0.05, S * 1.2, 0.5, 1);
     const label = pillLabel(a.units, a.size);

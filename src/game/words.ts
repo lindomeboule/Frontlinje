@@ -3,7 +3,7 @@ import { AIR_DEFENCE_PERCENT, DRONE_RANGE_KM, FACTORY_COUNTRY_PERCENT, FACTORY_P
 import { SABOTAGE_PERCENT, SPY_MORALE, HERO_PERCENT, AIRFIELD_PLANES, PLANES, SCOUTED_HOURS, BOMBARD_KM, STORM_PERCENT } from '../sim/balance';
 import { ATTACK_PER_UNIT, DEFENSE_PER_UNIT } from '../sim/balance';
 
-export const UNIT_NAME: Record<Recruit, string> = { machinegun: 'machine gun', tank: 'tank', storm: 'stormtrooper', train: 'armoured train', drone: 'drone', infantry: 'infantry', cavalry: 'cavalry', artillery: 'artillery', armored: 'armoured car', engineer: 'engineer', mountain: 'mountain trooper', ship: 'transport ship', destroyer: 'destroyer', submarine: 'submarine', battleship: 'battleship', scout: 'scout plane', fighter: 'fighter', bomber: 'bomber' };
+export const UNIT_NAME: Record<Recruit, string> = { hero: 'hero', machinegun: 'machine gun', tank: 'tank', storm: 'stormtrooper', train: 'armoured train', drone: 'drone', infantry: 'infantry', cavalry: 'cavalry', artillery: 'artillery', armored: 'armoured car', engineer: 'engineer', mountain: 'mountain trooper', ship: 'transport ship', destroyer: 'destroyer', submarine: 'submarine', battleship: 'battleship', scout: 'scout plane', fighter: 'fighter', bomber: 'bomber' };
 export const BUILDING_NAME: Record<Building, string> = { barracks: 'barracks', factory: 'factory', fortress: 'fortress', railway: 'railway', harbour: 'harbour', works: 'farm or mine', trade: 'trading house', hospital: 'hospital', airdefence: 'air defence', airfield: 'airfield' };
 const WORKS_NAME: Record<Resource, string> = { food: 'farm', wood: 'sawmill', iron: 'iron mine', coal: 'coal mine', oil: 'oil well' };
 /** what a building is called where it stands: a farm on farmland, a mine where there is ore */
@@ -33,6 +33,7 @@ export const UNIT_HELP: Record<Recruit, string> = {
   tank: 'The strongest there is. Slow, dear and thirsty.',
   storm: 'Gets past half of a fortress or trench.',
   train: 'Strong and quick, but only between your own provinces with a railway.',
+  hero: 'Strong and quick on its own. Takes towns too.',
   drone: `Flies once, up to ${DRONE_RANGE_KM} km, and damages a building in an enemy province.`,
   infantry: 'Cheap and steady. Good at holding land.',
   cavalry: 'Fast. Good for quick attacks.',
@@ -97,7 +98,7 @@ export function strengthText(u: Recruit): string {
 /** "1 unit", "3 units" */
 export const unitsText = (n: number): string => `${n} ${n === 1 ? 'unit' : 'units'}`;
 
-const UNIT_PLURAL: Record<UnitType, string> = { machinegun: 'machine guns', tank: 'tanks', storm: 'stormtroopers', train: 'armoured trains', infantry: 'infantry', cavalry: 'cavalry', artillery: 'artillery', armored: 'armoured cars', engineer: 'engineers', mountain: 'mountain troops', ship: 'transport ships', destroyer: 'destroyers', submarine: 'submarines', battleship: 'battleships' };
+const UNIT_PLURAL: Record<UnitType, string> = { hero: 'heroes', machinegun: 'machine guns', tank: 'tanks', storm: 'stormtroopers', train: 'armoured trains', infantry: 'infantry', cavalry: 'cavalry', artillery: 'artillery', armored: 'armoured cars', engineer: 'engineers', mountain: 'mountain troops', ship: 'transport ships', destroyer: 'destroyers', submarine: 'submarines', battleship: 'battleships' };
 
 export const MISSION_NAME: Record<SpyMission, string> = { watch: 'Watch the armies', books: 'Read the books', sabotage: 'Sabotage', unrest: 'Stir up unrest' };
 export const MISSION_HELP: Record<SpyMission, string> = {

@@ -37,6 +37,9 @@ test('the sea, the town it stands in and closed land give no order', () => {
   expect(drag(g, [30, 90], null).order).toBeNull();
   expect(drag(g, [0, 1], 0).order).toBeNull();
   g.relations = ['peace'];
+  // a player's country during the peace at the start
+  g.rules = { ...g.rules, peaceDays: 5 };
+  g.nations[1].isHuman = true;
   expect(drag(g, [60, 0], 2)).toMatchObject({ order: null });
   expect(drag(g, [60, 0], 2).label).not.toBe('');
 });

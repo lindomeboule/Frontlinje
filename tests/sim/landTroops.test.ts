@@ -1,7 +1,7 @@
 import { decideOrders } from '../../src/ai/simpleAi';
 import { armyActions, sailTargets } from '../../src/game/map/armyActions';
 import { dragPlan } from '../../src/game/map/dragMarch';
-import { applyOrder, canRecruit, dailyPay, dailyUpdate, noUnits, step, UNIT_PAY, UNIT_TYPES, viewFor, type GameState } from '../../src/sim';
+import { applyOrder, canRecruit, dailyPay, dailyUpdate, noUnits, step, UNIT_PAY, TROOP_TYPES, UNIT_TYPES, viewFor, type GameState } from '../../src/sim';
 import { resolveCombat } from '../../src/sim/combat';
 import { place, tiny } from './helpers';
 
@@ -19,7 +19,7 @@ describe('pay', () => {
     expect(v.income.money).toBe(16 - 11);
     dailyUpdate(g);
     expect(g.nations[0].stock.money).toBe(before + 5);
-    for (const t of UNIT_TYPES) expect(UNIT_PAY[t]).toBeGreaterThan(0);
+    for (const t of TROOP_TYPES) expect(UNIT_PAY[t]).toBeGreaterThan(0);
   });
 
   test('an empty treasury costs morale like a missing good, but nobody deserts', () => {

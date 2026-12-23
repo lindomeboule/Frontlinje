@@ -60,7 +60,7 @@ export function neededFor(u: Recruit): { building: Building; level: number } {
   if (u in PLANES) return { building: 'airfield', level: PLANES[u as PlaneType].level };
   return u === 'drone' ? { building: 'factory', level: DRONE_LEVEL } : { building: UNIT_NEEDS[u as UnitType], level: UNIT_LEVEL[u as UnitType] ?? 1 };
 }
-export const canRecruit = (p: Built, u: Recruit): boolean => levelOf(p, neededFor(u).building) >= neededFor(u).level;
+export const canRecruit = (p: Built, u: Recruit): boolean => u !== 'hero' && levelOf(p, neededFor(u).building) >= neededFor(u).level;
 export const recruitCost = (u: Recruit): Partial<Stock> => (u === 'drone' ? DRONE_COST : u in PLANES ? PLANES[u as PlaneType].cost : UNIT_COST[u as UnitType]);
 
 /** percent more goods in the whole country for each level of a factory anywhere in it, and the most of it */

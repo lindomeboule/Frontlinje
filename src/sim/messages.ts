@@ -61,6 +61,7 @@ export const MSG = {
   heroAway: 'That hero is away after a defeat.',
   heroTaken: 'There is a hero there already.',
   heroesFull: (n: number) => `You may have ${n} ${n === 1 ? 'hero' : 'heroes'} out. Call one home first.`,
+  heroOnRoad: 'The hero can set out when the army stands still in a town.',
   heroThere: 'The hero is there already, or on the way.',
   tooManySpies: (n: number) => `You can have ${n} spies. Move or dismiss one first.`,
   noSuchSpy: 'No such spy.',

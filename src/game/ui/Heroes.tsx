@@ -2,7 +2,7 @@
 import { UserRound, X } from 'lucide-react';
 import { InfoDot } from './InfoDot';
 import { useState } from 'react';
-import { ARMY_HEROES, heroesOut, HEROES_MOST, isAway, PROVINCE_HEROES, STEPS_PER_DAY, STEPS_PER_HOUR, type HeroId, type HeroPost, type NationView, type Order } from '../../sim';
+import { ARMY_HEROES, HERO_IDS, heroesOut, HEROES_MOST, isAway, PROVINCE_HEROES, STEPS_PER_DAY, STEPS_PER_HOUR, type HeroId, type HeroPost, type NationView, type Order } from '../../sim';
 import { DAYS_HERO_AWAY, HERO_TRAVEL_STEPS } from '../../sim/balance';
 import { heroSprite, Sprite } from '../art/sprites';
 import { HERO_BONUS, HERO_NAME } from '../words';
@@ -18,7 +18,7 @@ function whereIs(view: NationView, post: HeroPost): string {
   if (isAway(post)) return `Away for ${daysTo(view, post.ready)} more ${daysTo(view, post.ready) === 1 ? 'day' : 'days'}`;
   const army = post.army !== undefined ? view.armies.find((a) => a.id === post.army) : undefined;
   const place = view.provinces[army ? army.at : (post.province ?? 0)]?.name ?? '';
-  const where = post.army !== undefined ? `With your army at ${place}` : `In ${place}`;
+  const where = army?.composition?.hero || post.alone ? `Alone at ${place}` : post.army !== undefined ? `With your army at ${place}` : `In ${place}`;
   return post.ready > view.tick ? `${where}, there in ${hoursTo(view, post.ready)} h` : where;
 }
 
@@ -46,6 +46,9 @@ export function HeroSpot({ view, target, order, dark = false }: { view: NationVi
   const { posts, slots } = view.heroes;
   const here = posts.find((p) => ('army' in target ? p.army === target.army : p.province === target.province));
   const btn = `flex min-h-11 items-center justify-center gap-1.5 rounded-sm border px-3 font-display text-[14px] font-semibold ${dark ? 'border-amber-500/40 text-amber-50 hover:bg-wood-light' : 'border-ink/40 hover:bg-ink/10'}`;
+  const withArmy = here?.army !== undefined ? view.armies.find((a) => a.id === here.army) : undefined;
+  // it can step out of a town, or of troops that stand still
+  const mayLeave = !!here && here.ready <= view.tick && !here.alone && (withArmy ? !withArmy.path.length && !withArmy.inBattle && !withArmy.composition?.hero : true);
   if (here)
     return (
       <div className={`flex items-center gap-2.5 rounded-sm border px-2 py-1.5 font-body ${dark ? 'border-amber-500/40 bg-black/25' : 'border-ink/20 bg-parchment-light/60'}`}>
@@ -54,7 +57,10 @@ export function HeroSpot({ view, target, order, dark = false }: { view: NationVi
           <div className="text-[16px] font-bold">{HERO_NAME[here.hero]}</div>
           <div className="copy text-[13px] opacity-80">{here.ready > view.tick ? `There in ${hoursTo(view, here.ready)} h` : HERO_BONUS[here.hero]}</div>
         </div>
-        <button type="button" className={btn} onClick={() => order({ type: 'hero', nation: view.me, hero: here.hero })}>Call home</button>
+        <div className="flex shrink-0 flex-col gap-1">
+          {mayLeave && <button type="button" className={btn} title="The hero marches and fights as a troop of one" onClick={() => order({ type: 'hero', nation: view.me, hero: here.hero, alone: true })}>Go alone</button>}
+          <button type="button" className={btn} onClick={() => order({ type: 'hero', nation: view.me, hero: here.hero })}>Call home</button>
+        </div>
       </div>
     );
   const free = heroesOut(posts) < slots;
@@ -71,7 +77,8 @@ export function HeroSpot({ view, target, order, dark = false }: { view: NationVi
         <button type="button" aria-label="Close" className="flex h-11 w-11 shrink-0 items-center justify-center" onClick={() => setOpen(false)}><X className="h-4 w-4" aria-hidden /></button>
       </div>
       <ul className="max-h-72 space-y-1 overflow-y-auto">
-        {('army' in target ? ARMY_HEROES : PROVINCE_HEROES).map((hero) => {
+        {('army' in target ? ARMY_HEROES : HERO_IDS).map((hero) => {
+          const alone = 'province' in target && !PROVINCE_HEROES.includes(hero);
           const post = posts.find((p) => p.hero === hero), away = !!post && isAway(post);
           return (
             <li key={hero}>
@@ -81,13 +88,14 @@ export function HeroSpot({ view, target, order, dark = false }: { view: NationVi
                 className={`flex w-full items-center gap-2.5 rounded-sm px-1 py-1 text-left disabled:opacity-45 ${dark ? 'hover:bg-wood-light' : 'hover:bg-ink/10'}`}
                 onClick={() => {
                   setOpen(false);
-                  order({ type: 'hero', nation: view.me, hero, ...target });
+                  order({ type: 'hero', nation: view.me, hero, ...target, ...(alone ? { alone: true as const } : {}) });
                 }}
               >
                 <Portrait hero={hero} size={48} />
                 <span className="min-w-0 flex-1 leading-tight">
                   <span className="block text-[15px] font-bold">{HERO_NAME[hero]}</span>
                   <span className="copy block text-[13px] opacity-85">{HERO_BONUS[hero]}</span>
+                  {alone && <span className="block text-[12px] font-semibold">Comes alone, and marches where you send it</span>}
                   {post && <span className="block text-[12px] italic opacity-75">{whereIs(view, post)}</span>}
                 </span>
               </button>
@@ -133,6 +141,7 @@ export function HeroesBody({ view, order }: { view: NationView; order?(o: Order)
         {slots < HEROES_MOST ? `Hold ${slots === 1 ? 'a whole region' : 'two whole regions'} and you may have ${slots + 1}. ` : ''}
         A hero lost with an army or a province is back after {DAYS_HERO_AWAY} days.
       </div>
+      <p className="copy px-1 text-[14px] text-ink/80">A hero can also go alone: it marches, fights and takes towns as a small, strong troop of its own. Merge it with an army to join it.</p>
       {list('With an army or a fleet', 'Choose one of your armies and send a hero to it.', ARMY_HEROES)}
       {list('In a province', 'Choose one of your provinces and send a hero to it.', PROVINCE_HEROES)}
     </div>

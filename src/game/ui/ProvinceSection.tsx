@@ -1,7 +1,7 @@
 import { X } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import {
-  BUILDINGS, buildCost, dayPercent, canRecruit, levelOf, plannedLevel, queuePlaces, MAX_LEVEL, recruitCost, recruitSteps, STEPS_PER_HOUR, SEA_UNIT_TYPES, UNIT_TYPES, PLANE_TYPES, dailyYield, workSteps,
+  BUILDINGS, buildCost, dayPercent, canRecruit, levelOf, plannedLevel, queuePlaces, MAX_LEVEL, recruitCost, recruitSteps, STEPS_PER_HOUR, SEA_UNIT_TYPES, TROOP_TYPES, PLANE_TYPES, dailyYield, workSteps,
   normalPrices, purchasesFor, type Building, type Perks, type Prices, type ProvinceView, type Purchase, type Recruit, type Stock,
 } from '../../sim';
 import { buildingSprite, goodsSprite, Sprite, unitSprite, type SpriteName } from '../art/sprites';
@@ -247,7 +247,7 @@ export function ProvinceSection({ province: p, ownerName, isCapital, stock, tick
   const buildFull = (p.buildQueue?.length ?? 0) >= places ? queueFull(places) : undefined;
   const buildings = !mine ? [] : BUILDINGS.filter((b) => (b !== 'harbour' || sails) && plannedLevel(p, b) === 0).map(work);
   const upgrades = !mine ? [] : BUILDINGS.filter((b) => plannedLevel(p, b) > 0 && plannedLevel(p, b) < MAX_LEVEL).map(work);
-  const units = !mine ? [] : ([...UNIT_TYPES, 'drone', ...PLANE_TYPES] as Recruit[]).filter((u) => sails || !(SEA_UNIT_TYPES as Recruit[]).includes(u)).map((u): Choice => ({
+  const units = !mine ? [] : ([...TROOP_TYPES, 'drone', ...PLANE_TYPES] as Recruit[]).filter((u) => sails || !(SEA_UNIT_TYPES as Recruit[]).includes(u)).map((u): Choice => ({
     key: u, sprite: unitSprite(u), name: cap(UNIT_NAME[u]), help: `${UNIT_HELP[u]} ${strengthText(u)}.`, cost: recruitCost(u), hours: hoursFor(recruitSteps(p, u)),
     first: canRecruit(p, u) ? undefined : unlockText(u), lack: missingFor(recruitCost(u), stock), buy: buyFor(recruitCost(u)), order: () => onRecruit(u, missingFor(recruitCost(u), stock).length > 0),
   }));

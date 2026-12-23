@@ -15,6 +15,7 @@ export const STRONG_AGAINST: Record<UnitType, readonly UnitType[]> = {
   storm: [],
   train: [],
   engineer: [],
+  hero: [],
   ship: [],
   destroyer: ['submarine'],
   submarine: ['ship', 'battleship'],

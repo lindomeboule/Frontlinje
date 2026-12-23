@@ -60,9 +60,9 @@ const landUnits = (army: ArmyView): number => LAND_UNIT_TYPES.reduce((n, t) => n
 const warships = (army: ArmyView): number => WARSHIPS.reduce((n, t) => n + count(army, t), 0);
 
 /** own land, or land it may go to: also that of a country at peace, as an attack without warning (the player is asked first) */
-function mayEnter(view: NationView, to: ProvinceId): boolean {
+function mayEnter(view: NationView, army: ArmyView, to: ProvinceId): boolean {
   const owner = view.provinces[to].owner;
-  return owner === view.me || view.nations[owner]?.relation !== 'peace' || attackable(view, owner);
+  return owner === view.me || view.nations[owner]?.relation !== 'peace' || (landUnits(army) > 0 && attackable(view, owner));
 }
 
 const near = (a: Pt, b: Pt, km: number): boolean => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 <= km * km;
@@ -101,7 +101,7 @@ export function sailTargets(view: NationView, army: ArmyView): ProvinceId[] {
   if (ships + warships(army) < 1 || ships * SHIP_CAPACITY < landUnits(army)) return [];
   const port = view.provinces[army.at];
   if (port.terrain !== 'coast') return [];
-  return (port.sails ?? []).filter((to) => view.provinces[to] && mayEnter(view, to));
+  return (port.sails ?? []).filter((to) => view.provinces[to] && mayEnter(view, army, to));
 }
 
 /** the enemy coasts the fleet can shell from where it is: on its sea, within BOMBARD_KM */

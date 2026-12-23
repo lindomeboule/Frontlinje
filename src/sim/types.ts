@@ -9,10 +9,12 @@ export type NationId = number;
 export type ProvinceId = number;
 export type ArmyId = number;
 export type Terrain = 'plain' | 'forest' | 'mountain' | 'coast';
-export type UnitType = 'infantry' | 'cavalry' | 'artillery' | 'armored' | 'engineer' | 'mountain' | 'machinegun' | 'tank' | 'storm' | 'train' | 'ship' | 'destroyer' | 'submarine' | 'battleship';
+export type UnitType = 'infantry' | 'cavalry' | 'artillery' | 'armored' | 'engineer' | 'mountain' | 'machinegun' | 'tank' | 'storm' | 'train' | 'hero' | 'ship' | 'destroyer' | 'submarine' | 'battleship';
 export type HeroId = 'falk' | 'orlov' | 'brandt' | 'moreau' | 'lindqvist' | 'hale' | 'stahl' | 'clara' | 'shadow' | 'varga' | 'finch' | 'okoye' | 'ruiz' | 'vega';
 /** where a hero is: with an army or in a province from the tick `ready` on, or (neither) away until then */
 export interface HeroPost {
+  /** on its way to `province`, where it will stand as an army of its own */
+  alone?: true;
   hero: HeroId;
   army?: ArmyId;
   province?: ProvinceId;
@@ -55,7 +57,9 @@ export interface Proposal {
   rejected: boolean;
 }
 
-export const UNIT_TYPES: UnitType[] = ['infantry', 'cavalry', 'artillery', 'armored', 'engineer', 'mountain', 'machinegun', 'tank', 'storm', 'train', 'ship', 'destroyer', 'submarine', 'battleship'];
+export const UNIT_TYPES: UnitType[] = ['infantry', 'cavalry', 'artillery', 'armored', 'engineer', 'mountain', 'machinegun', 'tank', 'storm', 'train', 'hero', 'ship', 'destroyer', 'submarine', 'battleship'];
+/** every kind that is recruited: a hero on its own is a unit too, but not one of these */
+export const TROOP_TYPES: UnitType[] = UNIT_TYPES.filter((t) => t !== 'hero');
 /** the ones that fight at sea; a transport ship (`ship`) only carries */
 export const WARSHIPS: UnitType[] = ['destroyer', 'submarine', 'battleship'];
 export const SEA_UNIT_TYPES: UnitType[] = ['ship', ...WARSHIPS];
@@ -66,7 +70,7 @@ export const BUILDINGS: Building[] = ['barracks', 'factory', 'fortress', 'railwa
 export const STOCK_KEYS: (Resource | 'money')[] = [...RESOURCES, 'money'];
 
 export function noUnits(): Record<UnitType, number> {
-  return { infantry: 0, cavalry: 0, artillery: 0, armored: 0, engineer: 0, mountain: 0, machinegun: 0, tank: 0, storm: 0, train: 0, ship: 0, destroyer: 0, submarine: 0, battleship: 0 };
+  return { infantry: 0, cavalry: 0, artillery: 0, armored: 0, engineer: 0, mountain: 0, machinegun: 0, tank: 0, storm: 0, train: 0, hero: 0, ship: 0, destroyer: 0, submarine: 0, battleship: 0 };
 }
 
 export interface Edge {
@@ -391,7 +395,7 @@ export type Order =
   /** the fighters of an airfield meet enemy planes and drones in reach, or rest */
   | { type: 'airPatrol'; nation: NationId; province: ProvinceId; on: boolean }
   /** sends a hero to an army or a province; with neither, it is called home */
-  | { type: 'hero'; nation: NationId; hero: HeroId; army?: ArmyId; province?: ProvinceId }
+  | { type: 'hero'; nation: NationId; hero: HeroId; army?: ArmyId; province?: ProvinceId; alone?: true }
   /** hires a spy, or gives the one named another country or mission; sent to one's own country it stands guard */
   | { type: 'spy'; nation: NationId; spy?: number; target: NationId; mission: SpyMission }
   | { type: 'dismissSpy'; nation: NationId; spy: number }

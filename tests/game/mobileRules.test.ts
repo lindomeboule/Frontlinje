@@ -63,9 +63,12 @@ test('tapReachableProvinceAsksToConfirm', () => {
   expect(r.mode).toEqual({ kind: 'confirm', army: 0, to: 2 });
   expect(r.order).toBeUndefined();
 });
+/** the neighbour is a player's country in the peace at the start: nobody may go in */
+const shut = (g: ReturnType<typeof tiny>) => { g.relations = ['peace']; g.rules = { ...g.rules, peaceDays: 5 }; g.nations[1].isHuman = true; };
+
 test('tapUnreachableKeepsChoosing', () => {
   const g = tiny();
-  g.relations = ['peace'];
+  shut(g);
   const r = targetStep(choosing(), { kind: 'tapProvince', province: 2 }, viewFor(g, 0));
   expect(r.mode).toEqual({ kind: 'choosing', army: 0, hint: REFUSE });
   expect(r.order).toBeUndefined();
@@ -130,6 +133,8 @@ test('canEnter follows the move order rule', () => {
   const g = tiny();
   expect(canEnter(viewFor(g, 0), 0, 3)).toBe(true);
   g.relations = ['peace'];
+  expect(canEnter(viewFor(g, 0), 0, 2)).toBe(true); // an attack without warning
+  shut(g);
   expect(canEnter(viewFor(g, 0), 0, 1)).toBe(true);
   expect(canEnter(viewFor(g, 0), 0, 2)).toBe(false);
   g.relations = ['passage'];
@@ -138,7 +143,7 @@ test('canEnter follows the move order rule', () => {
 test('canEnter goes round closed land only through open provinces', () => {
   const g = tiny();
   place(g, 0, 1);
-  g.relations = ['peace'];
+  shut(g);
   expect(canEnter(viewFor(g, 0), 0, 3)).toBe(false);
 });
 

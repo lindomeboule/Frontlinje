@@ -37,6 +37,8 @@ const UNIT_SPRITE: Record<Recruit | 'unknown', SpriteName> = {
   scout: 'scout',
   fighter: 'fighter',
   bomber: 'bomber',
+  // on its own it is drawn as the hero it is (see heroSprite); this stands in where the name is not known
+  hero: 'hero_moreau',
   unknown: 'unknown',
 };
 

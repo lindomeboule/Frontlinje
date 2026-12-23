@@ -3,13 +3,13 @@ import type { Building, MatchRules, PlaneType, Resource, SpyMission, Stock, Terr
 export const STEPS_PER_HOUR = 6;
 export const STEPS_PER_DAY = 144;
 /** hit points of one unit of each kind */
-export const UNIT_HP: Record<UnitType, number> = { infantry: 10, cavalry: 12, artillery: 8, armored: 16, engineer: 8, mountain: 10, machinegun: 8, tank: 25, storm: 12, train: 30, ship: 10, destroyer: 14, submarine: 10, battleship: 40 };
+export const UNIT_HP: Record<UnitType, number> = { infantry: 10, cavalry: 12, artillery: 8, armored: 16, engineer: 8, mountain: 10, machinegun: 8, tank: 25, storm: 12, train: 30, hero: 60, ship: 10, destroyer: 14, submarine: 10, battleship: 40 };
 /** 4, 8, 3 and 12 km/h */
-export const SPEED_M_PER_STEP: Record<UnitType, number> = { infantry: 667, cavalry: 1333, artillery: 500, armored: 2000, engineer: 667, mountain: 667, machinegun: 500, tank: 500, storm: 667, train: 1333, ship: 1333, destroyer: 2667, submarine: 1333, battleship: 1333 };
+export const SPEED_M_PER_STEP: Record<UnitType, number> = { infantry: 667, cavalry: 1333, artillery: 500, armored: 2000, engineer: 667, mountain: 667, machinegun: 500, tank: 500, storm: 667, train: 1333, hero: 1333, ship: 1333, destroyer: 2667, submarine: 1333, battleship: 1333 };
 /** hp damage per unit and combat round */
-export const ATTACK_PER_UNIT: Record<UnitType, number> = { infantry: 2, cavalry: 3, artillery: 5, armored: 6, engineer: 1, mountain: 2, machinegun: 2, tank: 9, storm: 5, train: 7, ship: 0, destroyer: 4, submarine: 7, battleship: 9 };
+export const ATTACK_PER_UNIT: Record<UnitType, number> = { infantry: 2, cavalry: 3, artillery: 5, armored: 6, engineer: 1, mountain: 2, machinegun: 2, tank: 9, storm: 5, train: 7, hero: 10, ship: 0, destroyer: 4, submarine: 7, battleship: 9 };
 /** the same, for units fighting in a province their own nation owns; for warships: on patrol */
-export const DEFENSE_PER_UNIT: Record<UnitType, number> = { infantry: 2, cavalry: 1, artillery: 2, armored: 3, engineer: 1, mountain: 2, machinegun: 5, tank: 6, storm: 2, train: 8, ship: 0, destroyer: 4, submarine: 1, battleship: 10 };
+export const DEFENSE_PER_UNIT: Record<UnitType, number> = { infantry: 2, cavalry: 1, artillery: 2, armored: 3, engineer: 1, mountain: 2, machinegun: 5, tank: 6, storm: 2, train: 8, hero: 10, ship: 0, destroyer: 4, submarine: 1, battleship: 10 };
 /** percent */
 export const DAMAGE_ROLL_MIN = 80;
 export const DAMAGE_ROLL_MAX = 120;
@@ -67,12 +67,13 @@ export const UNIT_COST: Record<UnitType, Cost> = {
   tank: { iron: 60, coal: 20, oil: 40, money: 200 },
   storm: { food: 20, iron: 20, money: 90 },
   train: { iron: 70, coal: 40, money: 220 },
+  hero: {},
   ship: { wood: 40, iron: 20, coal: 10, money: 80 },
   destroyer: { iron: 30, coal: 20, money: 120 },
   submarine: { iron: 30, oil: 20, money: 140 },
   battleship: { iron: 90, coal: 50, money: 350 },
 };
-export const UNIT_STEPS: Record<UnitType, number> = { infantry: 144, cavalry: 216, artillery: 288, armored: 432, engineer: 216, mountain: 216, machinegun: 216, tank: 576, storm: 288, train: 576, ship: 288, destroyer: 288, submarine: 360, battleship: 720 };
+export const UNIT_STEPS: Record<UnitType, number> = { infantry: 144, cavalry: 216, artillery: 288, armored: 432, engineer: 216, mountain: 216, machinegun: 216, tank: 576, storm: 288, train: 576, hero: 0, ship: 288, destroyer: 288, submarine: 360, battleship: 720 };
 /** a drone, built like a unit */
 export const DRONE_COST: Cost = { wood: 20, iron: 30, oil: 30, money: 120 };
 export const DRONE_STEPS = 288;
@@ -117,7 +118,7 @@ export const OPINION_SPY = -20;
 /** the level a unit's building must have; 1 where it is not listed */
 export const UNIT_LEVEL: Partial<Record<UnitType, number>> = { machinegun: 2, armored: 2, tank: 3, storm: 3, train: 3, destroyer: 2, submarine: 3, battleship: 4 };
 export const DRONE_LEVEL = 4;
-export const UNIT_NEEDS: Record<UnitType, Building> = { infantry: 'barracks', cavalry: 'barracks', artillery: 'factory', armored: 'factory', engineer: 'barracks', mountain: 'barracks', machinegun: 'barracks', tank: 'factory', storm: 'barracks', train: 'railway', ship: 'harbour', destroyer: 'harbour', submarine: 'harbour', battleship: 'harbour' };
+export const UNIT_NEEDS: Record<UnitType, Building> = { infantry: 'barracks', cavalry: 'barracks', artillery: 'factory', armored: 'factory', engineer: 'barracks', mountain: 'barracks', machinegun: 'barracks', tank: 'factory', storm: 'barracks', train: 'railway', hero: 'barracks', ship: 'harbour', destroyer: 'harbour', submarine: 'harbour', battleship: 'harbour' };
 
 // ---- special troops, rivers and the sea ----
 /** percent more of the same: mountain troops fight at this strength anywhere */

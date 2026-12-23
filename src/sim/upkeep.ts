@@ -5,11 +5,11 @@ import { PLANE_TYPES, RESOURCES, UNIT_TYPES, type Flight, type PlaneHp, type Pla
 export type Needs = Record<Resource, number>;
 
 /** what a unit eats a day, where it is not 1 */
-export const UNIT_FOOD: Partial<Record<UnitType, number>> = { battleship: 2 };
+export const UNIT_FOOD: Partial<Record<UnitType, number>> = { battleship: 2, hero: 0 };
 /** a day's use of each unit, besides its food */
 export const UNIT_USE: Partial<Record<UnitType, Partial<Needs>>> = { artillery: { iron: 1 }, armored: { iron: 1, oil: 1 }, tank: { iron: 1, oil: 2 }, machinegun: { iron: 1 }, storm: { iron: 1 }, train: { iron: 1, coal: 2 }, ship: { oil: 1 }, destroyer: { coal: 1 }, submarine: { oil: 1 }, battleship: { coal: 3 } };
 /** money a day for each unit */
-export const UNIT_PAY: Record<UnitType, number> = { infantry: 1, cavalry: 2, artillery: 3, armored: 4, engineer: 1, mountain: 1, machinegun: 2, tank: 8, storm: 3, train: 8, ship: 3, destroyer: 5, submarine: 6, battleship: 15 };
+export const UNIT_PAY: Record<UnitType, number> = { infantry: 1, cavalry: 2, artillery: 3, armored: 4, engineer: 1, mountain: 1, machinegun: 2, tank: 8, storm: 3, train: 8, hero: 0, ship: 3, destroyer: 5, submarine: 6, battleship: 15 };
 /** a day's use of each building, besides one timber */
 export const BUILDING_USE: Partial<Record<Building, Partial<Needs>>> = { factory: { coal: 2 }, railway: { coal: 2 } };
 

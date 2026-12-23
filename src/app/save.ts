@@ -30,7 +30,7 @@ const BUILDINGS = ['barracks', 'factory', 'fortress', 'railway', 'harbour', 'wor
 const MISSIONS = ['watch', 'books', 'sabotage', 'unrest'];
 const PLANES = ['scout', 'fighter', 'bomber'];
 const SCORE_PARTS = ['land', 'building', 'army', 'morale', 'economy'] as const;
-const UNITS = ['infantry', 'cavalry', 'artillery', 'armored', 'engineer', 'mountain', 'machinegun', 'tank', 'storm', 'train', 'ship', 'destroyer', 'submarine', 'battleship'];
+const UNITS = ['infantry', 'cavalry', 'artillery', 'armored', 'engineer', 'mountain', 'machinegun', 'tank', 'storm', 'train', 'hero', 'ship', 'destroyer', 'submarine', 'battleship'];
 /** unit types added after the first saves: an army without them has none */
 const NEW_UNITS = UNITS.slice(4);
 
@@ -136,7 +136,7 @@ function read(json: string, versions: number[]): GameState {
     check(isProvince(n.capital) && typeof n.isHuman === 'boolean' && typeof n.alive === 'boolean' && (n.autoFood === undefined || n.autoFood === true), 'nation state');
     check(isObj(n.stock) && STOCK.every((k) => isNat(n.stock[k])), 'stock');
     check(n.heroSlots === undefined || (isNat(n.heroSlots) && n.heroSlots >= 1 && n.heroSlots <= HEROES_MOST), 'hero places');
-    check(n.heroes === undefined || (Array.isArray(n.heroes) && n.heroes.every((h: unknown) => isObj(h) && h.hero !== undefined && isHero(h.hero) && isNat(h.ready) && (h.army === undefined || isNat(h.army)) && (h.province === undefined || isProvince(h.province)))), 'heroes');
+    check(n.heroes === undefined || (Array.isArray(n.heroes) && n.heroes.every((h: unknown) => isObj(h) && h.hero !== undefined && isHero(h.hero) && isNat(h.ready) && (h.alone === undefined || h.alone === true) && (h.army === undefined || isNat(h.army)) && (h.province === undefined || isProvince(h.province)))), 'heroes');
     check(n.spies === undefined || (Array.isArray(n.spies) && n.spies.length > 0 && n.spies.every((v: unknown) => isObj(v) && isNat(v.id) && isNation(v.at) && MISSIONS.includes(v.mission) && isNat(v.ready))), 'spies');
     check(n.look === undefined || (isObj(n.look) && (n.look.color === undefined || (COUNTRY_COLORS as readonly unknown[]).includes(n.look.color)) && (n.look.flag === undefined || readFlag(n.look.flag) !== null)), 'look');
     check(n.perks === undefined || (isObj(n.perks) && isNat(n.perks.queue) && n.perks.queue <= 20 && isNat(n.perks.faster) && n.perks.faster <= 50), 'membership');

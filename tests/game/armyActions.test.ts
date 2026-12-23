@@ -1,3 +1,4 @@
+import { withSurprise } from '../../src/game/map/surprise';
 import { noUnits, viewFor, applyOrder, step, type GameState, type Province } from '../../src/sim';
 import { STEPS_PER_HOUR } from '../../src/sim/balance';
 import { ACTION_LABEL, armyActions, armyClickOrder, bombardTargets, livePick, paveTargets, pickOrder, sailTargets, type PickAction } from '../../src/game/map/armyActions';
@@ -51,7 +52,10 @@ test('sail needs ships enough, a port with a sailing reach and a way in', () => 
   expect(actions(g)).not.toContain('sail');
   delete g.provinces[0].sails;
   expect(actions(g)).not.toContain('sail');
-  g.provinces[0].sails = [PEACE]; // a nation at peace cannot be entered
+  g.provinces[0].sails = [PEACE]; // a country at peace can be attacked, but not a player's in the peace at the start
+  expect(sailTargets(army0(g).v, army0(g).a)).toEqual([PEACE]);
+  g.rules = { ...g.rules, peaceDays: 5 };
+  g.nations[g.provinces[PEACE].owner].isHuman = true;
   expect(sailTargets(army0(g).v, army0(g).a)).toEqual([]);
   g.provinces[0].sails = [A];
   g.provinces[0].terrain = 'plain'; // not in a port
@@ -139,7 +143,7 @@ function mirror(g: GameState, picks: PickAction[]): number {
   const { v, a } = army0(g);
   for (const action of picks)
     for (const p of g.provinces) {
-      const order = pickOrder(v, a, action, p.id);
+      const picked = pickOrder(v, a, action, p.id), order = picked && withSurprise(v, picked);
       const sim = order ? applyOrder(structuredClone(g), order).ok : false;
       if (order) {
         expect(sim, `${action} ${p.id}`).toBe(true);

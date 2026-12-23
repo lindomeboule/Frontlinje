@@ -1,6 +1,6 @@
 import { buildCost, workSteps, canRecruit, levelOf, MAX_LEVEL, recruitCost, recruitSteps } from './buildings';
 import { airfieldRoom, flightRange, isPlane, planeCount, planesOf, sendPlanes } from './planes';
-import { ARMY_HEROES, HERO_IDS, heroesOut, heroFollows, heroSlots, isAway, postHero, PROVINCE_HEROES } from './heroes';
+import { heroAlone, heroAt, ARMY_HEROES, HERO_IDS, heroesOut, heroFollows, heroSlots, isAway, postHero, PROVINCE_HEROES } from './heroes';
 import { flightKm, DRONE_RANGE_KM, DRONES_MAX, inDroneRange, launch } from './drones';
 import { SPIES_FROM_DAY, SPIES_MOST, SPY_COST, HERO_PERCENT, DIG_STEPS, ENTRENCH_STEPS, PAVE_STEPS, STEPS_PER_DAY, UNIT_HP } from './balance';
 import { applyDiplomacy } from './diplomacy';
@@ -157,6 +157,15 @@ export function applyOrder(state: GameState, order: Order): OrderResult {
     if (!HERO_IDS.includes(hero)) return no(MSG.unknownHero);
     const post = nation.heroes?.find((p) => p.hero === hero);
     if (post && isAway(post)) return no(MSG.heroAway);
+    if (order.alone === true) {
+      if (army !== undefined || (province !== undefined && !(isId(province) && state.provinces[province]?.owner === nation.id))) return no(MSG.notYourProvince);
+      const here = post ? heroAt(state, post) : null;
+      if (here === null && province === undefined) return no(MSG.heroOnRoad);
+      if (post && (state.armies.some((a) => a.id === post.army && (a.hp.hero > 0 || a.inBattle)))) return no(MSG.heroThere);
+      if (!post && heroesOut(nation.heroes) >= heroSlots(nation)) return no(MSG.heroesFull(heroSlots(nation)));
+      heroAlone(state, nation, hero, province);
+      return OK;
+    }
     if (army === undefined && province === undefined) {
       postHero(state, nation, hero, {});
       return OK;
@@ -338,12 +347,15 @@ export function applyOrder(state: GameState, order: Order): OrderResult {
       if (into.inBattle) return no(MSG.armyInBattle);
       if (army.path.length || into.path.length || army.at !== into.at)
         return no(MSG.mergeApart);
+      const hasHero = (id: number) => nation.heroes?.some((p) => p.army === id) === true;
+      if ((army.hp.hero > 0 || into.hp.hero > 0) && hasHero(army.id) && hasHero(into.id)) return no(MSG.heroTaken);
       if (!army.surprise) delete into.surprise; // a surprise is kept only if both had it
       delete into.riverRounds;
       // cover is kept only if both had it
       if (!army.dugIn) delete into.dugIn;
       mixIn(into, unitCount(army), army.xp);
       for (const t of UNIT_TYPES) into.hp[t] += army.hp[t];
+      into.hp.hero = 0; // among troops a hero is no unit of its own
       if (!onPatrol(state, into)) delete into.patrol;
       heroFollows(state, nation.id, army.id, into.id);
       if (!into.name && army.name) into.name = army.name;

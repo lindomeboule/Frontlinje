@@ -8,11 +8,11 @@ import { hoursLeft } from '../map/marks';
 import { isFleet } from '../map/routeOrders';
 import { theNation } from '../../sim/names';
 import { PREFER_TRACKS, sizeText, UNKNOWN_NATION } from '../screenText';
-import { Sprite, unitSprite } from '../art/sprites';
+import { heroSprite, Sprite, unitSprite } from '../art/sprites';
 import { HeroHere, HeroSpot } from './Heroes';
 import { ARMY_NAME_MAX } from '../../sim/looks';
 import { SplitPicker, type UnitPick } from './SplitPicker';
-import { unitNamed, unitsText } from '../words';
+import { HERO_NAME, unitNamed, unitsText } from '../words';
 
 const YOUR_ARMY = 'Your army', YOUR_FLEET = 'Your fleet';
 const HINT_BATTLE = "The army can't take orders in the middle of a battle.";
@@ -135,7 +135,7 @@ export function ArmyCardBody({ view, army, onHalt, onSplit, onMerge, onChooseTar
         <span className="mt-1 h-4 w-5 shrink-0 border border-black/60" style={{ background: owner?.color }} aria-hidden />
         <div className="min-w-0 flex-1">
           <h3 className="font-display break-words text-[16px] font-semibold leading-tight text-amber-200">
-            {army.name ? army.name : mine ? (fleet ? YOUR_FLEET : YOUR_ARMY) : armyOf(owner?.name ?? UNKNOWN_NATION)}{army.units === undefined ? '' : ` · ${unitsText(army.units)}`}{mine && <InfoDot about="strength" dark />}
+            {army.name ? army.name : composition?.hero && army.hero ? HERO_NAME[army.hero] : mine ? (fleet ? YOUR_FLEET : YOUR_ARMY) : armyOf(owner?.name ?? UNKNOWN_NATION)}{army.units === undefined ? '' : ` · ${unitsText(army.units)}`}{mine && <InfoDot about="strength" dark />}
           </h3>
           <p className="copy text-[14px] text-amber-50/80">
             {army.inBattle ? inBattleAt(where) : isHolding(army) ? holdingRoad(where, goal!) : goal ? marchingTo(goal, mine ? wholeHours(hoursLeft(view, army)) : null) : standingIn(where)}
@@ -159,7 +159,7 @@ export function ArmyCardBody({ view, army, onHalt, onSplit, onMerge, onChooseTar
         <ul className="mb-2 flex flex-wrap gap-2" aria-label={UNIT_TYPES.filter((t) => composition[t] > 0).map((t) => unitNamed(t, composition[t])).join(', ')}>
           {UNIT_TYPES.filter((t) => composition[t] > 0).map((t) => (
             <li key={t} className="flex items-end rounded-sm bg-black/25 px-1.5 pt-0.5" title={unitNamed(t, composition[t])}>
-              <Sprite name={unitSprite(t)} size={40} />
+              <Sprite name={t === 'hero' && army.hero ? heroSprite(army.hero) : unitSprite(t)} size={40} />
               <span className="mb-1 ml-0.5 font-display text-[15px] font-semibold text-amber-200">×{composition[t]}</span>
             </li>
           ))}

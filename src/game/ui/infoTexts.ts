@@ -10,7 +10,7 @@ export const INFO = {
   stores: { title: 'Stores', text: `Your provinces fill the stores and your country uses goods every day. For every good that runs out, morale falls by ${SHORTAGE_MORALE_LOSS} a day.` },
   market: { title: 'World market', text: 'The prices are the same for everyone. Buying drives a price up and selling drives it down; then it slowly goes back to normal.' },
   spies: { title: 'Spies', text: `You can have ${SPIES_MOST}. A spy abroad has a mission and may be caught. A spy at home stands guard and makes it harder for the spies of others.` },
-  heroes: { title: 'Heroes', text: 'A hero goes with an army or stays in a province and makes it better at one thing. If the army or the province is lost, the hero is away for some days.' },
+  heroes: { title: 'Heroes', text: 'A hero goes with an army or stays in a province and makes it better at one thing. It can also march and fight alone. If the hero, the army or the province is lost, the hero is away for some days.' },
   relations: { title: 'Relations', text: 'Your armies can pass a country that gives you right of passage or is your ally. Marching into a country at peace is an attack without warning: it starts a war, and all others trust you less. Allies see what you see, and can win together.' },
   letters: { title: 'Letters', text: 'Only you and the player you write to can read them. Promises are not binding. You can block a player, and report a letter that is wrong. Never tell anyone your address, phone number or password.' },
   odds: { title: 'The odds', text: 'A guess from what you can see now: the units on both sides, the land, fortresses, trenches, rivers, veterans and heroes. More troops may arrive before you do, on either side.' },

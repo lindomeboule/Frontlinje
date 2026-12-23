@@ -15,7 +15,7 @@ import { DRONES_MAX } from './drones';
 import { startNext } from './queue';
 import { addPlanes, isPlane, mendPlanes } from './planes';
 import { countryBonuses, goodsPercent, levelOf, MAX_LEVEL, moneyPercent, moraleCap, setLevel, type Built } from './buildings';
-import { BUILDINGS, landUnits, WARSHIPS, noUnits, RESOURCES, STOCK_KEYS, UNIT_TYPES, type GameState, type NationId, type Resource, type Stock } from './types';
+import { BUILDINGS, landUnits, WARSHIPS, noUnits, RESOURCES, STOCK_KEYS, TROOP_TYPES, UNIT_TYPES, type GameState, type NationId, type Resource, type Stock } from './types';
 
 export function canAfford(stock: Stock, cost: Partial<Stock>): boolean {
   for (const k of STOCK_KEYS) if ((cost[k] ?? 0) > stock[k]) return false;
@@ -54,7 +54,7 @@ export function finishWork(state: GameState): void {
       }
       // warships gather in a fleet of their own, and no troops go aboard one on patrol
       const war = WARSHIPS.includes(unit);
-      const home = state.armies.find((a) => a.owner === p.owner && a.at === p.id && a.path.length === 0 && !a.inBattle && (war ? landUnits(a) === 0 : unit === 'ship' || !a.patrol));
+      const home = state.armies.find((a) => a.owner === p.owner && a.at === p.id && a.path.length === 0 && !a.inBattle && a.hp.hero === 0 && (war ? landUnits(a) === 0 : unit === 'ship' || !a.patrol));
       if (home) {
         mixIn(home, 1, 0); // recruits know nothing yet
         home.hp[unit] += UNIT_HP[unit];
@@ -89,7 +89,7 @@ export function dailyYield(p: Built & { morale: number }, region = 0, country = 
 function desert(state: GameState, nation: NationId, units: number): number {
   let left = units;
   const armies = state.armies.filter((a) => a.owner === nation).sort((x, y) => x.id - y.id);
-  for (const t of UNIT_TYPES)
+  for (const t of TROOP_TYPES)
     for (const a of armies)
       while (left > 0 && a.hp[t] > 0) {
         a.hp[t] -= a.hp[t] % UNIT_HP[t] || UNIT_HP[t];
@@ -175,7 +175,8 @@ export function dailyUpdate(state: GameState): void {
   // a hospital nurses the wounded of its owner's armies that rest there: every unit is whole again; the nurse does it anywhere
   for (const a of state.armies) {
     const p = state.provinces[a.at];
-    if (a.inBattle || (a.hero !== 'clara' && (a.path.length || p.owner !== a.owner || !p.buildings.includes('hospital')))) continue;
+    // a hero on its own rests anywhere at home
+    if (a.inBattle || (a.hero !== 'clara' && !(a.hp.hero > 0 && p.owner === a.owner) && (a.path.length || p.owner !== a.owner || !p.buildings.includes('hospital')))) continue;
     for (const t of UNIT_TYPES) a.hp[t] = Math.ceil(a.hp[t] / UNIT_HP[t]) * UNIT_HP[t];
   }
 }

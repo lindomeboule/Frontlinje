@@ -55,6 +55,8 @@ function unitGlyph(c: CanvasRenderingContext2D, unit: UnitType): void {
       return fill('M3 7L9 12.500C7 15.500 3 15.500 1 15C.5 12.500 .8 9 3 7Z');
     case 'mountain': // peaks
       return fill('M0 14L6 3L9 8.500L10.500 6L16 14Z');
+    case 'hero': // a star
+      return fill('M8 .5L10.300 5.300L15.500 6L11.700 9.600L12.700 14.800L8 12.300L3.300 14.800L4.300 9.600L.5 6L5.700 5.300Z');
     case 'ship': // a hull with a funnel
       fill('M1 10H15L13 14.500H3ZM4 9V6H12V9Z');
       return line('M8 5.500V2', 2.6);

@@ -1,5 +1,6 @@
 // A march into a country at peace: it starts a war, so the player is asked first. Which countries it would be, as far as the view shows.
 import { newSteps, startPeace, type ArmyView, type NationId, type NationView, type Order, type ProvinceId } from '../../sim';
+import { isFleet } from './routeOrders';
 import { marchWorld } from './marchWorld';
 
 /** a country at peace that could be attacked without a declaration: not a player's during the peace at the start */
@@ -25,6 +26,6 @@ export function withSurprise(view: NationView, o: Order): Order {
   if ((o.type !== 'move' && o.type !== 'sail') || o.surprise || (o.type === 'move' && o.stop)) return o;
   const army = view.armies.find((a) => a.id === o.army), owner = view.provinces[o.to]?.owner;
   if (!army || owner === undefined) return o;
-  const foes = o.type === 'sail' ? (attackable(view, owner) ? [owner] : []) : foesOnWay(view, army, o.to);
+  const foes = o.type === 'sail' ? (!isFleet(army) && attackable(view, owner) ? [owner] : []) : foesOnWay(view, army, o.to);
   return foes?.length ? { ...o, surprise: foes } : o;
 }

@@ -1,6 +1,6 @@
 // "How to play": a short walk through the game. The numbers come from the rules, so they cannot fall behind.
 import {
-  BUILDINGS, EDGE_PERCENT, FORTRESS_PERCENT, MAX_LEVEL, RESOURCES, SHORTAGE_MORALE_LOSS, TAX_FREE, SOLO_WIN, ALLIANCE_WIN, MISSION_POINTS, UNIT_TYPES, USED_BY, MISSIONS, HERO_IDS, PLANE_TYPES, regionPercent, RANK_PERCENT, type Recruit,
+  BUILDINGS, EDGE_PERCENT, FORTRESS_PERCENT, MAX_LEVEL, RESOURCES, SHORTAGE_MORALE_LOSS, TAX_FREE, SOLO_WIN, ALLIANCE_WIN, MISSION_POINTS, TROOP_TYPES, USED_BY, MISSIONS, HERO_IDS, PLANE_TYPES, regionPercent, RANK_PERCENT, type Recruit,
 } from '../../sim';
 import { CAPITAL_LOST_MORALE, ENTRENCH_PERCENT, FORCED_LOSS_PERCENT, FORCED_PACE_PERCENT, CONQUERED_MORALE, DESERTING_PERCENT, FIELDWORKS_DEFENSE, MORALE_CAP, MORALE_PER_DAY, SCORE_RULES, TERRAIN_DEFENSE, UPRISING_BELOW_MORALE, GUARD_RISK, SPIES_FROM_DAY, SPIES_MOST, SPY_COST, SPY_PAY, SPY_RISK, QUEUE_PLACES, DAYS_HERO_AWAY, PLANES, SCOUTED_HOURS, SCOUTED_KM, BOMBARD_KM, PATROL_KM, SUBMARINES_FOUND } from '../../sim/balance';
 import { AUTO_FOOD_BELOW_DAYS } from '../../sim/market';
@@ -86,7 +86,7 @@ export function Help() {
       </Sheet>
       <Sheet title="Armies and battles">
         <div className="space-y-3 font-body text-[16px] leading-snug">
-          <ul className="grid gap-2 sm:grid-cols-2">{([...UNIT_TYPES, 'drone', ...PLANE_TYPES] as Recruit[]).map((u) => <UnitCard key={u} unit={u} />)}</ul>
+          <ul className="grid gap-2 sm:grid-cols-2">{([...TROOP_TYPES, 'drone', ...PLANE_TYPES] as Recruit[]).map((u) => <UnitCard key={u} unit={u} />)}</ul>
           <p>A unit does {EDGE_PERCENT}% more damage to what it is strong against. The plate above an army shows its units, and its strength in attack in gold.</p>
           <p>To enter another country you must be at war with it, or have an alliance or right of passage. You can also march straight into a country at peace: that starts the war without warning and your troops hit harder in the first hour, but every other country trusts you less. If a capital falls, morale drops by {CAPITAL_LOST_MORALE} in the whole country; taking it back gives half of that again. The defender is helped by the land: {TERRAIN_DEFENSE.forest}% less damage in forest and {TERRAIN_DEFENSE.mountain}% in mountains. Field works dug by engineers give {FIELDWORKS_DEFENSE}% and a fortress {FORTRESS_PERCENT[0]}–{FORTRESS_PERCENT[MAX_LEVEL - 1]}%.</p>
           <p>Armies that win battles, or stay long in the field, become veterans: chevrons on the plate mean {RANK_PERCENT[1]}, {RANK_PERCENT[2]} or {RANK_PERCENT[3]}% more strength. A battle counts when the enemy had at least a quarter as many units. New recruits thin the experience out.</p>
@@ -100,7 +100,7 @@ export function Help() {
       </Sheet>
       <Sheet title="Heroes">
         <div className="space-y-3 font-body text-[16px] leading-snug">
-          <p>You may have one hero out from the start, a second when you hold a whole region, and a third with two. Choose an army or a province of yours and send a hero there: it takes a day. An army or a province has room for one hero, who follows the army where it goes. If the army is destroyed or the province lost, the hero is away for {DAYS_HERO_AWAY} days.</p>
+          <p>You may have one hero out from the start, a second when you hold a whole region, and a third with two. Choose an army or a province of yours and send a hero there: it takes a day. An army or a province has room for one hero, who follows the army where it goes. A hero can also go alone: it marches fast, fights about as well as five infantry, takes towns, and joins an army when you merge them. If the army is destroyed or the province lost, the hero is away for {DAYS_HERO_AWAY} days.</p>
           <Pictured items={HERO_IDS.map((h) => ({ sprite: heroSprite(h), name: HERO_NAME[h], text: `${HERO_BONUS[h]}.` }))} />
         </div>
       </Sheet>
