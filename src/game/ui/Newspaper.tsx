@@ -1,11 +1,13 @@
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import type { Newspaper as Paper } from '../../match/newspaper';
 import { ALLIANCE_WIN, SOLO_WIN, type NationId } from '../../sim';
 import { joinNames, theNation } from '../../sim/names';
 import { paperDayText } from '../paperDay';
 import { toGoal } from '../scoreText';
 
+/** a world war is a long list: the nearest ones, and the rest on request */
+const WARS_SHOWN = 6;
 const MASTHEAD = 'The Frontlinje Gazette';
 const SECTION_LINE = 'World News';
 const PREVIOUS = 'Previous';
@@ -55,6 +57,8 @@ export interface NewspaperBodyProps {
   /** the newest day there is a paper for */
   latestDay: number;
   loading: boolean;
+  /** how close a country is to the reader: itself 0, its neighbours 1, the rest 2; the wars are told in that order */
+  distance?(id: NationId): number;
   onDay(day: number): void;
   /** Shown at the end of the day-navigation row; the desktop frame puts its close button here. */
   trailing?: ReactNode;
@@ -64,7 +68,11 @@ export interface NewspaperBodyProps {
  * The paper's content without a frame: day navigation, then the front page. Only what the paper
  * carries is shown: public news, scores and rankings - never anyone's stock or income numbers.
  */
-export function NewspaperBody({ paper, nameOf, latestDay, loading, onDay, trailing }: NewspaperBodyProps) {
+export function NewspaperBody({ paper, nameOf, latestDay, loading, onDay, trailing, distance = () => 2 }: NewspaperBodyProps) {
+  const [allWars, setAllWars] = useState(false);
+  const wars = [...paper.wars].sort((x, y) => Math.min(distance(x[0]), distance(x[1])) - Math.min(distance(y[0]), distance(y[1])));
+  const near = wars.filter((w) => Math.min(distance(w[0]), distance(w[1])) < 2).length;
+  const shown = allWars ? wars.length : Math.min(wars.length, Math.max(WARS_SHOWN, Math.min(near, 2 * WARS_SHOWN)));
   const names = (ids: NationId[]): string => nationList(ids, nameOf);
   const navButton = 'flex h-11 items-center gap-1 rounded-sm px-3 font-display text-[13px] font-semibold hover:bg-ink/10 disabled:cursor-default disabled:opacity-35 disabled:hover:bg-transparent';
 
@@ -101,7 +109,8 @@ export function NewspaperBody({ paper, nameOf, latestDay, loading, onDay, traili
 
         <div className="mt-4 gap-6 sm:columns-2">
           <Column title={WARS}>
-            {paper.wars.length === 0 ? <Quiet>{NO_WARS}</Quiet> : paper.wars.map(([a, b]) => <p key={`${a}-${b}`}>{against(nameOf(a), nameOf(b))}</p>)}
+            {paper.wars.length === 0 ? <Quiet>{NO_WARS}</Quiet> : wars.slice(0, shown).map(([a, b]) => <p key={`${a}-${b}`} className={Math.min(distance(a), distance(b)) === 0 ? 'font-semibold' : ''}>{against(nameOf(a), nameOf(b))}</p>)}
+            {shown < wars.length && <button type="button" onClick={() => setAllWars(true)} className="min-h-10 text-left text-[14px] italic underline">and {wars.length - shown} other {wars.length - shown === 1 ? 'war' : 'wars'}</button>}
           </Column>
 
           <Column title={LEADERS}>

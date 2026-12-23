@@ -173,6 +173,8 @@ function read(json: string, versions: number[]): GameState {
   const isMission = (m: unknown) =>
     isObj(m) && (m.kind === 'region' ? isNat(m.region) : m.kind === 'capital' ? isProvince(m.province) : ['build', 'land', 'army'].includes(m.kind) && isNat(m.count) && m.count >= 1 && (m.kind !== 'build' || BUILDINGS.includes(m.building)));
   for (const n of s.nations as Record<string, any>[]) check((n.lostCapital === undefined || isProvince(n.lostCapital)) && (n.mission === undefined || isMission(n.mission)) && (n.missionDone === undefined || (n.mission !== undefined && isNat(n.missionDone))), 'mission');
+  check(s.changes === undefined || (Array.isArray(s.changes) && s.changes.length % 3 === 0 && s.changes.every((v: unknown, i: number) => (i % 3 === 1 ? isProvince(v) : i % 3 === 2 ? isNation(v) : isNat(v)))), 'changes of owner');
+  check(s.fallen === undefined || (isObj(s.fallen) && Object.entries(s.fallen).every(([p, n]) => isProvince(Number(p)) && isNat(n))), 'fallen');
   check(s.today === undefined || (isObj(s.today) && isDayEvent(s.today)), 'event of the day');
   for (const e of s.events as unknown[]) {
     check(isObj(e) && isNat(e.tick) && EVENT_TYPES.includes(e.type), 'event');

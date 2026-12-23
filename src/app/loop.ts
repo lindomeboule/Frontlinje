@@ -1,5 +1,5 @@
 import { decideOrders } from '../ai/simpleAi';
-import { applyOrder, step, STEPS_PER_DAY, viewFor, type GameState, type Order, type OrderResult } from '../sim';
+import { applyOrder, step, STEPS_PER_DAY, viewFor, type GameEvent, type GameState, type ScoreCard, type Order, type OrderResult } from '../sim';
 
 /** Game time relative to real time. 0 is pause; 600 is one step (10 game minutes) per real second. */
 export const SPEEDS = [0, 1, 10, 12, 60, 72, 480, 600, 3600, 7200, 14400, 20000, 28800] as const;
@@ -22,7 +22,8 @@ const REAL_MS_PER_STEP_AT_1X = 600_000;
 
 export interface LoopOptions {
   onRejected?: (order: Order, reason: string) => void;
-  onDay?: (state: GameState) => void;
+  /** with what happened that day, and the points the day before */
+  onDay?: (state: GameState, events: GameEvent[], yesterday: ScoreCard[]) => void;
 }
 
 /** Drives the clock: turns real time into steps, takes orders and lets the AI nations play. */
@@ -30,12 +31,17 @@ export class GameLoop {
   readonly state: GameState;
   speed: Speed = 0;
   private owed = 0;
+  private today: GameEvent[] = [];
+  private lastEvent: GameEvent | undefined;
+  private readonly since: number;
   /** steps still to be played for the time the player was away */
   behind = 0;
   private readonly opts: LoopOptions;
 
   constructor(state: GameState, opts: LoopOptions = {}) {
     this.state = state;
+    this.lastEvent = state.events.at(-1);
+    this.since = state.tick - 1;
     this.opts = opts;
   }
 
@@ -87,7 +93,15 @@ export class GameLoop {
       if (!nation.alive || nation.isHuman || (state.tick + nation.id) % AI_INTERVAL_STEPS !== 0) continue;
       for (const order of decideOrders(viewFor(state, nation.id, true))) applyOrder(state, order);
     }
+    const crossesDay = (state.tick + 1) % STEPS_PER_DAY === 0, yesterday = crossesDay ? state.scores.map((c) => ({ ...c })) : [];
     step(state);
-    if (state.tick % STEPS_PER_DAY === 0) this.opts.onDay?.(state);
+    // the list of events is cut at its old end: the new ones are those after the last one seen
+    const from = this.lastEvent ? state.events.lastIndexOf(this.lastEvent) + 1 : state.events.findIndex((e) => e.tick > this.since);
+    if (from >= 0) this.today.push(...state.events.slice(from));
+    this.lastEvent = state.events.at(-1);
+    if (crossesDay) {
+      this.opts.onDay?.(state, this.today, yesterday);
+      this.today = [];
+    }
   }
 }

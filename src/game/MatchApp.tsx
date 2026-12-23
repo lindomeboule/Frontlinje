@@ -20,11 +20,13 @@ import { useSounds } from './useSounds';
 import { useSurprise } from './useSurprise';
 import { MobileShell } from './mobile/MobileShell';
 import { useIsPhone } from './mobile/useIsPhone';
-import { calendarDate, stateContext, TERRAIN_NAME } from './text';
+import { calendarDate, distanceFrom, stateContext, TERRAIN_NAME } from './text';
 import { marchOrders, trackMarchOrders } from './map/routeOrders';
 import { AwaySummary as AwayDialog, AwaySummaryBody } from './ui/AwaySummary';
 import { ArmyCard } from './ui/ArmyCard';
 import { HeroesBody, HeroesButton, HeroesPanel } from './ui/Heroes';
+import { FinalePage } from './ui/FinalePage';
+import { FirstSteps, type Step } from './ui/FirstSteps';
 import { LettersBody, LettersButton, LettersPanel } from './ui/Letters';
 import { useLetters } from './useLetters';
 import { usePick } from './map/usePick';
@@ -106,6 +108,9 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
   const [scoreOpen, setScoreOpen] = useState(false);
   const [heroesOpen, setHeroesOpen] = useState(false);
   const [preferTracks, setPreferTracks] = useState(false);
+  const [finaleSeen, setFinaleSeen] = useState(false);
+  const closeFinale = useCallback(() => setFinaleSeen(true), []);
+  const [missionSeen, setMissionSeen] = useState(false);
   const [over, setOver] = useState<{ winner: NationId | null; allies: NationId[] } | null>(null);
   const [attempt, setAttempt] = useState(0);
   const phone = useIsPhone();
@@ -262,6 +267,7 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
     [latestPaper, flash],
   );
   const openPaper = () => {
+    if (view?.finale) return setFinaleSeen(false);
     if (shownPaper) return setShownPaper(null);
     if (!latestPaper) return flash(FIRST_PAPER_COMES);
     if ((readLastPaper(code) ?? -1) < latestPaper.day) storeLastPaper(code, latestPaper.day);
@@ -497,16 +503,25 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
     );
   }
 
+  const goHome = () => {
+    setFocus((f) => f + 1);
+    setScoreOpen(false);
+    if (me) setSelection({ army: null, province: me.capital });
+  };
+  const onStep = (s: Step) => {
+    if (s === 'mission') setMissionSeen(true);
+    if (s === 'march') setSelection(NONE), setFocus((f) => f + 1);
+    else goHome();
+  };
+  const firstSteps = view && canOrder && <FirstSteps view={view} looked={missionSeen || scoreOpen} onStep={onStep} />;
+  const finale = view?.finale && !finaleSeen && <FinalePage view={view} finale={view.finale} names={new Map((match?.players ?? []).map((p) => [p.nation, p.name]))} onClose={closeFinale} />;
+
   if (phone && view) {
     const mapProps: WorldMapProps = gameMapProps(view, {
       world, owners, colors, sides, marks: provMarks, harbours, terrain, fogged, selection, focus, place, markers, describe, candidates: pick.candidates,
       onSelect: onProvince, onArmyClick: onArmy, onTrackClick: onTrack, onArmyDrop, preferTracks,
     });
-    const onFocusHome = () => {
-      setFocus((f) => f + 1);
-      setScoreOpen(false);
-      if (me) setSelection({ army: null, province: me.capital });
-    };
+    const onFocusHome = goHome;
     const shownOrLatest = shownPaper ?? latestPaper;
     const paperTab = (
       <PaperTab
@@ -525,6 +540,7 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
               nameOf={(id) => view.nations[id]?.name ?? UNKNOWN_NATION}
               latestDay={latestPaper?.day ?? shownOrLatest.day}
               loading={wantedDay !== null}
+              distance={distanceFrom(view)}
               onDay={askPaperDay}
             />
           </div>
@@ -609,10 +625,12 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
                 />
               </div>
             )}
+            {finale}
             {surprise}
             {settingsOpen && <SettingsDialog onClose={closeSettings} />}
             {stoppedDialog}
             <div className={`absolute inset-x-0 z-30 flex flex-col items-center gap-2 px-3 ${out ? 'top-40' : 'top-14'}`}>
+              <div className="w-full max-w-[480px] group-data-[sheet=full]:hidden">{firstSteps}</div>
               {!stopped && status !== 'open' && connectionNotice}
               {note && (
                 <div role="status" className="rounded-sm border border-amber-500/50 bg-wood/95 px-4 py-2 font-body text-[15px] text-amber-50 shadow-lg">
@@ -626,11 +644,6 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
     );
   }
 
-  const goHome = () => {
-    setFocus((f) => f + 1);
-    setScoreOpen(false);
-    if (me) setSelection({ army: null, province: me.capital });
-  };
   return (
     <div className="flex h-full flex-col">
       <TopBar
@@ -708,7 +721,7 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
           })}
         />
         {view && searching && <div className="absolute left-1/2 top-3 z-30 w-[380px] -translate-x-1/2"><MapSearch view={view} onFind={onFind} onClose={() => setSearching(false)} /></div>}
-        {view && <Inbox view={view} onRespond={(proposal, accept) => void order({ type: 'respond', nation: view.me, proposal, accept })} />}
+        {view && <Inbox view={view} onRespond={(proposal, accept) => void order({ type: 'respond', nation: view.me, proposal, accept })} top={firstSteps} />}
         <CountryPanel
           info={info}
           onClose={() => setSelection(NONE)}
@@ -770,11 +783,13 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
             nameOf={(id) => view.nations[id]?.name ?? UNKNOWN_NATION}
             latestDay={latestPaper?.day ?? shownPaper.day}
             loading={wantedDay !== null}
+            distance={distanceFrom(view)}
             onDay={askPaperDay}
             onClose={closePaper}
           />
         )}
         {view && away && <AwayDialog view={view} away={away} onClose={() => setAway(null)} />}
+        {finale}
         {surprise}
         {settingsOpen && <SettingsDialog onClose={closeSettings} />}
         {stoppedDialog ?? (

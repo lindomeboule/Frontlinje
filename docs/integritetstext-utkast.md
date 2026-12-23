@@ -42,6 +42,7 @@ uppgifter. Du kan ta bort ditt konto när du vill, på kontosidan.
 | Namn, mejladress och lösenord. Lösenordet sparas bara i en form som inte går att läsa ut | För att du ska kunna ha ett konto och logga in | Avtal: vi kan inte ge dig ett konto annars | Tills du tar bort kontot, eller inte har använt det på två år |
 | Inloggningar på dina enheter | För att du ska slippa logga in varje gång | Avtal | Tills du loggar ut, eller efter 90 dagar utan användning |
 | Dina spel: land, order, arménamn och när du senast var inne | För att spelet ska fungera, och för att datorn ska kunna ta över när du är borta | Avtal | Spelet tas bort en vecka efter att det är slut |
+| Brev du skriver till andra spelare, och vilka du har blockerat | För att spelarna i ett spel ska kunna prata med varandra | Avtal | Tills spelet eller ditt konto tas bort. Ett brev som någon har anmält sparas i 90 dagar, så att vi kan titta på det |
 | Resultat från avslutade spel, medaljer, medlemskap, vilka dagar du har spelat, och din valda färg och flagga | För att visa din historik och ge dig det du har tjänat ihop | Avtal | Tills du tar bort kontot, eller inte har använt det på två år |
 | Vem som bjöd in dig, om du kom via en väns länk | För att vännen ska få sin belöning | Berättigat intresse: att kunna belöna den som bjuder in, utan att det går att fuska | Tills du eller vännen tar bort kontot |
 | Adress till din webbläsare för notiser | För att skicka de notiser du själv har slagit på | Samtycke, som du kan ta tillbaka genom att stänga av notiserna | Tills du stänger av dem eller spelet tas bort |
@@ -57,7 +58,7 @@ fyra veckor.
 
 ### Vad andra spelare ser
 
-Andra ser ditt namn och vilket land du leder. De ser aldrig din mejladress. Arménamn ser bara du och dina allierade. Välj ett annat namn
+Andra ser ditt namn och vilket land du leder. Ett brev läses bara av den du skriver till, och av oss om det anmäls. De ser aldrig din mejladress. Arménamn ser bara du och dina allierade. Välj ett annat namn
 än ditt riktiga om du inte vill bli igenkänd.
 
 ### Vilka som får uppgifterna
@@ -118,6 +119,7 @@ delete your account whenever you like, on the account page.
 | Name, email address and password. The password is only kept in a form that cannot be read | So that you can have an account and log in | Contract: we cannot give you an account otherwise | Until you delete the account, or have not used it for two years |
 | Logins on your devices | So that you do not have to log in every time | Contract | Until you log out, or after 90 days without use |
 | Your games: country, orders, names of armies and when you were last there | For the game to work, and for the computer to take over while you are away | Contract | The game is deleted a week after it has ended |
+| Letters you write to other players, and whom you have blocked | For the players of a game to talk to each other | Contract | Until the game or your account is deleted. A letter somebody has reported is kept for 90 days, so that we can look at it |
 | Results of finished games, medals, memberships, the days you have played, and the colour and flag you have chosen | To show your history and give you what you have earned | Contract | Until you delete the account, or have not used it for two years |
 | Who invited you, if you came by a friend's link | To give your friend the reward | Legitimate interest: rewarding those who invite others, without cheating | Until you or your friend delete the account |
 | Your browser's address for notices | To send the notices you have switched on yourself | Consent, which you take back by switching them off | Until you switch them off or the game is deleted |
@@ -133,7 +135,7 @@ weeks.
 
 ### What other players see
 
-Others see your name and which country you lead. They never see your email address. Names of armies are seen only by you and your allies.
+Others see your name and which country you lead. A letter is read only by the player you write to, and by us if it is reported. They never see your email address. Names of armies are seen only by you and your allies.
 Choose another name than your real one if you do not want to be recognised.
 
 ### Who receives the information

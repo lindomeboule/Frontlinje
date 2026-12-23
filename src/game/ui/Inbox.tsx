@@ -1,5 +1,5 @@
 import { Check, ScrollText, X } from 'lucide-react';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { NationView } from '../../sim';
 import { proposalText } from '../diplomacy';
 import { calendarDate, concernsMe, describeEvent, nearbyNations } from '../text';
@@ -61,9 +61,10 @@ export function InboxList({ view, onRespond }: { view: NationView; onRespond(pro
 }
 
 /** Proposals waiting for the player's answer, and a short chronicle of what has happened. */
-export function Inbox({ view, onRespond }: { view: NationView; onRespond(proposal: number, accept: boolean): void }) {
+export function Inbox({ view, onRespond, top }: { view: NationView; onRespond(proposal: number, accept: boolean): void; /** stands above it all */ top?: ReactNode }) {
   return (
     <div className="pointer-events-none absolute left-3 top-3 z-10 flex w-[min(88vw,340px)] flex-col gap-2">
+      {top}
       <InboxList view={view} onRespond={onRespond} />
     </div>
   );

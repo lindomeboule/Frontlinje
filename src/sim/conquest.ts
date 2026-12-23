@@ -70,6 +70,7 @@ export function resolveConquest(state: GameState): void {
     const from = province.owner;
     const lost = province.region !== undefined && regionStandings(state.provinces).get(province.region)?.holder === from;
     province.owner = army.owner;
+    (state.changes ??= []).push(state.tick, province.id, army.owner);
     remember(state, from, army.owner, OPINION_PROVINCE_TAKEN);
     province.morale = CONQUERED_MORALE;
     delete province.fieldworks;

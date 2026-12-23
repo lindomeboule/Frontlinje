@@ -223,6 +223,8 @@ export function fightRound(state: GameState, battle: Battle): void {
     }
     if ((sea ? allHp(army) : landHp(army)) > 0) continue;
     state.armies.splice(state.armies.indexOf(army), 1);
+    const where = battle.inProvince ? battle.province : army.at;
+    state.fallen = { ...state.fallen, [where]: (state.fallen?.[where] ?? 0) + 1 };
     pushEvent(state, { tick: state.tick, type: 'armyDestroyed', nation: army.owner, province: army.at });
   }
   const left = battle.armies.filter((a) => state.armies.includes(a));

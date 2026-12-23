@@ -1,9 +1,14 @@
 // The game screen: the world map with its armies, the top bar, the country panel and the start screen.
 // It reads the game only through viewFor and changes it only through orders given to the loop.
-import { Menu, Trophy } from 'lucide-react';
+import { Menu, Newspaper as PaperIcon, Trophy } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { hourText } from './clockText';
 import { GameLoop, UI_SPEEDS } from '../app/loop';
+import { addPaper, readPapers, savePapers } from '../app/soloPapers';
+import type { Newspaper } from '../match/newspaper';
+import { Newspaper as PaperPage, NewspaperBody } from './ui/Newspaper';
+import { FinalePage } from './ui/FinalePage';
+import { FirstSteps, type Step } from './ui/FirstSteps';
 import { missedSteps, readClock, saveClock } from '../app/soloClock';
 import type { AwaySummary } from '../match/protocol';
 import { AwaySummary as AwayDialog } from './ui/AwaySummary';
@@ -23,10 +28,10 @@ import { useSurprise } from './useSurprise';
 import { MobileShell } from './mobile/MobileShell';
 import { useIsPhone } from './mobile/useIsPhone';
 import { StartScreen } from './StartScreen';
-import { calendarDate, concernsMe, nearbyNations, stateContext, TERRAIN_NAME } from './text';
+import { calendarDate, concernsMe, distanceFrom, nearbyNations, stateContext, TERRAIN_NAME } from './text';
 import { marchOrders, trackMarchOrders } from './map/routeOrders';
 import {
-  CLICK_TO_MARCH, PICK_HERE, END_LABEL, endBody, endTitle, GAME_BROKE, HINT_DESKTOP, HINT_PHONE, LOOK_AT_MAP, MENU, NEW_GAME, PAUSED, provinceHint, provincesToChoose, relationText, SCOREBOARD, YOU_LEAD, COMPUTER_ONLY,
+  CLICK_TO_MARCH, FIRST_PAPER_COMES, NO_PAPER_THAT_DAY, THE_PAPER, UNKNOWN_NATION, PICK_HERE, END_LABEL, endBody, endTitle, GAME_BROKE, HINT_DESKTOP, HINT_PHONE, LOOK_AT_MAP, MENU, NEW_GAME, PAUSED, provinceHint, provincesToChoose, relationText, SCOREBOARD, YOU_LEAD, COMPUTER_ONLY,
 } from './screenText';
 import { theNation } from '../sim/names';
 import { ViewThrottle } from './refresh';
@@ -118,6 +123,10 @@ export function App() {
   const [heroesOpen, setHeroesOpen] = useState(false);
   const [preferTracks, setPreferTracks] = useState(false);
   const phone = useIsPhone();
+  const [papers, setPapers] = useState<Newspaper[]>([]);
+  /** the day of the paper on show */
+  const [paperDay, setPaperDay] = useState<number | null>(null);
+  const [missionSeen, setMissionSeen] = useState(false);
 
   const flash = useCallback((text: string) => {
     setNote(text);
@@ -126,7 +135,16 @@ export function App() {
 
   const start = useCallback(
     (state: GameState, resume = false) => {
-      loopRef.current = new GameLoop(state, { onRejected: (_o, reason) => flash(reason), onDay: keep });
+      loopRef.current = new GameLoop(state, { onRejected: (_o, reason) => flash(reason), onDay: (s, events, yesterday) => {
+        keep(s);
+        setPapers((all) => {
+          const next = addPaper(all, s, events, yesterday);
+          savePapers(s.seed, next);
+          return next;
+        });
+      } });
+      setPapers(resume ? readPapers(state.seed) : []);
+      setPaperDay(null);
       meRef.current = humanOf(state);
       setView(viewFor(state, meRef.current));
       setSelection(NONE);
@@ -235,6 +253,7 @@ export function App() {
     return loop.submit(o).ok;
   }, []);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const closePaper = useCallback(() => setPaperDay(null), []);
   const closeSettings = useCallback(() => setSettingsOpen(false), []);
   const { order, dialog: surprise } = useSurprise(view, useSounds(view, send), false, () => setSelection(NONE));
 
@@ -453,7 +472,17 @@ export function App() {
     </div>
   ) : away && <AwayDialog view={view} away={away} onClose={() => setAway(null)} />;
   const firstHint = gear === 0 && view.tick === 0 && selection.province === null && selection.army === null;
-  const endDialog = over && !endSeen && (
+  const finale = view.finale && !endSeen ? <FinalePage view={view} finale={view.finale} onClose={() => setEndSeen(true)} /> : null;
+  const nameOf = (id: number) => view.nations[id]?.name ?? UNKNOWN_NATION;
+  const latest = papers.at(-1), paper = papers.find((p) => p.day === paperDay) ?? latest;
+  const paperProps = paper && latest && { paper, nameOf, latestDay: latest.day, loading: false, distance: distanceFrom(view), onDay: (d: number) => (papers.some((p) => p.day === d) ? setPaperDay(d) : flash(NO_PAPER_THAT_DAY)) };
+  const onStep = (s: Step) => {
+    if (s === 'mission') setMissionSeen(true);
+    if (s === 'march') setSelection(NONE), setFocus((f) => f + 1);
+    else onFocusHome();
+  };
+  const firstSteps = canOrder && <FirstSteps view={view} looked={missionSeen || scoreOpen} onStep={onStep} />;
+  const endDialog = finale ?? (over && !endSeen && !view.finale && (
     <div className="pointer-events-auto absolute inset-0 z-40 flex items-center justify-center bg-black/45 p-4">
       <section role="dialog" aria-label={END_LABEL} className="wood-frame max-h-full w-[min(92vw,420px)] overflow-y-auto rounded-sm border border-amber-500/50 p-1.5 shadow-2xl">
         <div className="parchment rounded-[2px] p-5 text-center text-ink">
@@ -483,7 +512,7 @@ export function App() {
         </div>
       </section>
     </div>
-  );
+  ));
 
   if (phone) {
     return (
@@ -511,8 +540,9 @@ export function App() {
           onMenu: toMenu,
           onFocusHome,
         }}
-        tabs={['map', 'armies', 'realm', 'post']}
+        tabs={['map', 'armies', 'realm', 'paper', 'post']}
         extraTabs={{
+          paper: paperProps ? <div className="-mx-3 flex flex-col text-ink"><NewspaperBody {...paperProps} /></div> : <p className="pt-1 font-body text-[15px] italic text-ink/75">{FIRST_PAPER_COMES}</p>,
           realmExtra: (
             <div className="space-y-4 pt-3 font-body">
               <HeroesBody view={view} order={canOrder ? order : undefined} />
@@ -524,8 +554,9 @@ export function App() {
           <>
             <div className="group-data-[sheet=full]:hidden">{ribbon}</div>
             <div className="absolute inset-x-0 top-14 z-20 flex flex-col items-center gap-2 px-3">
+              <div className="w-full max-w-[480px] group-data-[sheet=full]:hidden">{firstSteps}</div>
               {firstHint && (
-                <div className="parchment w-full group-data-[sheet=full]:hidden max-w-[480px] rounded-sm border border-amber-600/50 px-4 py-3 font-body text-[15px] text-ink shadow-xl">
+                <div className="hidden parchment w-full group-data-[sheet=full]:hidden max-w-[480px] rounded-sm border border-amber-600/50 px-4 py-3 font-body text-[15px] text-ink shadow-xl">
                   {YOU_LEAD} <b>{me ? theNation(me.name) : ''}</b>. {HINT_PHONE}
                 </div>
               )}
@@ -584,6 +615,9 @@ export function App() {
             >
               <Trophy className="h-5 w-5" aria-hidden />
             </button>
+            <button type="button" onClick={() => (view.finale ? setEndSeen(false) : latest ? setPaperDay((d) => (d === null ? latest.day : null)) : flash(FIRST_PAPER_COMES))} aria-label={THE_PAPER} title={THE_PAPER} aria-pressed={paperDay !== null} className={`flex h-11 w-11 items-center justify-center rounded-sm hover:bg-wood-light ${paperDay !== null ? 'text-amber-400' : 'text-amber-100/90'}`}>
+              <PaperIcon className="h-5 w-5" aria-hidden />
+            </button>
             <SettingsButton onClick={() => setSettingsOpen(true)} />
             <button type="button" onClick={toMenu} aria-label={MENU} title={MENU} className="flex h-11 w-11 items-center justify-center rounded-sm text-amber-100/90 hover:bg-wood-light">
               <Menu className="h-5 w-5" aria-hidden />
@@ -594,7 +628,7 @@ export function App() {
       <main className="relative min-h-0 flex-1 overflow-hidden">
         <WorldMap {...mapProps} />
         {searching && <div className="absolute left-1/2 top-3 z-30 w-[380px] -translate-x-1/2"><MapSearch view={view} onFind={onFind} onClose={() => setSearching(false)} /></div>}
-        <Inbox view={view} onRespond={(proposal, accept) => order({ type: 'respond', nation: view.me, proposal, accept })} />
+        <Inbox view={view} onRespond={(proposal, accept) => order({ type: 'respond', nation: view.me, proposal, accept })} top={firstSteps} />
         <CountryPanel
           info={info}
           onClose={() => setSelection(NONE)}
@@ -638,6 +672,7 @@ export function App() {
             {note}
           </div>
         )}
+        {paperDay !== null && paperProps && <PaperPage {...paperProps} onClose={closePaper} />}
         {awayDialog}
         {endDialog}
         {surprise}

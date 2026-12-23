@@ -347,6 +347,10 @@ export interface GameState {
   nextArmyId: number;
   events: GameEvent[];
   winner: NationId | null;
+  /** every change of owner, for the end of the game: tick, province, new owner, … (see finale.ts); missing until the first */
+  changes?: number[];
+  /** armies destroyed at each province */
+  fallen?: Record<number, number>;
   /** the event of the day, if any */
   today?: DayEvent;
   /** one entry per pair of nations a < b, in the order (0,1), (0,2) … (1,2) …; see relations.ts */

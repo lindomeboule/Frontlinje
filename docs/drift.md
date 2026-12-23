@@ -109,3 +109,10 @@ Vid start läser servern in alla pågående matcher. En match vars sparade läge
 går att läsa (t.ex. för att kartan eller sparformatet ändrats i en ny version)
 hoppas över: servern loggar `Match <kod> could not be loaded` och startar ändå.
 Den matchen finns kvar i databasen men går inte att spela i den nya versionen.
+
+## Anmälda brev
+
+Spelare kan anmäla ett brev de har fått. Serverns logg skriver då "letter … was reported". Själva brevet ligger i tabellen
+`letter_reports` i databasen i 90 dagar och syns inte i loggen. Så här läser du de senaste (kör i en konsol på servern):
+
+    node -e "const {DatabaseSync}=require('node:sqlite');console.table(new DatabaseSync('/data/frontlinje.db',{readOnly:true}).prepare('SELECT code, text, datetime(reported/1000,\'unixepoch\') AS reported FROM letter_reports ORDER BY reported DESC LIMIT 20').all())"

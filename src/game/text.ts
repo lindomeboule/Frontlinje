@@ -172,6 +172,12 @@ export function nearbyNations(view: NationView): Set<number> {
   return near;
 }
 
+/** how close a country is to the player: itself 0, a neighbour 1, the rest 2 */
+export function distanceFrom(view: NationView): (nation: number) => number {
+  const near = nearbyNations(view);
+  return (n) => (n === view.me ? 0 : near.has(n) ? 1 : 2);
+}
+
 /** Whether a piece of news belongs in the player's chronicle: it is about the player or a neighbour, or someone has won. */
 export function concernsMe(view: NationView, e: GameEvent, near: ReadonlySet<number>): boolean {
   if (e.type === 'victory' || e.type === 'mission') return true;

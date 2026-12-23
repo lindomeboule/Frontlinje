@@ -6,6 +6,8 @@ import { heroSlots } from './heroes';
 import type { FlagDesign } from './looks';
 import { isHolding } from './march';
 import { regionBonuses } from './regions';
+import { finaleOf } from './finale';
+import type { Finale } from '../match/finale';
 import { missionProgress } from './missions';
 import { dayPercent } from './today';
 import { countryBonuses } from './buildings';
@@ -185,6 +187,8 @@ export interface NationView {
   scores: ScoreTotal[];
   /** what has happened today (public) */
   today?: DayEvent;
+  /** when the game is over: what is told of it */
+  finale?: Finale;
   /** the viewer's own secret mission: how far it has come, and whether it is done */
   mission?: { mission: Mission; has: number; needs: number; done: boolean };
   /** the viewer's own score with its parts; null before the first day is scored */
@@ -528,6 +532,7 @@ export function viewFor(state: GameState, nation: NationId, readOnly = false): N
     rules: { ...state.rules },
     scores: state.scores.map((c) => ({ total: c.total })),
     myScore: state.scores[nation] ? { ...state.scores[nation] } : null,
+    ...(state.winner !== null ? { finale: finaleOf(state)! } : {}),
     ...(state.today ? { today: { ...state.today } } : {}),
     ...(self?.mission ? { mission: missionView(state, self.mission, nation) } : {}),
   };
