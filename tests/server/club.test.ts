@@ -140,7 +140,7 @@ const seats = (n: number): number[] => {
 
 async function site(db: Db = openDb(':memory:')) {
   let t = START;
-  const server = await startServer({ db, port: 0, stepMs: HOUR * 1000, idleCheckMs: HOUR * 100, now: () => t, needAccount: true, trustProxy: true });
+  const server = await startServer({ db, port: 0, stepMs: 2_000_000_000, idleCheckMs: HOUR * 100, now: () => t, needAccount: true, trustProxy: true });
   open.push(server);
   let people = 0;
   const person = async (more: object = {}) => {
