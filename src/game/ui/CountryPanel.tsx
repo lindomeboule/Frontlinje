@@ -88,6 +88,8 @@ export interface CountryInfo {
   /** the player's spies here (or, at home, the guards), and what a spy has read in the books; drawn by the caller */
   spies?: ReactNode;
   books?: ReactNode;
+  /** a way to write to the player who leads it, drawn by the caller */
+  letter?: ReactNode;
   /** the player's own secret mission, drawn by the caller */
   mission?: ReactNode;
   /** the selected province, drawn by the caller */
@@ -348,6 +350,7 @@ function Diplomacy({ info, onDiplomacy }: { info: CountryInfo; onDiplomacy: Coun
               </span>
             )}
           </p>
+          {info.letter}
           {!info.actions.length && <p className="copy font-body text-[14px] italic text-ink/70">Nothing to do just now.</p>}
           <div className="grid gap-2">
             {info.actions.map((a) => (

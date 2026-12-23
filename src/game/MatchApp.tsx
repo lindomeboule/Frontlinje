@@ -1,6 +1,6 @@
 // A match on the server: the same map and panels as the single-player game, fed with the views the
 // server sends for the player's own nation. Orders go to the server; no pause, no speeds, no browser save.
-import { Home, Newspaper as PaperIcon, Trophy, WifiOff } from 'lucide-react';
+import { Home, Mail, Newspaper as PaperIcon, Trophy, WifiOff } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Newspaper } from '../match/newspaper';
 import type { AwaySummary, Clock, MatchInfo } from '../match/protocol';
@@ -22,12 +22,15 @@ import { marchOrders, trackMarchOrders } from './map/routeOrders';
 import { AwaySummary as AwayDialog, AwaySummaryBody } from './ui/AwaySummary';
 import { ArmyCard } from './ui/ArmyCard';
 import { HeroesBody, HeroesButton, HeroesPanel } from './ui/Heroes';
+import { LettersBody, LettersButton, LettersPanel } from './ui/Letters';
+import { useLetters } from './useLetters';
 import { usePick } from './map/usePick';
 import type { Found, MapPlace } from './mapSearch';
 import { MapSearch, SearchButton } from './ui/MapSearch';
 import { CountryPanel, type CountryInfo } from './ui/CountryPanel';
 import { EliminatedBanner } from './ui/EliminatedBanner';
 import { Inbox } from './ui/Inbox';
+import { InfoDot } from './ui/InfoDot';
 import { Newspaper as PaperPage, NewspaperBody } from './ui/Newspaper';
 import { NoticeButton } from './ui/NoticeButton';
 import { ScoreBody, ScorePanel } from './ui/ScorePanel';
@@ -66,6 +69,17 @@ function PaperTab({ day, onShow, onHide, children }: { day: number | null; onSho
   // also when the first paper (or a newer one) arrives while the tab is open
   useEffect(() => calls.current.onShow(), [day]);
   useEffect(() => () => calls.current.onHide(), []);
+  return <>{children}</>;
+}
+
+/** tells when what it holds comes on the screen and goes */
+function OnScreen({ onShow, onHide, children }: { onShow(): void; onHide(): void; children: ReactNode }) {
+  const calls = useRef({ onShow, onHide });
+  calls.current = { onShow, onHide };
+  useEffect(() => {
+    calls.current.onShow();
+    return () => calls.current.onHide();
+  }, []);
   return <>{children}</>;
 }
 
@@ -108,6 +122,25 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
     window.setTimeout(() => setNote((n) => (n === text ? null : n)), 3500);
   }, []);
 
+  const letters = useLetters(connRef, view?.me ?? null, useCallback(() => flash(CONNECTION_LOST), [flash]));
+  const lettersRef = useRef(letters);
+  lettersRef.current = letters;
+  const [showPost, setShowPost] = useState(0);
+  const { setShown: showLetters } = letters;
+  // another panel takes the letters' place
+  useEffect(() => {
+    if (!phone && (selection.province !== null || scoreOpen || heroesOpen)) showLetters(false);
+  }, [phone, selection.province, scoreOpen, heroesOpen, showLetters]);
+  /** a letter to the player who leads this country */
+  const writeTo = (nation: NationId) => {
+    setSelection(NONE);
+    letters.setOpen(nation);
+    if (phone) setShowPost((n) => n + 1);
+    else letters.setShown(true);
+  };
+  const writeRef = useRef(writeTo);
+  writeRef.current = writeTo;
+
   useEffect(() => {
     setStopped(null);
     const conn = new MatchConnection(socketUrl(), playerKey, {
@@ -139,6 +172,9 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
           setShownPaper(paper);
         }
       },
+      onPlayers: (players) => setMatch((m) => (m ? { ...m, players } : m)),
+      onLetters: (l, b) => lettersRef.current.onLetters(l, b),
+      onLetter: (l) => lettersRef.current.onLetter(l),
       onOver: (winner, allies) => setOver({ winner, allies }),
       onError: (message, code) => (code === null ? flash(message) : setStopped({ message, code })),
       onStatus: setStatus,
@@ -362,10 +398,20 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
       live = false;
     };
   }, [code, playerKey, today, spying]);
-  const infoFor = useCallback<typeof countryInfo>((v, p, can, give) => countryInfo(v, p, can, give, reports), [reports]);
+  const playerKeyList = (match?.players ?? []).map((p) => p.nation).join();
+  const infoFor = useCallback<typeof countryInfo>((v, p, can, give) => {
+    const i = countryInfo(v, p, can, give, reports);
+    if (!i || i.isPlayer || !playerKeyList.split(',').includes(String(i.id))) return i;
+    const write = (
+      <button type="button" onClick={() => writeRef.current(i.id)} className="flex h-11 w-full items-center justify-center gap-2 rounded-sm seal font-display text-[14px] font-semibold tracking-wide text-amber-50">
+        <Mail className="h-4 w-4" aria-hidden /> Write a letter
+      </button>
+    );
+    return { ...i, letter: write };
+  }, [reports, playerKeyList]);
   const info = useMemo<CountryInfo | null>(
-    () => (view && selection.province !== null ? countryInfo(view, selection.province, canOrder, order, reports) : null),
-    [view, selection.province, canOrder, order, reports],
+    () => (view && selection.province !== null ? infoFor(view, selection.province, canOrder, order) : null),
+    [view, selection.province, canOrder, order, infoFor],
   );
 
   const onDiplomacy = (action: DiplomacyAction, target: number, trade?: Trade) => {
@@ -504,6 +550,8 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
         }}
         tabs={['map', 'armies', 'realm', 'paper', 'post']}
         awayPending={away !== null}
+        unread={letters.unread}
+        showPost={showPost}
         extraTabs={{
           paper: paperTab,
           realmExtra: (
@@ -515,13 +563,23 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
               <ScoreBody view={view} />
             </div>
           ),
-          postExtra: away && (
-            <div className="flex flex-col border-t border-ink/25 pt-3">
-              <AwaySummaryBody view={view} away={away} />
-              <button type="button" onClick={() => setAway(null)} className="mt-4 h-11 w-full shrink-0 rounded-sm seal font-display text-[15px] font-semibold text-amber-50">
-                {KEEP_PLAYING}
-              </button>
-            </div>
+          postExtra: (
+            <>
+              {away && (
+                <div className="flex flex-col border-t border-ink/25 pt-3">
+                  <AwaySummaryBody view={view} away={away} />
+                  <button type="button" onClick={() => setAway(null)} className="mt-4 h-11 w-full shrink-0 rounded-sm seal font-display text-[15px] font-semibold text-amber-50">
+                    {KEEP_PLAYING}
+                  </button>
+                </div>
+              )}
+              <OnScreen onShow={() => letters.setShown(true)} onHide={() => letters.setShown(false)}>
+                <section className="border-t border-ink/25 pt-3">
+                  <h3 className="mb-2 font-display text-[17px] font-semibold">Letters<InfoDot about="letters" /></h3>
+                  <LettersBody view={view} players={match?.players ?? []} {...letters.props} />
+                </section>
+              </OnScreen>
+            </>
           ),
         }}
         overlay={
@@ -613,6 +671,16 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
             >
               <PaperIcon className="h-5 w-5" aria-hidden />
             </button>
+            <LettersButton
+              unread={letters.unread}
+              open={letters.shown}
+              onClick={() => {
+                letters.setShown(!letters.shown);
+                setScoreOpen(false);
+                setHeroesOpen(false);
+                setSelection(NONE);
+              }}
+            />
             <NoticeButton code={code} playerKey={playerKey} onMessage={flash} />
             <a href="/" aria-label={TO_START} title={TO_START} className="flex h-11 w-11 items-center justify-center rounded-sm text-amber-100/90 hover:bg-wood-light">
               <Home className="h-5 w-5" aria-hidden />
@@ -639,6 +707,7 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
           onDiplomacy={onDiplomacy}
         />
         {view && heroesOpen && selection.province === null && <HeroesPanel view={view} order={canOrder ? order : () => undefined} onClose={() => setHeroesOpen(false)} />}
+        {view && letters.shown && selection.province === null && <LettersPanel view={view} players={match?.players ?? []} {...letters.props} onClose={() => letters.setShown(false)} />}
         {view && scoreOpen && selection.province === null && <ScorePanel view={view} onClose={() => setScoreOpen(false)} />}
         {view && selectedArmy && (
           <div className="absolute bottom-4 left-20 z-20">

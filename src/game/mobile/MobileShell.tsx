@@ -65,6 +65,10 @@ export interface MobileShellProps {
   overlay?: ReactNode;
   /** a match: an away summary waits in Post and counts as one more item on its badge */
   awayPending?: boolean;
+  /** a match: letters not opened yet, counted on the same badge */
+  unread?: number;
+  /** goes up to bring the Post tab forward */
+  showPost?: number;
 }
 
 function useViewport(): { w: number; h: number } {
@@ -153,6 +157,14 @@ export function MobileShell(p: MobileShellProps) {
     setTab(t);
     setStop('full');
   };
+
+  // asked for from outside: a letter is to be written
+  useEffect(() => {
+    if (!p.showPost) return;
+    setTarget(OFF);
+    setTab('post');
+    setStop('full');
+  }, [p.showPost]);
 
   const pickArmy = (id: ArmyId) => {
     setModeMenu(false);
@@ -475,7 +487,7 @@ export function MobileShell(p: MobileShellProps) {
         </div>
       )}
       {safeProbe}
-      <TabBar tabs={p.tabs} active={tab} onTab={onTab} postCount={postBadgeCount(view, !!p.awayPending)} />
+      <TabBar tabs={p.tabs} active={tab} onTab={onTab} postCount={postBadgeCount(view, !!p.awayPending) + (p.unread ?? 0)} />
     </div>
   );
 }

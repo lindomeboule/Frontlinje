@@ -1,8 +1,9 @@
 // The browser's line to a match on the server: a WebSocket that says hello with the player's key,
 // hands on what the server sends, sends orders, and comes back by itself after a lost connection.
+import type { Letter } from '../match/letters';
 import { expandView } from '../match/compact';
 import type { Newspaper } from '../match/newspaper';
-import type { AwaySummary, Clock, MatchInfo, ServerMessage } from '../match/protocol';
+import type { AwaySummary, ClientMessage, Clock, MatchInfo, ServerMessage } from '../match/protocol';
 import { createWorldGame } from '../sim/worldSetup';
 import type { NationId, Order, OrderResult, Province } from '../sim/types';
 import type { NationView } from '../sim/view';
@@ -14,6 +15,11 @@ export interface ConnectionHandlers {
   onWelcome(match: MatchInfo, nation: NationId | null, away: AwaySummary | null): void;
   onView(view: NationView, clock: Clock): void;
   onPaper(paper: Newspaper): void;
+  onPlayers?(players: MatchInfo['players']): void;
+  /** every letter of this player, and the countries it has blocked */
+  onLetters?(letters: Letter[], blocked: NationId[]): void;
+  /** one more letter, written or received */
+  onLetter?(letter: Letter): void;
   onOver(winner: NationId | null, allies: NationId[]): void;
   /**
    * closeCode: null for a passing error from the server; otherwise the close code after which the
@@ -104,6 +110,13 @@ export class MatchConnection {
   /** Asks for the newspaper of a day (counted from 0); it comes through onPaper. */
   askPaper(day: number): void {
     if (this.ws?.readyState === OPEN) this.ws.send(JSON.stringify({ t: 'paper', day }));
+  }
+
+  /** Sends anything that needs no answer; false when there is no line. */
+  tell(msg: Extract<ClientMessage, { t: 'letter' | 'opened' | 'block' | 'report' }>): boolean {
+    if (this.ws?.readyState !== OPEN) return false;
+    this.ws.send(JSON.stringify(msg));
+    return true;
   }
 
   /** Hangs up while the page is hidden; nothing tries again until resume(). */
@@ -197,6 +210,15 @@ export class MatchConnection {
       }
       case 'paper':
         h.onPaper(msg.paper);
+        return;
+      case 'players':
+        h.onPlayers?.(msg.players);
+        return;
+      case 'letters':
+        h.onLetters?.(msg.letters, msg.blocked);
+        return;
+      case 'letter':
+        h.onLetter?.(msg.letter);
         return;
       case 'over':
         h.onOver(msg.winner, msg.allies);

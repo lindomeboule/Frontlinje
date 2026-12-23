@@ -3,7 +3,7 @@ import { relationOf } from '../sim/relations';
 import { candidateGroups } from '../sim/score';
 import type { GameEvent, GameState, NationId } from '../sim/types';
 
-export type NoticeKind = 'war' | 'attacked' | 'lost' | 'proposal' | 'broken' | 'allyAttacked' | 'nearWin' | 'over' | 'takenOver';
+export type NoticeKind = 'war' | 'attacked' | 'lost' | 'proposal' | 'broken' | 'allyAttacked' | 'nearWin' | 'over' | 'takenOver' | 'letter';
 export interface Notice {
   kind: NoticeKind;
   text: string;
@@ -14,7 +14,7 @@ const NEAR_WIN_SHARE = 900;
 const THROTTLE_MS = 30 * 60 * 1000;
 
 /** the order notices come out in */
-const KIND_ORDER: NoticeKind[] = ['war', 'attacked', 'lost', 'proposal', 'broken', 'allyAttacked', 'nearWin', 'over', 'takenOver'];
+const KIND_ORDER: NoticeKind[] = ['war', 'attacked', 'lost', 'proposal', 'broken', 'allyAttacked', 'nearWin', 'over', 'takenOver', 'letter'];
 
 /** the key a caller remembers to send each "near victory" notice once per group */
 export function nearWinKey(members: NationId[]): string {

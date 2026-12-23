@@ -21,6 +21,9 @@ import { Accounts, type Account, type MailSender } from './accounts';
 import { originOf, pageFor } from './page';
 import { Club } from './club';
 import { History } from './history';
+import { theNation } from '../src/sim/names';
+import { Letters, type StoredLetter } from './letters';
+import type { Letter } from '../src/match/letters';
 import { COUNTRY_COLORS, readLook } from '../src/sim/looks';
 import { isEarned, TIER_GIVES, TIER_NAME, TIERS, type Tier } from '../src/match/tiers';
 
@@ -73,6 +76,9 @@ const MAX_BODY = 16 * 1024;
 const WARNINGS_AT_ONCE = 20;
 const WARN_AGAIN_MS = 24 * 3600 * 1000;
 const MAX_ORDERS_PER_SECOND = 20;
+/** letters a player may send in ten minutes; one to three allies counts as three */
+const LETTERS_PER_WINDOW = 30;
+const LETTER_WINDOW_MS = 10 * 60 * 1000;
 const KEEP_FINISHED_MS = 7 * 24 * 3600 * 1000;
 const KEEP_WAITING_MS = 3 * 24 * 3600 * 1000;
 const MAX_WAITING = 200;
@@ -248,6 +254,9 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
   const maxLive = opts.maxLive ?? MAX_LIVE;
   const accounts = new Accounts(db.raw, now), club = new Club(db.raw, now);
   const history = new History(db.raw, (account, code) => club.medalsFrom(account, code));
+  const letters = new Letters(db.raw);
+  /** player id -> when its latest letters were sent */
+  const lettersSent = new Map<number, number[]>();
   const lives = new Map<string, Live>();
   const throttle = new Throttle();
   const pending = new Set<Promise<void>>();
@@ -614,7 +623,57 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
       const paper = db.paper(m.code, m.day - 1);
       if (paper) send(conn.ws, { t: 'paper', paper });
     }
+    if (!m.oldMap) sendLetters(conn);
     if (m.status === 'over') sendOver(conn);
+  }
+
+  // ---- letters ----
+
+  /** the letter as `reader` may see it; null when a player in it is no longer in the game */
+  function letterFor(m: Match, l: StoredLetter, reader: number): Letter | null {
+    const from = m.player(l.sender), to = m.player(l.receiver);
+    return from && to ? { id: l.id, from: from.nation, to: to.nation, text: l.text, at: l.at, ...(l.receiver === reader ? { read: l.opened } : {}) } : null;
+  }
+
+  function sendLetters(conn: Conn): void {
+    const m = conn.live?.match, id = conn.playerId;
+    if (!m || id === null) return;
+    send(conn.ws, {
+      t: 'letters',
+      letters: letters.of(id).flatMap((l) => letterFor(m, l, id) ?? []),
+      blocked: letters.blocked(id).flatMap((b) => m.player(b)?.nation ?? []),
+    });
+  }
+
+  /** who plays what has changed: whoever has the game open is told, letters and all */
+  function tellPlayers(live: Live): void {
+    const players = live.match.players.map((p) => ({ name: p.name, nation: p.nation }));
+    for (const conn of live.conns.values()) {
+      send(conn.ws, { t: 'players', players });
+      sendLetters(conn);
+    }
+  }
+
+  function onLetter(conn: Conn, live: Live, p: Player, to: readonly NationId[], text: string): void {
+    const m = live.match, t = now();
+    const sent = (lettersSent.get(p.id) ?? []).filter((at) => t - at < LETTER_WINDOW_MS);
+    const receivers = m.players.filter((o) => o.id !== p.id && to.includes(o.nation));
+    if (!receivers.length) return send(conn.ws, { t: 'error', message: 'No player leads that country.' });
+    if (sent.length + receivers.length > LETTERS_PER_WINDOW) return send(conn.ws, { t: 'error', message: 'You have written many letters. Wait a few minutes.' });
+    lettersSent.set(p.id, [...sent, ...receivers.map(() => t)]);
+    for (const o of receivers) {
+      const { letter, hidden } = letters.add(m.code, p.id, o.id, text, t);
+      const mine = letterFor(m, letter, p.id), theirs = letterFor(m, letter, o.id);
+      if (mine) send(conn.ws, { t: 'letter', letter: mine });
+      if (hidden || !theirs) continue;
+      const there = live.conns.get(o.id);
+      if (there) send(there.ws, { t: 'letter', letter: theirs });
+      else {
+        const stored = db.playersOf(m.code).find((s) => s.id === o.id);
+        // only who wrote, never what: the notice passes through others
+        if (stored?.push && throttle.allow(o.id, 'letter', t)) sendNotice(o.id, stored.push, { text: `New letter from ${theNation(m.state.nations[p.nation].name)}`, url: '/match/' + m.code });
+      }
+    }
   }
 
   function onMessage(conn: Conn, msg: ClientMessage): void {
@@ -647,6 +706,22 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
         else send(conn.ws, { t: 'error', message: 'There is no paper for that day.' });
         return;
       }
+      case 'letter':
+        return onLetter(conn, live, p, msg.to, msg.text);
+      case 'opened': {
+        const other = live.match.players.find((o) => o.nation === msg.from);
+        if (other) letters.open(p.id, other.id);
+        return;
+      }
+      case 'block': {
+        const other = live.match.players.find((o) => o.nation === msg.nation);
+        if (!other || other.id === p.id) return;
+        letters.block(live.match.code, p.id, other.id, msg.on);
+        return sendLetters(conn);
+      }
+      case 'report':
+        if (letters.report(p.id, msg.letter, now())) console.warn(`Match ${live.match.code}: letter ${msg.letter} was reported`);
+        return;
       case 'ping':
         return;
     }
@@ -892,6 +967,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
   function forgetAccount(id: number, players: number[]): void {
     club.forget(id);
     history.forget(id);
+    letters.forget(players);
     for (const live of lives.values()) for (const p of live.match.players) if (players.includes(p.id)) p.name = 'Former player';
     hangUp(players);
   }
@@ -1053,6 +1129,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
         if (first) db.setStartsAt(m.code, t + OWN_STARTS_AFTER_MS);
       });
       if (first) m.startsAt = t + OWN_STARTS_AFTER_MS;
+      tellPlayers(live);
       tend();
       return json(res, 200, { key });
     }
@@ -1092,6 +1169,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
     });
     const conn = live.conns.get(who.player.id);
     if (conn) sendView(conn);
+    tellPlayers(live);
     return json(res, 200, { ok: true });
   }
 
@@ -1259,6 +1337,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
     tidyAccounts,
     removeOldMatches() {
       const t = now();
+      letters.dropOldReports(t);
       const codes = [...db.endedBefore(t - KEEP_FINISHED_MS), ...db.waitingCreatedBefore(t - KEEP_WAITING_MS)];
       for (const code of codes) {
         const live = lives.get(code);
@@ -1269,6 +1348,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
         }
         db.deleteMatch(code, t);
         history.dropGame(code);
+        letters.dropGame(code);
       }
       return codes;
     },

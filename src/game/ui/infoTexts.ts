@@ -12,6 +12,7 @@ export const INFO = {
   spies: { title: 'Spies', text: `You can have ${SPIES_MOST}. A spy abroad has a mission and may be caught. A spy at home stands guard and makes it harder for the spies of others.` },
   heroes: { title: 'Heroes', text: 'A hero goes with an army or stays in a province and makes it better at one thing. If the army or the province is lost, the hero is away for some days.' },
   relations: { title: 'Relations', text: 'You can only enter a country you are at war with, or one that gives you right of passage or is your ally. Allies see what you see, and can win together.' },
+  letters: { title: 'Letters', text: 'Only you and the player you write to can read them. Promises are not binding. You can block a player, and report a letter that is wrong. Never tell anyone your address, phone number or password.' },
   odds: { title: 'The odds', text: 'A guess from what you can see now: the units on both sides, the land, fortresses, trenches, rivers, veterans and heroes. More troops may arrive before you do, on either side.' },
   strength: { title: 'Armies', text: 'Drag an army on the map to send it. An army that stands still can dig in and take less damage. Two armies in the same town can join, and a big one can be split.' },
 } as const satisfies Record<string, { title: string; text: string }>;

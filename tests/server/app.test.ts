@@ -701,3 +701,47 @@ describe('the settings of a match and the list of open ones', () => {
     expect((await make(base, { pace: 'toString' })).status).toBe(400);
   });
 });
+
+test('players write letters to each other: read, blocked, reported, and nobody else gets them', async () => {
+  const { base, db } = await serve({ stepMs: 60_000 });
+  const { code, anna, bo } = await twoPlayers(base);
+  const cy = (await api(base, 'POST', `/api/matches/${code}/join`, { playerName: 'Cy', nation: 2 })).json.key;
+  const [a, b, c] = [await hello(base, anna), await hello(base, bo), await hello(base, cy)];
+  expect(await a.next('letters')).toEqual({ t: 'letters', letters: [], blocked: [] });
+  a.send({ t: 'letter', to: [1], text: '  Shall we share the north?\u202e  ' });
+  expect((await a.next('letter')).letter).toMatchObject({ from: 0, to: 1, text: 'Shall we share the north?' });
+  const got = (await b.next('letter')).letter;
+  expect(got).toMatchObject({ from: 0, to: 1, read: false });
+  // opened, and still there when the game is opened again
+  b.send({ t: 'opened', from: 0 });
+  b.send({ t: 'report', letter: got.id });
+  b.send({ t: 'block', nation: 0, on: true });
+  expect((await b.next('letters', (m) => m.blocked.length > 0))).toMatchObject({ blocked: [0], letters: [{ read: true }] });
+  expect(db.raw.prepare('SELECT text FROM letter_reports').all()).toEqual([{ text: 'Shall we share the north?' }]);
+  // a blocked writer is not told, and nothing arrives
+  a.send({ t: 'letter', to: [1, 2], text: 'Are you there?' });
+  expect((await a.next('letter')).letter.text).toBe('Are you there?');
+  expect((await c.next('letter')).letter).toMatchObject({ from: 0, to: 2 });
+  const again = await hello(base, bo);
+  expect((await again.next('letters')).letters).toHaveLength(1);
+  expect(c.all.filter((m) => m.t === 'letter')).toHaveLength(1);
+  // to nobody, to oneself, or something that is not a letter
+  a.send({ t: 'letter', to: [0], text: 'Me' });
+  expect((await a.next('error')).message).toContain('No player');
+  // too many
+  for (let i = 0; i < 30; i++) a.send({ t: 'letter', to: [2], text: `Letter ${i}` });
+  expect((await a.next('error')).message).toContain('Wait');
+});
+
+test('a letter nobody is there to get is told of in a notice without its words', async () => {
+  const sent: string[] = [];
+  const { base, db } = await serve({ stepMs: 60_000, push: async (_s: string, p: { text: string }) => (sent.push(p.text), 'ok' as const) });
+  const { code, anna } = await twoPlayers(base);
+  db.setPush(db.playersOf(code)[1].id, '{}');
+  const a = await hello(base, anna);
+  a.send({ t: 'letter', to: [1], text: 'secret plan' });
+  await a.next('letter');
+  await vi.waitFor(() => expect(sent).toHaveLength(1));
+  expect(sent[0]).toMatch(/^New letter from /);
+  expect(sent[0]).not.toContain('secret');
+});

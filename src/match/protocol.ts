@@ -1,12 +1,19 @@
 import type { GameEvent, NationId, Order, OrderResult } from '../sim/types';
 import type { CompactView } from './compact';
 import type { MapId } from '../world/scenarios';
+import { cleanLetter, type Letter } from './letters';
 import type { Newspaper } from './newspaper';
 
 export type ClientMessage =
   | { t: 'hello'; key: string }
   | { t: 'order'; id: number; order: Order }
   | { t: 'paper'; day: number }
+  /** a letter to other players' countries: the same to each */
+  | { t: 'letter'; to: NationId[]; text: string }
+  /** the letters from this country have been opened */
+  | { t: 'opened'; from: NationId }
+  | { t: 'block'; nation: NationId; on: boolean }
+  | { t: 'report'; letter: number }
   | { t: 'ping' };
 
 export interface MatchInfo {
@@ -53,9 +60,16 @@ export type ServerMessage =
   | { t: 'result'; id: number; result: OrderResult }
   | { t: 'paper'; paper: Newspaper }
   | { t: 'over'; winner: NationId | null; allies: NationId[] }
+  /** every letter of this player, on hello and after a block has changed; `blocked`: the countries it hears nothing from */
+  | { t: 'letters'; letters: Letter[]; blocked: NationId[] }
+  | { t: 'letter'; letter: Letter }
+  /** somebody has joined, or taken another country */
+  | { t: 'players'; players: MatchInfo['players'] }
   | { t: 'error'; message: string };
 
 export const MAX_MESSAGE_CHARS = 16 * 1024;
+const LETTER_TO_MOST = 10;
+const isNat = (v: unknown): v is number => Number.isSafeInteger(v) && (v as number) >= 0;
 export const MAX_KEY_CHARS = 64;
 /** keys are base64url */
 const KEY_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
@@ -81,6 +95,17 @@ export function parseClientMessage(text: string): ClientMessage | null {
       return typeof o.key === 'string' && KEY_PATTERN.test(o.key) ? { t: 'hello', key: o.key } : null;
     case 'paper':
       return Number.isSafeInteger(o.day) && (o.day as number) >= 0 ? { t: 'paper', day: o.day as number } : null;
+    case 'letter': {
+      const text = cleanLetter(o.text), to = o.to;
+      if (text === null || !Array.isArray(to) || !to.length || to.length > LETTER_TO_MOST || !to.every(isNat)) return null;
+      return { t: 'letter', to: [...new Set(to as number[])], text };
+    }
+    case 'opened':
+      return isNat(o.from) ? { t: 'opened', from: o.from } : null;
+    case 'block':
+      return isNat(o.nation) && typeof o.on === 'boolean' ? { t: 'block', nation: o.nation, on: o.on } : null;
+    case 'report':
+      return isNat(o.letter) ? { t: 'report', letter: o.letter } : null;
     case 'order': {
       const ord = o.order;
       if (!Number.isSafeInteger(o.id) || typeof ord !== 'object' || ord === null || Array.isArray(ord)) return null;
