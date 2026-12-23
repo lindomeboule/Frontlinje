@@ -3,6 +3,7 @@ import { AI_INTERVAL_STEPS } from '../src/app/loop';
 import type { AwaySummary, MatchInfo } from '../src/match/protocol';
 import { makeNewspaper, type Newspaper } from '../src/match/newspaper';
 import { SCORE_RULES, STEPS_PER_DAY } from '../src/sim/balance';
+import { peaceForPlayer } from '../src/sim/diplomacy';
 import { applyOrder } from '../src/sim/orders';
 import { step } from '../src/sim/step';
 import type { GameEvent, GameState, NationId, Order, OrderResult, ScoreCard } from '../src/sim/types';
@@ -115,6 +116,7 @@ export class Match {
     const player: Player = { id: this.nextPlayerId++, nation, name: clean, lastSeen: now, lastSeenTick: this.state.tick };
     this.players.push(player);
     this.state.nations[nation].isHuman = true;
+    peaceForPlayer(this.state, nation);
     return { ok: true, player };
   }
 
@@ -134,6 +136,7 @@ export class Match {
     if (why) return refuse(why);
     player.nation = nation;
     this.state.nations[nation].isHuman = true;
+    peaceForPlayer(this.state, nation);
     this.touch(playerId, now);
     return { ok: true, player };
   }
@@ -218,6 +221,7 @@ export class Match {
       maxPlayers: this.settings.maxPlayers,
       open: this.settings.open,
       ...(this.settings.fair ? { fair: true as const } : {}),
+      ...(this.state.rules.peaceDays ? { peace: this.state.rules.peaceDays } : {}),
       ...(this.oldMap ? { note: OLD_MAP_TEXT } : {}),
     };
   }
@@ -265,7 +269,7 @@ export function createMatch(
   const clean = typeof name === 'string' ? name.trim() : '';
   if (clean.length === 0) return refuse('Enter a name for the match.');
   if (clean.length > MATCH_NAME_MAX) return refuse('The match name is too long.');
-  const state = createWorldGame(WORLD, { seed, human: null, rules: SCORE_RULES, map: settings.map });
+  const state = createWorldGame(WORLD, { seed, human: null, rules: settings.peace ? { ...SCORE_RULES, peaceDays: settings.peace } : SCORE_RULES, map: settings.map });
   const match = new Match({ code: newCode(), name: clean, state, players: [], creator: 0, settings });
   const joined = match.join(creatorName, nation, now);
   if (!joined.ok) return joined;

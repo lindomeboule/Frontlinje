@@ -218,7 +218,8 @@ function read(json: string, versions: number[]): GameState {
     isObj(r) && (r.victory === 'conquest' || r.victory === 'score') &&
       (r.lastDay === null || (isInt(r.lastDay) && r.lastDay >= 1)) &&
       (r.maxAllies === null || (isInt(r.maxAllies) && r.maxAllies >= 1)) &&
-      (r.aiCanWin === undefined || typeof r.aiCanWin === 'boolean'),
+      (r.aiCanWin === undefined || typeof r.aiCanWin === 'boolean') &&
+      (r.peaceDays === undefined || (isInt(r.peaceDays) && r.peaceDays >= 1 && r.peaceDays <= 100)),
     'rules',
   );
   check(Array.isArray(s.scores) && (s.scores.length === 0 || s.scores.length === nations), 'scores');

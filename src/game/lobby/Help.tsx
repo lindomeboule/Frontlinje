@@ -40,6 +40,7 @@ const QUESTIONS: [string, string][] = [
   ['Where is that town?', 'Click the magnifying glass and write the name of a country or a town. The map goes there.'],
   ['Do I have to be online all the time?', 'No. Orders are carried out while you are away. If you are away for a whole day and night, or six game days in a quicker game, the computer looks after your country until you come back.'],
   ['How fast does a game go?', `Whoever creates it chooses a speed, and it can never be changed: ${PACE_NAMES.map((p) => `${paceLabel(p)} (a game day is ${dayLength(PACES[p])})`).join(', ')}.`],
+  ['Can I be attacked from the start?', "Whoever creates the game chooses: at once, or after 2 or 5 game days of peace. In that time nobody can go to war with a player's country, but players may go to war with the computer's. The terms of a game tell which it is."],
   ['Can I join a game that has started?', `Yes, until day ${JOIN_LAST_DAY}, if it is not full.`],
   ['What if my country is conquered?', `Until day ${JOIN_LAST_DAY} you can take over another country that the computer leads. After that you can follow the game to its end.`],
   ['How do I get back to my game?', 'Log in with your account, on any device. Your games are listed under "My games".'],

@@ -8,7 +8,7 @@ import { ALLIANCE_WIN, SOLO_WIN } from '../../sim';
 import { SCORE_RULES, STEPS_PER_DAY } from '../../sim/balance';
 import { KEPT_NEIGHBOURS } from '../../world/seats';
 
-export type Terms = Pick<LobbyInfo, 'status' | 'day' | 'dayMs' | 'players' | 'maxPlayers' | 'open' | 'fair'>;
+export type Terms = Pick<LobbyInfo, 'status' | 'day' | 'dayMs' | 'players' | 'maxPlayers' | 'open' | 'fair' | 'peace'>;
 export interface Term { Icon: LucideIcon; name: string; value: string }
 
 export function gameTerms(g: Terms): Term[] {
@@ -23,7 +23,7 @@ export function gameTerms(g: Terms): Term[] {
     { Icon: Hourglass, name: 'The whole game', value: `At most about ${days} ${days === 1 ? 'day' : 'days'}` },
     { Icon: Crown, name: 'To win', value: `${SOLO_WIN} points, or ${ALLIANCE_WIN} with your allies` },
     { Icon: Handshake, name: 'Allies', value: `At most ${SCORE_RULES.maxAllies}` },
-    { Icon: Swords, name: 'Peace at the start', value: 'None: war can be declared at once' },
+    { Icon: Swords, name: 'Peace at the start', value: g.peace ? `Until day ${g.peace + 1} nobody can go to war with a player` : 'None: war can be declared at once' },
     { Icon: Bot, name: 'The computer', value: `Leads the other countries, and always ${KEPT_NEIGHBOURS} of your neighbours` },
     { Icon: Bed, name: 'If you are away', value: `After ${dayLength(away)} the computer leads your country, until you are back` },
     { Icon: Scale, name: 'Memberships', value: g.fair ? 'Fair game: the same for everyone' : 'Count: longer queues, quicker buildings' },

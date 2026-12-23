@@ -1,4 +1,4 @@
-import { OPINION_MAX } from './balance';
+import { OPINION_MAX, STEPS_PER_DAY } from './balance';
 import type { GameState, NationId, Province, ProvinceId, Relation } from './types';
 
 /** Place of the pair a, b (a !== b) in GameState.relations. */
@@ -24,6 +24,9 @@ export function peaceMadeAt(state: GameState, a: NationId, b: NationId): number 
   if (a === b) return -1;
   return state.peaceMade[pairIndex(state.nations.length, a, b)] ?? -1;
 }
+
+/** Whether the game is in the peace at its start, when nobody can go to war with a country that a player leads. */
+export const startPeace = (g: Pick<GameState, 'tick' | 'rules'>): boolean => g.tick < (g.rules.peaceDays ?? 0) * STEPS_PER_DAY;
 
 /** An army with an armoured train only runs between provinces of its own that have a railway. */
 export const trainMayEnter = (p: Pick<Province, 'owner' | 'buildings'>, nation: NationId): boolean => p.owner === nation && p.buildings.includes('railway');

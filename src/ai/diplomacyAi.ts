@@ -1,4 +1,5 @@
 import { STEPS_PER_DAY, type NationSummary, type NationView, type Order, type Proposal, type Stock, type Trade } from '../sim';
+import { startPeace } from '../sim/relations';
 
 /** No computer nation starts a war during the first days of a game. */
 export const AI_PEACEFUL_DAYS = 3;
@@ -83,11 +84,13 @@ export function diplomacyOrders(view: NationView, budget: Stock): Order[] {
     for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return x[i] < y[i];
     return false;
   };
+  const peaceful = startPeace(view);
   let target: NationSummary | null = null;
   if (enemies.length === 0 && view.tick >= AI_PEACEFUL_DAYS * STEPS_PER_DAY)
     for (const n of others) {
       if (!borders.has(n.id) || n.relation !== 'peace' || friendly.has(n.id) || n.provinces > self.provinces) continue;
       if (proposed(n.id, 'alliance') || proposed(n.id, 'passage') || proposed(n.id, 'trade') || keptPeace(n)) continue;
+      if (n.isHuman && peaceful) continue; // nobody goes to war with a player during the peace at the start
       if (!target || before(n, target)) target = n;
     }
   if (target) orders.push({ type: 'declareWar', nation: me, target: target.id });

@@ -56,6 +56,11 @@ export const CREATE = {
   nextAs: (nation: string): string => `Lead ${theNation(nation)}`,
   pace: 'Speed, and the length of a game day',
   paceNote: (day: string, days: number): string => `The game runs day and night. A game day is ${day}, and a whole game takes at most about ${days} ${days === 1 ? 'day' : 'days'}. The speed cannot be changed later.`,
+  peace: 'Peace at the start',
+  noPeace: 'None',
+  noPeaceDetail: 'war at once',
+  peaceDays: (days: number): string => `${days} game days`,
+  peaceNote: "Nobody can go to war with a player's country in that time. Players may go to war with the computer's.",
   who: 'Who can join',
   openGame: { name: 'Anyone', detail: 'listed on the home page' },
   fair: 'Memberships',
@@ -124,7 +129,7 @@ export const HOME = {
   fetching: 'Fetching…',
 };
 
-/** "4× speed, a day is 3 h" */
+/** "4× speed, a day is 4 h" */
 export const paceTag = (dayMs: number): string => {
   const speed = speedOf(dayMs), day = `day is ${dayLength(dayMs)}`;
   return speed ? `${speed} speed, a ${day}` : `a ${day}`;

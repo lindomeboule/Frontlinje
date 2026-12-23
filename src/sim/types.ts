@@ -250,6 +250,8 @@ export interface MatchRules {
   maxAllies: number | null;
   /** a computer nation (or an alliance of them) can win; single player only, absent in matches */
   aiCanWin?: boolean;
+  /** for so many game days from the start nobody can go to war with a player's country; absent: no such time */
+  peaceDays?: number;
 }
 
 /** A nation's daily score: six parts of 0–500 each, `total` is their sum. */

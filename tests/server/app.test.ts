@@ -660,7 +660,7 @@ describe('the settings of a match and the list of open ones', () => {
     const open = await make(base, { name: 'For all', pace: '1x', map: 'america', nation: AM[0], open: true });
     expect([priv.status, open.status]).toEqual([200, 200]);
     const list = await api(base, 'GET', '/api/matches');
-    expect(list.json).toEqual({ matches: [{ code: open.json.code, name: 'For all', status: 'waiting', players: 1, maxPlayers: 8, map: 'america', day: 0, dayMs: 12 * 3600 * 1000, joinable: true }] });
+    expect(list.json).toEqual({ matches: [{ code: open.json.code, name: 'For all', status: 'waiting', players: 1, maxPlayers: 8, map: 'america', day: 0, dayMs: 16 * 3600 * 1000, joinable: true }] });
     const mine = await api(base, 'GET', `/api/matches/${priv.json.code}`, undefined, priv.json.key);
     expect(mine.json).toMatchObject({ open: false, maxPlayers: 60, dayMs: 5000 * STEPS_PER_DAY, you: { nation: 0, points: 0, alive: true } });
     expect((await api(base, 'GET', `/api/matches/${priv.json.code}`)).json.you).toBeUndefined();
@@ -677,7 +677,7 @@ describe('the settings of a match and the list of open ones', () => {
     const c = await Client.open(again.base);
     c.send({ t: 'hello', key });
     expect((await c.next('welcome')).match).toMatchObject({ open: true, maxPlayers: 20, map: 'asia' });
-    expect((await c.next('view')).clock.stepMs).toBe(37500);
+    expect((await c.next('view')).clock.stepMs).toBe(50000);
     expect((await api(again.base, 'GET', '/api/matches')).json.matches).toHaveLength(1);
   });
 

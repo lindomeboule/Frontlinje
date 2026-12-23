@@ -4,7 +4,7 @@ import {
 } from './balance';
 import { MSG } from './messages';
 import { pushEvent } from './movement';
-import { alliesOf, pairIndex, relationOf, remember, sendHome, setRelation } from './relations';
+import { alliesOf, pairIndex, relationOf, remember, sendHome, setRelation, startPeace } from './relations';
 import { PROPOSAL_KINDS, STOCK_KEYS, type GameState, type Nation, type Order, type OrderResult, type ProposalKind, type Relation, type Trade } from './types';
 
 const OK: OrderResult = { ok: true };
@@ -56,6 +56,7 @@ export function applyDiplomacy(state: GameState, nation: Nation, order: Diplomac
 
   if (order.type === 'declareWar') {
     if (relation === 'war') return no(MSG.alreadyAtWar);
+    if (target.isHuman && startPeace(state)) return no(MSG.peaceBetweenPlayers(state.rules.peaceDays!));
     if (relation === 'passage' || relation === 'alliance') remember(state, target.id, nation.id, OPINION_TREATY_BROKEN);
     remember(state, target.id, nation.id, OPINION_WAR_DECLARED);
     setRelation(state, nation.id, target.id, 'war');
@@ -140,14 +141,29 @@ function respond(state: GameState, nation: Nation, order: Extract<Order, { type:
   } else {
     setRelation(state, p.from, p.to, p.kind);
     dropTreatyProposals(state, p.from, p.to);
-    if (p.kind === 'peace') {
-      sendHome(state, p.from, p.to);
-      state.peaceMade[pairIndex(state.nations.length, p.from, p.to)] = state.tick;
-    }
+    if (p.kind === 'peace') endWar(state, p.from, p.to);
   }
   state.proposals = state.proposals.filter((q) => q !== p);
   pushEvent(state, { tick: state.tick, type: 'treaty', nation: nation.id, target: p.from, kind: p.kind });
   return OK;
+}
+
+/** the armies in each other's land go home, and the day is remembered */
+function endWar(state: GameState, a: number, b: number): void {
+  sendHome(state, a, b);
+  state.peaceMade[pairIndex(state.nations.length, a, b)] = state.tick;
+}
+
+/** A player takes over a country during the peace at the start: its wars with other players' countries end. */
+export function peaceForPlayer(state: GameState, nation: number): void {
+  if (!startPeace(state)) return;
+  for (const n of state.nations) {
+    if (n.id === nation || !n.alive || !n.isHuman || relationOf(state, n.id, nation) !== 'war') continue;
+    setRelation(state, n.id, nation, 'peace');
+    dropTreatyProposals(state, n.id, nation);
+    endWar(state, n.id, nation);
+    pushEvent(state, { tick: state.tick, type: 'treaty', nation, target: n.id, kind: 'peace' });
+  }
 }
 
 /** Once the relation between a and b changes, their other open peace, passage and alliance proposals no longer fit. */

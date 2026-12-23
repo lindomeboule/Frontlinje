@@ -1,7 +1,7 @@
 // The lobby's HTTP calls to the game server. A key is only ever sent in the x-player-key header.
 import type { SavedReport } from '../match/history';
 import type { MatchInfo } from '../match/protocol';
-import type { OpenMatch, Pace } from '../match/settings';
+import type { OpenMatch, Pace, PeaceDays } from '../match/settings';
 import type { MapId } from '../world/scenarios';
 import type { NationId } from '../sim/types';
 
@@ -23,6 +23,7 @@ export interface MatchChoices {
   map: MapId;
   open: boolean;
   fair: boolean;
+  peace: PeaceDays;
 }
 
 const NO_SERVER = "Can't reach the server. Try again.";

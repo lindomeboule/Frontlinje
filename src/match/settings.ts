@@ -4,13 +4,14 @@ import { SCORE_RULES, STEPS_PER_DAY } from '../sim/balance';
 
 const HOUR = 3600 * 1000;
 
-/** real time a game day takes at each speed; a match runs at its speed day and night, and never changes it */
-export const PACES = { '1x': 12 * HOUR, '2x': 6 * HOUR, '4x': 3 * HOUR, '6x': 2 * HOUR, '8x': 1.5 * HOUR } as const;
+/** real time a game day takes at each speed; a match runs at its speed day and night, and never changes it.
+ * A whole game is about a week at 8x, and as many times longer at the others as they are slower */
+export const PACES = { '1x': 16 * HOUR, '2x': 8 * HOUR, '4x': 4 * HOUR, '6x': (8 * HOUR) / 3, '8x': 2 * HOUR } as const;
 export type Pace = keyof typeof PACES;
 export const PACE_NAMES = Object.keys(PACES) as Pace[];
 export const paceStepMs = (pace: Pace): number => Math.round(PACES[pace] / STEPS_PER_DAY);
 export const paceLabel = (pace: Pace): string => pace.replace('x', '×');
-/** "4×" for a game day of three hours; null for a match from before there were speeds, with a day of another length */
+/** "4×" for a game day of four hours; null for a match from before there were speeds, with a day of another length */
 export function speedOf(dayMs: number): string | null {
   const pace = PACE_NAMES.find((p) => paceStepMs(p) * STEPS_PER_DAY === dayMs);
   return pace ? paceLabel(pace) : null;
@@ -29,19 +30,26 @@ export interface MatchSettings {
   open: boolean;
   /** memberships give no advantage in this game */
   fair?: true;
+  /** game days from the start when nobody can go to war with a player's country; kept with the game's rules, like the map */
+  peace?: number;
 }
+
+/** what the creator can choose among */
+export const PEACE_DAYS = [0, 2, 5] as const;
+export type PeaceDays = (typeof PEACE_DAYS)[number];
 
 export const DEFAULT_SETTINGS: MatchSettings = { stepMs: null, maxPlayers: MAX_PLAYERS, open: false };
 
 /** The settings in a request; whatever is left out is as it was before there were any. A reason when something is wrong. */
-export function readSettings(body: { pace?: unknown; map?: unknown; open?: unknown; fair?: unknown }): { ok: true; settings: MatchSettings } | { ok: false; reason: string } {
-  const { pace, map, open, fair } = body;
+export function readSettings(body: { pace?: unknown; map?: unknown; open?: unknown; fair?: unknown; peace?: unknown }): { ok: true; settings: MatchSettings } | { ok: false; reason: string } {
+  const { pace, map, open, fair, peace } = body;
   if (pace !== undefined && !PACE_NAMES.includes(pace as Pace)) return { ok: false, reason: 'No such pace.' };
   if (map !== undefined && !isMapId(map)) return { ok: false, reason: 'No such map.' };
+  if (peace !== undefined && !PEACE_DAYS.includes(peace as PeaceDays)) return { ok: false, reason: 'No such time of peace.' };
   if ((open !== undefined && typeof open !== 'boolean') || (fair !== undefined && typeof fair !== 'boolean')) return { ok: false, reason: 'Invalid request.' };
   return {
     ok: true,
-    settings: { stepMs: pace === undefined ? null : paceStepMs(pace as Pace), maxPlayers: mapInfo(map as MapId | undefined).maxPlayers, map: (map as MapId | undefined) ?? 'world', open: open ?? false, ...(fair ? { fair: true as const } : {}) },
+    settings: { stepMs: pace === undefined ? null : paceStepMs(pace as Pace), maxPlayers: mapInfo(map as MapId | undefined).maxPlayers, map: (map as MapId | undefined) ?? 'world', open: open ?? false, ...(fair ? { fair: true as const } : {}), ...(peace ? { peace: peace as number } : {}) },
   };
 }
 

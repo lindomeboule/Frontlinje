@@ -18,6 +18,7 @@ export const MSG = {
 
   // diplomacy
   alreadyAtWar: 'Already at war.',
+  peaceBetweenPlayers: (days: number): string => `Countries led by players are at peace until day ${days + 1}.`,
   noTreatyToEnd: 'There is no treaty to end.',
   unknownProposal: 'Unknown proposal.',
   notAtWar: 'You are not at war.',

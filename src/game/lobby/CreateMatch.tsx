@@ -2,7 +2,7 @@
 import { ArrowLeft, ArrowRight, Flag } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { ApiError, createMatch } from '../../net/api';
-import { matchDays, PACE_NAMES, PACES, dayLength, paceLabel, type Pace } from '../../match/settings';
+import { matchDays, PACE_NAMES, PACES, dayLength, paceLabel, PEACE_DAYS, type Pace, type PeaceDays } from '../../match/settings';
 import { personalLink, storeKey } from '../../net/routes';
 import { layoutOf, type MapId } from '../../world/scenarios';
 import { Flag as NationFlag } from '../art/flags';
@@ -40,6 +40,7 @@ export function CreateMatch() {
   const [map, setMap] = useState<MapId>('world');
   const [open, setOpen] = useState<'open' | 'private'>('open');
   const [fair, setFair] = useState<'on' | 'off'>('off');
+  const [peace, setPeace] = useState<PeaceDays>(2);
   const [name, setName] = useState('');
   const session = useSession(), me = session?.account;
   const [nation, setNation] = useState(() => firstFree(NOBODY));
@@ -52,7 +53,7 @@ export function CreateMatch() {
     setBusy(true);
     setError(null);
     try {
-      const r = await createMatch(name, nation, { pace, map, open: open === 'open', fair: fair === 'on' });
+      const r = await createMatch(name, nation, { pace, map, open: open === 'open', fair: fair === 'on', peace });
       storeKey(r.code, r.key);
       window.location.assign(personalLink(window.location.origin, r.code, r.key));
     } catch (err) {
@@ -103,6 +104,7 @@ export function CreateMatch() {
                   <input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} required className={inputClass} placeholder={CREATE.placeholder} />
                 </Field>
                 <Pick<Pace> label={CREATE.pace} value={pace} onChange={setPace} options={PACE_NAMES.map((p) => ({ value: p, name: paceLabel(p), detail: dayLength(PACES[p]) }))} note={CREATE.paceNote(dayLength(PACES[pace]), matchDays(PACES[pace]))} />
+                <Pick<PeaceDays> label={CREATE.peace} value={peace} onChange={setPeace} options={PEACE_DAYS.map((d) => ({ value: d, name: d ? CREATE.peaceDays(d) : CREATE.noPeace, detail: d ? dayLength(d * PACES[pace]) : CREATE.noPeaceDetail }))} note={CREATE.peaceNote} />
                 <Pick<'open' | 'private'> label={CREATE.who} value={open} onChange={setOpen} options={[{ value: 'open', ...CREATE.openGame }, { value: 'private', ...CREATE.privateGame }]} />
                 <Pick<'on' | 'off'> label={CREATE.fair} value={fair} onChange={setFair} options={[{ value: 'off', ...CREATE.fairOff }, { value: 'on', ...CREATE.fairOn }]} />
               </>

@@ -1,5 +1,7 @@
 import type { NationId, NationView, Proposal } from '../sim';
+import { MSG } from '../sim/messages';
 import { theNation } from '../sim/names';
+import { startPeace } from '../sim/relations';
 import { UNKNOWN_NATION } from './screenText';
 import { STOCK_NAME, TREATY_NAME } from './words';
 
@@ -42,6 +44,7 @@ export function actionsFor(view: NationView, other: NationId): ActionChoice[] {
   if (!n || !n.alive || other === view.me || !n.relation || !view.nations[view.me]?.alive) return [];
   return BY_RELATION[n.relation].map((action) => {
     const mine = view.proposals.find((p) => p.from === view.me && p.to === other && p.kind === action);
+    if (action === 'declareWar' && n.isHuman && startPeace(view)) return { action, label: LABEL[action], help: HELP[action], disabled: MSG.peaceBetweenPlayers(view.rules.peaceDays!) };
     const disabled = !mine ? null : mine.rejected ? 'Turned down just now. Try again in a couple of days.' : 'Waiting for an answer.';
     return { action, label: LABEL[action], help: HELP[action], disabled };
   });
