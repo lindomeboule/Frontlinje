@@ -365,7 +365,7 @@ describe('info', () => {
     expect(mine).toEqual({
       code: m.code, name: 'Testworld', status: 'running', creator: true,
       players: [{ name: 'Anna', nation: 0 }, { name: 'Bo', nation: 1 }], joinUntilDay: JOIN_LAST_DAY,
-      map: 'world', maxPlayers: 60, open: false, cards: true,
+      map: 'world', maxPlayers: 60, open: false, cards: true, levelDays: [5, 12, 22],
     });
     expect(m.info(bo.player.id).creator).toBe(false);
     expect(m.info(null).creator).toBe(false);

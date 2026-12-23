@@ -1,7 +1,7 @@
 import { X } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import {
-  BUILDINGS, buildCost, dayPercent, canRecruit, levelOf, plannedLevel, queuePlaces, MAX_LEVEL, recruitCost, recruitSteps, STEPS_PER_HOUR, SEA_UNIT_TYPES, TROOP_TYPES, PLANE_TYPES, dailyYield, workSteps,
+  BUILDINGS, buildCost, dayPercent, canRecruit, levelOf, plannedLevel, opensOn, type MatchRules, queuePlaces, MAX_LEVEL, recruitCost, recruitSteps, STEPS_PER_HOUR, SEA_UNIT_TYPES, TROOP_TYPES, PLANE_TYPES, dailyYield, workSteps,
   normalPrices, purchasesFor, type Building, type Perks, type Prices, type ProvinceView, type Purchase, type Recruit, type Stock,
 } from '../../sim';
 import { buildingSprite, goodsSprite, Sprite, unitSprite, type SpriteName } from '../art/sprites';
@@ -21,6 +21,8 @@ export interface ProvinceSectionProps {
   /** the player's stock when the province is the player's, otherwise null */
   stock: Stock | null;
   tick: number;
+  /** the rules of the game: when each level of a building opens */
+  rules?: MatchRules;
   /** the world market, for buying what is lacking along with the order */
   prices?: Prices;
   /** what the player's membership gives in this game */
@@ -226,7 +228,7 @@ function Units({ list, verb, busy }: { list: Choice[]; verb: string; busy?: stri
 }
 
 /** A province: what it gives and has, what is under way, and for the player's own one list at a time of what it can build or recruit. */
-export function ProvinceSection({ province: p, ownerName, isCapital, stock, tick, perks, region, prices = normalPrices(), marketStep = 5, factoryBonus = 0, drones = null, airBases = [], hero, onUnqueue, onFly, onAirPatrol, onBuild, onRecruit, onDrone }: ProvinceSectionProps) {
+export function ProvinceSection({ rules, province: p, ownerName, isCapital, stock, tick, perks, region, prices = normalPrices(), marketStep = 5, factoryBonus = 0, drones = null, airBases = [], hero, onUnqueue, onFly, onAirPatrol, onBuild, onRecruit, onDrone }: ProvinceSectionProps) {
   const buyFor = (cost: Partial<Stock>) => (stock ? purchasesFor(cost, stock, prices, marketStep) : null);
   const [shown, setShown] = useState<'build' | 'upgrade' | 'recruit'>('build');
   const mine = stock !== null;
@@ -237,9 +239,9 @@ export function ProvinceSection({ province: p, ownerName, isCapital, stock, tick
   const good = cap(STOCK_NAME[p.resource]);
 
   const work = (b: Building): Choice => {
-    const level = plannedLevel(p, b) + 1, cost = buildCost(b, level), lack = missingFor(cost, stock!);
+    const level = plannedLevel(p, b) + 1, opens = rules ? opensOn({ tick, rules }, level) : null, cost = buildCost(b, level), lack = missingFor(cost, stock!);
     return {
-      key: b, sprite: buildingSprite(b, false), name: cap(buildingName(b, p.resource)), level: level > 1 ? level : undefined, help: buildingHelp(b, level), cost, hours: hoursFor(workSteps(p, b, level, perks?.faster)),
+      key: b, sprite: buildingSprite(b, false), name: cap(buildingName(b, p.resource)), level: level > 1 ? level : undefined, help: buildingHelp(b, level), cost, first: opens === null ? undefined : `Opens on day ${opens}`, hours: hoursFor(workSteps(p, b, level, perks?.faster)),
       lack, buy: buyFor(cost), order: () => onBuild(b, lack.length > 0),
     };
   };

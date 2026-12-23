@@ -391,9 +391,9 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
     let waiting = 0, active = 0;
     for (const live of lives.values()) {
       const m = live.match;
-      // one made before there were missions and events is played with them, as long as nobody has joined on the old terms
-      if (m.own && m.status === 'waiting' && !m.oldMap && !m.players.length && !m.state.rules.cards) {
-        const rules = { ...m.state.rules, cards: MATCH_RULES.cards };
+      // one made before there were missions, events and levels that open day by day is played with them, as long as nobody has joined on the old terms
+      if (m.own && m.status === 'waiting' && !m.oldMap && !m.players.length && !(m.state.rules.cards && m.state.rules.levelDays)) {
+        const rules = { ...m.state.rules, cards: MATCH_RULES.cards, levelDays: MATCH_RULES.levelDays };
         db.saveState(m.code, { ...m.state, rules });
         m.state.rules = rules;
       }

@@ -36,6 +36,8 @@ export interface MatchInfo {
   peace?: number;
   /** played with secret missions and an event every day */
   cards?: true;
+  /** the game days from which levels 2, 3 and 4 of buildings can be built; absent: from the start */
+  levelDays?: [number, number, number];
   /** why the match is closed, when it is (a match from an older map) */
   note?: string;
 }

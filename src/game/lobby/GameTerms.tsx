@@ -1,6 +1,6 @@
 // The terms of a game, for whoever thinks of joining it and for those who wait for it to start.
 // Every line is a rule the game really follows; the numbers come from the rules themselves.
-import { Bed, Bot, CalendarDays, Clock, Crown, DoorOpen, Gauge, Handshake, Hourglass, Lock, Newspaper, Scale, Swords, Users, type LucideIcon } from 'lucide-react';
+import { Bed, Bot, CalendarDays, Clock, Crown, DoorOpen, Factory, Gauge, Handshake, Hourglass, Lock, Newspaper, Scale, Swords, Users, type LucideIcon } from 'lucide-react';
 import { JOIN_LAST_DAY } from '../../match/joinWindow';
 import { awayAfter, dayLength, matchDays, speedOf } from '../../match/settings';
 import type { LobbyInfo } from '../../net/api';
@@ -8,7 +8,7 @@ import { ALLIANCE_WIN, MISSION_POINTS, SOLO_WIN } from '../../sim';
 import { SCORE_RULES, STEPS_PER_DAY } from '../../sim/balance';
 import { KEPT_NEIGHBOURS } from '../../world/seats';
 
-export type Terms = Pick<LobbyInfo, 'status' | 'day' | 'dayMs' | 'players' | 'maxPlayers' | 'open' | 'fair' | 'peace' | 'cards' | 'startsBy'>;
+export type Terms = Pick<LobbyInfo, 'status' | 'day' | 'dayMs' | 'players' | 'maxPlayers' | 'open' | 'fair' | 'peace' | 'cards' | 'levelDays' | 'startsBy'>;
 export interface Term { Icon: LucideIcon; name: string; value: string }
 
 export function gameTerms(g: Terms): Term[] {
@@ -24,6 +24,7 @@ export function gameTerms(g: Terms): Term[] {
     { Icon: Crown, name: 'To win', value: `${SOLO_WIN} points, or ${ALLIANCE_WIN} with your allies` },
     { Icon: Handshake, name: 'Allies', value: `At most ${SCORE_RULES.maxAllies}` },
     { Icon: Swords, name: 'Peace at the start', value: g.peace ? `Until day ${g.peace + 1} nobody can go to war with a player` : 'None: war can be declared at once' },
+    ...(g.levelDays ? [{ Icon: Factory, name: 'Better buildings', value: `Level 2 from day ${g.levelDays[0]}, 3 from day ${g.levelDays[1]}, 4 from day ${g.levelDays[2]}` }] : []),
     ...(g.cards ? [{ Icon: Lock, name: 'Secret missions', value: `One each, worth ${MISSION_POINTS} points` }, { Icon: Newspaper, name: 'Event of the day', value: 'One region a day, the same for everyone' }] : []),
     { Icon: Bot, name: 'The computer', value: `Leads the other countries, and always ${KEPT_NEIGHBOURS} of your neighbours` },
     { Icon: Bed, name: 'If you are away', value: `After ${dayLength(away)} the computer leads your country, until you are back` },

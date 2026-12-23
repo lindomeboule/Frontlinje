@@ -1,6 +1,6 @@
 import {
   SPIES_FROM_DAY, SPY_COST, STEPS_PER_DAY, heroesOut, PROVINCE_HEROES, type HeroId, airfieldRoom, flightKm, planeCount, planesOf, PLANES, recruitCost, unitKeep, isPlane, type PlaneType, type Recruit,
-  buildCost, canAfford, canRecruit, levelOf, LAND_UNIT_TYPES, pay, SHIP_CAPACITY, UNITS_PER_ENGINEER,
+  buildCost, canAfford, canRecruit, levelOf, opensOn, LAND_UNIT_TYPES, pay, SHIP_CAPACITY, UNITS_PER_ENGINEER,
   BOMBARD_KM, unitsAtLeast, WARSHIPS, type ArmyView, type Building, type NationView, type Order, type ProvinceId, type ProvinceView, type Stock, type UnitType,
 } from '../sim';
 import { diplomacyOrders } from './diplomacyAi';
@@ -142,7 +142,7 @@ function economyOrders(view: NationView, budget: Stock): Order[] {
 
   const wants = (province: typeof capital, building: Building, moneyFactor = 1, top = 1): boolean => {
     const level = levelOf(province, building) + 1;
-    if (level > top) return false;
+    if (level > top || opensOn(view, level) !== null) return false;
     const cost = buildCost(building, level);
     return (
       province.owner === me &&

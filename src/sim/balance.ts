@@ -194,10 +194,12 @@ export const CAPITAL_MORALE_FLOOR = 15;
 
 export const CONQUEST_RULES: MatchRules = { victory: 'conquest', lastDay: null, maxAllies: null };
 export const SCORE_RULES: MatchRules = { victory: 'score', lastDay: 80, maxAllies: 3 };
+/** the war grows step by step: level 2 of every building opens on this day, then 3, then 4 */
+export const LEVEL_DAYS: [number, number, number] = [5, 12, 22];
 /** a new match between players: the same, with secret missions and the event of the day */
-export const MATCH_RULES: MatchRules = { ...SCORE_RULES, cards: true };
+export const MATCH_RULES: MatchRules = { ...SCORE_RULES, cards: true, levelDays: LEVEL_DAYS };
 /** single player: points like a match, and no last day */
-export const SOLO_RULES: MatchRules = { victory: 'score', lastDay: null, maxAllies: 3, cards: true };
+export const SOLO_RULES: MatchRules = { victory: 'score', lastDay: null, maxAllies: 3, cards: true, levelDays: LEVEL_DAYS };
 
 /** daily score: every part is worth at most SCORE_PART_MAX */
 export const SCORE_PART_MAX = 500;

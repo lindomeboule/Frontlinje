@@ -1,4 +1,4 @@
-import { buildCost, workSteps, canRecruit, levelOf, MAX_LEVEL, recruitCost, recruitSteps } from './buildings';
+import { buildCost, workSteps, canRecruit, levelOf, MAX_LEVEL, opensOn, recruitCost, recruitSteps } from './buildings';
 import { airfieldRoom, flightRange, isPlane, planeCount, planesOf, sendPlanes } from './planes';
 import { heroAlone, heroAt, ARMY_HEROES, HERO_IDS, heroesOut, heroFollows, heroSlots, isAway, postHero, PROVINCE_HEROES } from './heroes';
 import { flightKm, DRONE_RANGE_KM, DRONES_MAX, inDroneRange, launch } from './drones';
@@ -118,6 +118,8 @@ export function applyOrder(state: GameState, order: Order): OrderResult {
       if (order.building === 'harbour' && province.terrain !== 'coast') return no(MSG.notCoastal);
       const level = plannedLevel(province, order.building) + 1, waits = province.construction !== null;
       if (level > MAX_LEVEL) return no(MSG.fullyBuilt);
+      const opens = opensOn(state, level);
+      if (opens !== null) return no(MSG.levelOpens(level, opens));
       if (waits && (province.buildQueue?.length ?? 0) >= queuePlaces(nation)) return no(MSG.queueFull(queuePlaces(nation)));
       if (!settle(state, nation, buildCost(order.building, level), order.buyMissing)) return no(MSG.cantAfford);
       if (waits) province.buildQueue = [...(province.buildQueue ?? []), { building: order.building, level }];

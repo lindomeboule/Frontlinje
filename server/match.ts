@@ -233,6 +233,7 @@ export class Match {
       open: this.settings.open,
       ...(this.settings.fair ? { fair: true as const } : {}),
       ...(this.own && this.status === 'waiting' ? { startsBy: { players: OWN_STARTS_WITH, at: this.startsAt } } : {}),
+      ...(this.state.rules.levelDays ? { levelDays: this.state.rules.levelDays } : {}),
       ...(this.state.rules.cards ? { cards: true as const } : {}),
       ...(this.state.rules.peaceDays ? { peace: this.state.rules.peaceDays } : {}),
       ...(this.oldMap ? { note: OLD_MAP_TEXT } : {}),

@@ -1,6 +1,6 @@
 // Buildings and their four levels: what a level costs, how long it takes and what it gives.
-import { HERO_PERCENT, PLANES, BUILDING_COST, BUILDING_STEPS, DRONE_COST, DRONE_LEVEL, DRONE_STEPS, FIELDWORKS_DEFENSE, MORALE_CAP, UNIT_COST, UNIT_LEVEL, UNIT_NEEDS, UNIT_STEPS } from './balance';
-import { STOCK_KEYS, type Building, type PlaneType, type UnitType, type Province, type Recruit, type Stock } from './types';
+import { HERO_PERCENT, PLANES, BUILDING_COST, BUILDING_STEPS, DRONE_COST, DRONE_LEVEL, DRONE_STEPS, FIELDWORKS_DEFENSE, MORALE_CAP, UNIT_COST, UNIT_LEVEL, UNIT_NEEDS, UNIT_STEPS, STEPS_PER_DAY } from './balance';
+import { STOCK_KEYS, type Building, type GameState, type PlaneType, type UnitType, type Province, type Recruit, type Stock } from './types';
 
 export const MAX_LEVEL = 4;
 
@@ -49,6 +49,11 @@ export function buildCost(b: Building, level: number): Partial<Stock> {
   return out;
 }
 export const buildSteps = (b: Building, level: number): number => Math.ceil((BUILDING_STEPS[b] * LEVEL_TIME_PERCENT[level - 1]) / 100);
+/** the day a level opens in this game when it has not yet; null when it is open */
+export function opensOn(g: Pick<GameState, 'tick' | 'rules'>, level: number): number | null {
+  const day = level > 1 ? g.rules.levelDays?.[level - 2] : undefined;
+  return day !== undefined && g.tick < (day - 1) * STEPS_PER_DAY ? day : null;
+}
 /** the time the work now under way, or the next on this building, takes from the start */
 export const workSteps = (p: Built, b: Building, level = Math.min(MAX_LEVEL, levelOf(p, b) + 1), faster = 0): number =>
   Math.ceil((buildSteps(b, level) * (p.hero === 'okoye' ? HERO_PERCENT.okoye : 100) * (100 - faster)) / 10000);

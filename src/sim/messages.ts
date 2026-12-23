@@ -45,6 +45,7 @@ export const MSG = {
   notInQueue: 'That is no longer waiting.',
   cantAfford: "You can't afford that.",
   unknownUnit: 'No such unit type.',
+  levelOpens: (level: number, day: number): string => `Level ${level} opens on day ${day}.`,
   buildingMissing: 'The province lacks the building needed.',
   noDrones: 'No drone is ready there.',
   dronesFull: (n: number) => `A province keeps at most ${n} drones.`,

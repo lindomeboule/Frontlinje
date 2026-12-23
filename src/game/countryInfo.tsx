@@ -100,6 +100,7 @@ export function countryInfo(view: NationView, province: number, canOrder: boolea
         region={progress(pv.region)}
         marketStep={view.marketStep}
         tick={view.tick}
+        rules={view.rules}
         perks={isPlayer ? view.perks : undefined}
         factoryBonus={view.factoryBonus}
         drones={canOrder && base ? { ready: bases.reduce((n, p) => n + p.drones!, 0), hours: Math.ceil(flightSteps(base, pv) / STEPS_PER_HOUR) } : null}

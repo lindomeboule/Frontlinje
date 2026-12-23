@@ -233,7 +233,8 @@ function read(json: string, versions: number[]): GameState {
       (r.maxAllies === null || (isInt(r.maxAllies) && r.maxAllies >= 1)) &&
       (r.aiCanWin === undefined || typeof r.aiCanWin === 'boolean') &&
       (r.peaceDays === undefined || (isInt(r.peaceDays) && r.peaceDays >= 1 && r.peaceDays <= 100)) &&
-      (r.cards === undefined || r.cards === true),
+      (r.cards === undefined || r.cards === true) &&
+      (r.levelDays === undefined || (Array.isArray(r.levelDays) && r.levelDays.length === 3 && r.levelDays.every((d: unknown, i: number) => isInt(d) && d >= 1 && (i === 0 || d >= r.levelDays[i - 1])))),
     'rules',
   );
   check(Array.isArray(s.scores) && (s.scores.length === 0 || s.scores.length === nations), 'scores');

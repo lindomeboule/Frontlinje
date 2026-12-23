@@ -2,7 +2,7 @@
 import {
   BUILDINGS, EDGE_PERCENT, FORTRESS_PERCENT, MAX_LEVEL, RESOURCES, SHORTAGE_MORALE_LOSS, TAX_FREE, SOLO_WIN, ALLIANCE_WIN, MISSION_POINTS, TROOP_TYPES, USED_BY, MISSIONS, HERO_IDS, PLANE_TYPES, regionPercent, RANK_PERCENT, type Recruit,
 } from '../../sim';
-import { CAPITAL_LOST_MORALE, ENTRENCH_PERCENT, FORCED_LOSS_PERCENT, FORCED_PACE_PERCENT, CONQUERED_MORALE, DESERTING_PERCENT, FIELDWORKS_DEFENSE, MORALE_CAP, MORALE_PER_DAY, SCORE_RULES, TERRAIN_DEFENSE, UPRISING_BELOW_MORALE, GUARD_RISK, SPIES_FROM_DAY, SPIES_MOST, SPY_COST, SPY_PAY, SPY_RISK, QUEUE_PLACES, DAYS_HERO_AWAY, PLANES, SCOUTED_HOURS, SCOUTED_KM, BOMBARD_KM, PATROL_KM, SUBMARINES_FOUND } from '../../sim/balance';
+import { LEVEL_DAYS, CAPITAL_LOST_MORALE, ENTRENCH_PERCENT, FORCED_LOSS_PERCENT, FORCED_PACE_PERCENT, CONQUERED_MORALE, DESERTING_PERCENT, FIELDWORKS_DEFENSE, MORALE_CAP, MORALE_PER_DAY, SCORE_RULES, TERRAIN_DEFENSE, UPRISING_BELOW_MORALE, GUARD_RISK, SPIES_FROM_DAY, SPIES_MOST, SPY_COST, SPY_PAY, SPY_RISK, QUEUE_PLACES, DAYS_HERO_AWAY, PLANES, SCOUTED_HOURS, SCOUTED_KM, BOMBARD_KM, PATROL_KM, SUBMARINES_FOUND } from '../../sim/balance';
 import { AUTO_FOOD_BELOW_DAYS } from '../../sim/market';
 import { JOIN_LAST_DAY } from '../../match/joinWindow';
 import { dayLength, PACE_NAMES, PACES, paceLabel } from '../../match/settings';
@@ -80,7 +80,7 @@ export function Help() {
       <Sheet title="Buildings">
         <div className="space-y-3 font-body text-[16px] leading-snug">
           <Pictured items={BUILDINGS.map((b) => ({ sprite: buildingSprite(b, false), name: cap(BUILDING_NAME[b]), text: buildingHelp(b, 1) }))} />
-          <p>Every building can be upgraded to level {MAX_LEVEL}. Each level costs more and gives more.</p>
+          <p>Every building can be upgraded to level {MAX_LEVEL}. Each level costs more and gives more. The levels open as the war goes on: 2 from day {LEVEL_DAYS[0]}, 3 from day {LEVEL_DAYS[1]} and 4 from day {LEVEL_DAYS[2]}, the same for everyone.</p>
           <p>While a province builds or recruits, {QUEUE_PLACES} more buildings and {QUEUE_PLACES} more units can wait their turn there. You pay when you order, and get it all back if you take something off the list. If the province is lost, so is what waits.</p>
         </div>
       </Sheet>

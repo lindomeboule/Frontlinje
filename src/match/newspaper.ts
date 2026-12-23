@@ -141,6 +141,13 @@ export function makeNewspaper(state: GameState, dayEvents: GameEvent[], yesterda
         break; // proposals, battles, building, recruiting ... are not public
     }
   }
+  // the crossing into a day on which better buildings open
+  const opened = state.rules.levelDays?.indexOf(Math.floor(state.tick / STEPS_PER_DAY) + 1) ?? -1;
+  if (opened >= 0 && state.tick % STEPS_PER_DAY === 0) {
+    const text = `Buildings can now be raised to level ${opened + 2}`;
+    lines.push(text);
+    offer(4.5, text);
+  }
   let biggest = 0;
   for (const c of conquests.values()) {
     const text = `${Name(c.winner)} conquers ${provinces(c.count)} from ${name(c.loser)}`;

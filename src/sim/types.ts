@@ -286,6 +286,8 @@ export interface MatchRules {
   peaceDays?: number;
   /** players have secret missions and something happens every day; absent in games from before that */
   cards?: true;
+  /** the game days (the first is 1) from which buildings can be raised to level 2, 3 and 4; absent: at any time */
+  levelDays?: [number, number, number];
 }
 
 /** A nation's daily score: five parts of 0–500 each and what a mission gave; `total` is their sum. */
