@@ -7,7 +7,7 @@ import { WebSocket, WebSocketServer } from 'ws';
 import { compactView } from '../src/match/compact';
 import { newsFor } from '../src/match/news';
 import { playersToStart, readSettings, speedOf, type OpenMatch } from '../src/match/settings';
-import { STEPS_PER_DAY } from '../src/sim/balance';
+import { MATCH_RULES, STEPS_PER_DAY } from '../src/sim/balance';
 import { endedNotice, nearWinKeys, noticesFor, Throttle, type Notice } from '../src/match/notices';
 import { parseClientMessage, type ClientMessage, type ServerMessage } from '../src/match/protocol';
 import type { NationId } from '../src/sim/types';
@@ -382,6 +382,12 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
     let waiting = 0, active = 0;
     for (const live of lives.values()) {
       const m = live.match;
+      // one made before there were missions and events is played with them, as long as nobody has joined on the old terms
+      if (m.own && m.status === 'waiting' && !m.oldMap && !m.players.length && !m.state.rules.cards) {
+        const rules = { ...m.state.rules, cards: MATCH_RULES.cards };
+        db.saveState(m.code, { ...m.state, rules });
+        m.state.rules = rules;
+      }
       if (m.own && m.status === 'waiting' && !m.oldMap && (m.players.length >= OWN_STARTS_WITH || (m.startsAt !== null && t >= m.startsAt))) begin(live);
       if (m.status !== 'over') active++;
       if (m.own && m.status === 'waiting') waiting++;

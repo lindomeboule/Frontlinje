@@ -128,3 +128,27 @@ test('the page of a game is sent with its name', async () => {
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('an open game of the server\'s own from before the secret missions gets them while it is empty, not once somebody has joined', async () => {
+  const db = openDb(':memory:'), s = await site(db);
+  const { code } = (await s.list())[0], [land, other] = freeCountries(2);
+  await s.server.close();
+  const old = () => db.raw.prepare("UPDATE matches SET state = json_remove(state, '$.rules.cards') WHERE code = ?").run(code);
+  old();
+  const again = await site(db);
+  await until(async () => (await again.info(code)).cards === true);
+  await again.server.close();
+  // kept, and whoever joins gets a mission
+  const third = await site(db);
+  expect((await third.info(code)).cards).toBe(true);
+  expect((await third.join(code, land)).status).toBe(200);
+  await third.server.close();
+  const stored = () => JSON.parse((db.raw.prepare('SELECT state FROM matches WHERE code = ?').get(code) as { state: string }).state);
+  expect(stored().nations[land].mission).toBeDefined();
+  old();
+  const last = await site(db);
+  try {
+    expect((await last.join(code, other)).status).toBe(200);
+    expect((await last.info(code)).cards).toBeUndefined();
+  } finally { await last.server.close(); }
+});
