@@ -79,12 +79,6 @@ De kopiorna ligger på samma disk som databasen. Därför gör Railway också eg
 och varje vecka (sparas i 27 dagar). De finns under tjänstens flik *Backups* och återställs därifrån. Servern och disken står i
 Amsterdam (`europe-west4-drams3a`) sedan 2026-12-23.
 
-## Publicera en ny version
-
-Railway följer grenen `master` sedan 2026-12-23. Allt som pushas dit byggs och läggs ut på den riktiga sidan direkt, så pusha bara
-det som ska publiceras. Sidan är borta några sekunder vid varje ny version. GitHubs standardgren `main` har bara den första versionen
-och används inte.
-
 ### Återställa en säkerhetskopia
 
 1. Stoppa tjänsten (så att inget skriver till databasen).
@@ -92,6 +86,12 @@ och används inte.
    `cp /data/frontlinje.db.backup-20261222 /data/frontlinje.db`.
    Ta bort eventuella `frontlinje.db-wal` och `frontlinje.db-shm` i samma mapp först.
 3. Starta tjänsten. Matcherna fortsätter från det steg som sparades i kopian.
+
+## Publicera en ny version
+
+Railway följer grenen `master` sedan 2026-12-23. Allt som pushas dit byggs och läggs ut på den riktiga sidan direkt, så pusha bara
+det som ska publiceras. Sidan är borta några sekunder vid varje ny version. GitHubs standardgren `main` har bara den första versionen
+och används inte.
 
 ## Matcher från äldre kartor eller sparversioner
 
