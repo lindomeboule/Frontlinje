@@ -1,0 +1,58 @@
+# The provinces of the map of the states and Central America: the towns of every state, then of every country south of them, its capital first, each with latitude and longitude.
+# A province is the land that lies nearest to its town. Used by scripts/gen-states.mjs.
+Alabama: Montgomery 32.37 -86.30; Birmingham 33.52 -86.80; Huntsville 34.73 -86.59; Mobile 30.75 -88.04; Dothan 31.22 -85.39; Tuscaloosa 33.21 -87.57; Demopolis 32.52 -87.84; Auburn 32.61 -85.48
+Arizona: Phoenix 33.45 -112.07; Tucson 32.22 -110.97; Flagstaff 35.20 -111.65; Yuma 32.75 -114.40; Kingman 35.19 -114.05; Globe 33.39 -110.79; Window Rock 35.68 -109.25; Bisbee 31.60 -109.93
+Arkansas: Little Rock 34.75 -92.29; Fort Smith 35.39 -94.30; Fayetteville 36.06 -94.16; Jonesboro 35.84 -90.70; Monticello 33.63 -91.79; Texarkana 33.50 -93.90; Hot Springs 34.50 -93.06; Forrest City 35.01 -90.79
+California: Sacramento 38.58 -121.49; San Francisco 37.60 -122.20; Los Angeles 34.05 -118.24; San Diego 32.85 -116.90; Fresno 36.74 -119.79; Bakersfield 35.37 -119.02; Redding 40.59 -122.39; Eureka 40.80 -123.95; Barstow 34.90 -117.02; Salinas 36.60 -121.50; Santa Barbara 34.60 -119.90; Bishop 37.36 -118.40
+Colorado: Denver 39.74 -104.99; Colorado Springs 38.83 -104.82; Grand Junction 39.06 -108.45; Durango 37.35 -107.88; Fort Collins 40.59 -105.08; Sterling 40.63 -103.21; Lamar 38.09 -102.62; Leadville 39.25 -106.29
+Connecticut: Hartford 41.76 -72.68; New Haven 41.36 -72.92; Stamford 41.15 -73.45; New London 41.45 -72.10
+Delaware: Dover 39.16 -75.52; New Castle 39.68 -75.60; Georgetown 38.69 -75.39
+Florida: Tallahassee 30.44 -84.28; Jacksonville 30.33 -81.75; Miami 25.85 -80.40; Tampa 27.95 -82.30; Orlando 28.54 -81.38; Pensacola 30.60 -87.20; Gainesville 29.65 -82.33; Fort Myers 26.70 -81.65
+Georgia: Atlanta 33.75 -84.39; Savannah 32.08 -81.25; Athens 33.96 -83.38; Macon 32.84 -83.63; Americus 32.07 -84.23; Valdosta 30.90 -83.28; Waycross 31.21 -82.35; Rome 34.26 -85.10
+Idaho: Boise 43.62 -116.20; Coeur d'Alene 47.68 -116.78; Lewiston 46.40 -116.85; Idaho Falls 43.49 -112.03; Twin Falls 42.56 -114.46; Salmon 45.18 -113.90; Ketchum 43.68 -114.36; McCall 44.91 -116.10
+Illinois: Springfield 39.80 -89.65; Chicago 41.88 -87.80; Peoria 40.69 -89.59; Rockford 42.20 -89.09; Champaign 40.12 -88.24; Quincy 39.94 -91.25; Carbondale 37.73 -89.22; Effingham 39.12 -88.54
+Indiana: Indianapolis 39.77 -86.16; Fort Wayne 41.08 -85.14; Evansville 38.07 -87.53; South Bend 41.60 -86.25; Lafayette 40.42 -86.88; Terre Haute 39.47 -87.35; Bloomington 38.95 -86.40; Muncie 40.19 -85.39
+Iowa: Des Moines 41.59 -93.62; Davenport 41.60 -90.63; Cedar Rapids 41.98 -91.67; Sioux City 42.50 -96.25; Council Bluffs 41.26 -95.70; Mason City 43.10 -93.20; Dubuque 42.50 -90.85; Ottumwa 41.02 -92.41
+Kansas: Topeka 39.05 -95.68; Wichita 37.69 -97.34; Dodge City 37.75 -100.02; Salina 38.84 -97.61; Hays 38.88 -99.33; Colby 39.40 -101.05; Liberal 37.20 -101.10; Chanute 37.68 -95.46
+Kentucky: Frankfort 38.20 -84.87; Louisville 38.15 -85.70; Bowling Green 36.99 -86.44; Paducah 37.00 -88.60; Owensboro 37.70 -87.11; Covington 38.90 -84.50; Pikeville 37.48 -82.60; Somerset 37.09 -84.60
+Louisiana: Baton Rouge 30.45 -91.10; New Orleans 30.00 -90.07; Shreveport 32.53 -93.70; Opelousas 30.53 -92.08; Lake Charles 30.23 -93.22; Monroe 32.51 -92.12; Alexandria 31.31 -92.45; Houma 29.60 -90.72
+Maine: Augusta 44.31 -69.78; Biddeford 43.55 -70.55; Bangor 44.80 -68.77; Presque Isle 46.68 -68.10; Machias 44.80 -67.56; Millinocket 45.66 -68.71
+Maryland: Annapolis 38.98 -76.65; Baltimore 39.35 -76.70; Cumberland 39.60 -78.86; Hagerstown 39.55 -77.72; Salisbury 38.36 -75.60; Waldorf 38.50 -76.85
+Massachusetts: Boston 42.36 -71.15; Worcester 42.26 -71.80; Holyoke 42.25 -72.61; Pittsfield 42.45 -73.20; New Bedford 41.75 -70.95; Barnstable 41.70 -70.35
+Michigan: Lansing 42.73 -84.55; Detroit 42.45 -83.20; Grand Rapids 42.96 -85.66; Traverse City 44.65 -85.50; Saginaw 43.42 -83.95; Alpena 45.02 -83.60; Marquette 46.40 -87.55; Sault Ste. Marie 46.30 -84.90
+Minnesota: Saint Paul 44.95 -93.09; Duluth 46.90 -92.35; Mankato 44.10 -94.01; Moorhead 46.87 -96.55; Bemidji 47.47 -94.88; St. Cloud 45.56 -94.16; International Falls 48.40 -93.35; Marshall 44.45 -95.79
+Mississippi: Jackson 32.30 -90.18; Gulfport 30.50 -89.07; Meridian 32.36 -88.70; Tupelo 34.26 -88.70; Greenwood 33.52 -90.18; Natchez 31.55 -91.25; Hattiesburg 31.33 -89.29; Clarksdale 34.30 -90.40
+Missouri: Jefferson City 38.58 -92.17; St. Louis 38.63 -90.40; Kansas City 39.10 -94.40; Joplin 37.08 -94.40; Cape Girardeau 37.31 -89.75; West Plains 36.80 -91.85; Hannibal 39.71 -91.50; Chillicothe 39.80 -93.55
+Montana: Helena 46.59 -112.03; Billings 45.78 -108.50; Missoula 46.87 -113.90; Great Falls 47.50 -111.29; Bozeman 45.68 -111.04; Havre 48.55 -109.68; Miles City 46.41 -105.84; Glasgow 48.20 -106.64; Kalispell 48.20 -114.31; Lewistown 47.06 -109.43
+Nebraska: Lincoln 40.81 -96.70; Omaha 41.30 -96.20; Grand Island 40.92 -98.34; North Platte 41.12 -100.77; Scottsbluff 41.87 -103.56; Valentine 42.77 -100.55; O'Neill 42.46 -98.65; McCook 40.25 -100.62
+Nevada: Carson City 39.16 -119.65; Las Vegas 36.17 -115.14; Elko 40.83 -115.76; Ely 39.25 -114.89; Tonopah 38.07 -117.23; Winnemucca 40.97 -117.73; Gerlach 40.65 -119.36; Pioche 37.93 -114.45
+New Hampshire: Concord 43.21 -71.54; Nashua 42.80 -71.47; Portsmouth 43.05 -70.90; Keene 42.93 -72.28; Berlin 44.47 -71.18; Hanover 43.70 -72.15
+New Jersey: Trenton 40.25 -74.70; Newark 40.74 -74.25; Camden 39.85 -75.00; Atlantic City 39.45 -74.60; Newton 41.06 -74.75; Toms River 39.95 -74.25
+New Mexico: Santa Fe 35.69 -105.94; Albuquerque 35.08 -106.65; Las Cruces 32.31 -106.78; Roswell 33.39 -104.52; Gallup 35.53 -108.74; Farmington 36.65 -108.10; Tucumcari 35.17 -103.72; Silver City 32.77 -108.28
+New York: Albany 42.65 -73.85; New York 40.78 -73.60; Buffalo 42.80 -78.70; Rochester 43.10 -77.61; Syracuse 43.05 -76.15; Binghamton 42.15 -75.91; Plattsburgh 44.65 -73.65; Watertown 43.97 -75.80
+North Carolina: Raleigh 35.78 -78.64; Charlotte 35.23 -80.84; Asheville 35.60 -82.55; Wilmington 34.30 -78.00; Greensboro 36.07 -79.79; Lumberton 34.62 -79.01; New Bern 35.11 -77.05; Elizabeth City 36.25 -76.35
+North Dakota: Bismarck 46.81 -100.70; Fargo 46.88 -97.00; Grand Forks 47.92 -97.30; Minot 48.23 -101.30; Williston 48.15 -103.62; Dickinson 46.88 -102.79; Jamestown 46.91 -98.71; Devils Lake 48.11 -98.87
+Ohio: Columbus 39.96 -83.00; Cleveland 41.35 -81.69; Cincinnati 39.20 -84.45; Toledo 41.55 -83.60; Dayton 39.76 -84.19; Canton 40.80 -81.38; Marietta 39.50 -81.55; Lima 40.74 -84.10
+Oklahoma: Oklahoma City 35.47 -97.52; Tulsa 36.15 -95.99; Lawton 34.61 -98.39; Enid 36.40 -97.88; Guymon 36.75 -101.48; McAlester 34.93 -95.77; Ardmore 34.17 -97.14; Woodward 36.43 -99.39
+Oregon: Salem 44.94 -123.04; Portland 45.45 -122.60; Eugene 44.05 -123.09; Medford 42.33 -122.87; Bend 44.06 -121.31; Pendleton 45.60 -118.79; Burns 43.59 -119.05; Klamath Falls 42.30 -121.50
+Pennsylvania: Harrisburg 40.27 -76.88; Philadelphia 40.10 -75.35; Pittsburgh 40.44 -80.00; Erie 42.00 -80.00; Scranton 41.41 -75.66; Altoona 40.52 -78.39; Williamsport 41.24 -77.00; Bradford 41.85 -78.64
+Rhode Island: Providence 41.85 -71.50; Newport 41.55 -71.25; Westerly 41.45 -71.70
+South Carolina: Columbia 34.00 -81.03; Fort Sumter 32.95 -80.05; Beaufort 32.55 -80.85; Florence 34.20 -79.77; Greenville 34.85 -82.40; Rock Hill 34.85 -81.03; Aiken 33.56 -81.62; Myrtle Beach 33.80 -79.00
+South Dakota: Pierre 44.37 -100.25; Sioux Falls 43.55 -96.85; Rapid City 44.08 -103.23; Aberdeen 45.46 -98.49; Brookings 44.31 -96.90; Mobridge 45.54 -100.33; Winner 43.38 -99.86; Belle Fourche 44.90 -103.65
+Tennessee: Nashville 36.16 -86.78; Memphis 35.20 -89.85; Knoxville 35.96 -83.92; Chattanooga 35.15 -85.25; Dyersburg 36.03 -89.30; Cookeville 36.16 -85.50; Johnson City 36.31 -82.35; Pulaski 35.25 -87.03
+Texas: Austin 30.27 -97.74; Houston 29.76 -95.37; Dallas 32.78 -96.80; San Antonio 29.42 -98.49; El Paso 31.70 -106.10; Amarillo 35.20 -101.83; Lubbock 33.58 -101.86; Odessa 31.85 -102.37; Abilene 32.45 -99.73; Corpus Christi 27.80 -97.60; Laredo 27.53 -99.30; Tyler 32.35 -95.30
+Utah: Salt Lake City 40.76 -111.89; Logan 41.70 -111.83; Vernal 40.46 -109.53; Moab 38.57 -109.55; St. George 37.15 -113.50; Richfield 38.77 -112.08; Price 39.60 -110.81; Wendover 40.60 -113.75
+Vermont: Montpelier 44.26 -72.58; Burlington 44.48 -73.10; Rutland 43.61 -72.97; Brattleboro 42.90 -72.68; St. Johnsbury 44.45 -72.05; Bennington 42.90 -73.12
+Virginia: Richmond 37.54 -77.44; Norfolk 36.80 -76.40; Roanoke 37.27 -79.94; Fairfax 38.80 -77.35; Charlottesville 38.03 -78.48; Winchester 39.10 -78.27; Bristol 36.75 -82.15; Danville 36.70 -79.40
+Washington: Olympia 47.00 -122.90; Seattle 47.55 -122.10; Spokane 47.66 -117.43; Yakima 46.60 -120.51; Bellingham 48.75 -122.20; Walla Walla 46.15 -118.33; Wenatchee 47.42 -120.31; Vancouver 45.80 -122.50
+West Virginia: Charleston 38.35 -81.63; Huntington 38.35 -82.25; Wheeling 40.06 -80.62; Morgantown 39.60 -79.96; Martinsburg 39.40 -78.10; Beckley 37.78 -81.19; Elkins 38.93 -79.85; Parkersburg 39.20 -81.40
+Wisconsin: Madison 43.07 -89.40; Milwaukee 43.04 -88.05; Green Bay 44.45 -88.15; Eau Claire 44.81 -91.50; La Crosse 43.85 -91.05; Superior 46.45 -91.80; Wausau 44.96 -89.63; Rhinelander 45.64 -89.41
+Wyoming: Cheyenne 41.20 -104.82; Casper 42.85 -106.31; Sheridan 44.75 -106.96; Cody 44.53 -109.06; Pinedale 42.87 -109.86; Rock Springs 41.59 -109.22; Rawlins 41.79 -107.24; Gillette 44.29 -105.50
+Mexico: Mexico City 19.43 -99.13; Guadalajara 20.67 -103.35; Monterrey 25.67 -100.31; Chihuahua 28.63 -106.08; Hermosillo 29.07 -110.60; Ensenada 31.00 -115.50; La Paz 25.60 -111.80; Mazatlan 23.70 -105.90; Torreon 25.54 -103.41; San Luis Potosi 22.15 -100.98; Veracruz 19.20 -96.60; Oaxaca 16.90 -96.70; Villahermosa 17.40 -92.90; Merida 20.30 -89.40
+Guatemala: Guatemala City 14.63 -90.51; Quetzaltenango 14.85 -91.70; Coban 15.60 -90.30; Flores 16.90 -89.90; Puerto Barrios 15.40 -89.00; Escuintla 14.15 -90.90; Huehuetenango 15.60 -91.50; Zacapa 14.80 -89.60
+Belize: Belize City 17.50 -88.40; San Ignacio 17.00 -89.00; Punta Gorda 16.30 -88.90; Corozal 18.10 -88.55
+Honduras: Tegucigalpa 14.10 -87.20; San Pedro Sula 15.35 -88.00; La Ceiba 15.50 -86.80; Choluteca 13.45 -87.10; Juticalpa 14.70 -86.20; Puerto Lempira 15.10 -84.20; Santa Rosa 14.70 -88.70; Trujillo 15.60 -85.60
+El Salvador: San Salvador 13.70 -89.20; Santa Ana 14.10 -89.60; San Miguel 13.50 -88.20; Chalatenango 14.05 -88.85
+Nicaragua: Managua 12.10 -86.20; Leon 12.55 -86.90; Matagalpa 12.90 -85.70; Bluefields 12.10 -84.00; Puerto Cabezas 14.10 -83.70; Esteli 13.40 -86.30; Rivas 11.40 -85.40; Siuna 13.70 -84.90
+Costa Rica: San Jose 9.85 -84.10; Limon 9.80 -83.20; Liberia 10.60 -85.40; Puntarenas 10.05 -84.85; Golfito 8.85 -83.10; San Carlos 10.55 -84.30
+Panama: Panama City 9.05 -79.30; Colon 9.00 -80.00; David 8.50 -82.50; Santiago 8.10 -81.00; Bocas del Toro 9.00 -82.00; La Palma 8.20 -77.90

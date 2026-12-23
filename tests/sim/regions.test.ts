@@ -4,42 +4,48 @@ import { REGION_COLORS } from '../../src/game/map/relations';
 import { describeEvent } from '../../src/game/text';
 import { createWorldGame, dailyYield, regionBonuses, regionPercent, regionStandings, step, STEPS_PER_DAY, viewFor, type GameState } from '../../src/sim';
 import { refreshFromWorld } from '../../src/sim/worldSetup';
-import { REGION_OF_PROVINCE, REGIONS } from '../../src/world/regions';
-import { WORLD } from '../../src/world/world';
+import { REGION_OF_PROVINCE, REGION_OF_STATE_PROVINCE, REGIONS } from '../../src/world/regions';
+import { STATES, WORLD } from '../../src/world/world';
 
 const id = (name: string) => WORLD.nations.findIndex((n) => n.name === name);
 const SWEDEN = id('Sweden'), NORWAY = id('Norway'), FINLAND = id('Finland');
 const game = () => createWorldGame(WORLD, { seed: 5, human: SWEDEN });
+/** the regions of the world come first, those of the states after them */
+const WORLDS = REGIONS.filter((r) => REGION_OF_PROVINCE.includes(r.id)), OF_STATES = REGIONS.filter((r) => REGION_OF_STATE_PROVINCE.includes(r.id));
 const give = (g: GameState, from: number, to: number) => g.provinces.forEach((p) => p.owner === from && (p.owner = to));
 
 describe('the regions of the world', () => {
   test('everyCountryIsInExactlyOneAndEachHasTwoOrThree', () => {
-    const all = REGIONS.flatMap((r) => r.nations);
+    const all = WORLDS.flatMap((r) => r.nations);
     expect([...all].sort((a, b) => a - b)).toEqual(WORLD.nations.map((_, i) => i));
-    for (const r of REGIONS) expect([2, 3], r.name).toContain(r.nations.length);
+    for (const r of WORLDS) expect([2, 3], r.name).toContain(r.nations.length);
+    // every state is in one too, and the land outside in none
+    expect(OF_STATES.flatMap((r) => r.nations).sort((a, b) => a - b)).toEqual(STATES.nations.slice(0, 56).map((_, i) => i));
+    expect(WORLDS.length + OF_STATES.length).toBe(REGIONS.length);
     expect(REGION_OF_PROVINCE.every((r) => r >= 0)).toBe(true);
     expect(new Set(REGIONS.map((r) => r.name)).size).toBe(REGIONS.length);
   });
 
   test('theCountriesOfARegionHangTogether', () => {
-    const apart = REGIONS.filter((r) => {
+    const apartOn = (world: typeof WORLD, regions: typeof REGIONS) => regions.filter((r) => {
       const seen = new Set([r.nations[0]]), todo = [r.nations[0]];
       while (todo.length)
-        for (const p of WORLD.nations[todo.pop()!].provinces)
-          for (const l of WORLD.provinces[p].links) {
-            const o = WORLD.provinces[l.to].nation;
+        for (const p of world.nations[todo.pop()!].provinces)
+          for (const l of world.provinces[p].links) {
+            const o = world.provinces[l.to].nation;
             if (r.nations.includes(o) && !seen.has(o)) seen.add(o), todo.push(o);
           }
       return seen.size < r.nations.length;
     }).map((r) => r.name);
     // a strip of other land or open water lies between them
-    expect(apart.sort()).toEqual(['The Himalayas']);
+    expect(apartOn(WORLD, WORLDS)).toEqual(['The Himalayas']);
+    expect(apartOn(STATES, OF_STATES)).toEqual([]);
   });
 
   test('neighbouringRegionsDifferInColour', () => {
-    for (const p of WORLD.provinces)
+    for (const [world, of] of [[WORLD, REGION_OF_PROVINCE], [STATES, REGION_OF_STATE_PROVINCE]] as const) for (const p of world.provinces)
       for (const l of p.links) {
-        const a = REGION_OF_PROVINCE[p.id], b = REGION_OF_PROVINCE[l.to];
+        const a = of[p.id], b = of[l.to];
         if (a !== b && !l.sea) expect(REGION_COLORS[a], `${REGIONS[a].name} / ${REGIONS[b].name}`).not.toBe(REGION_COLORS[b]);
       }
   });

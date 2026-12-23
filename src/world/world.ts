@@ -1,3 +1,4 @@
+import states from './statesData.json';
 import data from './worldData.json';
 
 /** A point on the world map, in km (Natural Earth projection, roughly true at the equator). */
@@ -61,6 +62,8 @@ export interface World {
 
 /** The fixed world map, built by scripts/gen-world.mjs from data/countries-110m.json. */
 export const WORLD = data as World;
+/** The 48 states that lie together, each a nation, then the countries from Mexico to Panama, and last the land round them that nobody has: built by scripts/gen-states.mjs. */
+export const STATES = states as unknown as World;
 
 /** 3: six to twelve provinces a nation, by its size (2 had eight each, 1 five). Saves and stored matches made on another map are closed. */
 export const WORLD_MAP_VERSION = 3;

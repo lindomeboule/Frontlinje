@@ -13,7 +13,7 @@ import { layoutOf } from '../src/world/scenarios';
 import { seatOf } from '../src/world/seats';
 import { OLD_MAP_TEXT, WORLD } from '../src/world/world';
 import { JOIN_LAST_DAY, joinOpen } from '../src/match/joinWindow';
-import { mapInfo } from '../src/world/scenarios';
+import { mapInfo, worldOf } from '../src/world/scenarios';
 import { AWAY_MS, awayAfter, paceStepMs, DEFAULT_SETTINGS, MAX_PLAYERS, type MatchSettings } from '../src/match/settings';
 import { newCode } from './keys';
 
@@ -292,7 +292,7 @@ export function createMatch(
   const clean = typeof name === 'string' ? name.trim() : '';
   if (clean.length === 0) return refuse('Enter a name for the match.');
   if (clean.length > MATCH_NAME_MAX) return refuse('The match name is too long.');
-  const state = createWorldGame(WORLD, { seed, human: null, rules: settings.peace ? { ...SCORE_RULES, peaceDays: settings.peace } : SCORE_RULES, map: settings.map });
+  const state = createWorldGame(worldOf(settings.map), { seed, human: null, rules: settings.peace ? { ...SCORE_RULES, peaceDays: settings.peace } : SCORE_RULES, map: settings.map });
   const match = new Match({ code: newCode(), name: clean, state, players: [], creator: 0, settings });
   const joined = match.join(creatorName, nation, now);
   if (!joined.ok) return joined;

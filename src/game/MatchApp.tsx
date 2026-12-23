@@ -8,7 +8,7 @@ import { ApiError, rejoin, savedReports } from '../net/api';
 import type { SavedReport } from '../match/history';
 import { CLOSE_REPLACED, MatchConnection, type ConnectionStatus } from '../net/connection';
 import { colorNations, project, STEPS_PER_DAY, type NationId, type NationView, type Order, type Trade } from '../sim';
-import { WORLD } from '../world/world';
+import { worldOf } from '../world/scenarios';
 import { clockText } from './clockText';
 import { countryInfo, diplomacyOrder } from './countryInfo';
 import { type DiplomacyAction } from './diplomacy';
@@ -239,9 +239,11 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
   }, []);
 
   // ---- what the map shows ----
-  const worldColors = useMemo(() => colorNations(WORLD), []);
+  // before the first view the match itself tells which land it is played on
+  const world = worldOf(view ? view.map : match?.map);
+  const worldColors = useMemo(() => colorNations(world), [world]);
   const ownerKey = view ? view.provinces.map((p) => p.owner).join(',') : '';
-  const owners = useMemo(() => (view ? view.provinces.map((p) => p.owner) : WORLD.provinces.map((p) => p.nation)), [ownerKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const owners = useMemo(() => (view ? view.provinces.map((p) => p.owner) : world.provinces.map((p) => p.nation)), [ownerKey, world]); // eslint-disable-line react-hooks/exhaustive-deps
   const colorKey = view?.nations.map((n) => n.color).join();
   const colors = useMemo(() => (view ? view.nations.map((n) => n.color) : worldColors), [colorKey, worldColors]); // eslint-disable-line react-hooks/exhaustive-deps
   const sideKey = view ? view.nations.map((n) => n.relation ?? '-').join(',') + '/' + view.me : '';
@@ -442,7 +444,7 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
 
   if (phone && view) {
     const mapProps: WorldMapProps = gameMapProps(view, {
-      world: WORLD, owners, colors, sides, marks: provMarks, harbours, terrain, fogged, selection, focus, place, markers, describe, candidates: pick.candidates,
+      world, owners, colors, sides, marks: provMarks, harbours, terrain, fogged, selection, focus, place, markers, describe, candidates: pick.candidates,
       onSelect: onProvince, onArmyClick: onArmy, onTrackClick: onTrack, onArmyDrop, preferTracks,
     });
     const onFocusHome = () => {
@@ -479,7 +481,7 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
     return (
       <MobileShell
         view={view}
-        world={WORLD}
+        world={world}
         mapProps={mapProps}
         selection={selection}
         onSelection={setSelection}
@@ -620,7 +622,7 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
       <main className="relative min-h-0 flex-1 overflow-hidden">
         <WorldMap
           {...gameMapProps(view, {
-            world: WORLD, owners, colors, sides, marks: provMarks, harbours, terrain, fogged, selection, focus, place, markers, describe, candidates: pick.candidates,
+            world, owners, colors, sides, marks: provMarks, harbours, terrain, fogged, selection, focus, place, markers, describe, candidates: pick.candidates,
             onSelect: onProvince, onArmyClick: onArmy, onTrackClick: onTrack, onArmyDrop, preferTracks,
           })}
         />

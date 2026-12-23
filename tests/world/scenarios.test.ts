@@ -3,16 +3,16 @@ import { decideOrders } from '../../src/ai/simpleAi';
 import { calendarDate } from '../../src/game/text';
 import { applyOrder, createWorldGame, scoreAll, step, STEPS_PER_DAY, viewFor } from '../../src/sim';
 import { SCORE_RULES, SOLO_WIN } from '../../src/sim/balance';
-import { layoutOf, MAPS, playableOn, startOwners, type MapId } from '../../src/world/scenarios';
+import { layoutOf, MAPS, playableOn, startOwners, worldOf, type MapId } from '../../src/world/scenarios';
 import { KEPT_NEIGHBOURS, neighboursOf, seatOf } from '../../src/world/seats';
 import { WORLD } from '../../src/world/world';
 
-const game = (map: MapId, human: number | null = null) => createWorldGame(WORLD, { seed: 1, human, map, rules: SCORE_RULES });
+const game = (map: MapId, human: number | null = null) => createWorldGame(worldOf(map), { seed: 1, human, map, rules: SCORE_RULES });
 const id = (name: string) => WORLD.nations.findIndex((n) => n.name === name);
 const owner = (map: MapId, province: string) => layoutOf(map).owners[WORLD.provinces.findIndex((p) => p.name === province)];
 
-test('there are six maps, and the world map is the world as it always was', () => {
-  expect(MAPS.map((m) => m.id)).toEqual(['world', 'asia', 'america', 'europe1914', 'russia1918', 'europe1939']);
+test('there are seven maps, and the world map is the world as it always was', () => {
+  expect(MAPS.map((m) => m.id)).toEqual(['world', 'asia', 'america', 'europe1914', 'russia1918', 'europe1939', 'states']);
   expect(startOwners()).toEqual(WORLD.provinces.map((p) => p.nation));
   expect(createWorldGame(WORLD, { seed: 1, human: 0, map: 'world' })).toEqual(createWorldGame(WORLD, { seed: 1, human: 0 }));
 });
@@ -21,7 +21,7 @@ describe.each(MAPS.map((m) => m.id))('%s', (map) => {
   const l = layoutOf(map);
   test('its land hangs together, and every country has its capital on land of its own', () => {
     const inside = l.owners.flatMap((o, p) => (o >= 0 ? [p] : [])), seen = new Set([inside[0]]), queue = [inside[0]];
-    while (queue.length) for (const k of WORLD.provinces[queue.pop()!].links) if (l.owners[k.to] >= 0 && !seen.has(k.to)) seen.add(k.to), queue.push(k.to);
+    while (queue.length) for (const k of worldOf(map).provinces[queue.pop()!].links) if (l.owners[k.to] >= 0 && !seen.has(k.to)) seen.add(k.to), queue.push(k.to);
     expect(seen.size).toBe(inside.length);
     const g = game(map);
     for (const n of g.nations) {

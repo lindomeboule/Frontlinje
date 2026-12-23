@@ -1,8 +1,8 @@
 // Friend or foe on the map, as pure data: who stands where to the viewer, and the colours that say so.
 import type { NationId, Relation } from '../../sim/types';
 import { NATION_PALETTE } from '../../sim/worldSetup';
-import { REGION_OF_PROVINCE, REGIONS } from '../../world/regions';
-import { WORLD } from '../../world/world';
+import { REGION_OF_PROVINCE, REGION_OF_STATE_PROVINCE, REGIONS } from '../../world/regions';
+import { STATES, WORLD } from '../../world/world';
 
 /** what the map colours by: nation colours, friend-or-foe washes, or faded nations with big goods icons */
 export type MapMode = 'nations' | 'relations' | 'goods' | 'regions';
@@ -35,11 +35,12 @@ export function nationSides(view: { me: NationId; nations: { relation: Relation 
 /** a colour for every region, no two neighbours alike */
 export const REGION_COLORS: string[] = (() => {
   const near = REGIONS.map(() => new Set<number>());
-  for (const p of WORLD.provinces)
-    for (const l of p.links) {
-      const a = REGION_OF_PROVINCE[p.id], b = REGION_OF_PROVINCE[l.to];
-      if (a >= 0 && b >= 0 && a !== b) near[a].add(b);
-    }
+  for (const [world, regionOf] of [[WORLD, REGION_OF_PROVINCE], [STATES, REGION_OF_STATE_PROVINCE]] as const)
+    for (const p of world.provinces)
+      for (const l of p.links) {
+        const a = regionOf[p.id], b = regionOf[l.to];
+        if (a >= 0 && b >= 0 && a !== b) near[a].add(b);
+      }
   const color: number[] = [];
   for (const r of REGIONS) {
     const taken = new Set([...near[r.id]].map((o) => color[o]));

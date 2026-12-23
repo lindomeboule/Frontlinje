@@ -8,7 +8,7 @@ import {
   createWorldGame, colorNations, project, SOLO_RULES, STEPS_PER_DAY, viewFor,
   type GameState, type NationView, type Order, type Policy, type Trade,
 } from '../sim';
-import { layoutOf, leadOf, OUTSIDE_COLOR, playableOn, startOwners, type MapId } from '../world/scenarios';
+import { layoutOf, leadOf, OUTSIDE_COLOR, playableOn, startOwners, worldOf, type MapId } from '../world/scenarios';
 import { OLD_MAP_TEXT, WORLD } from '../world/world';
 import { countryInfo, diplomacyOrder } from './countryInfo';
 import { type DiplomacyAction } from './diplomacy';
@@ -45,7 +45,7 @@ const SWEDEN = Math.max(0, WORLD.nations.findIndex((n) => n.name === 'Sweden'));
 const VIEW_EVERY_MS = 150;
 const NONE: Selection = { army: null, province: null };
 
-const isWorldGame = (s: GameState) => s.provinces.length === WORLD.provinces.length && s.nations.length === WORLD.nations.length;
+const isWorldGame = (s: GameState) => s.provinces.length === worldOf(s.map).provinces.length && s.nations.length === worldOf(s.map).nations.length;
 const humanOf = (s: GameState) => s.nations.find((n) => n.isHuman)?.id ?? 0;
 
 /** what the end dialog says of the winner: who (null when you are out), its allies by name, and the points together */
@@ -201,9 +201,9 @@ export function App() {
 
   // ---- what the map shows ----
   const ownerKey = view ? view.provinces.map((p) => p.owner).join(',') : '';
-  const owners = useMemo(() => (view ? view.provinces.map((p) => p.owner) : WORLD.provinces.map((p) => p.nation)), [ownerKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const owners = useMemo(() => (view ? view.provinces.map((p) => p.owner) : worldOf(mapId).provinces.map((p) => p.nation)), [ownerKey, mapId]); // eslint-disable-line react-hooks/exhaustive-deps
   const startLand = useMemo(() => startOwners(mapId), [mapId]);
-  const worldColors = useMemo(() => colorNations(WORLD, layoutOf(mapId).owners).map((c, n) => (layoutOf(mapId).sizes[n] ? c : OUTSIDE_COLOR)), [mapId]);
+  const worldColors = useMemo(() => colorNations(worldOf(mapId), layoutOf(mapId).owners).map((c, n) => (layoutOf(mapId).sizes[n] ? c : OUTSIDE_COLOR)), [mapId]);
   const colors = useMemo(() => (view ? view.nations.map((n) => n.color) : worldColors), [view?.nations.length, worldColors]); // eslint-disable-line react-hooks/exhaustive-deps
   const sideKey = view ? view.nations.map((n) => n.relation ?? '-').join(',') + '/' + view.me : '';
   const sides = useMemo(() => (view ? nationSides(view) : undefined), [sideKey]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -319,7 +319,7 @@ export function App() {
         <main className="relative min-h-0 flex-1 overflow-hidden">
           <WorldMap
             map={mapId}
-            world={WORLD}
+            world={worldOf(mapId)}
             owners={startLand}
             colors={worldColors}
             player={choice}
@@ -347,7 +347,7 @@ export function App() {
             }}
             onStart={() => {
               setMessage(null);
-              start(createWorldGame(WORLD, { seed: Date.now() >>> 0, human: choice, rules: SOLO_RULES, map: mapId }));
+              start(createWorldGame(worldOf(mapId), { seed: Date.now() >>> 0, human: choice, rules: SOLO_RULES, map: mapId }));
             }}
             saved={savedNation && saved ? { nation: savedNation.name, date: calendarDate(saved.tick, saved.map) } : null}
             onContinue={() => {
@@ -385,7 +385,7 @@ export function App() {
     setEconomy((n) => n + 1);
   };
   const mapProps: WorldMapProps = gameMapProps(view, {
-    world: WORLD, owners, colors, sides, marks: provMarks, harbours, terrain, fogged, selection, focus, place, markers, describe, candidates: pick.candidates,
+    world: worldOf(view.map), owners, colors, sides, marks: provMarks, harbours, terrain, fogged, selection, focus, place, markers, describe, candidates: pick.candidates,
     onSelect: onProvince, onArmyClick: onArmy, onTrackClick: onTrack, onArmyDrop, preferTracks,
   });
   const ribbon = gear === 0 && !over && (
@@ -430,7 +430,7 @@ export function App() {
     return (
       <MobileShell
         view={view}
-        world={WORLD}
+        world={worldOf(view.map)}
         mapProps={mapProps}
         selection={selection}
         onSelection={setSelection}

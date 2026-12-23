@@ -123,7 +123,7 @@ export const WELCOME = {
   play: 'Play now',
   practise: 'Practise against the computer',
   points: [
-    ['Real countries', 'Choose among countries on six maps, from the whole world to the Russian Civil War. The computer leads those without a player.'],
+    ['Real countries', 'Choose among countries on seven maps, from the whole world to the states of America. The computer leads those without a player.'],
     ['A game goes on for days', 'It runs day and night. You give orders, and your armies carry them out while you are away.'],
     ['A few visits a day', 'Look in, build, march and make allies. It costs nothing, on a computer or a phone.'],
   ],

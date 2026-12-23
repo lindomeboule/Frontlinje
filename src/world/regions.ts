@@ -1,5 +1,5 @@
 // The world in regions of two or three neighbouring countries: whoever owns every province of one earns more there (see sim/regions.ts).
-import { WORLD } from './world';
+import { STATES, WORLD, type World } from './world';
 
 /** name, and the countries in it by their name on the world map; the order is what a game's `region` numbers mean, so add at the end only */
 const LIST: [string, string[]][] = [
@@ -84,19 +84,50 @@ const LIST: [string, string[]][] = [
   ['The Far South', ['Patagonia', 'Falkland Islands']],
 ];
 
+/** the regions of the map of the states and Central America, numbered on after the world's */
+const STATE_LIST: [string, string[]][] = [
+  ['New England', ['Maine', 'New Hampshire', 'Vermont', 'Massachusetts', 'Rhode Island', 'Connecticut']],
+  ['The Mid-Atlantic', ['New York', 'New Jersey', 'Pennsylvania']],
+  ['The Chesapeake', ['Delaware', 'Maryland', 'Virginia', 'West Virginia']],
+  ['The Atlantic South', ['North Carolina', 'South Carolina', 'Georgia', 'Florida']],
+  ['The Deep South', ['Alabama', 'Mississippi', 'Louisiana']],
+  ['The Upper South', ['Tennessee', 'Kentucky', 'Arkansas']],
+  ['The Ohio Country', ['Ohio', 'Indiana', 'Illinois']],
+  ['The Lake States', ['Michigan', 'Wisconsin', 'Minnesota']],
+  ['The Corn Belt', ['Iowa', 'Missouri']],
+  ['The Northern Plains', ['North Dakota', 'South Dakota']],
+  ['The Central Plains', ['Nebraska', 'Kansas']],
+  ['The Southern Plains', ['Oklahoma', 'Texas']],
+  ['The Big Sky', ['Montana', 'Wyoming', 'Idaho']],
+  ['The Rockies', ['Colorado', 'Utah']],
+  ['The Desert Southwest', ['Arizona', 'New Mexico']],
+  ['The Golden Coast', ['California', 'Nevada']],
+  ['The Pacific Northwest', ['Washington', 'Oregon']],
+  ['The Maya Lands', ['Mexico', 'Guatemala', 'Belize']],
+  ['The Volcano Coast', ['Honduras', 'El Salvador', 'Nicaragua']],
+  ['The Canal', ['Costa Rica', 'Panama']],
+];
+
 export interface Region {
   id: number;
   name: string;
+  /** on its own map */
   nations: number[];
 }
 
 const nationId = new Map(WORLD.nations.map((n, i) => [n.name, i]));
-export const REGIONS: Region[] = LIST.map(([name, nations], id) => ({ id, name, nations: nations.flatMap((n) => nationId.get(n) ?? []) }));
+const WORLD_REGIONS: Region[] = LIST.map(([name, nations], id) => ({ id, name, nations: nations.flatMap((n) => nationId.get(n) ?? []) }));
+const STATE_REGIONS: Region[] = STATE_LIST.map(([name, nations], i) => ({ id: LIST.length + i, name, nations: nations.map((n) => STATES.nations.findIndex((s) => s.name === n)) }));
+/** every region of every map; the id is the place in the list */
+export const REGIONS: Region[] = [...WORLD_REGIONS, ...STATE_REGIONS];
 
 /** the region of every province of the world map (-1: none) */
-export const REGION_OF_PROVINCE: number[] = (() => {
-  const of = new Map(REGIONS.flatMap((r) => r.nations.map((n) => [n, r.id] as const)));
-  return WORLD.provinces.map((p) => of.get(p.nation) ?? -1);
-})();
+const regionsOn = (world: World, regions: Region[]): number[] => {
+  const of = new Map(regions.flatMap((r) => r.nations.map((n) => [n, r.id] as const)));
+  return world.provinces.map((p) => of.get(p.nation) ?? -1);
+};
+export const REGION_OF_PROVINCE: number[] = regionsOn(WORLD, WORLD_REGIONS);
+/** the same on the map of the states and Central America */
+export const REGION_OF_STATE_PROVINCE: number[] = regionsOn(STATES, STATE_REGIONS);
 
 export const regionName = (id: number): string => REGIONS[id]?.name ?? '';

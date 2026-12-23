@@ -3,8 +3,7 @@ import { Search } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { colorNations } from '../../sim';
 import { seatOf } from '../../world/seats';
-import { layoutOf, leadOf, OUTSIDE_COLOR, startOwners, type MapId } from '../../world/scenarios';
-import { WORLD } from '../../world/world';
+import { layoutOf, leadOf, OUTSIDE_COLOR, startOwners, worldOf, type MapId } from '../../world/scenarios';
 import { Flag } from '../art/flags';
 import { CountryShape } from './CountryShape';
 import { useIsPhone } from '../mobile/useIsPhone';
@@ -37,14 +36,14 @@ export const secondaryButton =
 /** The world map behind a lobby screen; clicking a free country picks it. */
 export function LobbyMap({ choice, onChoose, taken, map }: { choice: number | null; onChoose?(nation: number): void; taken?: ReadonlySet<number>; map?: MapId }) {
   const layout = layoutOf(map), owners = useMemo(() => startOwners(map), [map]);
-  const colors = useMemo(() => colorNations(WORLD, layout.owners).map((c, n) => (layout.sizes[n] ? c : OUTSIDE_COLOR)), [layout]);
+  const colors = useMemo(() => colorNations(worldOf(map), layout.owners).map((c, n) => (layout.sizes[n] ? c : OUTSIDE_COLOR)), [layout]);
   const [focus, setFocus] = useState(0);
   const phone = useIsPhone();
   return (
     <WorldMap
       touch={phone}
       map={map}
-      world={WORLD}
+      world={worldOf(map)}
       owners={owners}
       colors={colors}
       player={choice}
@@ -114,7 +113,7 @@ export function NationPicker({ choice, onChoose, taken, map }: { choice: number;
   }, [map]);
   const [query, setQuery] = useState('');
   const sorted = useMemo(() => freeOn(taken, map), [taken, map]);
-  const { flags, sizes } = layoutOf(map), colors = useMemo(() => colorNations(WORLD, layoutOf(map).owners), [map]);
+  const { flags, sizes } = layoutOf(map), colors = useMemo(() => colorNations(worldOf(map), layoutOf(map).owners), [map]);
   const shown = sorted.filter((n) => n.name.toLowerCase().includes(query.trim().toLowerCase()));
   return (
     <div className="flex shrink-0 flex-col gap-2">

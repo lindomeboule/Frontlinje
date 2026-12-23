@@ -1,7 +1,7 @@
 // Finding a country or a town on the map by its name. Only what the map itself shows can be found.
 import type { NationId, NationView, ProvinceId } from '../sim';
 import { cityOf } from './glmap/layout';
-import { WORLD } from '../world/world';
+import { worldOf } from '../world/scenarios';
 
 export interface Found {
   kind: 'country' | 'town';
@@ -36,11 +36,11 @@ function rank(name: string, q: string): number | null {
   return n.includes(q) ? 3 : null;
 }
 
-export function findOnMap(view: Pick<NationView, 'nations' | 'provinces'>, query: string): Found[] {
+export function findOnMap(view: Pick<NationView, 'nations' | 'provinces' | 'map'>, query: string): Found[] {
   const q = simplify(query);
   if (!q) return [];
   const hits: { at: number; found: Found }[] = [];
-  const first = new Map<NationId, ProvinceId>();
+  const first = new Map<NationId, ProvinceId>(), world = worldOf(view.map);
   for (const p of view.provinces) if (!first.has(p.owner)) first.set(p.owner, p.id);
   for (const n of view.nations) {
     const some = first.get(n.id), at = rank(n.name, q);
@@ -51,7 +51,7 @@ export function findOnMap(view: Pick<NationView, 'nations' | 'provinces'>, query
     // land outside the map being played belongs to nobody alive
     if (!view.nations[p.owner]?.alive) continue;
     // a capital goes by the name of its city on the map, and by the name of its province in the panels
-    const city = cityOf(WORLD, p.id), byCity = city === undefined ? null : rank(city, q), byName = rank(p.name, q);
+    const city = cityOf(world, p.id), byCity = city === undefined ? null : rank(city, q), byName = rank(p.name, q);
     const at = byCity !== null && (byName === null || byCity <= byName) ? byCity : byName;
     if (at !== null) hits.push({ at: at + 0.5, found: { kind: 'town', name: at === byCity ? city! : p.name, nation: p.owner, province: p.id } });
   }

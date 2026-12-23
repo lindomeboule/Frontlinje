@@ -1,7 +1,6 @@
 // A country's outline as a small picture, for lists.
 import { useMemo } from 'react';
-import { layoutOf, type MapId } from '../../world/scenarios';
-import { WORLD } from '../../world/world';
+import { layoutOf, worldOf, type MapId } from '../../world/scenarios';
 
 const W = 64, H = 44;
 const cache = new Map<string, string>();
@@ -10,7 +9,7 @@ const cache = new Map<string, string>();
 export function shapePath(nation: number, map?: MapId): string {
   const key = `${map ?? ''}/${nation}`, kept = cache.get(key);
   if (kept !== undefined) return kept;
-  const { owners } = layoutOf(map), own = WORLD.provinces.filter((p) => owners[p.id] === nation);
+  const { owners } = layoutOf(map), world = worldOf(map), own = world.provinces.filter((p) => owners[p.id] === nation);
   if (!own.length) return '';
   // the main part: the largest group of provinces joined by land
   const seen = new Set<number>();
@@ -19,7 +18,7 @@ export function shapePath(nation: number, map?: MapId): string {
     if (seen.has(p.id)) continue;
     const part = [p];
     seen.add(p.id);
-    for (let i = 0; i < part.length; i++) for (const l of part[i].links) if (!l.sea && owners[l.to] === nation && !seen.has(l.to)) (seen.add(l.to), part.push(WORLD.provinces[l.to]));
+    for (let i = 0; i < part.length; i++) for (const l of part[i].links) if (!l.sea && owners[l.to] === nation && !seen.has(l.to)) (seen.add(l.to), part.push(world.provinces[l.to]));
     const area = part.reduce((s, q) => s + q.areaKm2, 0);
     if (area > most) (most = area), (main = part);
   }

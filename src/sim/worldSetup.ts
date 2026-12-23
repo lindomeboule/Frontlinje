@@ -1,7 +1,7 @@
 // A game on the real world map: every country is a nation and keeps its own provinces. The world data is
 // passed in (it is precomputed at build time, see scripts/gen-world.mjs), so this module stays pure.
-import { layoutOf, OUTSIDE_COLOR, type MapId } from '../world/scenarios';
-import { WORLD, WORLD_MAP_VERSION, type World } from '../world/world';
+import { layoutOf, OUTSIDE_COLOR, worldOf, type MapId } from '../world/scenarios';
+import { WORLD_MAP_VERSION, type World } from '../world/world';
 
 /** percent of the usual yield by the number of provinces a nation starts with: 8 × 150 and 10 × 120 come to as much as 12 (a little over, for the rounding) */
 const RICH: Record<number, number> = { 8: 150, 10: 125 };
@@ -60,7 +60,7 @@ export interface WorldGameOptions {
   /** the nation a person plays, or null for a game of computers only */
   human: NationId | null;
   rules?: MatchRules;
-  /** the map to play on; only with the world itself */
+  /** the map to play on; `world` is then the one it lies on (`worldOf`) */
   map?: MapId;
 }
 
@@ -85,7 +85,7 @@ function pickResource(state: { rng: number }, terrain: Terrain): Resource {
 export function createWorldGame(world: World, opts: WorldGameOptions): GameState {
   const seed = opts.seed >>> 0;
   const rng = { rng: seed };
-  const map = opts.map === 'world' ? undefined : opts.map, layout = world === WORLD ? layoutOf(map) : null;
+  const map = opts.map === 'world' ? undefined : opts.map, layout = world === worldOf(map) ? layoutOf(map) : null;
   // coastline points: a province is on the coast when its outline runs along the land's outline
   const coastline = new Set<string>();
   for (const poly of world.land) for (const [x, y] of poly[0]) coastline.add(`${x},${y}`);
@@ -199,7 +199,7 @@ export function createWorldGame(world: World, opts: WorldGameOptions): GameState
  * True for a game made on an older map: its version is older, or it has a different number of provinces or
  * nations than the world has now. Such a game cannot be shown on this map and is not played on.
  */
-export function isOldMap(state: GameState, world: World = WORLD): boolean {
+export function isOldMap(state: GameState, world: World = worldOf(state.map)): boolean {
   // a game from before the map version was stored has none: it is old only by its version or its counts
   if (state.mapVersion !== undefined && state.mapVersion !== WORLD_MAP_VERSION) return true;
   return (state.version as number) !== 7 || state.provinces.length !== world.provinces.length || state.nations.length !== world.nations.length;
@@ -209,9 +209,9 @@ export function isOldMap(state: GameState, world: World = WORLD): boolean {
  * Old saves and stored matches keep the names and roads they were made with. When the state is a game on the
  * world map (same province and nation counts, ids unchanged), take the names, tracks, rivers, sea links and sailing reach from the world again.
  */
-export function refreshFromWorld(state: GameState, world: World = WORLD): void {
+export function refreshFromWorld(state: GameState, world: World = worldOf(state.map)): void {
   if (state.provinces.length !== world.provinces.length || state.nations.length !== world.nations.length) return;
-  const layout = world === WORLD ? layoutOf(state.map) : null;
+  const layout = world === worldOf(state.map) ? layoutOf(state.map) : null;
   state.provinces.forEach((p, i) => {
     p.name = world.provinces[i].name;
     // tracks, rivers and sea links are part of the world map: stored matches predate them

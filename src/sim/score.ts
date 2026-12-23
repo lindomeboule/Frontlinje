@@ -18,13 +18,16 @@ export function fullLand(provinceCount: number): number {
  * counts by its richness, since a large country there has many poor ones, and a full score takes nearly half of the land.
  */
 function measure(state: GameState): { full: number; worth(p: Province): number; share: number } {
-  const world = fullLand(state.provinces.length);
+  // a map of its own land, like the fifty states, is measured by the same yardstick as the parts of the world
+  const world = state.map ? WORLD_FULL_LAND : fullLand(state.provinces.length);
   if (!state.map) return { full: world, worth: () => 1, share: 1 };
   const worth = (p: Province) => (p.out ? 0 : (p.rich ?? 100) / 100);
   const full = Math.max(1, Math.min(world, Math.ceil(state.provinces.reduce((n, p) => n + worth(p), 0) * MAP_LAND_SHARE)));
   return { full, worth, share: full / world };
 }
 
+/** provinces that give a full land score on the whole world */
+export const WORLD_FULL_LAND = 158;
 /** the share of a smaller map's land that gives a full score for land */
 const MAP_LAND_SHARE = 0.45;
 

@@ -6,7 +6,7 @@ import type { AwaySummary, Clock, MatchInfo, ServerMessage } from '../match/prot
 import { createWorldGame } from '../sim/worldSetup';
 import type { NationId, Order, OrderResult, Province } from '../sim/types';
 import type { NationView } from '../sim/view';
-import { WORLD } from '../world/world';
+import { worldOf, type MapId } from '../world/scenarios';
 
 export type ConnectionStatus = 'connecting' | 'open' | 'closed';
 
@@ -56,11 +56,13 @@ const FINAL: Record<number, string> = {
 };
 const NO_LINE: OrderResult = { ok: false, reason: "Can't reach the server. Try again." };
 
-let worldBase: Province[] | null = null;
-/** any game of the world has the same province geometry */
-function defaultBase(): Province[] {
-  worldBase ??= createWorldGame(WORLD, { seed: 1, human: null }).provinces;
-  return worldBase;
+const bases = new Map<unknown, Province[]>();
+/** any two games on the same land have the same province geometry */
+function defaultBase(map: MapId | undefined): Province[] {
+  const world = worldOf(map);
+  let base = bases.get(world);
+  if (!base) bases.set(world, (base = createWorldGame(world, { seed: 1, human: null, map: world === worldOf('states') ? 'states' : undefined }).provinces));
+  return base;
 }
 
 export class MatchConnection {
@@ -74,7 +76,7 @@ export class MatchConnection {
   private nextId = 1;
   private readonly pending = new Map<number, (r: OrderResult) => void>();
   private readonly makeSocket: (url: string) => SocketLike;
-  private readonly base: () => Province[];
+  private readonly base: (map: MapId | undefined) => Province[];
 
   constructor(
     private readonly url: string,
@@ -185,7 +187,7 @@ export class MatchConnection {
         h.onWelcome(msg.match, msg.nation, msg.away);
         return;
       case 'view':
-        h.onView(expandView(msg.view, this.base()), msg.clock);
+        h.onView(expandView(msg.view, this.base(msg.view.map)), msg.clock);
         return;
       case 'result': {
         const done = this.pending.get(msg.id);

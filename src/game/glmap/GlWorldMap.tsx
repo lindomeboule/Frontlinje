@@ -12,7 +12,7 @@ import { nationCapitals as worldCapitals } from '../map/towns';
 import type { WorldMapProps } from '../map/worldMapProps';
 import { MAP_LABEL, TRACK_TITLE } from '../screenText';
 import { layoutOf } from '../../world/scenarios';
-import { REGION_OF_PROVINCE, REGIONS } from '../../world/regions';
+import { REGIONS } from '../../world/regions';
 import type { World } from '../../world/world';
 import { MapRenderer, type Hit, type Scene } from './renderer';
 
@@ -161,7 +161,7 @@ export function GlWorldMap(props: WorldMapProps & { onFail(): void }) {
   const heldOwners = useMemo(() => owners, [ownerKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const nationNames = useMemo(() => nationLabels(world, layout.nowhere < 0 ? heldOwners : heldOwners.map((o) => (o === layout.nowhere ? -1 : o)), names), [world, layout, heldOwners, names]);
   // the regions map names the regions instead
-  const regions = mode === 'regions' && world.provinces.length === REGION_OF_PROVINCE.length;
+  const regions = mode === 'regions' && world.provinces.length === layout.regions.length;
   const regionNames = useMemo(() => (regions ? { labels: regionLabels(world, layout.regions as number[], REGION_NAMES), names: REGION_NAMES } : null), [world, layout, regions]);
   const labels = regionNames?.labels ?? nationNames;
   const capKey = props.nationCapitals?.join(',');

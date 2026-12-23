@@ -93,7 +93,8 @@ export function layoutTowns(t: TownInput, bucket: number, view: Box | null): Ite
   const fontPx = kmPerPx <= 1.8 ? 14 : 13;
   for (const p of t.world.provinces) {
     const [x, y] = p.center;
-    if (!inBox(view, x, y)) continue;
+    // land that no road leads to is only there to be seen (the land round the states)
+    if (!inBox(view, x, y) || !p.links.length) continue;
     const nation = t.capitals.has(p.id), across = Math.sqrt(p.areaKm2);
     const px = nation && !t.quiet ? capitalPx(kmPerPx) : 0;
     if (px) out.push(item(x, y, { kind: 'place' }, 0, 0, Math.max(9, px * 0.27)), item(x, y, { kind: 'flag', ...(t.holderOf?.(p.id) ?? { nation: p.nation, color: PAPER }) }, t.occupied?.has(p.id) ? -px * 1.08 : 0, 0, px, ...FLAG_FOOT));

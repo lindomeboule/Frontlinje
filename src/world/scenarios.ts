@@ -1,10 +1,12 @@
 // The maps a game can be started on: the whole world, a part of it, or a part of it with the countries of another year.
-// Every one is laid out on the same provinces, so roads, names and drawings are shared: a map says which countries there
-// are, what land each has at the start, and leaves the rest of the world out of the game.
-import { REGION_OF_PROVINCE } from './regions';
-import { isPlayable, PLAYABLE_FROM, WORLD } from './world';
+// Those are laid out on the same provinces, so roads, names and drawings are shared: a map says which countries there
+// are, what land each has at the start, and leaves the rest of the world out of the game. The states of the USA have a land of their own (`worldOf`).
+import { REGION_OF_PROVINCE, REGION_OF_STATE_PROVINCE } from './regions';
+import { isPlayable, PLAYABLE_FROM, STATES, WORLD, type World } from './world';
 
-export type MapId = 'world' | 'asia' | 'america' | 'europe1914' | 'russia1918' | 'europe1939';
+export type MapId = 'world' | 'asia' | 'america' | 'europe1914' | 'russia1918' | 'europe1939' | 'states';
+/** the provinces a map lies on */
+export const worldOf = (id: MapId | undefined): World => (id === 'states' ? STATES : WORLD);
 
 /** a country on a map: known by a country of the world map, whose number it has */
 interface Country {
@@ -15,7 +17,7 @@ interface Country {
   /** single provinces that are not its own on this map */
   without?: string[];
   capital?: string;
-  /** its flag then: a number on the flag sheet after the countries of the world (see scripts/make-flags.mjs) */
+  /** its flag then: a number on the flag sheet after the countries of the world (see scripts/make-flags.mjs; the states' come last, add-state-flags.mjs) */
   flag?: number;
 }
 
@@ -42,6 +44,7 @@ export const MAPS: readonly MapInfo[] = [
   { id: 'europe1914', name: 'The Great War', about: 'Europe and its empires.', start: [1914, 8, 1], maxPlayers: 10, lead: 'France' },
   { id: 'russia1918', name: 'Russian Civil War', about: 'Reds, Whites and new states.', start: [1918, 6, 1], maxPlayers: 6, lead: 'Russia' },
   { id: 'europe1939', name: 'World War II', about: 'Europe and the Mediterranean.', start: [1939, 9, 1], maxPlayers: 10, lead: 'United Kingdom' },
+  { id: 'states', name: 'Divided States', about: '48 states, Mexico and Central America.', start: [1910, 1, 1], maxPlayers: 24, lead: 'Texas' },
 ];
 export const isMapId = (v: unknown): v is MapId => MAPS.some((m) => m.id === v);
 export const mapInfo = (id: MapId | undefined): MapInfo => MAPS.find((m) => m.id === id) ?? MAPS[0];
@@ -56,7 +59,7 @@ const NORTH_FINLAND = ['Inari', 'Sodankyla', 'Rovaniemi'];
 const NORTH_SWEDEN = ['Kiruna', 'Jokkmokk', 'Gallivare'];
 const EUROPEAN_RUSSIA = ['Muscovy', 'Rostov', 'Samara', 'Urals', 'Perm'];
 
-const LAYOUT: Record<Exclude<MapId, 'world'>, Record<string, Country>> = {
+const LAYOUT: Record<Exclude<MapId, 'world' | 'states'>, Record<string, Country>> = {
   asia: same(
     'Turkey', 'Israel', 'Lebanon', 'Palestine', 'Jordan', 'Kuwait', 'Iraq', 'Iran', 'Syria', 'Armenia', 'Azerbaijan', 'Georgia', 'Yemen', 'Saudi Arabia', 'Oman', 'United Arab Emirates', 'Qatar',
     'Russia', 'Sibiria', 'Amuria', 'Kazakhstan', 'Uzbekistan', 'Turkmenistan', 'Tajikistan', 'Kyrgyzstan', 'Turania', 'Afghanistan', 'Pakistan', 'India', 'Deccania', 'Nepal', 'Bhutan', 'Bangladesh', 'Sri Lanka',
@@ -150,7 +153,20 @@ function landOf(name: string): number[] {
   throw new Error(`No land called ${name}`);
 }
 
+/** every state and country as it is, with the land outside for the last nation */
+function layStates(): MapLayout {
+  const nowhere = STATES.nations.length - 1, owners = STATES.provinces.map((p) => (p.nation === nowhere ? -1 : p.nation));
+  const box = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
+  for (const p of STATES.provinces) if (p.nation !== nowhere) for (const poly of p.shape) for (const [x, y] of poly[0]) (box.x0 = Math.min(box.x0, x)), (box.x1 = Math.max(box.x1, x)), (box.y0 = Math.min(box.y0, y)), (box.y1 = Math.max(box.y1, y));
+  return {
+    info: mapInfo('states'), owners, nowhere, box, regions: REGION_OF_STATE_PROVINCE,
+    names: STATES.nations.map((n, i) => (i === nowhere ? OUTSIDE : n.name)), flags: STATES.nations.map((n, i) => nationId.get(n.name === 'Georgia' ? '' : n.name) ?? (i === nowhere ? 0 : WORLD.nations.length + OLD_FLAGS.length + i)),
+    capitals: STATES.nations.map((n) => n.capital), nations: STATES.nations.map((_, i) => i).filter((i) => i !== nowhere), sizes: STATES.nations.map((n, i) => (i === nowhere ? 0 : n.provinces.length)),
+  };
+}
+
 function lay(id: MapId): MapLayout {
+  if (id === 'states') return layStates();
   const names = WORLD.nations.map((n) => n.name), flags = names.map((_, i) => i), capitals = WORLD.nations.map((n) => n.capital);
   let owners = WORLD.provinces.map((p) => p.nation);
   if (id !== 'world') {
@@ -197,7 +213,7 @@ export const startOwners = (id: MapId = 'world'): number[] => {
 };
 
 /** the number of the country a map opens on */
-export const leadOf = (id: MapId = 'world'): number => nationId.get(mapInfo(id).lead)!;
+export const leadOf = (id: MapId = 'world'): number => worldOf(id).nations.findIndex((n) => n.name === mapInfo(id).lead);
 
 /** a country with too little land on a map is always led by the computer there */
 export const playableOn = (nation: number, id: MapId = 'world'): boolean => (id === 'world' ? isPlayable(nation) : (layoutOf(id).sizes[nation] ?? 0) >= PLAYABLE_FROM);

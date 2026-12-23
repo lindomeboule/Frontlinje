@@ -2,7 +2,7 @@
 // Shared by the single-player game and a match on the server.
 import { PLANE_TYPES, PLANES, planeCount, flightKm, flightSteps, inDroneRange, regionStandings, STEPS_PER_HOUR, type NationView, type ProvinceView, type Order, type Trade } from '../sim';
 import { layoutOf } from '../world/scenarios';
-import { WORLD } from '../world/world';
+import { worldOf } from '../world/scenarios';
 import { actionsFor, type DiplomacyAction } from './diplomacy';
 import { goodsMade, goodsStatus } from './goods';
 import { sizesText } from './screenText';
@@ -36,10 +36,10 @@ export function countryInfo(view: NationView, province: number, canOrder: boolea
   const n = view.nations[pv.owner];
   if (!n || pv.out) return null;
   const isPlayer = n.id === view.me;
-  const around = new Map<number, boolean>();
+  const around = new Map<number, boolean>(), world = worldOf(view.map);
   for (const p of view.provinces)
     if (p.owner === n.id)
-      for (const l of WORLD.provinces[p.id].links) {
+      for (const l of world.provinces[p.id].links) {
         if (view.provinces[l.to].out) continue;
         const o = view.provinces[l.to].owner;
         if (o !== n.id) around.set(o, (around.get(o) ?? false) || !l.sea);

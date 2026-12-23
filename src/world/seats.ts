@@ -1,7 +1,6 @@
 // Which countries a person can take in a match. Two neighbours of every player are kept for the computer, so that
 // whoever is quick has land to take from the first day.
-import { layoutOf, playableOn, type MapId } from './scenarios';
-import { WORLD } from './world';
+import { layoutOf, playableOn, worldOf, type MapId } from './scenarios';
 
 /** neighbours of each player that stay the computer's */
 export const KEPT_NEIGHBOURS = 2;
@@ -11,8 +10,8 @@ const NEXT = new Map<MapId, ReadonlySet<number>[]>();
 function nextOn(map: MapId): ReadonlySet<number>[] {
   let next = NEXT.get(map);
   if (!next) {
-    const { owners } = layoutOf(map), sets = WORLD.nations.map(() => new Set<number>());
-    for (const p of WORLD.provinces)
+    const { owners } = layoutOf(map), world = worldOf(map), sets = world.nations.map(() => new Set<number>());
+    for (const p of world.provinces)
       for (const l of p.links) {
         const a = owners[p.id], b = owners[l.to];
         if (a >= 0 && b >= 0 && a !== b) sets[a].add(b);

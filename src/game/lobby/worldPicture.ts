@@ -1,7 +1,6 @@
 // A small, flat picture of the world for the pages outside a game: drawn once, kept as an image address.
 import { colorNations } from '../../sim';
-import { layoutOf, OUTSIDE_COLOR, type MapId } from '../../world/scenarios';
-import { WORLD } from '../../world/world';
+import { layoutOf, OUTSIDE_COLOR, worldOf, type MapId } from '../../world/scenarios';
 import { mix, PAPER } from '../art/palette';
 
 const SEA = '#6f9fb6', LINE = '#4a3a28';
@@ -18,8 +17,8 @@ export function worldPicture(w: number, h: number, nation?: number, map?: MapId)
   const c = canvas.getContext('2d');
   if (!c) return '';
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-  const layout = layoutOf(map), owners = layout.owners;
-  for (const p of WORLD.provinces) {
+  const layout = layoutOf(map), owners = layout.owners, world = worldOf(map);
+  for (const p of world.provinces) {
     if (owners[p.id] < 0) continue;
     if (nation !== undefined && owners[p.id] !== nation) continue;
     x0 = Math.min(x0, p.center[0]); x1 = Math.max(x1, p.center[0]);
@@ -32,11 +31,11 @@ export function worldPicture(w: number, h: number, nation?: number, map?: MapId)
   c.fillRect(0, 0, w, h);
   c.lineJoin = 'round';
   // pale, like the map in the game
-  const colors = colorNations(WORLD, owners).map((k) => mix(k, PAPER, 0.5));
+  const colors = colorNations(world, owners).map((k) => mix(k, PAPER, 0.5));
   const trace = (id: number): void => {
     c.beginPath();
     for (let p = 0; p < owners.length; p++)
-      if (owners[p] === id) for (const polygon of WORLD.provinces[p].shape)
+      if (owners[p] === id) for (const polygon of world.provinces[p].shape)
         for (const ring of polygon) {
           ring.forEach(([x, y], i) => c[i ? 'lineTo' : 'moveTo']((x - cx) * scale + w / 2, (y - cy) * scale + h / 2));
           c.closePath();
