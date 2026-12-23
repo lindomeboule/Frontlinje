@@ -157,7 +157,10 @@ function read(json: string, versions: number[]): GameState {
     check(a.surprise === undefined || a.surprise === true, 'army surprise');
     check(a.riverRounds === undefined || (Number.isInteger(a.riverRounds) && a.riverRounds >= 1 && a.riverRounds <= 3), 'army river rounds');
     check((a.dugIn === undefined || a.dugIn === true) && (a.forced === undefined || a.forced === true) && (a.patrol === undefined || a.patrol === true) && isHero(a.hero) && (a.name === undefined || !!cleanArmyName(a.name)), 'army orders');
-    check([a.forcedSteps, a.xp, a.met].every((v) => v === undefined || isNat(v)), 'army experience');
+    // before each kind of unit had its own, an army had one experience for all of them
+    if (isNat(a.xp)) a.xp = Object.fromEntries(UNITS.filter((u) => a.hp[u] > 0 && a.xp > 0).map((u) => [u, a.xp]));
+    check(a.xp === undefined || (isObj(a.xp) && Object.entries(a.xp).every(([u, v]) => (UNITS as readonly string[]).includes(u) && isNat(v))), 'army experience');
+    check([a.forcedSteps, a.met].every((v) => v === undefined || isNat(v)), 'army service');
     check(a.bombard === undefined || isProvince(a.bombard), 'army bombard');
     check(a.stopM === undefined || (isNat(a.stopM) && a.stopM > 0), 'army stop');
     check(a.sneak === undefined || (Array.isArray(a.sneak) && a.sneak.length > 0 && a.sneak.every(isNation)), 'army attacking');

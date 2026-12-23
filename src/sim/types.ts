@@ -4,6 +4,7 @@ import type { MapId } from '../world/scenarios';
 import type { MarchStop } from './march';
 import type { Statecraft } from './statecraft';
 import type { Route } from './tracks';
+import type { UnitXp } from './veterans';
 
 export type NationId = number;
 export type ProvinceId = number;
@@ -233,8 +234,8 @@ export interface Army {
   forced?: true;
   /** steps of forced marching since it last lost anything by it */
   forcedSteps?: number;
-  /** experience, in hundredths of a won battle (see veterans.ts); missing: none */
-  xp?: number;
+  /** experience of each kind of unit, in hundredths of a won battle (see veterans.ts); missing: none */
+  xp?: UnitXp;
   /** what its player calls it; only allies are told */
   name?: string;
   /** the hero who is with it (see heroes.ts) */

@@ -145,8 +145,8 @@ export interface ArmyMarker {
   lead: UnitType;
   /** what it is made of, most first, and its strength; missing for a distant army */
   plate?: [UnitType, number][];
-  /** its veteran rank, 1–3 */
-  rank?: number;
+  /** the stars of each kind of unit that has any, 1–4 */
+  stars?: Partial<Record<UnitType, number>>;
   power?: number;
   /** the hero with it, drawn beside it */
   hero?: HeroId;

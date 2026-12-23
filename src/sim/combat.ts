@@ -111,14 +111,14 @@ function seaStrength(state: GameState, battle: Battle, army: Army): number {
       hunters += count(other, 'destroyer');
     }
   const patrol = onPatrol(state, army);
-  let sum = 0; // in hundredths
-  for (const t of LAND_UNIT_TYPES) sum += count(army, t) * ATTACK_PER_UNIT[t] * (army.hp.ship > 0 ? SHIP_SEA_PERCENT : NO_SHIP_SEA_PERCENT);
+  let sum = 0; // in ten-thousandths
+  for (const t of LAND_UNIT_TYPES) sum += count(army, t) * ATTACK_PER_UNIT[t] * (army.hp.ship > 0 ? SHIP_SEA_PERCENT : NO_SHIP_SEA_PERCENT) * (100 + rankPercent(army.xp?.[t]));
   for (const t of SEA_UNIT_TYPES) {
     const n = count(army, t);
     const defending = t === 'submarine' ? Math.min(n, hunters * SUBMARINES_FOUND) : patrol ? n : 0;
-    sum += (defending * DEFENSE_PER_UNIT[t] + (n - defending) * ATTACK_PER_UNIT[t]) * edgePercent(t, foes, null);
+    sum += (defending * DEFENSE_PER_UNIT[t] + (n - defending) * ATTACK_PER_UNIT[t]) * edgePercent(t, foes, null) * (100 + rankPercent(army.xp?.[t]));
   }
-  return Math.floor((sum * (100 + rankPercent(army.xp)) * (army.hero === 'hale' ? HERO_PERCENT.hale : 100)) / 1000000);
+  return Math.floor((sum * (army.hero === 'hale' ? HERO_PERCENT.hale : 100)) / 1000000);
 }
 
 /** percent of its strength a kind of unit fights at under the army's hero */
@@ -141,12 +141,12 @@ export function armyStrength(state: GameState, battle: Battle, army: Army, atHom
   const ground = battle.inProvince ? state.provinces[battle.province].terrain : null;
   const foes = noUnits();
   for (const other of battle.armies) if (areAtWar(state, army.owner, other.owner)) for (const t of LAND_UNIT_TYPES) foes[t] += other.hp[t];
-  let sum = 0; // in millionths
+  let sum = 0; // in hundred-millionths
   for (const t of LAND_UNIT_TYPES) {
     const base = Math.ceil(army.hp[t] / UNIT_HP[t]) * power[t] * 100 * ledPercent(army, t) * edgePercent(t, foes, ground);
-    sum += t === 'mountain' ? Math.floor((base * MOUNTAIN_STRENGTH_PERCENT * terrain) / 10000) : base;
+    sum += (t === 'mountain' ? Math.floor((base * MOUNTAIN_STRENGTH_PERCENT * terrain) / 10000) : base) * (100 + rankPercent(army.xp?.[t]));
   }
-  let strength = Math.floor((sum * (100 + rankPercent(army.xp))) / 100000000);
+  let strength = Math.floor(sum / 100000000);
   if (army.surprise) strength = Math.floor((strength * 125) / 100);
   if (army.riverRounds) strength = Math.floor((strength * RIVER_ATTACK_PERCENT) / 100);
   return strength;

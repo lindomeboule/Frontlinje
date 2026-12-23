@@ -37,7 +37,7 @@ export function forecast(view: NationView, army: ArmyView, to: ProvinceId, how: 
   const make = (a: ArmyView, id: number, owner: number): Army => {
     const hp = noUnits();
     for (const t of UNIT_TYPES) hp[t] = a.composition![t as UnitType] * UNIT_HP[t];
-    return { id, owner, hp, at: 0, path: [], progressM: 0, inBattle: true, ...(a.xp ? { xp: a.xp } : {}), ...(a.hero ? { hero: a.hero } : {}), ...(a.dugIn && a !== army ? { dugIn: true as const } : {}) };
+    return { id, owner, hp, at: 0, path: [], progressM: 0, inBattle: true, ...(a.xp ? { xp: { ...a.xp } } : {}), ...(a.hero ? { hero: a.hero } : {}), ...(a.dugIn && a !== army ? { dugIn: true as const } : {}) };
   };
   const coming = make(army, 0, ME);
   if (landUnits(coming) === 0) return null; // ships fight at sea

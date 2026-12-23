@@ -111,7 +111,8 @@ export function armyMarker(view: NationView, a: ArmyView, ctx: { selected: boole
   if (a.composition) {
     m.plate = UNIT_TYPES.filter((t) => a.composition![t] > 0).map((t): [UnitType, number] => [t, a.composition![t]]).sort((x, y) => y[1] - x[1]);
     m.power = armyPower(a.composition);
-    if (rankOf(a.xp)) m.rank = rankOf(a.xp);
+    const stars = Object.fromEntries(m.plate.map(([t]) => [t, rankOf(a.xp?.[t])]).filter(([, n]) => n));
+    if (Object.keys(stars).length) m.stars = stars;
     if (a.hero) m.hero = a.hero;
   }
   if (a.pontoon && !a.atSea && marching) {

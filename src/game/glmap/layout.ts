@@ -21,7 +21,7 @@ export type Pic =
   | { kind: 'sprite'; name: SpriteName }
   | { kind: 'text'; text: string; px: number; bold: boolean; italic?: boolean }
   | { kind: 'badge'; label: string; side: Side; color: string }
-  | { kind: 'plate'; rows: [UnitType, number][]; power: number; rank?: number; side: Side; color: string }
+  | { kind: 'plate'; rows: [UnitType, number][]; power: number; /** the stars of each row */ stars?: number[]; side: Side; color: string }
   | { kind: 'eta'; text: string }
   | { kind: 'goal'; text: string; color: string }
   | { kind: 'bar'; width: number; share: number }
@@ -297,9 +297,9 @@ export function layoutArmies(armies: readonly ArmyMarker[], bucket: number, sele
     if (a.inBattle) add({ kind: 'sprite', name: 'battle' }, x, S * 0.05, S * 1.2, 0.5, 1);
     const label = pillLabel(a.units, a.size);
     // close by, or when chosen, the badge is a plate that tells what the army is made of
-    const plate = a.plate && a.plate.length > 0 && (kmPerPx <= PLATES_FROM || a.id === selected) ? plateSize(a.plate.length) : null;
+    const plate = a.plate && a.plate.length > 0 && (kmPerPx <= PLATES_FROM || a.id === selected) ? plateSize(a.plate.length, !!a.stars) : null;
     const lift = plate ? (plate.h - BADGE_H + 9) * k : 0; // the plate clears the head
-    if (plate) add({ kind: 'plate', rows: a.plate!, power: a.power ?? 0, rank: a.rank, side: a.side, color: a.color }, x, top - lift, k, 0.5, 0);
+    if (plate) add({ kind: 'plate', rows: a.plate!, power: a.power ?? 0, ...(a.stars ? { stars: a.plate!.map(([t]) => a.stars![t] ?? 0) } : {}), side: a.side, color: a.color }, x, top - lift, k, 0.5, 0);
     else add({ kind: 'badge', label, side: a.side, color: a.color }, x, top, k, 0.5, 0);
     const eta = a.eta !== undefined && (kmPerPx <= TAGS_FROM || a.id === selected);
     if (eta) add({ kind: 'eta', text: a.eta! }, x, top - lift - 3 * k, k, 0.5, 1);
@@ -318,9 +318,11 @@ export function layoutFlights(flights: readonly FlightMark[], bucket: number): I
   ]);
 }
 
+/** room for the stars of experience, between the unit and its number */
+const STARS_W = 22;
 /** the plate above an army: a line for each kind of unit (the smallest are left out past the fourth), and its strength below */
 export const PLATE_ROWS = 4;
-export const plateSize = (kinds: number): { w: number; h: number } => ({ w: 44, h: 8 + Math.min(PLATE_ROWS, kinds) * 13 + 15 });
+export const plateSize = (kinds: number, stars = false): { w: number; h: number } => ({ w: 44 + (stars ? STARS_W : 0), h: 8 + Math.min(PLATE_ROWS, kinds) * 13 + 15 });
 /** plates come in from here */
 const PLATES_FROM = 2.8;
 

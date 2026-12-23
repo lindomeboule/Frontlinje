@@ -14,6 +14,13 @@ const SPRITE = 128;
 const BODY = '"EB Garamond", Georgia, serif';
 const PENCIL = '#4a4742';
 
+/** the outline of a five-pointed star */
+function star(c: CanvasRenderingContext2D, x: number, y: number, r: number): void {
+  c.beginPath();
+  for (let i = 0; i < 10; i++) c.lineTo(x + Math.sin((i * Math.PI) / 5) * (i % 2 ? r * 0.45 : r), y - Math.cos((i * Math.PI) / 5) * (i % 2 ? r * 0.45 : r));
+  c.closePath();
+}
+
 export interface Place {
   /** texture coordinates */
   u0: number;
@@ -96,7 +103,7 @@ const keyOf = (p: Pic): string => {
     case 'sprite': return p.name;
     case 'text': return `t${p.px}${p.bold ? 'b' : ''}|${p.text}`;
     case 'badge': return `b${p.side}${p.color}|${p.label}`;
-    case 'plate': return `P${p.side}${p.color}|${p.power}|${p.rank ?? 0}|${p.rows.join()}`;
+    case 'plate': return `P${p.side}${p.color}|${p.power}|${p.stars?.join('') ?? ''}|${p.rows.join()}`;
     case 'eta': return `e|${p.text}`;
     case 'goal': return `g${p.color}|${p.text}`;
     case 'bar': return `r${p.width}|${p.share}`;
@@ -288,7 +295,7 @@ export class Atlas {
         };
       }
       case 'plate': {
-        const { w, h } = plateSize(p.rows.length), rows = p.rows.slice(0, PLATE_ROWS), foot = h - 15;
+        const { w, h } = plateSize(p.rows.length, !!p.stars), rows = p.rows.slice(0, PLATE_ROWS), foot = h - 15;
         return {
           w: w + 6, h: h + 6,
           paint: (c) => {
@@ -321,24 +328,27 @@ export class Atlas {
               c.font = `700 11.5px ${BODY}`;
               c.fillStyle = INK;
               c.fillText(n > 999 ? `${Math.floor(n / 1000)}k` : String(n), w - 5, y + 0.8);
+              // its experience: up to four stars beside it
+              for (let s = 0; s < (p.stars?.[i] ?? 0); s++) {
+                star(c, 25.5 + s * 6.4, y, 3.4);
+                c.strokeStyle = '#7a5a1d';
+                c.lineWidth = 1;
+                c.stroke();
+                c.fillStyle = '#f2b530';
+                c.fill();
+              }
             });
-            // a veteran's chevrons, between the star and the number
+            // the strength: a gold sword and the number (stars are for experience)
             c.strokeStyle = '#ffcf4d';
-            c.lineWidth = 1.5;
-            for (let i = 0; i < (p.rank ?? 0); i++) {
-              const y = foot + 7.5 + (i - ((p.rank ?? 1) - 1) / 2) * 3.2;
-              c.beginPath();
-              c.moveTo(18, y + 1.6);
-              c.lineTo(21, y - 1.2);
-              c.lineTo(24, y + 1.6);
-              c.stroke();
-            }
-            // the strength: a gold star and the number
-            c.fillStyle = '#ffcf4d';
+            c.lineWidth = 2;
             c.beginPath();
-            for (let i = 0; i < 10; i++) c.lineTo(10.5 + Math.sin((i * Math.PI) / 5) * (i % 2 ? 2.2 : 5.2), foot + 7.8 - Math.cos((i * Math.PI) / 5) * (i % 2 ? 2.2 : 5.2));
-            c.closePath();
-            c.fill();
+            c.moveTo(15, foot + 3);
+            c.lineTo(8.6, foot + 9.4);
+            c.moveTo(7, foot + 7.2);
+            c.lineTo(10.8, foot + 11);
+            c.moveTo(8.4, foot + 9.6);
+            c.lineTo(6.2, foot + 11.8);
+            c.stroke();
             c.font = `700 11.5px ${BODY}`;
             c.fillStyle = '#ffe3a0';
             c.fillText(p.power > 9999 ? `${Math.floor(p.power / 1000)}k` : String(p.power), w - 5, foot + 8.3);

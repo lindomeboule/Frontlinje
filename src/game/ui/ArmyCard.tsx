@@ -1,4 +1,4 @@
-import { Anchor, Pencil, Ban, Radar, Bomb, ChevronsRight, Footprints, Shield, Construction, Crosshair, Merge, Shovel, Split, Square, X, type LucideIcon } from 'lucide-react';
+import { Anchor, Pencil, Ban, Radar, Bomb, ChevronsRight, Footprints, Shield, Construction, Crosshair, Merge, Shovel, Split, Star, Square, X, type LucideIcon } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { isHolding, RANK_PERCENT, rankOf, winsToNext, STEPS_PER_HOUR, UNIT_TYPES, unitsAtLeast, type ArmyView, type NationView, type Order } from '../../sim';
 import { ENTRENCH_PERCENT, FORCED_LOSS_PERCENT, PATROL_KM } from '../../sim/balance';
@@ -74,23 +74,16 @@ export interface ArmyCardBodyProps extends Omit<ArmyCardProps, 'onClose'> {
   hint?: string | null;
 }
 
-/** a veteran army's chevrons, what they are worth and how far it is to the next */
-function Rank({ xp, mine }: { xp?: number; mine: boolean }) {
+/** what the stars of a kind of unit are worth, and how far it is to the next */
+function starsText(xp: number | undefined): string {
   const rank = rankOf(xp), next = winsToNext(xp);
-  if (!rank && !(mine && xp)) return null;
-  return (
-    <p className="copy flex items-center gap-1.5 text-[14px] text-amber-50/85">
-      {rank > 0 && (
-        <svg width={16} height={6 + rank * 5} viewBox={`0 0 16 ${6 + rank * 5}`} aria-hidden>
-          {Array.from({ length: rank }, (_, i) => <path key={i} d={`M2 ${6 + i * 5}L8 ${2 + i * 5}L14 ${6 + i * 5}`} fill="none" stroke="#ffcf4d" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" />)}
-        </svg>
-      )}
-      <span>
-        {rank > 0 && `Veterans: ${RANK_PERCENT[rank]}% stronger. `}
-        {mine && next !== null && `${next} more ${next === 1 ? 'win' : 'wins'} to rank ${rank + 1}.`}
-      </span>
-    </p>
-  );
+  return [rank ? `${rank} ${rank === 1 ? 'star' : 'stars'}, ${RANK_PERCENT[rank]}% stronger` : 'no stars yet', next === null ? '' : `${next} more won ${next === 1 ? 'battle' : 'battles'} to the next`].filter(Boolean).join('; ');
+}
+
+/** experience as up to four gold stars */
+function Stars({ xp }: { xp?: number }) {
+  const rank = rankOf(xp);
+  return <span className="flex h-3 justify-center gap-px" aria-hidden>{Array.from({ length: rank }, (_, i) => <Star key={i} className="h-3 w-3 fill-[#ffcf4d] text-[#ffcf4d]" />)}</span>;
 }
 
 /** Naming the army: a line that opens into a field. */
@@ -150,7 +143,6 @@ export function ArmyCardBody({ view, army, onHalt, onSplit, onMerge, onChooseTar
               {army.work.kind === 'entrench' ? entrenching(hoursTo(view, army.work.done)) : army.work.kind === 'dig' ? digging(hoursTo(view, army.work.done)) : paving(view.provinces[army.work.to]?.name ?? '', hoursTo(view, army.work.done))}
             </p>
           )}
-          <Rank xp={army.xp} mine={mine} />
           {army.dugIn && <p className="copy text-[14px] text-amber-50/80">{DUG_IN}</p>}
           {army.forced && <p className="copy text-[14px] text-amber-50/80">{FORCED}</p>}
           {army.patrol && <p className="copy text-[14px] text-amber-50/80">{PATROL}</p>}
@@ -163,9 +155,12 @@ export function ArmyCardBody({ view, army, onHalt, onSplit, onMerge, onChooseTar
       {composition ? (
         <ul className="mb-2 flex flex-wrap gap-2" aria-label={UNIT_TYPES.filter((t) => composition[t] > 0).map((t) => unitNamed(t, composition[t])).join(', ')}>
           {UNIT_TYPES.filter((t) => composition[t] > 0).map((t) => (
-            <li key={t} className="flex items-end rounded-sm bg-black/25 px-1.5 pt-0.5" title={unitNamed(t, composition[t])}>
+            <li key={t} className="rounded-sm bg-black/25 px-1.5 pt-0.5" title={`${unitNamed(t, composition[t])}: ${starsText(army.xp?.[t])}`}>
+              <span className="flex items-end">
               <Sprite name={t === 'hero' && army.hero ? heroSprite(army.hero) : unitSprite(t)} size={phone ? 32 : 40} />
               <span className="mb-1 ml-0.5 font-display text-[15px] font-semibold text-amber-200">×{composition[t]}</span>
+              </span>
+              {UNIT_TYPES.some((u) => composition[u] > 0 && rankOf(army.xp?.[u]) > 0) && <Stars xp={army.xp?.[t]} />}
             </li>
           ))}
         </ul>

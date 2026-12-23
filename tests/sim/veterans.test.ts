@@ -7,10 +7,10 @@ import { place, tiny } from './helpers';
 const walk = (g: GameState, steps: number) => { for (let i = 0; i < steps; i++) step(g); };
 const calm = () => { const g = tiny(); g.relations = ['alliance']; return g; };
 
-test('ranks come at two, five and ten won battles', () => {
-  expect([0, 199, 200, 499, 500, 1000, 2000].map(rankOf)).toEqual([0, 0, 1, 1, 2, 3, 3]);
-  expect([undefined, 200, 500, 1000].map(rankPercent)).toEqual([0, 5, 10, 15]);
-  expect([undefined, 150, 200, 1000].map(winsToNext)).toEqual([2, 1, 3, null]);
+test('stars come at two, five, ten and fifteen won battles', () => {
+  expect([0, 199, 200, 499, 500, 1000, 1500, 2000].map(rankOf)).toEqual([0, 0, 1, 1, 2, 3, 4, 4]);
+  expect([undefined, 200, 500, 1000, 1500].map(rankPercent)).toEqual([0, 5, 10, 15, 20]);
+  expect([undefined, 150, 200, 1000, 1500].map(winsToNext)).toEqual([2, 1, 3, 5, null]);
 });
 
 test('a veteran army fights harder by its rank', () => {
@@ -18,8 +18,10 @@ test('a veteran army fights harder by its rank', () => {
   a.hp.infantry = 1000;
   const battle = { province: 2, inProvince: true, armies: [a, g.armies[1]] };
   const plain = armyStrength(g, battle, a, false);
-  a.xp = 1000;
+  a.xp = { infantry: 1000 };
   expect(armyStrength(g, battle, a, false)).toBe(Math.floor((plain * 115) / 100));
+  a.xp = { cavalry: 1500 }; // of a kind that is not there
+  expect(armyStrength(g, battle, a, false)).toBe(plain);
 });
 
 test('a battle won against a worthy enemy teaches, one against a handful does not', () => {
@@ -30,7 +32,7 @@ test('a battle won against a worthy enemy teaches, one against a handful does no
     place(g, 0, 3);
     walk(g, 200);
     expect(g.armies.map((a) => a.id)).toEqual([0]);
-    expect(g.armies[0].xp).toBe(xp);
+    expect(g.armies[0].xp?.infantry).toBe(xp);
     expect(g.armies[0].met).toBeUndefined();
   }
 });
@@ -39,23 +41,39 @@ test('long service in the field leads to the first rank and no further; standing
   const g = calm();
   place(g, 0, 2); // on the ally's land
   walk(g, STEPS_PER_DAY * 25);
-  expect(g.armies[0].xp).toBe(200);
+  expect(g.armies[0].xp).toEqual({ infantry: 200 });
   expect(g.armies[1].xp).toBeUndefined();
 });
 
 test('recruits and other armies thin the experience out, and a split keeps it', () => {
   const g = calm(), a = g.armies[0];
-  a.xp = 600;
+  a.xp = { infantry: 600 };
   g.provinces[0].buildings = ['barracks'];
   applyOrder(g, { type: 'recruit', nation: 0, province: 0, unit: 'infantry' });
   walk(g, 144);
-  expect(a.xp).toBe(500); // five units with 600, one with none
+  expect(a.xp).toEqual({ infantry: 500 }); // five units with 600, one with none
   applyOrder(g, { type: 'split', nation: 0, army: 0, units: { infantry: 3 } });
   const b = g.armies.at(-1)!;
-  expect([a.xp, b.xp]).toEqual([500, 500]);
-  b.xp = 100;
+  expect([a.xp, b.xp]).toEqual([{ infantry: 500 }, { infantry: 500 }]);
+  b.xp = { infantry: 100 };
   applyOrder(g, { type: 'merge', nation: 0, army: b.id, into: 0 });
-  expect(a.xp).toBe(300);
+  expect(a.xp).toEqual({ infantry: 300 });
+});
+
+test('each kind of unit has its own experience: others that join do not thin it out', () => {
+  const g = calm(), a = g.armies[0];
+  a.xp = { infantry: 600 };
+  g.armies.push({ id: 9, owner: 0, hp: { ...a.hp, infantry: 0, cavalry: 60 }, at: 0, path: [], progressM: 0, inBattle: false, xp: { cavalry: 1500 } });
+  g.nextArmyId = 10;
+  expect(applyOrder(g, { type: 'merge', nation: 0, army: 9, into: 0 })).toEqual({ ok: true });
+  expect(a.xp).toEqual({ infantry: 600, cavalry: 1500 });
+  expect(viewFor(g, 0).armies.find((x) => x.id === 0)!.xp).toEqual({ infantry: 600, cavalry: 1500 });
+});
+
+test('a save where the army had one experience for all gives it to each kind it has', () => {
+  const g = tiny(), old = JSON.parse(serialize(g));
+  old.armies[0].xp = 1000;
+  expect(deserialize(JSON.stringify(old)).armies[0].xp).toEqual({ infantry: 1000 });
 });
 
 test('any army digs in after half a day, takes less damage, and loses its cover when it moves', () => {
@@ -104,10 +122,10 @@ test('a forced march is half as fast again and costs five percent for a full day
 
 test('it is all saved; an enemy near sees rank and cover but not the pace', () => {
   const g = tiny();
-  Object.assign(g.armies[0], { xp: 500, dugIn: true, forced: true, forcedSteps: 3 });
+  Object.assign(g.armies[0], { xp: { infantry: 500 }, dugIn: true, forced: true, forcedSteps: 3 });
   expect(deserialize(serialize(g))).toEqual(g);
   place(g, 0, 2);
   const seen = viewFor(g, 1).armies.find((a) => a.id === 0)!;
-  expect(seen).toMatchObject({ xp: 500, dugIn: true });
+  expect(seen).toMatchObject({ xp: { infantry: 500 }, dugIn: true });
   expect(seen.forced).toBeUndefined();
 });

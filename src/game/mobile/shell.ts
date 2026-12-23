@@ -1,6 +1,6 @@
 // Pure helpers for the phone shell: army list rows, the home province, and where a map tap goes.
 import { isFleet } from '../map/routeOrders';
-import { isHolding, unitsAtLeast, type ArmyId, type ArmyView, type NationView, type Order, type ProvinceId } from '../../sim';
+import { isHolding, rankOf, unitsAtLeast, type ArmyId, type ArmyView, type NationView, type Order, type ProvinceId } from '../../sim';
 import type { Selection } from '../input';
 import type { SheetStop } from './sheet';
 import { etaLabel, hoursLeft } from '../map/marks';
@@ -92,5 +92,6 @@ export function armyPeekNeed(view: NationView, army: ArmyView, actions: ArmyActi
   const buttons = armyButtonCount(view, army, actions), own = army.owner === view.me;
   const rows = Math.ceil((buttons + (own && !army.hero ? 1 : 0)) / 4), hero = own && army.hero ? 110 : 0; // a hero with it has a row of its own
   const lines = (army.work ? 1 : 0) + (army.bombard !== undefined ? 1 : 0);
-  return 44 + 8 + 48 + lines * 20 + 46 + rows * 56 + hero + 14;
+  const stars = Object.values(army.xp ?? {}).some((xp) => rankOf(xp) > 0) ? 14 : 0;
+  return 44 + 8 + 48 + lines * 20 + stars + 46 + rows * 56 + hero + 14;
 }

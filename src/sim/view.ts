@@ -21,6 +21,7 @@ import { armyPosition, atSea, onPatrol, submerged, within } from './sea';
 import { type ArmyWork } from './types';
 import { type Projection, type Statecraft } from './statecraft';
 import { noUnits, STOCK_KEYS, UNIT_TYPES, unitCount, type Stock, type UnitType, type ArmyId, type Flight, type HeroId, type HeroPost, type Perks, type Spy, type Building, type DayEvent, type Mission, type Recruit, type GameEvent, type GameState, type MatchRules, type NationId, type Proposal, type Province, type ProvinceId, type Relation, type Resource, type ScoreCard, type Team } from './types';
+import type { UnitXp } from './veterans';
 
 export interface ProvinceView extends Omit<Province, 'morale'> {
   /** null when the province is out of sight */
@@ -71,7 +72,7 @@ export interface ArmyView {
   /** engineers at work where the army stands; own and allied armies only */
   work?: ArmyWork;
   /** experience (see veterans.ts), and whether it has dug itself in: where its make-up is known */
-  xp?: number;
+  xp?: UnitXp;
   dugIn?: true;
   /** marching by force; own and allied armies only */
   forced?: true;
@@ -511,7 +512,7 @@ export function viewFor(state: GameState, nation: NationId, readOnly = false): N
         army.trackSpeedM = trackSpeed(a);
         army.bridged = bridged(a);
         army.composition = composition(a.hp);
-        if (a.xp) army.xp = a.xp;
+        if (a.xp) army.xp = { ...a.xp };
         if (a.hero) army.hero = a.hero;
         if (a.dugIn) army.dugIn = true;
       } else army.size = sizeBand(unitCount(a));

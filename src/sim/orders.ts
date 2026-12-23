@@ -17,7 +17,7 @@ import { bombardReason, canCarry, mayPatrol, onPatrol } from './sea';
 import { planMarch } from './march';
 import { checkPolicy } from './statecraft';
 import { hasTrack, isPaved, type Route } from './tracks';
-import { mixIn } from './veterans';
+import { takeIn } from './veterans';
 import { isFriendlyLand } from './works';
 import { PLANE_TYPES, BUILDINGS, landUnits, noUnits, RESOURCES, UNIT_TYPES, unitCount, type Army, type GameState, type Nation, type Order, type OrderResult, type Stock, type UnitType } from './types';
 
@@ -355,8 +355,7 @@ export function applyOrder(state: GameState, order: Order): OrderResult {
       delete into.riverRounds;
       // cover is kept only if both had it
       if (!army.dugIn) delete into.dugIn;
-      mixIn(into, unitCount(army), army.xp);
-      for (const t of UNIT_TYPES) into.hp[t] += army.hp[t];
+      takeIn(into, army.hp, army.xp);
       into.hp.hero = 0; // among troops a hero is no unit of its own
       if (!onPatrol(state, into)) delete into.patrol;
       heroFollows(state, nation.id, army.id, into.id);
@@ -376,7 +375,7 @@ export function applyOrder(state: GameState, order: Order): OrderResult {
         path: [],
         progressM: 0,
         inBattle: false,
-        ...(army.xp ? { xp: army.xp } : {}),
+        ...(army.xp ? { xp: { ...army.xp } } : {}),
         ...(army.dugIn ? { dugIn: true as const } : {}),
         ...(army.forced ? { forced: true as const } : {}),
       };

@@ -10,7 +10,7 @@ import { randInt } from './rng';
 import { areAtWar } from './relations';
 import { project } from './statecraft';
 import { dailyNeeds, dailyPay } from './upkeep';
-import { mixIn } from './veterans';
+import { takeIn } from './veterans';
 import { DRONES_MAX } from './drones';
 import { startNext } from './queue';
 import { addPlanes, isPlane, mendPlanes } from './planes';
@@ -55,10 +55,7 @@ export function finishWork(state: GameState): void {
       // warships gather in a fleet of their own, and no troops go aboard one on patrol
       const war = WARSHIPS.includes(unit);
       const home = state.armies.find((a) => a.owner === p.owner && a.at === p.id && a.path.length === 0 && !a.inBattle && a.hp.hero === 0 && (war ? landUnits(a) === 0 : unit === 'ship' || !a.patrol));
-      if (home) {
-        mixIn(home, 1, 0); // recruits know nothing yet
-        home.hp[unit] += UNIT_HP[unit];
-      }
+      if (home) takeIn(home, { [unit]: UNIT_HP[unit] }); // recruits know nothing yet
       else
         state.armies.push({
           id: state.nextArmyId++,
