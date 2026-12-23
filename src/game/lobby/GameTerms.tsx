@@ -13,8 +13,7 @@ export interface Term { Icon: LucideIcon; name: string; value: string }
 
 export function gameTerms(g: Terms): Term[] {
   const speed = speedOf(g.dayMs), days = matchDays(g.dayMs), last = SCORE_RULES.lastDay;
-  // a game from before there were speeds has the ordinary time to be away
-  const away = awayAfter(speed ? g.dayMs / STEPS_PER_DAY : null);
+  const away = awayAfter(g.dayMs / STEPS_PER_DAY);
   return [
     { Icon: CalendarDays, name: 'Day', value: g.status === 'waiting' ? 'Has not started yet' : g.status === 'over' ? 'The game is over' : `${g.day + 1} of ${last}` },
     { Icon: Users, name: 'Players', value: `${g.players.length} of ${g.maxPlayers}` },

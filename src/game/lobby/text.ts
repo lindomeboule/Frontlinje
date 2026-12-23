@@ -124,7 +124,7 @@ export const HOME = {
   fetching: 'Fetching…',
 };
 
-/** "4× speed, a day is 1 h" */
+/** "4× speed, a day is 3 h" */
 export const paceTag = (dayMs: number): string => {
   const speed = speedOf(dayMs), day = `day is ${dayLength(dayMs)}`;
   return speed ? `${speed} speed, a ${day}` : `a ${day}`;
@@ -137,5 +137,8 @@ export function myLine(m: { status: 'waiting' | 'running' | 'over'; day: number;
   const when = m.status === 'waiting' ? 'waiting to start' : m.status === 'over' ? HOME.ended.toLowerCase() : `day ${m.day + 1}`;
   return `${nation} · ${when}${m.status !== 'waiting' && m.you ? ` · ${m.you.alive ? `${m.you.points} points` : 'eliminated'}` : ''}`;
 }
-/** the same, short enough for the corner of a card: "4× · a day is 1 h" */
-export const cardTag = (dayMs: number): string => paceTag(dayMs).replace(' speed,', ' ·');
+/** for the corner of a card, where there is little room: the length of the day is among the terms */
+export const cardTag = (dayMs: number): string => {
+  const speed = speedOf(dayMs);
+  return speed ? `${speed} speed` : `A day is ${dayLength(dayMs)}`;
+};

@@ -5,12 +5,12 @@ import { SCORE_RULES, STEPS_PER_DAY } from '../sim/balance';
 const HOUR = 3600 * 1000;
 
 /** real time a game day takes at each speed; a match runs at its speed day and night, and never changes it */
-export const PACES = { '1x': 4 * HOUR, '2x': 2 * HOUR, '4x': HOUR, '6x': (2 * HOUR) / 3, '8x': HOUR / 2 } as const;
+export const PACES = { '1x': 12 * HOUR, '2x': 6 * HOUR, '4x': 3 * HOUR, '6x': 2 * HOUR, '8x': 1.5 * HOUR } as const;
 export type Pace = keyof typeof PACES;
 export const PACE_NAMES = Object.keys(PACES) as Pace[];
 export const paceStepMs = (pace: Pace): number => Math.round(PACES[pace] / STEPS_PER_DAY);
 export const paceLabel = (pace: Pace): string => pace.replace('x', '×');
-/** "4×" for a game day of an hour; null for a match from before there were speeds, with a day of another length */
+/** "4×" for a game day of three hours; null for a match from before there were speeds, with a day of another length */
 export function speedOf(dayMs: number): string | null {
   const pace = PACE_NAMES.find((p) => paceStepMs(p) * STEPS_PER_DAY === dayMs);
   return pace ? paceLabel(pace) : null;

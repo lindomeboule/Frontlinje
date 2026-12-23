@@ -11,19 +11,19 @@ test('the terms are those the game follows', () => {
   expect(value('Day', { status: 'waiting', day: 0 })).toBe('Has not started yet');
   expect(value('Players')).toBe('1 of 60');
   expect(value('Speed')).toBe('4×, never changes');
-  expect(value('A game day')).toBe('1 h');
-  expect(value('The whole game')).toBe('At most about 3 days');
+  expect(value('A game day')).toBe('3 h');
+  expect(value('The whole game')).toBe('At most about 10 days');
   expect(value('To win')).toBe('650 points, or 1250 with your allies');
   expect(value('Who can join')).toBe('Anyone, until day 20');
   expect(value('Who can join', { open: false })).toContain('the link');
   expect(value('Memberships', { fair: true })).toContain('the same for everyone');
 });
 
-test('the time one may be away follows the speed, and is a whole day in games from before', () => {
-  expect(value('If you are away', { dayMs: PACES['8x'] })).toContain('After 3 h ');
+test('the time one may be away follows the speed, and is never more than a day and a night', () => {
+  expect(value('If you are away', { dayMs: PACES['8x'] })).toContain('After 9 h ');
   expect(value('If you are away', { dayMs: PACES['1x'] })).toContain('After 24 h ');
-  expect(value('If you are away', { dayMs: 3 * 3600 * 1000 })).toContain('After 24 h ');
-  expect(value('Speed', { dayMs: 3 * 3600 * 1000 })).toBe('Never changes');
+  expect(value('If you are away', { dayMs: 8 * 3600 * 1000 })).toContain('After 24 h ');
+  expect(value('Speed', { dayMs: 8 * 3600 * 1000 })).toBe('Never changes');
 });
 
 test('every term has its own line', () => {

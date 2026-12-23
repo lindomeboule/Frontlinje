@@ -36,7 +36,7 @@ function Pick<T extends string | number>({ label, options, value, onChange, note
 
 export function CreateMatch() {
   const [step, setStep] = useState(0);
-  const [pace, setPace] = useState<Pace>('1x');
+  const [pace, setPace] = useState<Pace>('4x');
   const [map, setMap] = useState<MapId>('world');
   const [open, setOpen] = useState<'open' | 'private'>('open');
   const [fair, setFair] = useState<'on' | 'off'>('off');
