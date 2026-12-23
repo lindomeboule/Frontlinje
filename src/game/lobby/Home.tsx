@@ -7,6 +7,7 @@ import type { OpenMatch } from '../../match/settings';
 import { ApiError, getMatch, listMatches, type LobbyInfo } from '../../net/api';
 import { accountMatches, useSession } from '../../net/account';
 import { CREATE_PATH, myMatches } from '../../net/routes';
+import { filterGames, isFiltered, mapOptions, NO_FILTER, speedOptions, type GameFilter, type Option } from './filterGames';
 import { ErrorText, nationName } from './LobbyParts';
 import { Sheet, SitePage } from './SitePage';
 import { cannotJoin, cardTag, HOME, LOAD_ERROR, mapTitle, myLine, newsLines, openLine, playPath } from './text';
@@ -74,13 +75,29 @@ function Card({ code, name, tag, line, news, nation, map, action }: { code: stri
 const gridClass = 'grid gap-3 sm:grid-cols-2 lg:grid-cols-3';
 const quiet = 'font-body text-[16px] italic text-ink/75';
 const rowButton = 'flex min-h-11 w-[72px] shrink-0 items-center justify-center rounded-sm px-2 font-display text-[14px] font-semibold tracking-wide text-amber-50';
-/** a search field is there once the list is longer than one look */
+/** a search field is there once the list is longer than one look, and the filters once there is something to choose between */
 const SEARCH_FROM = 6;
+const FILTER_FROM = 2;
+
+/** one choice among those there are games with; the value of an option is its place in the list */
+function Filter<T extends string | number>({ label, all, options, value, onChange }: { label: string; all: string; options: Option<T>[]; value: T | null; onChange(v: T | null): void }) {
+  return (
+    <select
+      aria-label={label}
+      value={value === null ? '' : options.findIndex((o) => o.value === value)}
+      onChange={(e) => onChange(e.target.value === '' ? null : options[Number(e.target.value)].value)}
+      className={`h-11 min-w-0 flex-1 cursor-pointer rounded-sm border px-2 font-body text-[16px] sm:flex-none ${value === null ? 'border-ink/30 bg-parchment-light' : 'border-[#c98f2b] bg-wood text-amber-50'}`}
+    >
+      <option value="">{all}</option>
+      {options.map((o, i) => <option key={o.value} value={i}>{`${o.name} (${o.count})`}</option>)}
+    </select>
+  );
+}
 
 export function Home() {
   const [mine, setMine] = useState<Mine[] | null>(null);
   const [open, setOpen] = useState<OpenMatch[] | null>(null);
-  const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState<GameFilter>(NO_FILTER);
   const session = useSession();
   const [error, setError] = useState<string | null>(null);
 
@@ -115,8 +132,8 @@ export function Home() {
 
   const inThem = new Set(mine?.map((m) => m.code));
   const others = open?.filter((m) => !inThem.has(m.code));
-  const q = query.trim().toLowerCase();
-  const shown = others?.filter((m) => !q || m.name.toLowerCase().includes(q) || m.code.toLowerCase().includes(q));
+  const count = others?.length ?? 0, filtered = isFiltered(filter);
+  const shown = others && filterGames(others, filter);
   // someone new sees what the game is, and not an empty list of games of their own
   const visitor = !!session && !session.account && mine?.length === 0;
   const first = open?.find((m) => m.joinable);
@@ -155,11 +172,15 @@ export function Home() {
       <Sheet
         title={HOME.open}
         aside={
-          (others?.length ?? 0) > SEARCH_FROM && (
-            <label className="flex h-11 w-full items-center gap-2 rounded-sm border border-ink/30 bg-parchment-light px-2 sm:w-[260px]">
+          others && (count >= FILTER_FROM || filtered) && (
+            <div role="group" aria-label={HOME.filter} className="flex w-full flex-wrap gap-2 sm:w-auto">
+            <Filter label={HOME.map} all={HOME.allMaps} options={mapOptions(others, filter)} value={filter.map} onChange={(map) => setFilter({ ...filter, map })} />
+            <Filter label={HOME.speed} all={HOME.allSpeeds} options={speedOptions(others, filter)} value={filter.dayMs} onChange={(dayMs) => setFilter({ ...filter, dayMs })} />
+            {(count > SEARCH_FROM || filter.query !== '') && <label className="flex h-11 w-full items-center gap-2 rounded-sm border border-ink/30 bg-parchment-light px-2 sm:w-[260px]">
               <Search className="h-4 w-4 text-ink/60" aria-hidden />
-              <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={HOME.search} aria-label={HOME.search} className="min-w-0 flex-1 bg-transparent font-body text-[16px] outline-none" />
-            </label>
+              <input type="search" value={filter.query} onChange={(e) => setFilter({ ...filter, query: e.target.value })} placeholder={HOME.search} aria-label={HOME.search} className="min-w-0 flex-1 bg-transparent font-body text-[16px] outline-none" />
+            </label>}
+            </div>
           )
         }
       >
@@ -187,7 +208,12 @@ export function Home() {
             ))}
           </ul>
         ) : (
-          <p className={quiet}>{q ? HOME.noneFound : HOME.noneOpen}</p>
+          filtered ? (
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+              <p className={quiet}>{HOME.noneFound}</p>
+              <button type="button" onClick={() => setFilter(NO_FILTER)} className="min-h-11 font-body text-[16px] underline">{HOME.showAll}</button>
+            </div>
+          ) : <p className={quiet}>{HOME.noneOpen}</p>
         )}
       </Sheet>
     </SitePage>
