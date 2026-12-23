@@ -1,14 +1,14 @@
 // "How to play": a short walk through the game. The numbers come from the rules, so they cannot fall behind.
 import {
-  BUILDINGS, EDGE_PERCENT, FORTRESS_PERCENT, MAX_LEVEL, RESOURCES, SHORTAGE_MORALE_LOSS, TAX_FREE, SOLO_WIN, ALLIANCE_WIN, UNIT_TYPES, USED_BY, HERO_IDS, PLANE_TYPES, regionPercent, RANK_PERCENT, type Recruit,
+  BUILDINGS, EDGE_PERCENT, FORTRESS_PERCENT, MAX_LEVEL, RESOURCES, SHORTAGE_MORALE_LOSS, TAX_FREE, SOLO_WIN, ALLIANCE_WIN, UNIT_TYPES, USED_BY, MISSIONS, HERO_IDS, PLANE_TYPES, regionPercent, RANK_PERCENT, type Recruit,
 } from '../../sim';
-import { ENTRENCH_PERCENT, FORCED_LOSS_PERCENT, FORCED_PACE_PERCENT, CONQUERED_MORALE, DESERTING_PERCENT, FIELDWORKS_DEFENSE, MORALE_CAP, MORALE_PER_DAY, SCORE_RULES, TERRAIN_DEFENSE, UPRISING_BELOW_MORALE, QUEUE_PLACES, DAYS_HERO_AWAY, PLANES, SCOUTED_HOURS, SCOUTED_KM, BOMBARD_KM, PATROL_KM, SUBMARINES_FOUND } from '../../sim/balance';
+import { ENTRENCH_PERCENT, FORCED_LOSS_PERCENT, FORCED_PACE_PERCENT, CONQUERED_MORALE, DESERTING_PERCENT, FIELDWORKS_DEFENSE, MORALE_CAP, MORALE_PER_DAY, SCORE_RULES, TERRAIN_DEFENSE, UPRISING_BELOW_MORALE, GUARD_RISK, SPIES_FROM_DAY, SPIES_MOST, SPY_COST, SPY_PAY, SPY_RISK, QUEUE_PLACES, DAYS_HERO_AWAY, PLANES, SCOUTED_HOURS, SCOUTED_KM, BOMBARD_KM, PATROL_KM, SUBMARINES_FOUND } from '../../sim/balance';
 import { AUTO_FOOD_BELOW_DAYS } from '../../sim/market';
 import { JOIN_LAST_DAY } from '../../match/joinWindow';
 import { dayLength, PACE_NAMES, PACES } from '../../match/settings';
 import { heroSprite, buildingSprite, goodsSprite, Sprite, unitSprite, type SpriteName } from '../art/sprites';
 import { UnitCard } from '../ui/UnitCards';
-import { HERO_BONUS, HERO_NAME, BUILDING_NAME, buildingHelp, STOCK_NAME } from '../words';
+import { MISSION_HELP, MISSION_NAME, HERO_BONUS, HERO_NAME, BUILDING_NAME, buildingHelp, STOCK_NAME } from '../words';
 import { MedalRules, TierTable } from './Membership';
 import { TIER_DAYS } from '../../match/tiers';
 import { Sheet, SitePage } from './SitePage';
@@ -98,6 +98,13 @@ export function Help() {
         <div className="space-y-3 font-body text-[16px] leading-snug">
           <p>You may have one hero out from the start, a second when you hold a whole region, and a third with two. Choose an army or a province of yours and send a hero there: it takes a day. An army or a province has room for one hero, who follows the army where it goes. If the army is destroyed or the province lost, the hero is away for {DAYS_HERO_AWAY} days.</p>
           <Pictured items={HERO_IDS.map((h) => ({ sprite: heroSprite(h), name: HERO_NAME[h], text: `${HERO_BONUS[h]}.` }))} />
+        </div>
+      </Sheet>
+      <Sheet title="Spies">
+        <div className="space-y-3 font-body text-[16px] leading-snug">
+          <p>From day {SPIES_FROM_DAY + 1} you can send spies to other countries, under Diplomacy in the country's file. You can have {SPIES_MOST}. Each costs {SPY_COST} money and then {SPY_PAY} a day.</p>
+          <Pictured items={MISSIONS.map((m) => ({ sprite: 'spy' as const, name: MISSION_NAME[m], text: `${MISSION_HELP[m]} ${SPY_RISK[m]}% risk a day of being caught.` }))} />
+          <p>Sabotage and unrest are only for countries you are at war with. A spy kept at home stands guard: each guard adds {GUARD_RISK} points to the risk for foreign spies in your country. When a spy is caught it is gone, and the country learns who sent it.</p>
         </div>
       </Sheet>
       <Sheet title="Regions and diplomacy">

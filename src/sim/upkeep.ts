@@ -1,5 +1,5 @@
 // What a nation uses up every day, good by good: its armies eat, its buildings are kept up, its guns, factories and engines are fed.
-import { PLANES, UNIT_HP } from './balance';
+import { PLANES, SPY_PAY, UNIT_HP } from './balance';
 import { PLANE_TYPES, RESOURCES, UNIT_TYPES, type Flight, type PlaneHp, type PlaneType, type Army, type Building, type NationId, type Province, type Resource, type UnitType } from './types';
 
 export type Needs = Record<Resource, number>;
@@ -37,12 +37,15 @@ function eachPlanes(state: Air, use: (nation: NationId, t: PlaneType, n: number)
   for (const f of state.flights ?? []) of(f.owner, f.planes);
 }
 
-/** what every nation pays its armies and airmen a day; with `only`, just that nation's */
+/** what every nation pays its armies, airmen and spies a day; with `only`, just that nation's */
 export function dailyPay(state: { nations: readonly unknown[]; armies: readonly Pick<Army, 'owner' | 'hp'>[] } & Air, only?: NationId): number[] {
   const out = state.nations.map(() => 0);
   for (const a of state.armies) if (only === undefined || a.owner === only) for (const t of UNIT_TYPES) out[a.owner] += Math.ceil(a.hp[t] / UNIT_HP[t]) * UNIT_PAY[t];
   eachPlanes(state, (nation, t, n) => {
     if (only === undefined || nation === only) out[nation] += n * PLANES[t].pay;
+  });
+  state.nations.forEach((n, i) => {
+    if (only === undefined || i === only) out[i] += ((n as { spies?: readonly unknown[] }).spies?.length ?? 0) * SPY_PAY;
   });
   return out;
 }

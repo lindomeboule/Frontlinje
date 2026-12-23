@@ -1,6 +1,6 @@
 // Pure helpers for the game screen: dates, words and where things are drawn. No React, no DOM.
 import { DAYS_HERO_AWAY } from '../sim/balance';
-import { HERO_NAME } from './words';
+import { HERO_NAME, MISSION_NAME } from './words';
 import { mapInfo, type MapId } from '../world/scenarios';
 import { regionName } from '../world/regions';
 import { dailyYield, regionBonuses, STEPS_PER_DAY, STOCK_KEYS, type ArmyView, type GameEvent, type NationView, type StateContext, type Stock, type Terrain } from '../sim';
@@ -110,6 +110,17 @@ export function describeEvent(view: NationView, e: GameEvent): string | null {
       if (e.nation !== view.me) return null;
       if (e.what === 'slot' || !e.hero) return 'You hold a whole region, and may send out one more hero.';
       return e.what === 'arrived' ? `${HERO_NAME[e.hero]} has arrived.` : `${HERO_NAME[e.hero]} was defeated, and is away for ${DAYS_HERO_AWAY} days.`;
+    case 'spy': {
+      if (e.what === 'caught') {
+        if (e.nation === view.me) return `Your spy in ${nation(e.target)} was caught. They know who sent it.`;
+        return e.target === view.me ? `You have caught a spy from ${nation(e.nation)}! The mission: ${MISSION_NAME[e.mission].toLowerCase()}.` : null;
+      }
+      if (e.nation !== view.me || e.province === undefined) return null;
+      return e.building ? `Your spy damaged the ${buildingName(e.building, view.provinces[e.province].resource)} in ${province(e.province)}.` : `Your spy stirred up unrest in ${province(e.province)}. Morale fell.`;
+    }
+    case 'plot':
+      if (e.nation !== view.me) return null;
+      return e.building ? `Sabotage! Someone damaged the ${buildingName(e.building, view.provinces[e.province].resource)} in ${province(e.province)}.` : `Someone is stirring up unrest in ${province(e.province)}. Morale fell.`;
     case 'uprising':
       return e.nation === view.me
         ? `Uprising in ${province(e.province)}: no output today, and building and recruiting were stopped.`

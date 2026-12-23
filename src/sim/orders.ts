@@ -2,11 +2,12 @@ import { buildCost, workSteps, canRecruit, levelOf, MAX_LEVEL, recruitCost, recr
 import { airfieldRoom, flightRange, isPlane, planeCount, planesOf, sendPlanes } from './planes';
 import { ARMY_HEROES, HERO_IDS, heroesOut, heroFollows, heroSlots, isAway, postHero, PROVINCE_HEROES } from './heroes';
 import { flightKm, DRONE_RANGE_KM, DRONES_MAX, inDroneRange, launch } from './drones';
-import { HERO_PERCENT, DIG_STEPS, ENTRENCH_STEPS, PAVE_STEPS, STEPS_PER_DAY, UNIT_HP } from './balance';
+import { SPIES_FROM_DAY, SPIES_MOST, SPY_COST, HERO_PERCENT, DIG_STEPS, ENTRENCH_STEPS, PAVE_STEPS, STEPS_PER_DAY, UNIT_HP } from './balance';
 import { applyDiplomacy } from './diplomacy';
 import { canAfford, pay } from './economy';
 import { carryOut, MARKET_LOT, MARKET_MAX, marketStep, nationsTrading, pricesOf, purchasesFor, quote } from './market';
 import { MSG } from './messages';
+import { isHostile, MISSIONS, placeSpy, setSpies } from './spies';
 import { plannedLevel, queuePlaces, takeOff } from './queue';
 import { routeAt, stepM } from './movement';
 import { findPath } from './path';
@@ -155,6 +156,28 @@ export function applyOrder(state: GameState, order: Order): OrderResult {
     if (there) return no(there.hero === hero ? MSG.heroThere : MSG.heroTaken);
     if (!post && heroesOut(nation.heroes) >= heroSlots(nation)) return no(MSG.heroesFull(heroSlots(nation)));
     postHero(state, nation, hero, { army, province });
+    return OK;
+  }
+  if (order.type === 'dismissSpy') {
+    if (!nation.spies?.some((s) => s.id === order.spy)) return no(MSG.noSuchSpy);
+    setSpies(nation, nation.spies.filter((s) => s.id !== order.spy));
+    return OK;
+  }
+  if (order.type === 'spy') {
+    const { spy, mission } = order, target = isId(order.target) ? state.nations[order.target] : undefined;
+    if (!MISSIONS.includes(mission)) return no(MSG.invalidOrder);
+    if (!target?.alive) return no(MSG.unknownNation);
+    if (spy !== undefined && !nation.spies?.some((s) => s.id === spy)) return no(MSG.noSuchSpy);
+    if (target !== nation) {
+      if (state.tick < SPIES_FROM_DAY * STEPS_PER_DAY) return no(MSG.spiesFromDay(SPIES_FROM_DAY + 1));
+      if (isHostile(mission) && !areAtWar(state, nation.id, target.id)) return no(MSG.missionNeedsWar);
+    }
+    if (spy === undefined) {
+      if ((nation.spies?.length ?? 0) >= SPIES_MOST) return no(MSG.tooManySpies(SPIES_MOST));
+      if (nation.stock.money < SPY_COST) return no(MSG.cantAfford);
+      nation.stock.money -= SPY_COST;
+    }
+    placeSpy(state, nation, spy, target.id, mission);
     return OK;
   }
   if (order.type === 'airPatrol') {

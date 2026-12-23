@@ -122,6 +122,15 @@ export interface Province {
   region?: number;
 }
 
+export type SpyMission = 'watch' | 'books' | 'sabotage' | 'unrest';
+/** a spy: in another country with a mission, or at home as a guard (the mission does not count then); at work from the tick `ready` */
+export interface Spy {
+  id: number;
+  at: NationId;
+  mission: SpyMission;
+  ready: number;
+}
+
 export interface Perks {
   queue: number;
   faster: number;
@@ -143,6 +152,7 @@ export interface Nation {
   heroes?: HeroPost[];
   /** how many may be out at once; missing: 1 */
   heroSlots?: number;
+  spies?: Spy[];
   /** what its player's membership gives here: places in the queues, and percent less time for buildings */
   perks?: Perks;
 }
@@ -210,6 +220,10 @@ export type GameEvent =
   | { tick: number; type: 'air'; nation: NationId; foes: NationId[]; province: ProvinceId; planes: number; lost: number; downed: number; killed: number; wrecked: Building[]; scouted?: true }
   /** a hero has arrived, or was lost with its army or province; or one more may be sent out */
   | { tick: number; type: 'hero'; nation: NationId; hero?: HeroId; what: 'arrived' | 'lost' | 'slot' }
+  /** a spy of `nation` in `target` was caught (both are told), or did some harm (only its own country is told) */
+  | { tick: number; type: 'spy'; nation: NationId; target: NationId; mission: SpyMission; what: 'caught' | 'done'; province?: ProvinceId; building?: Building }
+  /** somebody's spy has damaged a building here, or stirred up unrest: only `nation` is told */
+  | { tick: number; type: 'plot'; nation: NationId; province: ProvinceId; building?: Building }
   | { tick: number; type: 'uprising'; nation: NationId; province: ProvinceId }
   | { tick: number; type: 'eliminated'; nation: NationId }
   /** a nation now holds every province of a region, or no longer does */
@@ -337,6 +351,9 @@ export type Order =
   | { type: 'airPatrol'; nation: NationId; province: ProvinceId; on: boolean }
   /** sends a hero to an army or a province; with neither, it is called home */
   | { type: 'hero'; nation: NationId; hero: HeroId; army?: ArmyId; province?: ProvinceId }
+  /** hires a spy, or gives the one named another country or mission; sent to one's own country it stands guard */
+  | { type: 'spy'; nation: NationId; spy?: number; target: NationId; mission: SpyMission }
+  | { type: 'dismissSpy'; nation: NationId; spy: number }
   | { type: 'declareWar'; nation: NationId; target: NationId }
   | { type: 'propose'; nation: NationId; target: NationId; kind: ProposalKind; trade?: Trade }
   | { type: 'respond'; nation: NationId; proposal: number; accept: boolean }

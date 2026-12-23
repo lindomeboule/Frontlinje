@@ -13,7 +13,7 @@ export const SPRITE_NAMES = [
   'machinegun', 'tank', 'stormtrooper', 'train', 'drone', 'airdefence', 'airdefence_build',
   'destroyer', 'submarine', 'battleship',
   'scout', 'fighter', 'bomber', 'airfield', 'airfield_build',
-  'hero_falk', 'hero_orlov', 'hero_brandt', 'hero_moreau', 'hero_lindqvist', 'hero_hale', 'hero_stahl', 'hero_clara', 'hero_shadow', 'hero_varga', 'hero_finch', 'hero_okoye', 'hero_ruiz', 'hero_vega',
+  'spy', 'hero_falk', 'hero_orlov', 'hero_brandt', 'hero_moreau', 'hero_lindqvist', 'hero_hale', 'hero_stahl', 'hero_clara', 'hero_shadow', 'hero_varga', 'hero_finch', 'hero_okoye', 'hero_ruiz', 'hero_vega',
 ] as const;
 
 export type SpriteName = (typeof SPRITE_NAMES)[number];

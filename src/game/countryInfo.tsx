@@ -10,6 +10,7 @@ import { averageMorale, stateContext } from './text';
 import type { CountryInfo, DiplomacyRow, Relation } from './ui/CountryPanel';
 import type { AirBase } from './ui/AirPanel';
 import { HeroHere, HeroSpot } from './ui/Heroes';
+import { BooksReport, SpiesAbroad, SpiesHome } from './ui/Spies';
 import { ProvinceSection } from './ui/ProvinceSection';
 import type { RegionProgress } from './ui/Regions';
 
@@ -81,6 +82,8 @@ export function countryInfo(view: NationView, province: number, canOrder: boolea
     sizes: sizesText(theirs.map((a) => a.units), theirs.map((a) => a.size)),
     relationToPlayer: isPlayer ? null : n.relation,
     opinionOfMe: isPlayer ? undefined : n.opinionOfMe,
+    spies: !canOrder ? undefined : isPlayer ? <SpiesHome view={view} order={order} /> : n.alive ? <SpiesAbroad key={n.id} view={view} nation={n.id} order={order} /> : undefined,
+    books: view.books.some((b) => b.nation === n.id) ? <BooksReport view={view} nation={n.id} /> : undefined,
     actions: canOrder ? actionsFor(view, n.id) : [],
     diplomacy: rows,
     province: (

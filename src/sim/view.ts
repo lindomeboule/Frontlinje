@@ -15,7 +15,7 @@ import { dailyProjection } from './score';
 import { armyPosition, atSea, onPatrol, submerged, within } from './sea';
 import { type ArmyWork } from './types';
 import { type Projection, type Statecraft } from './statecraft';
-import { noUnits, STOCK_KEYS, UNIT_TYPES, unitCount, type Stock, type UnitType, type ArmyId, type Flight, type HeroId, type HeroPost, type Perks, type GameEvent, type GameState, type MatchRules, type NationId, type Proposal, type Province, type ProvinceId, type Relation, type Resource, type ScoreCard } from './types';
+import { noUnits, STOCK_KEYS, UNIT_TYPES, unitCount, type Stock, type UnitType, type ArmyId, type Flight, type HeroId, type HeroPost, type Perks, type Spy, type Building, type Recruit, type GameEvent, type GameState, type MatchRules, type NationId, type Proposal, type Province, type ProvinceId, type Relation, type Resource, type ScoreCard } from './types';
 
 export interface ProvinceView extends Omit<Province, 'morale'> {
   /** null when the province is out of sight */
@@ -112,6 +112,17 @@ export interface ScoreTotal {
   total: number;
 }
 
+/** what a spy reads in the books of another country */
+export interface Book {
+  nation: NationId;
+  stock: Stock;
+  /** as `NationView.income` is for one's own country */
+  income: Stock;
+  heroes: HeroPost[];
+  /** what its provinces are building and recruiting */
+  works: { province: ProvinceId; building?: Building; unit?: Recruit; done: number }[];
+}
+
 export interface NationView {
   tick: number;
   /** the map it is played on; missing: the whole world */
@@ -132,6 +143,9 @@ export interface NationView {
   needs: Needs;
   /** percent more goods its factories give the whole country */
   factoryBonus: number;
+  /** the viewer's own spies, and what those who read the books of other countries have found */
+  spies: Spy[];
+  books: Book[];
   /** what the viewer's membership gives in this game; missing: the usual */
   perks?: Perks;
   /** its heroes that are out or away, and how many may be out */
@@ -221,6 +235,8 @@ function eventSeer(nation: NationId, visible: boolean[]): (e: GameEvent) => bool
     if (e.type === 'proposed' || e.type === 'rejected') return e.nation === nation || e.target === nation;
     if (e.type === 'battle') return e.nations.includes(nation) || visible[e.province];
     if (e.type === 'drone') return e.nation === nation || e.target === nation;
+    if (e.type === 'spy') return e.nation === nation || (e.what === 'caught' && e.target === nation);
+    if (e.type === 'plot') return e.nation === nation;
     if (e.type === 'hero') return e.nation === nation;
     if (e.type === 'air') return e.nation === nation || e.foes.includes(nation);
     if (e.type === 'starving' || e.type === 'shortage' || e.type === 'unpaid') return e.nation === nation;
@@ -235,8 +251,8 @@ function eventSeer(nation: NationId, visible: boolean[]): (e: GameEvent) => bool
  * or is leaving. An army on a track is hidden from everyone else until it has covered three quarters
  * of it, and after that is seen only by whoever sees the province it is heading for. A paved track is a road: no hiding.
  */
-function armySeen(state: GameState, a: GameState['armies'][number], seers: boolean[], visible: boolean[]): boolean {
-  if (seers[a.owner]) return true;
+function armySeen(state: GameState, a: GameState['armies'][number], seers: boolean[], visible: boolean[], watched: ReadonlySet<NationId>): boolean {
+  if (seers[a.owner] || watched.has(a.owner)) return true;
   // led by the Shadow it is not seen on its way, only where it stops or fights
   if (a.hero === 'shadow' && a.path.length > 0 && !isHolding(a) && !a.inBattle) return false;
   if (a.path.length > 0 && routeAt(a, 0) === 'sail') {
@@ -265,6 +281,31 @@ export function eventVisibleTo(state: GameState, nation: NationId, event: GameEv
 /** The same test for many events: builds the sight map once. */
 export function eventFilterFor(state: GameState, nation: NationId): (event: GameEvent) => boolean {
   return eventSeer(nation, visibleProvinces(state, nation));
+}
+
+/** what comes in a day: goods before they are used, money after tax and pay */
+function incomeOf(state: GameState, nation: NationId): Stock {
+  const income = zeroStock();
+  const regions = regionBonuses(state.provinces), country = countryBonuses(state.provinces, state.nations.length)[nation] ?? 0;
+  for (const p of state.provinces) {
+    if (p.owner !== nation) continue;
+    const [amount, money] = dailyYield(p, regions[p.id], country);
+    income[p.resource] += amount;
+    income.money += money;
+  }
+  const projection = dailyProjection(state, nation);
+  if (projection) income.money = projection.net - (dailyPay(state, nation)[nation] ?? 0);
+  return income;
+}
+
+function bookOf(state: GameState, nation: NationId): Book {
+  const n = state.nations[nation], works: Book['works'] = [];
+  for (const p of state.provinces) {
+    if (p.owner !== nation) continue;
+    if (p.construction) works.push({ province: p.id, ...p.construction });
+    if (p.recruiting) works.push({ province: p.id, ...p.recruiting });
+  }
+  return { nation, stock: { ...n.stock }, income: incomeOf(state, nation), heroes: (n.heroes ?? []).map((h) => ({ ...h })), works };
 }
 
 /**
@@ -319,6 +360,9 @@ export function viewFor(state: GameState, nation: NationId, readOnly = false): N
   const spied = new Set(scouted(state, seers));
 
   const self = state.nations[nation];
+  const atWork = (self?.spies ?? []).filter((s) => s.at !== nation && s.ready <= state.tick);
+  // whose armies a spy of ours counts: seen wherever they are, to the last man
+  const watched = new Set(atWork.filter((s) => s.mission === 'watch').map((s) => s.at));
   const stock = zeroStock();
   if (self) for (const k of STOCK_KEYS) stock[k] = self.stock[k];
   const income = zeroStock();
@@ -350,6 +394,8 @@ export function viewFor(state: GameState, nation: NationId, readOnly = false): N
     upkeep,
     needs,
     factoryBonus,
+    spies: (self?.spies ?? []).map((s) => ({ ...s })),
+    books: [...new Set(atWork.filter((s) => s.mission === 'books').map((s) => s.at))].map((n) => bookOf(state, n)),
     ...(self?.perks ? { perks: { ...self.perks } } : {}),
     heroes: { posts: (self?.heroes ?? []).map((p) => ({ ...p })), slots: self ? heroSlots(self) : 1 },
     // its own drones, and those on their way to its land
@@ -410,10 +456,10 @@ export function viewFor(state: GameState, nation: NationId, readOnly = false): N
       if (view.recruitQueue) view.recruitQueue = [...view.recruitQueue];
       return view;
     }),
-    armies: state.armies.filter((a) => armySeen(state, a, seers, visible)).map((a) => {
+    armies: state.armies.filter((a) => armySeen(state, a, seers, visible, watched)).map((a) => {
       const friend = seers[a.owner];
       const next = a.path.length ? a.path[0] : -1;
-      const close = friend || near.standing[a.at] || near.marching[a.at] || (next >= 0 && near.marching[next]);
+      const close = friend || watched.has(a.owner) || near.standing[a.at] || near.marching[a.at] || (next >= 0 && near.marching[next]);
       const army: ArmyView = {
         id: a.id,
         owner: a.owner,

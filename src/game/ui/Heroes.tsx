@@ -128,7 +128,7 @@ export function HeroesBody({ view, order }: { view: NationView; order?(o: Order)
   return (
     <div className="space-y-4 font-body text-ink">
       <div className="rounded-sm border border-ink/20 bg-parchment-light/60 px-3 py-2 text-[15px]">
-        <b>{heroesOut(posts)} of {slots} out.</b>{' '}
+        <b>Heroes: {heroesOut(posts)} of {slots} out.</b>{' '}
         {slots < HEROES_MOST ? `Hold ${slots === 1 ? 'a whole region' : 'two whole regions'} and you may have ${slots + 1}. ` : ''}
         A hero lost with an army or a province is back after {DAYS_HERO_AWAY} days.
       </div>

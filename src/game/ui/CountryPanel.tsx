@@ -82,6 +82,9 @@ export interface CountryInfo {
   /** what the player may propose or do */
   actions: ActionChoice[];
   diplomacy: DiplomacyRow[];
+  /** the player's spies here (or, at home, the guards), and what a spy has read in the books; drawn by the caller */
+  spies?: ReactNode;
+  books?: ReactNode;
   /** the selected province, drawn by the caller */
   province?: ReactNode;
 }
@@ -115,7 +118,7 @@ function moraleNote(p: ReturnType<typeof project>): string {
 const REGIONS_SHOWN = 3;
 const TAB_LABEL = 'Tabs';
 const PROVINCES = 'Provinces';
-const secretBooks = (name: string): string => `The accounts of ${theNation(name)} are secret. You can only see the economy of your own nation.`;
+const secretBooks = (name: string): string => `The accounts of ${theNation(name)} are secret. Send a spy to read them: see Diplomacy.`;
 const TAX_NOTE = `Up to ${TAX_FREE}% the tax costs nothing. Above that, and with every war, morale cannot rise as high.`;
 const CLOSE = 'Close';
 const ELIMINATED = 'Eliminated';
@@ -173,6 +176,7 @@ export function CountryPanelBody({ info, onPolicy, onDiplomacy, onMarket, onAuto
         {tab === 'overview' && <Overview info={info} />}
         {tab === 'economy' && <Economy info={info} onPolicy={onPolicy} onMarket={onMarket} onAutoFood={onAutoFood} />}
         {tab === 'diplomacy' && <Diplomacy info={info} onDiplomacy={onDiplomacy} />}
+        {tab === 'diplomacy' && info.spies}
       </div>
     </>
   );
@@ -272,6 +276,7 @@ function Rescue({ good, own, onMarket }: { good: GoodStatus; own: OwnBooks; onMa
 }
 
 function Economy({ info, onPolicy, onMarket, onAutoFood }: { info: CountryInfo; onPolicy(p: Policy): void; onMarket?: OnMarket; onAutoFood?(on: boolean): void }) {
+  if (!info.own && info.books) return <>{info.books}</>;
   if (!info.own) return <p className="rounded-sm bg-ink/10 px-3 py-2 font-body text-[15px]">{secretBooks(info.name)}</p>;
   const { statecraft: sc, context, stock } = info.own;
   const now = project(sc, context);
@@ -285,7 +290,7 @@ function Economy({ info, onPolicy, onMarket, onAutoFood }: { info: CountryInfo; 
       <Section title="Money every day">
         <dl className="space-y-1 rounded-sm border border-ink/20 bg-parchment-light/60 px-3 py-2 font-body text-[16px]">
           <div className="flex justify-between"><dt>Taxes</dt><dd className="font-semibold">+{now.net}</dd></div>
-          <div className="flex justify-between"><dt>Pay to the armies</dt><dd className="font-semibold">−{info.own.pay}</dd></div>
+          <div className="flex justify-between"><dt>Pay to armies and spies</dt><dd className="font-semibold">−{info.own.pay}</dd></div>
           <div className="flex justify-between border-t border-ink/20 pt-1 font-bold"><dt>Left</dt><dd><Delta value={now.net - info.own.pay} suffix=" money" /></dd></div>
         </dl>
         {now.net < info.own.pay && <p className="copy font-body text-[14px] font-semibold text-[#8e2a22]">{stock.money > 0 ? `The treasury lasts ${Math.max(1, Math.floor(stock.money / (info.own.pay - now.net)))} more days.` : 'The armies cannot be paid.'} Unpaid armies cost morale.</p>}

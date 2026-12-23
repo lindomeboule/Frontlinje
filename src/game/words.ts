@@ -1,6 +1,6 @@
 import { joinNames } from '../sim/names';
-import { AIR_DEFENCE_PERCENT, DRONE_RANGE_KM, FACTORY_COUNTRY_PERCENT, FACTORY_PERCENT, FORTRESS_PERCENT, HOSPITAL_MORALE, RAILWAY_PERCENT, RECRUIT_PERCENT, STRONG_AGAINST, TRADE_PERCENT, WORKS_PERCENT, WARSHIPS, isPlane, type PlaneType, type HeroId, type Building, type Recruit, type Resource, type UnitType } from '../sim';
-import { HERO_PERCENT, AIRFIELD_PLANES, PLANES, SCOUTED_HOURS, BOMBARD_KM, STORM_PERCENT } from '../sim/balance';
+import { AIR_DEFENCE_PERCENT, DRONE_RANGE_KM, FACTORY_COUNTRY_PERCENT, FACTORY_PERCENT, FORTRESS_PERCENT, HOSPITAL_MORALE, RAILWAY_PERCENT, RECRUIT_PERCENT, STRONG_AGAINST, TRADE_PERCENT, WORKS_PERCENT, WARSHIPS, isPlane, type PlaneType, type HeroId, type SpyMission, type Building, type Recruit, type Resource, type UnitType } from '../sim';
+import { SABOTAGE_PERCENT, SPY_MORALE, HERO_PERCENT, AIRFIELD_PLANES, PLANES, SCOUTED_HOURS, BOMBARD_KM, STORM_PERCENT } from '../sim/balance';
 import { ATTACK_PER_UNIT, DEFENSE_PER_UNIT } from '../sim/balance';
 
 export const UNIT_NAME: Record<Recruit, string> = { machinegun: 'machine gun', tank: 'tank', storm: 'stormtrooper', train: 'armoured train', drone: 'drone', infantry: 'infantry', cavalry: 'cavalry', artillery: 'artillery', armored: 'armoured car', engineer: 'engineer', mountain: 'mountain trooper', ship: 'transport ship', destroyer: 'destroyer', submarine: 'submarine', battleship: 'battleship', scout: 'scout plane', fighter: 'fighter', bomber: 'bomber' };
@@ -99,6 +99,13 @@ export const unitsText = (n: number): string => `${n} ${n === 1 ? 'unit' : 'unit
 
 const UNIT_PLURAL: Record<UnitType, string> = { machinegun: 'machine guns', tank: 'tanks', storm: 'stormtroopers', train: 'armoured trains', infantry: 'infantry', cavalry: 'cavalry', artillery: 'artillery', armored: 'armoured cars', engineer: 'engineers', mountain: 'mountain troops', ship: 'transport ships', destroyer: 'destroyers', submarine: 'submarines', battleship: 'battleships' };
 
+export const MISSION_NAME: Record<SpyMission, string> = { watch: 'Watch the armies', books: 'Read the books', sabotage: 'Sabotage', unrest: 'Stir up unrest' };
+export const MISSION_HELP: Record<SpyMission, string> = {
+  watch: 'Shows all its armies on the map, and what they are made of.',
+  books: 'Shows its stores, income, heroes and what it is making, under Economy.',
+  sabotage: `${SABOTAGE_PERCENT}% chance each day that a building loses a level.`,
+  unrest: `Morale falls by ${SPY_MORALE} each day in one of its provinces.`,
+};
 const more = (percent: number): number => percent - 100;
 export const HERO_NAME: Record<HeroId, string> = {
   falk: 'Marshal Falk', orlov: 'Count Orlov', brandt: 'Colonel Brandt', moreau: 'Captain Moreau', lindqvist: 'Engineer Lindqvist', hale: 'Admiral Hale', stahl: 'Major Stahl',

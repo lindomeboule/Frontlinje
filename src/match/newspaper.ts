@@ -110,6 +110,9 @@ export function makeNewspaper(state: GameState, dayEvents: GameEvent[], yesterda
         conquests.set(key, row);
         break;
       }
+      case 'spy':
+        if (e.what === 'caught') lines.push(`A foreign spy has been caught in ${name(e.target)}`);
+        break;
       case 'uprising':
         uprisings.set(e.nation, (uprisings.get(e.nation) ?? 0) + 1);
         break;

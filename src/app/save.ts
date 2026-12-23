@@ -20,12 +20,13 @@ export function serialize(state: GameState): string {
 }
 
 const TERRAINS = ['plain', 'forest', 'mountain', 'coast'];
-const EVENT_TYPES = ['arrived', 'battle', 'armyDestroyed', 'conquered', 'eliminated', 'region', 'victory', 'built', 'recruited', 'starving', 'shortage', 'unpaid', 'drone', 'air', 'hero', 'uprising', 'warDeclared', 'treatyBroken', 'proposed', 'rejected', 'treaty'];
+const EVENT_TYPES = ['arrived', 'battle', 'armyDestroyed', 'conquered', 'eliminated', 'region', 'victory', 'built', 'recruited', 'starving', 'shortage', 'unpaid', 'drone', 'air', 'hero', 'spy', 'plot', 'uprising', 'warDeclared', 'treatyBroken', 'proposed', 'rejected', 'treaty'];
 const RELATIONS = ['war', 'peace', 'passage', 'alliance'];
 const KINDS = ['peace', 'passage', 'alliance', 'trade'];
 const RESOURCES = ['food', 'wood', 'iron', 'coal', 'oil'];
 const STOCK = [...RESOURCES, 'money'];
 const BUILDINGS = ['barracks', 'factory', 'fortress', 'railway', 'harbour', 'works', 'trade', 'hospital', 'airdefence', 'airfield'];
+const MISSIONS = ['watch', 'books', 'sabotage', 'unrest'];
 const PLANES = ['scout', 'fighter', 'bomber'];
 const SCORE_PARTS = ['land', 'building', 'army', 'morale', 'economy'] as const;
 const UNITS = ['infantry', 'cavalry', 'artillery', 'armored', 'engineer', 'mountain', 'machinegun', 'tank', 'storm', 'train', 'ship', 'destroyer', 'submarine', 'battleship'];
@@ -132,6 +133,7 @@ function read(json: string, versions: number[]): GameState {
     check(isObj(n.stock) && STOCK.every((k) => isNat(n.stock[k])), 'stock');
     check(n.heroSlots === undefined || (isNat(n.heroSlots) && n.heroSlots >= 1 && n.heroSlots <= HEROES_MOST), 'hero places');
     check(n.heroes === undefined || (Array.isArray(n.heroes) && n.heroes.every((h: unknown) => isObj(h) && h.hero !== undefined && isHero(h.hero) && isNat(h.ready) && (h.army === undefined || isNat(h.army)) && (h.province === undefined || isProvince(h.province)))), 'heroes');
+    check(n.spies === undefined || (Array.isArray(n.spies) && n.spies.length > 0 && n.spies.every((v: unknown) => isObj(v) && isNat(v.id) && isNation(v.at) && MISSIONS.includes(v.mission) && isNat(v.ready))), 'spies');
     check(n.perks === undefined || (isObj(n.perks) && isNat(n.perks.queue) && n.perks.queue <= 20 && isNat(n.perks.faster) && n.perks.faster <= 50), 'membership');
     const sc = n.statecraft;
     check(isObj(sc) && checkPolicy({ tax: sc.tax as number }) === null, 'policy');
@@ -174,6 +176,8 @@ function read(json: string, versions: number[]): GameState {
     if (e.type === 'drone') check(isNation(e.nation) && isNation(e.target) && isProvince(e.province) && (e.result === 'shot' || e.result === 'hit') && (e.building === undefined || BUILDINGS.includes(e.building)), 'drone event');
     if (e.type === 'air') check(isNation(e.nation) && isProvince(e.province) && Array.isArray(e.foes) && e.foes.every(isNation) && [e.planes, e.lost, e.downed, e.killed].every(isNat) && Array.isArray(e.wrecked) && e.wrecked.every((b: unknown) => BUILDINGS.includes(b as string)), 'air event');
     if (e.type === 'hero') check(isNation(e.nation) && isHero(e.hero) && ['arrived', 'lost', 'slot'].includes(e.what), 'hero event');
+    if (e.type === 'spy') check(isNation(e.nation) && isNation(e.target) && MISSIONS.includes(e.mission) && (e.what === 'caught' || e.what === 'done') && (e.province === undefined || isProvince(e.province)) && (e.building === undefined || BUILDINGS.includes(e.building)), 'spy event');
+    if (e.type === 'plot') check(isNation(e.nation) && isProvince(e.province) && (e.building === undefined || BUILDINGS.includes(e.building)), 'plot event');
     if (e.type === 'victory') check(Array.isArray(e.allies) && e.allies.every(isNation), 'victory event');
     if (['warDeclared', 'treatyBroken', 'proposed', 'rejected', 'treaty'].includes(e.type))
       check(

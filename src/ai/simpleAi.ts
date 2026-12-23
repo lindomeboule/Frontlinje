@@ -1,5 +1,5 @@
 import {
-  heroesOut, PROVINCE_HEROES, type HeroId, airfieldRoom, flightKm, planeCount, planesOf, PLANES, recruitCost, unitKeep, isPlane, type PlaneType, type Recruit,
+  SPIES_FROM_DAY, SPY_COST, STEPS_PER_DAY, heroesOut, PROVINCE_HEROES, type HeroId, airfieldRoom, flightKm, planeCount, planesOf, PLANES, recruitCost, unitKeep, isPlane, type PlaneType, type Recruit,
   buildCost, canAfford, canRecruit, levelOf, LAND_UNIT_TYPES, pay, SHIP_CAPACITY, UNITS_PER_ENGINEER,
   BOMBARD_KM, unitsAtLeast, WARSHIPS, type ArmyView, type Building, type NationView, type Order, type ProvinceId, type ProvinceView, type Stock, type UnitType,
 } from '../sim';
@@ -224,6 +224,22 @@ function heroOrders(view: NationView): Order[] {
   return [];
 }
 
+/** A computer nation with money to spare keeps one spy: every other one as a guard at home, the rest with the strongest enemy. */
+const AI_SPY_MONEY = 3 * SPY_COST;
+function spyOrders(view: NationView, budget: Stock): Order[] {
+  const spy = view.spies[0], me = view.me;
+  const guards = me % 2 === 0 || view.tick < SPIES_FROM_DAY * STEPS_PER_DAY;
+  if (spy && (guards || (spy.at !== me && view.nations[spy.at].alive && view.nations[spy.at].relation === 'war'))) return [];
+  const strength = (n: number) => view.scores[n]?.total ?? 0;
+  const enemy = guards ? undefined : view.nations.filter((n) => n.alive && n.relation === 'war').sort((a, b) => strength(b.id) - strength(a.id) || a.id - b.id)[0];
+  if (!guards && !enemy) return [];
+  if (!spy) {
+    if (budget.money < AI_SPY_MONEY) return [];
+    budget.money -= SPY_COST;
+  }
+  return [{ type: 'spy', nation: me, ...(spy ? { spy: spy.id } : {}), target: enemy?.id ?? me, mission: 'watch' }];
+}
+
 /** own planes of a kind that are out flying */
 const airborne = (view: NationView, t: PlaneType): number => sum(view.flights.filter((f) => f.owner === view.me).map((f) => planeCount(f.planes, t)));
 
@@ -267,6 +283,7 @@ export function decideOrders(view: NationView): Order[] {
   const orders: Order[] = diplomacyOrders(view, budget);
   orders.push(...marketOrders(view, budget));
   orders.push(...economyOrders(view, budget));
+  orders.push(...spyOrders(view, budget));
   // peace accepted in this same batch already closes that border
   const madePeace = new Set<number>();
   for (const o of orders)
