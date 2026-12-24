@@ -10,7 +10,7 @@ import type { DiplomacyAction } from '../diplomacy';
 import type { Selection } from '../input';
 import { ArmyCardBody } from '../ui/ArmyCard';
 import { Flag } from '../art/flags';
-import { CountryPanelBody, countrySubtitle, type CountryInfo, type ExtraTab, type CountryPanelProps } from '../ui/CountryPanel';
+import { CountryPanelBody, scrollToStores, countrySubtitle, type CountryInfo, type ExtraTab, type CountryPanelProps } from '../ui/CountryPanel';
 import { InboxList } from '../ui/Inbox';
 import { FIND, MapSearch } from '../ui/MapSearch';
 import type { Found } from '../mapSearch';
@@ -126,6 +126,16 @@ export function MobileShell(p: MobileShellProps) {
   const [safeB, safeProbe] = useSafeBottom();
   const tabH = TAB_BAR_H + safeB;
 
+  // the country's own page: a tap on the stores opens it at them, the tab bar at its first page
+  const [realmTab, setRealmTab] = useState('overview');
+  const [toStores, setToStores] = useState(0);
+  useEffect(() => {
+    if (tab !== 'realm') setRealmTab('overview');
+  }, [tab]);
+  useEffect(() => {
+    if (toStores) scrollToStores();
+  }, [toStores]);
+
   // a new selection (from a tap, the army list or 'My country') shows on the map tab, at least at peek
   const selKey = `${selection.army},${selection.province}`;
   useEffect(() => {
@@ -232,9 +242,9 @@ export function MobileShell(p: MobileShellProps) {
     [p.countryInfo, tab, view, canOrder, order], // eslint-disable-line react-hooks/exhaustive-deps
   );
 
-  const panel = (info: CountryInfo | null, extra?: ExtraTab[]) => (
+  const panel = (info: CountryInfo | null, extra?: ExtraTab[], page?: { tab: string; onTab(t: string): void }) => (
     <div className="-mx-3 flex flex-col font-body">
-      <CountryPanelBody info={info} onPolicy={p.onPolicy} onMarket={p.onMarket} onAutoFood={p.onAutoFood} onDiplomacy={p.onDiplomacy} jump={p.jump} compact extra={extra} />
+      <CountryPanelBody info={info} onPolicy={p.onPolicy} onMarket={p.onMarket} onAutoFood={p.onAutoFood} onDiplomacy={p.onDiplomacy} jump={p.jump} compact extra={extra} tab={page?.tab} onTab={page?.onTab} />
     </div>
   );
 
@@ -338,7 +348,7 @@ export function MobileShell(p: MobileShellProps) {
   } else if (tab === 'realm') {
     title = view.nations[view.me]?.name ?? TITLE.realm;
     head = realmInfo;
-    body = panel(realmInfo, p.extraTabs?.realmTabs);
+    body = panel(realmInfo, p.extraTabs?.realmTabs, { tab: realmTab, onTab: setRealmTab });
   } else if (tab === 'post') {
     title = TITLE.post;
     body = (
@@ -426,10 +436,13 @@ export function MobileShell(p: MobileShellProps) {
         stock={view.stock}
         low={lowGoods(view)}
         goods={goodsStatus(view)}
+        goldPerDay={view.income.money}
         onEconomy={() => {
           setTarget(OFF);
           setModeMenu(false);
           setTab('realm');
+          setRealmTab('economy');
+          setToStores((n) => n + 1);
           setStop('half');
         }}
       />

@@ -165,15 +165,15 @@ const ACTION_ICON: Record<DiplomacyAction, ReactNode> = {
 /** The panel's content without a frame: the three tabs and what each shows. */
 export function CountryPanelBody({ info, onPolicy, onDiplomacy, onMarket, onAutoFood, jump = null, tab: controlled, onTab, compact = false, extra = [] }: Omit<CountryPanelProps, 'onClose'> & {
   /** Pass both to keep the chosen tab outside the body (the desktop frame does); otherwise the body keeps it. */
-  tab?: Tab;
-  onTab?(tab: Tab): void;
+  tab?: string;
+  onTab?(tab: string): void;
   /** the phone: tabs without pictures, and no headline that repeats the title */
   compact?: boolean;
   extra?: ExtraTab[];
 }) {
   const [own, setOwn] = useState<string>('overview');
   const tab: string = controlled ?? own;
-  const setTab = (t: string) => (onTab ? onTab(t as Tab) : setOwn(t));
+  const setTab = (t: string) => (onTab ? onTab(t) : setOwn(t));
   const tabs: { id: string; label: string; sprite?: SpriteName }[] = [...TABS, ...extra];
   useEffect(() => {
     if (isFresh(jump)) setTab('overview');
@@ -255,7 +255,7 @@ export function CountryPanel({ info, onClose, onPolicy, onDiplomacy, onMarket, o
               </button>
             </header>
 
-            <CountryPanelBody info={info} onPolicy={onPolicy} onDiplomacy={onDiplomacy} onMarket={onMarket} onAutoFood={onAutoFood} jump={jump} tab={tab} onTab={setTab} />
+            <CountryPanelBody info={info} onPolicy={onPolicy} onDiplomacy={onDiplomacy} onMarket={onMarket} onAutoFood={onAutoFood} jump={jump} tab={tab} onTab={(t) => setTab(t as Tab)} />
           </div>
         </div>
       )}
@@ -308,6 +308,17 @@ function Rescue({ good, own, onMarket }: { good: GoodStatus; own: OwnBooks; onMa
   );
 }
 
+const STORES_ID = 'stores';
+/** Brings the stores to the top of the list they are in; nothing around that list moves. */
+export function scrollToStores(): void {
+  const el = document.getElementById(STORES_ID);
+  for (let box = el?.parentElement; el && box; box = box.parentElement) {
+    if (!/auto|scroll/.test(getComputedStyle(box).overflowY) || box.scrollHeight <= box.clientHeight) continue;
+    box.scrollTop += el.getBoundingClientRect().top - box.getBoundingClientRect().top - 8;
+    return;
+  }
+}
+
 function Economy({ info, onPolicy, onMarket, onAutoFood }: { info: CountryInfo; onPolicy(p: Policy): void; onMarket?: OnMarket; onAutoFood?(on: boolean): void }) {
   if (!info.own && info.books) return <>{info.books}</>;
   if (!info.own) return <p className="rounded-sm bg-ink/10 px-3 py-2 font-body text-[15px]">{secretBooks(info.name)}</p>;
@@ -329,7 +340,7 @@ function Economy({ info, onPolicy, onMarket, onAutoFood }: { info: CountryInfo; 
         {now.net < info.own.pay && <p className="copy font-body text-[14px] font-semibold text-[#8e2a22]">{stock.money > 0 ? `The treasury lasts ${Math.max(1, Math.floor(stock.money / (info.own.pay - now.net)))} more days.` : 'The armies cannot be paid.'} Unpaid armies cost morale.</p>}
       </Section>
 
-      <Section title="Stores" info="stores">
+      <div id={STORES_ID}><Section title="Stores" info="stores">
         <StoresTable goods={info.own.stores} extra={(g) => <Rescue good={g} own={info.own!} onMarket={onMarket} />} />
         <details className="copy font-body text-[13px] text-ink/75">
           <summary className="cursor-pointer font-semibold">What the goods are used for</summary>
@@ -338,7 +349,7 @@ function Economy({ info, onPolicy, onMarket, onAutoFood }: { info: CountryInfo; 
           </ul>
           <p className="pt-1">For every good that runs out, and when the armies cannot be paid, morale falls by {SHORTAGE_MORALE_LOSS} a day in the whole country. Without food, units desert too.</p>
         </details>
-      </Section>
+      </Section></div>
 
       {onMarket && (
         <Section title="World market" info="market">

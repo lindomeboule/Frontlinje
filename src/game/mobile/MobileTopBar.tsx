@@ -10,13 +10,13 @@ import type { GameSpeed } from '../ui/TopBar';
 const gearOf = (s: GameSpeed | undefined) => GEARS.find((g) => g.gear === s) ?? GEARS[0];
 import { shortDate } from '../text';
 import { STOCK_NAME } from '../words';
-import { shortAmount } from './rules';
+import { shortAmount, shortChange } from './rules';
 import { SHEET, speedLabel } from './text';
 
 /** Height of the phone top bar in CSS px when it is one row (from 600 px wide: a phone on its side). */
 export const TOP_BAR_H = 48;
 /** Under 600 px wide the stores take a row of their own above the controls. */
-export const TOP_BAR_H_NARROW = 76;
+export const TOP_BAR_H_NARROW = 80;
 export const TOP_BAR_WIDE_FROM = 600;
 /** px the six stores need in one row (measured: sprites 24 px, amounts up to 4 characters) */
 export const STORES_ROW_W = 340;
@@ -48,11 +48,14 @@ export interface MobileTopBarProps {
   low?: ReadonlySet<Resource>;
   /** how the player stands with each good: a line in its colour under the amount */
   goods?: GoodStatus[];
+  /** money left of a day's income after the armies are paid */
+  goldPerDay?: number;
   /** a tap on the stores opens the economy tab */
   onEconomy?(): void;
 }
 
 const ICON_PX = 24;
+const changeColour = (n: number): string => (n > 0 ? 'text-[#b9d27a]' : n < 0 ? 'text-[#ff9c8a]' : 'text-amber-50/60');
 
 
 function Value({ icon, value, label }: { icon: ReactNode; value: string; label: string }) {
@@ -64,24 +67,29 @@ function Value({ icon, value, label }: { icon: ReactNode; value: string; label: 
   );
 }
 
-/** Money and the five goods, each its sprite and a short amount; red when low. One button: it opens the economy tab. */
-function Stores({ stock, low, goods, onTap }: { stock: Stock; low?: ReadonlySet<Resource>; goods?: GoodStatus[]; onTap?(): void }) {
+/** Money and the five goods, each its sprite, a short amount and a day's change under it; the amount red when low. One button: it opens the economy tab. */
+function Stores({ stock, perDay, low, goods, onTap }: { stock: Stock; perDay?: number; low?: ReadonlySet<Resource>; goods?: GoodStatus[]; onTap?(): void }) {
   const items: { key: Resource | 'money'; red: boolean }[] = [
     { key: 'money', red: false },
     ...RESOURCES.map((key) => ({ key, red: low?.has(key) ?? false })),
   ];
   const tone = (key: Resource | 'money') => goods?.find((g) => g.good === key)?.tone;
+  const change = (key: Resource | 'money') => (key === 'money' ? perDay : goods?.find((g) => g.good === key)?.net);
+  const spoken = (key: Resource | 'money') => (change(key) === undefined ? '' : `, ${shortChange(change(key)!)} a day`);
   return (
     <button
       type="button"
       onClick={onTap}
       aria-label={SHEET.economy}
-      className="flex h-8 w-full min-w-0 items-center justify-between gap-0.5 rounded-sm min-[600px]:h-full min-[600px]:w-auto min-[600px]:flex-none min-[600px]:self-stretch min-[600px]:gap-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400"
+      className="flex h-9 w-full min-w-0 items-center justify-between gap-0.5 rounded-sm min-[600px]:h-full min-[600px]:w-auto min-[600px]:flex-none min-[600px]:self-stretch min-[600px]:gap-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400"
     >
       {items.map(({ key, red }) => (
-        <span key={key} className="relative flex shrink-0 items-center gap-px pb-1" aria-label={`${key === 'money' ? SHEET.money : STOCK_NAME[key]} ${stock[key]}${red ? ', low' : ''}`} title={key === 'money' ? SHEET.money : STOCK_NAME[key]}>
+        <span key={key} className="relative flex shrink-0 items-center gap-px pb-1" aria-label={`${key === 'money' ? SHEET.money : STOCK_NAME[key]} ${stock[key]}${spoken(key)}${red ? ', low' : ''}`} title={key === 'money' ? SHEET.money : STOCK_NAME[key]}>
           <Sprite name={key} size={ICON_PX} />
-          <span className={`font-body text-[15px] font-semibold leading-none ${red ? 'text-red-400' : 'text-amber-50'}`}>{shortAmount(stock[key])}</span>
+          <span className="text-left font-body font-semibold leading-none">
+            <span className={`block text-[15px] leading-none ${red ? 'text-red-400' : 'text-amber-50'}`}>{shortAmount(stock[key])}</span>
+            {change(key) !== undefined && <span className={`mt-px block text-[12px] leading-none ${changeColour(change(key)!)}`}>{shortChange(change(key)!)}</span>}
+          </span>
           {tone(key) && <span className={`absolute inset-x-0.5 bottom-0 h-[3px] rounded-full ${TONE_BAR[tone(key)!]}`} />}
         </span>
       ))}
@@ -89,7 +97,7 @@ function Stores({ stock, low, goods, onTap }: { stock: Stock; low?: ReadonlySet<
   );
 }
 
-/** Stores, date, time controls and the menu: one row of 48 px on a wide phone, two rows (32 + 44 px) on a narrow one. No deltas. */
+/** Stores, date, time controls and the menu: one row of 48 px on a wide phone, two rows (36 + 44 px) on a narrow one. */
 export function MobileTopBar(p: MobileTopBarProps & { height: number }) {
   const btn = 'flex h-11 w-11 shrink-0 items-center justify-center rounded-sm';
   return (
@@ -98,7 +106,7 @@ export function MobileTopBar(p: MobileTopBarProps & { height: number }) {
       style={{ height: p.height, paddingLeft: 'max(0.5rem, env(safe-area-inset-left))', paddingRight: 'max(0.5rem, env(safe-area-inset-right))' }}
     >
       {p.stock ? (
-        <Stores stock={p.stock} low={p.low} goods={p.goods} onTap={p.onEconomy} />
+        <Stores stock={p.stock} perDay={p.goldPerDay} low={p.low} goods={p.goods} onTap={p.onEconomy} />
       ) : (
         <Value icon={<Sprite name="money" size={ICON_PX} />} value={p.gold.toLocaleString('en-GB')} label={SHEET.money} />
       )}

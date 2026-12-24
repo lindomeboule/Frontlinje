@@ -151,6 +151,9 @@ export function shortAmount(n: number): string {
   return `${fmt(v / 1_000_000)}M`;
 }
 
+/** A day's change in the top bar: '+12', '−1.2k', '±0'. */
+export const shortChange = (n: number): string => (n > 0 ? '+' : n < 0 ? '−' : '±') + shortAmount(Math.abs(n));
+
 /** The goods shown red in the top bar: under a day's use, or run out. */
 export function lowGoods(view: Pick<NationView, 'stock' | 'needs'>): Set<Resource> {
   const low = new Set<Resource>();

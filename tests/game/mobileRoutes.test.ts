@@ -1,5 +1,5 @@
 import { viewFor } from '../../src/sim';
-import { routeChoices, preferTracksChoice, shortAmount, lowGoods } from '../../src/game/mobile/rules';
+import { routeChoices, preferTracksChoice, shortAmount, shortChange, lowGoods } from '../../src/game/mobile/rules';
 import { marchOrders } from '../../src/game/map/routeOrders';
 import { applyOrder } from '../../src/sim';
 import { armyRows } from '../../src/game/mobile/shell';
@@ -56,6 +56,12 @@ test('shortAmountFormats', () => {
   expect(shortAmount(1_200_000)).toBe('1.2M');
   expect(shortAmount(999_999)).toBe('1M');
   expect(shortAmount(-3)).toBe('0');
+});
+
+test('shortChange: a day up, down or level', () => {
+  expect(shortChange(12)).toBe('+12');
+  expect(shortChange(-1250)).toBe('−1.3k');
+  expect(shortChange(0)).toBe('±0');
 });
 
 test('lowGoods: a good under one day of use, or run out, is low', () => {
