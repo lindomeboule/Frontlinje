@@ -1,4 +1,5 @@
 // Heroes on the screen: who is with an army or a province and who can be sent there, and all fourteen in one list.
+import { inTime } from '../realTime';
 import { UserRound, X } from 'lucide-react';
 import { InfoDot } from './InfoDot';
 import { useState } from 'react';
@@ -10,7 +11,7 @@ import { HERO_BONUS, HERO_NAME } from '../words';
 const HEROES = 'Heroes';
 const TRAVEL_HOURS = HERO_TRAVEL_STEPS / STEPS_PER_HOUR;
 
-const hoursTo = (view: NationView, tick: number): number => Math.max(1, Math.ceil((tick - view.tick) / STEPS_PER_HOUR));
+const hoursTo = (view: NationView, tick: number): number => (tick - view.tick) / STEPS_PER_HOUR;
 const daysTo = (view: NationView, tick: number): number => Math.max(1, Math.ceil((tick - view.tick) / STEPS_PER_DAY));
 
 /** "with your army in Kiruna, there in 5 h", "in Kiruna", "away for 3 more days" */
@@ -19,7 +20,7 @@ function whereIs(view: NationView, post: HeroPost): string {
   const army = post.army !== undefined ? view.armies.find((a) => a.id === post.army) : undefined;
   const place = view.provinces[army ? army.at : (post.province ?? 0)]?.name ?? '';
   const where = army?.composition?.hero || post.alone ? `Alone at ${place}` : post.army !== undefined ? `With your army at ${place}` : `In ${place}`;
-  return post.ready > view.tick ? `${where}, there in ${hoursTo(view, post.ready)} h` : where;
+  return post.ready > view.tick ? `${where}, there in ${inTime(hoursTo(view, post.ready))}` : where;
 }
 
 function Portrait({ hero, size }: { hero: HeroId; size: number }) {
@@ -56,7 +57,7 @@ export function HeroSpot({ view, target, order, dark = false, tile = false }: { 
         <Portrait hero={here.hero} size={tile ? 42 : 52} />
         <div className="min-w-0 flex-1 leading-tight">
           <div className="text-[16px] font-bold">{HERO_NAME[here.hero]}</div>
-          <div className="copy text-[13px] opacity-80">{here.ready > view.tick ? `There in ${hoursTo(view, here.ready)} h` : HERO_BONUS[here.hero]}</div>
+          <div className="copy text-[13px] opacity-80">{here.ready > view.tick ? `There in ${inTime(hoursTo(view, here.ready))}` : HERO_BONUS[here.hero]}</div>
         </div>
         <div className={`flex shrink-0 gap-1 ${tile ? '' : 'flex-col'}`}>
           {mayLeave && <button type="button" className={small} title="The hero marches and fights as a troop of one" onClick={() => order({ type: 'hero', nation: view.me, hero: here.hero, alone: true })}>Go alone</button>}
@@ -74,7 +75,7 @@ export function HeroSpot({ view, target, order, dark = false, tile = false }: { 
   return (
     <div className={`${tile ? 'col-span-full ' : ''}rounded-sm border px-2 py-1.5 font-body ${dark ? 'border-amber-500/40 bg-black/25' : 'border-ink/20 bg-parchment-light/60'}`}>
       <div className="flex items-center justify-between gap-2">
-        <p className="copy text-[13px] opacity-80">{free ? `Choose a hero. It takes ${TRAVEL_HOURS} h to get here.` : `You have ${slots} out, as many as you may. You can move one here, or call one home first.`}</p>
+        <p className="copy text-[13px] opacity-80">{free ? `Choose a hero. It takes ${inTime(TRAVEL_HOURS)} to get here.` : `You have ${slots} out, as many as you may. You can move one here, or call one home first.`}</p>
         <button type="button" aria-label="Close" className="flex h-11 w-11 shrink-0 items-center justify-center" onClick={() => setOpen(false)}><X className="h-4 w-4" aria-hidden /></button>
       </div>
       <ul className="max-h-72 space-y-1 overflow-y-auto">

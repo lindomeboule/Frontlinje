@@ -1,4 +1,5 @@
 // Before an army marches into a country at peace: what it means, and a yes.
+import { inTime } from '../realTime';
 import { Swords } from 'lucide-react';
 import type { NationView, Order } from '../../sim';
 import { PACT_BROKEN_MORALE } from '../../sim/balance';
@@ -18,7 +19,7 @@ export function SurpriseDialog({ view, order, onYes, onNo }: { view: NationView;
       <section role="alertdialog" aria-label="Attack without warning?" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.key === 'Escape' && (e.stopPropagation(), onNo())} className="wood-frame w-[min(92vw,420px)] rounded-sm border border-amber-500/50 p-1.5 shadow-2xl">
         <div className="parchment space-y-3 rounded-[2px] p-5 font-body text-[16px] leading-snug text-ink">
           <h2 className="flex items-center gap-2 font-display text-[23px] font-bold leading-tight"><Swords className="h-6 w-6 shrink-0 text-[#7a231d]" aria-hidden /> Attack without warning?</h2>
-          <p>You are at peace with {names}. The war begins when your army crosses into {foes.length > 1 ? 'their land' : 'the country'}, and your troops hit harder in the first hour of the fight.</p>
+          <p>You are at peace with {names}. The war begins when your army crosses into {foes.length > 1 ? 'their land' : 'the country'}, and your troops hit harder in the first {inTime(1)} of the fight.</p>
           {promised.length > 0 ? <p className="font-semibold text-[#7a231d]">You have promised {joinNames(promised.map((n) => theNation(view.nations[n].name)))} peace. Breaking it costs {PACT_BROKEN_MORALE} morale in your whole country, and all others will trust you much less.</p> : <p>Every other country will trust you less.</p>}
           {odds && <p className="font-semibold">{view.provinces[order.to].name}: {odds.text}</p>}
           <div className="flex gap-2 pt-1">

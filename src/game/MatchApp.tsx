@@ -1,5 +1,6 @@
 // A match on the server: the same map and panels as the single-player game, fed with the views the
 // server sends for the player's own nation. Orders go to the server; no pause, no speeds, no browser save.
+import { setDayLength } from './realTime';
 import { Home, Mail, Newspaper as PaperIcon, Trophy, WifiOff } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Newspaper } from '../match/newspaper';
@@ -322,10 +323,13 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
     if (selection.army !== null && view && !selectedArmy) setSelection(NONE);
   }, [selection.army, view, selectedArmy]);
 
+  // march and building times are told in real time at the pace of the match
+  const dayMs = (clock?.stepMs ?? 0) * STEPS_PER_DAY;
+  setDayLength(dayMs);
   const markers = useMemo<ArmyMarker[]>(() => {
     if (!view) return [];
     return view.armies.map((a) => ({ ...armyMarker(view, a, { selected: a.id === selection.army, canOrder }), ...(group.includes(a.id) ? { chosen: true as const } : {}) }));
-  }, [view, selection.army, canOrder, group]);
+  }, [view, selection.army, canOrder, group, dayMs]); // eslint-disable-line react-hooks/exhaustive-deps
   const grouped = useMemo(() => (view ? view.armies.filter((a) => a.owner === view.me && group.includes(a.id)) : []), [view, group]);
   const onBox = (ids: number[]) => {
     pick.end();
@@ -472,7 +476,7 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
   }, [reports, playerKeyList]);
   const info = useMemo<CountryInfo | null>(
     () => (view && selection.province !== null ? infoFor(view, selection.province, canOrder, order) : null),
-    [view, selection.province, canOrder, order, infoFor],
+    [view, selection.province, canOrder, order, infoFor, dayMs], // eslint-disable-line react-hooks/exhaustive-deps
   );
 
   const onDiplomacy = (action: DiplomacyAction, target: number, trade?: Trade, days?: number) => {

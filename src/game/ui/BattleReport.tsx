@@ -1,4 +1,5 @@
 // What a battle cost and why it went as it did. It opens from the chronicle, the away report or the note that comes when a battle is over.
+import { inTime } from '../realTime';
 import { Flag as Surrender, Swords, X } from 'lucide-react';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { totalOf, UNIT_TYPES, type BattleCause, type GameEvent, type NationView } from '../../sim';
@@ -70,7 +71,7 @@ function Report({ view, e, onClose }: { view: NationView; e: ReportEvent; onClos
             <Swords className="mt-1 h-5 w-5 shrink-0 text-[#7a5a1d]" aria-hidden />
             <div className="min-w-0 flex-1">
               <h2 className="font-display text-[20px] font-bold leading-tight">Battle {PLACE[e.place]} {view.provinces[e.province]?.name}</h2>
-              <p className="text-[15px] italic text-ink/75">{calendarDate(e.tick, view.map)} · it lasted {e.hours} h</p>
+              <p className="text-[15px] italic text-ink/75">{calendarDate(e.tick, view.map)} · it lasted {inTime(e.hours)}</p>
             </div>
             <button ref={close} type="button" onClick={onClose} aria-label="Close" className="-mr-2 -mt-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-sm hover:bg-ink/10"><X className="h-5 w-5" aria-hidden /></button>
           </div>

@@ -1,5 +1,6 @@
 // Which special orders an army can be given, and the provinces they can be aimed at. Pure, and shared by the desktop card
 // and the phone sheet. It mirrors the sim's checks (orders.ts, sea.ts, works.ts) on what a view shows, like mobile/rules.ts `canEnter`.
+import { inTime } from '../realTime';
 import { PATROL_KM, BOMBARD_KM, ENTRENCH_PERCENT, ENTRENCH_STEPS, FIELDWORKS_DEFENSE, FORCED_LOSS_PERCENT, FORCED_PACE_PERCENT, SHIP_CAPACITY, STEPS_PER_HOUR } from '../../sim/balance';
 import { attackable } from './surprise';
 import { isPaved } from '../../sim/tracks';
@@ -14,7 +15,7 @@ export const isPlain = (a: ArmyAction): a is PlainAction => a !== 'sail' && a !=
 /** what a button does, where its name does not say it all */
 export const ACTION_TIP: Partial<Record<ArmyAction, string>> = {
   dig: `Engineers dig field works here: ${FIELDWORKS_DEFENSE}% less damage for whoever holds the province.`,
-  entrench: `Takes ${ENTRENCH_STEPS / STEPS_PER_HOUR} h. The army takes ${ENTRENCH_PERCENT}% less damage until it moves.`,
+  get entrench() { return `Takes ${inTime(ENTRENCH_STEPS / STEPS_PER_HOUR)}. The army takes ${ENTRENCH_PERCENT}% less damage until it moves.`; },
   force: `${FORCED_PACE_PERCENT - 100}% faster, but the army loses ${FORCED_LOSS_PERCENT}% of its hp for every day on the march.`,
   calm: 'Marches at its usual pace again.',
   patrol: `The warships stay in port and fight every enemy at sea within ${PATROL_KM} km. Submarines are found only by destroyers.`,

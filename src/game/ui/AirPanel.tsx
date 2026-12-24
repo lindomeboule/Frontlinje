@@ -1,4 +1,5 @@
 // Planes in the province panel: what stands on the airfield here, and what can be sent here from the airfields in reach.
+import { inTime } from '../realTime';
 import { Minus, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { PLANE_TYPES, planeCount, planeSteps, PLANES, STEPS_PER_HOUR, type PlaneHp, type PlaneType, type ProvinceView } from '../../sim';
@@ -41,11 +42,11 @@ function Base({ base, target, own, onSend }: { base: AirBase; target: Pick<Provi
   const going = kinds.filter((t) => chosen[t]);
   // some may have left since they were chosen
   const pick: PlanePick = Object.fromEntries(going.map((t) => [t, Math.min(chosen[t]!, base.ready[t]!)]));
-  const hours = Math.ceil(planeSteps(base.province, target, going.length ? going : kinds) / STEPS_PER_HOUR);
+  const hours = planeSteps(base.province, target, going.length ? going : kinds) / STEPS_PER_HOUR;
   const step = 'flex h-11 w-11 items-center justify-center rounded-sm border border-ink/30 hover:bg-ink/10 disabled:opacity-35';
   return (
     <li className="space-y-1 px-2 py-2">
-      <div className="flex justify-between text-[14px]"><span className="font-semibold">From {base.province.name}</span><span className="text-ink/70">arrives in {hours} h</span></div>
+      <div className="flex justify-between text-[14px]"><span className="font-semibold">From {base.province.name}</span><span className="text-ink/70">arrives in {inTime(hours)}</span></div>
       {kinds.map((t) => (
         <div key={t} className="flex items-center gap-2">
           <Sprite name={unitSprite(t)} size={36} />

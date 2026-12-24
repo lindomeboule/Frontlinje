@@ -1,9 +1,10 @@
 // The game screen: the world map with its armies, the top bar, the country panel and the start screen.
 // It reads the game only through viewFor and changes it only through orders given to the loop.
+import { inTime, setDayLength } from './realTime';
 import { Menu, Newspaper as PaperIcon, Trophy } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Countdown } from './ui/Countdown';
-import { GameLoop, UI_SPEEDS } from '../app/loop';
+import { GameLoop, realDayMs, UI_SPEEDS } from '../app/loop';
 import { addPaper, readPapers, savePapers } from '../app/soloPapers';
 import type { Newspaper } from '../match/newspaper';
 import { Newspaper as PaperPage, NewspaperBody } from './ui/Newspaper';
@@ -307,10 +308,13 @@ export function App() {
     if (selection.army !== null && view && !selectedArmy) setSelection(NONE);
   }, [selection.army, view, selectedArmy]);
 
+  // march and building times are told in real time at this speed; paused as at the slow one, like the countdown
+  const dayMs = realDayMs(UI_SPEEDS[gear === 0 ? 1 : gear]);
+  setDayLength(dayMs);
   const markers = useMemo<ArmyMarker[]>(() => {
     if (!view) return [];
     return view.armies.map((a) => ({ ...armyMarker(view, a, { selected: a.id === selection.army, canOrder }), ...(group.includes(a.id) ? { chosen: true as const } : {}) }));
-  }, [view, selection.army, canOrder, group]);
+  }, [view, selection.army, canOrder, group, dayMs]); // eslint-disable-line react-hooks/exhaustive-deps
   const grouped = useMemo(() => (view ? view.armies.filter((a) => a.owner === view.me && group.includes(a.id)) : []), [view, group]);
   const onBox = (ids: number[]) => {
     pick.end();
@@ -427,7 +431,7 @@ export function App() {
   // ---- the country panel ----
   const info = useMemo<CountryInfo | null>(
     () => (view && selection.province !== null ? countryInfo(view, selection.province, canOrder, order) : null),
-    [view, selection.province, canOrder, order],
+    [view, selection.province, canOrder, order, dayMs], // eslint-disable-line react-hooks/exhaustive-deps
   );
 
   const onDiplomacy = (action: DiplomacyAction, target: number, trade?: Trade, days?: number) => {
@@ -520,7 +524,7 @@ export function App() {
   );
   const awayDialog = catching > 0 ? (
     <div role="status" className="pointer-events-none absolute left-1/2 top-3 z-30 -translate-x-1/2 rounded-sm border border-amber-500/50 bg-wood/95 px-4 py-2 font-body text-[15px] text-amber-50 shadow-lg">
-      Playing what happened while you were away… {Math.ceil(catching / 6)} h left
+      Playing what happened while you were away… {inTime(catching / 6)} left
     </div>
   ) : away && <AwayDialog view={view} away={away} onClose={() => setAway(null)} onGo={onToDo} />;
   const firstHint = gear === 0 && view.tick === 0 && selection.province === null && selection.army === null;

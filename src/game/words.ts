@@ -1,3 +1,4 @@
+import { inTime } from './realTime';
 import { joinNames } from '../sim/names';
 import { AIR_DEFENCE_PERCENT, DRONE_RANGE_KM, FACTORY_COUNTRY_PERCENT, FACTORY_PERCENT, FORTRESS_PERCENT, HOSPITAL_MORALE, RAILWAY_PERCENT, RECRUIT_PERCENT, STRONG_AGAINST, TRADE_PERCENT, WORKS_PERCENT, WARSHIPS, isPlane, type PlaneType, type HeroId, type SpyMission, type Building, type Recruit, type Resource, type UnitType } from '../sim';
 import { SABOTAGE_PERCENT, SPY_MORALE, HERO_PERCENT, AIRFIELD_PLANES, PLANES, SCOUTED_HOURS, BOMBARD_KM, STORM_PERCENT } from '../sim/balance';
@@ -64,7 +65,7 @@ export const UNIT_NOTE: Partial<Record<Recruit, string>> = {
   destroyer: 'Fast. Finds submarines',
   submarine: 'Hidden until it is close',
   battleship: `Shells coasts within ${BOMBARD_KM} km`,
-  scout: `Shows the land round its target for ${SCOUTED_HOURS} h. Reaches ${PLANES.scout.km} km`,
+  get scout() { return `Shows the land round its target for ${inTime(SCOUTED_HOURS)}. Reaches ${PLANES.scout.km} km`; },
   fighter: `Can patrol from its airfield. Reaches ${PLANES.fighter.km} km`,
   bomber: `Hits troops and buildings. Reaches ${PLANES.bomber.km} km`,
   drone: `Damages an enemy building within ${DRONE_RANGE_KM} km. Flies once.`,

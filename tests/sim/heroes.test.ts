@@ -257,7 +257,7 @@ test('on the screen: the choice for an army, the hero who is there, and the list
   const spot = () => renderToStaticMarkup(h(HeroSpot, { view: viewFor(g, 0), target: { army: 0 }, order: () => undefined }));
   expect(spot()).toContain('Send a hero');
   applyOrder(g, send('moreau', { army: 0 }));
-  expect(spot()).toContain('There in 24 h');
+  expect(spot()).toContain('There in 4 h');
   wait(g);
   expect(spot()).toContain(HERO_BONUS.moreau);
   const all = renderToStaticMarkup(h(HeroesBody, { view: viewFor(g, 0) }));

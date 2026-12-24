@@ -48,7 +48,7 @@ export const idleArmies = (view: NationView): ArmyId[] =>
 
 /** What the player's provinces are making, the first to be done first. */
 export function underWay(view: NationView): Work[] {
-  const hours = (done: number) => Math.max(1, Math.ceil((done - view.tick) / STEPS_PER_HOUR));
+  const hours = (done: number) => (done - view.tick) / STEPS_PER_HOUR;
   return view.provinces
     .filter((p) => p.owner === view.me)
     .flatMap((p): Work[] => [

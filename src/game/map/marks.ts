@@ -1,5 +1,6 @@
 // What the map draws on and around a province, as pure data: the army pieces, and where buildings and goods stand.
 // Sizes and offsets are in screen pixels (the layers keep them fixed at any zoom); only `armyMarker` and `provinceMarks` read a view.
+import { inTime } from '../realTime';
 import { HERO_NAME } from '../words';
 import { armyPower } from '../../sim/power';
 import { goodsPercent, railPercent, workSteps } from '../../sim/buildings';
@@ -35,10 +36,8 @@ export function leadType(composition: Record<UnitType, number> | undefined, _uni
 /** the ship drawn for an army on the water: its own kind of warship, or the transport that carries it */
 export const boatOf = (lead: UnitType): UnitType => (SEA_UNIT_TYPES.includes(lead) ? lead : 'ship');
 
-/** "5 h", or "under 1 h" */
-export function etaLabel(hours: number): string {
-  return hours < 1 ? 'under 1 h' : `${Math.round(hours)} h`;
-}
+/** the real time a march of so many game hours takes: "50 min", "16 h" */
+export const etaLabel = (hours: number): string => inTime(hours);
 
 /**
  * Hours of marching left on an army's whole planned route: every step counted at its own pace (a voyage at the ships' pace over the straight line, a track is half the road pace (a paved one the whole), mountain troops keep theirs, a river is half as long again unless engineers bridge it,

@@ -85,7 +85,7 @@ test('while a building is under way others can wait their turn, until the list i
   const html = renderToStaticMarkup(h(ProvinceSection, { province: p, ownerName: 'Noll', isCapital: true, stock: rich, tick: 0, onBuild: noop, onRecruit: noop }));
   expect(html).not.toContain('Build: ');
   expect(html).toContain('Queue: Factory');
-  expect(html).toContain('done in 9 h');
+  expect(html).toContain('done in 1 h 24 min');
   const idle = renderToStaticMarkup(h(ProvinceSection, { province: viewFor(tiny(), 0).provinces[0], ownerName: 'Noll', isCapital: true, stock: rich, tick: 0, onBuild: noop, onRecruit: noop }));
   expect(idle).not.toContain('Queue: ');
   expect(idle).toContain('Build: Barracks');

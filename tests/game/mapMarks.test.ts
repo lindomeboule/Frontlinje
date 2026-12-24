@@ -38,9 +38,9 @@ test('hoursLeftRailwayOnOwnLandDoublesThePace', () => {
 });
 
 test('etaLabelFormats', () => {
-  expect(etaLabel(0.4)).toBe('under 1 h');
-  expect(etaLabel(5.2)).toBe('5 h');
-  expect(etaLabel(1)).toBe('1 h');
+  expect(etaLabel(0.4)).toBe('4 min');
+  expect(etaLabel(5.2)).toBe('52 min');
+  expect(etaLabel(24)).toBe('4 h');
 });
 
 test('enemyMarchShowsNoGoal', () => {
@@ -65,7 +65,7 @@ test('ownMarchShowsGoalAndTime', () => {
   const m = armyMarker(view, view.armies.find((x) => x.id === 0)!, { selected: false, canOrder: true });
   expect(m.side).toBe('self');
   expect(m.goal).toEqual(view.provinces[1].center);
-  expect(m.eta).toMatch(/h$/);
+  expect(m.eta).toMatch(/(h|min)$/);
   expect(m.legs?.length).toBe(1);
   expect(m.route).toBeUndefined(); // the gold line is for the selected army only
 });

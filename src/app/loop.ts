@@ -20,6 +20,9 @@ export const AI_INTERVAL_STEPS = 36;
 
 const REAL_MS_PER_STEP_AT_1X = 600_000;
 
+/** the real length of a game day at `speed`, ms */
+export const realDayMs = (speed: Speed): number => (STEPS_PER_DAY * REAL_MS_PER_STEP_AT_1X) / speed;
+
 export interface LoopOptions {
   onRejected?: (order: Order, reason: string) => void;
   /** with what happened that day, and the points the day before */

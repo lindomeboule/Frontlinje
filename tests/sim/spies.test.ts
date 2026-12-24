@@ -195,7 +195,7 @@ test('the panel: sending, what is under way, and the guards at home', () => {
   const home = () => renderToStaticMarkup(h(SpiesHome, { view: viewFor(g, 0), order: () => undefined }));
   expect(abroad()).toContain(`Send a spy · ${SPY_COST} money`);
   applyOrder(g, send());
-  expect(abroad()).toContain('There in 12 h');
+  expect(abroad()).toContain('There in 2 h');
   expect(home()).toContain('Spies · 1 of 3');
   expect(home()).toContain('Hire a guard');
   applyOrder(g, send('watch', 0));

@@ -75,7 +75,7 @@ test('armyRows gives goal and time left to a marching army, nothing to a standin
   g.armies.find((x) => x.id === 0)!.path = [1, 2];
   const [r] = armyRows(viewFor(g, 0));
   expect(r.goal).toBe('P2');
-  expect(r.eta).toMatch(/^(under 1 h|\d+ h)$/);
+  expect(r.eta).toMatch(/^(\d+ h )?\d+ (h|min)$/);
 });
 
 import { clockRoom, STORES_ROW_W, TOP_BAR_WIDE_FROM } from '../../src/game/mobile/MobileTopBar';

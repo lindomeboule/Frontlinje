@@ -1,3 +1,4 @@
+import { inTime } from '../realTime';
 import { X } from 'lucide-react';
 import { useRef, useState, type ReactNode } from 'react';
 import {
@@ -65,15 +66,15 @@ const ALL_BUILT = 'Everything is built here. Upgrade what stands here instead.';
 const NO_UPGRADES = 'Nothing to upgrade here. A finished building can be raised to level 4.';
 const NOTHING_YET = 'Nothing you can order right now.';
 const notYet = (n: number): string => `Not yet (${n})`;
-const doneIn = (hours: number): string => `done in ${hours} h`;
+const doneIn = (hours: number): string => `done in ${inTime(hours)}`;
 
 /** "Buys 10 iron and 20 coal for 105 money" */
 const purchaseText = (deals: Purchase[]): string => `Buys ${deals.map((d) => `${d.amount} ${STOCK_NAME[d.good]}`).join(' and ')} for ${deals.reduce((s, d) => s + d.money, 0)} money`;
 const SEND_DRONE = 'Send a drone here';
 const dronesReady = (n: number): string => `${n} ${n === 1 ? 'drone' : 'drones'} ready. Click a province of a country you are at war with to send one.`;
-const droneNote = (ready: number, hours: number): string => `${ready} ready in reach · arrives in ${hours} h`;
+const droneNote = (ready: number, hours: number): string => `${ready} ready in reach · arrives in ${inTime(hours)}`;
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-const hoursFor = (steps: number): number => Math.ceil(steps / STEPS_PER_HOUR);
+const hoursFor = (steps: number): number => steps / STEPS_PER_HOUR;
 
 /** something the province can be told to make */
 interface Choice {
@@ -167,7 +168,7 @@ function ShortRows({ list, verb, line, more }: { list: Choice[]; verb: string; /
                 <span className="flex flex-wrap items-center gap-x-2 text-[16px] font-semibold leading-tight">{c.name}{c.level && <Level level={c.level} />}{line?.(c)}</span>
                 <span className="flex flex-wrap items-center gap-x-2 text-[14px] leading-tight">
                   <GoodsCost cost={c.cost} lacking={c.lack.map((m) => m.good)} size={16} />
-                  <span className="text-ink/70">{c.hours} h</span>
+                  <span className="text-ink/70">{inTime(c.hours)}</span>
                 </span>
               </span>
             </button>
@@ -223,7 +224,7 @@ function Choices({ list, verb, busy, done }: { list: Choice[]; verb: string; bus
                 <div className="copy text-[13px] leading-snug text-ink/70">{c.help}</div>
                 <div className="flex flex-wrap items-center gap-x-3 text-[14px]">
                   <GoodsCost cost={c.cost} lacking={c.lack.map((m) => m.good)} size={18} />
-                  <span className="text-ink/60">{c.hours} h</span>
+                  <span className="text-ink/60">{inTime(c.hours)}</span>
                 </div>
                 {c.lack.length > 0 && c.buy && <div className="copy text-[13px] font-semibold text-[#7a5a1d]">{purchaseText(c.buy)}</div>}
               </div>
@@ -279,7 +280,7 @@ function Units({ list, verb, busy, free }: { /** what costs nothing to keep in t
             foot={
               <span className="ml-auto flex flex-wrap items-center gap-x-2 text-[14px]">
                 <GoodsCost cost={c.cost} lacking={c.lack.map((m) => m.good)} size={18} />
-                <span className="text-ink/60">{c.hours} h</span>
+                <span className="text-ink/60">{inTime(c.hours)}</span>
                 {can(c) && c.lack.length > 0 && c.buy && <span className="copy w-full text-[13px] font-semibold text-[#7a5a1d]">{purchaseText(c.buy)}</span>}
               </span>
             }
@@ -300,7 +301,7 @@ export function ProvinceSection({ rules, province: p, ownerName, isCapital, stoc
   const mine = stock !== null;
   const orders = useRef<HTMLDivElement>(null);
   useJump(orders, (to) => mine && to !== 'mission', (to) => setShown(to === 'recruit' ? 'recruit' : 'build'));
-  const hours = (done: number) => Math.max(1, Math.ceil((done - tick) / STEPS_PER_HOUR));
+  const hours = (done: number) => (done - tick) / STEPS_PER_HOUR;
   // a harbour is for the coast, and ships (like the harbour) only where a fleet has water to sail: not inland, not on a closed coast
   const sails = p.terrain === 'coast' && (p.sails?.length ?? 0) > 0;
   const whole = region && region.owned === region.size ? region.percent : 0, today = dayPercent(region?.today && { kind: region.today, region: region.region }, p);

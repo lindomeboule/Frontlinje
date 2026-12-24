@@ -1,3 +1,4 @@
+import { inTime } from '../realTime';
 import { Anchor, Pencil, Ban, Radar, Bomb, ChevronsRight, Footprints, Shield, Construction, Crosshair, Merge, Shovel, Split, Star, Undo2, Square, X, type LucideIcon } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { isHolding, RANK_PERCENT, RETREAT_LOSS_PERCENT, rankOf, winsToNext, STEPS_PER_HOUR, UNIT_TYPES, unitsAtLeast, type ArmyView, type NationView, type Order } from '../../sim';
@@ -27,21 +28,19 @@ const SELECTED_ARMY = 'Selected army';
 
 const armyOf = (nation: string): string => `Army of ${theNation(nation)}`;
 const inBattleAt = (where: string): string => `In battle at ${where}.`;
-const retreatingTo = (goal: string, hours: number | null): string => `Retreating to ${goal}${hours === null ? '' : `, there in ${hours} h`}. It takes no orders until then.`;
-const marchingTo = (goal: string, hours: number | null): string => `Marching to ${goal}${hours === null ? '' : `, arriving in ${hours} h`}.`;
-/** the card's time left in whole hours, counting every step by its own way (track, railway) like the map's flag does */
-const wholeHours = (h: number | null): number | null => (h === null ? null : Math.max(1, Math.ceil(h)));
+const retreatingTo = (goal: string, hours: number | null): string => `Retreating to ${goal}${hours === null ? '' : `, there in ${inTime(hours)}`}. It takes no orders until then.`;
+const marchingTo = (goal: string, hours: number | null): string => `Marching to ${goal}${hours === null ? '' : `, arriving in ${inTime(hours)}`}.`;
 const holdingRoad = (from: string, to: string): string => `Holding the road between ${from} and ${to}.`;
 const standingIn = (where: string): string => `Standing in ${where}.`;
 const ACTION_ICON: Record<ArmyAction, LucideIcon> = { sail: Anchor, bombard: Bomb, stopBombard: Ban, dig: Shovel, pave: Construction, entrench: Shield, force: ChevronsRight, calm: Footprints, patrol: Radar, stopPatrol: Ban };
-/** whole hours until a work falls due, at least 1 */
-const hoursTo = (view: Pick<NationView, 'tick'>, done: number): number => Math.max(1, Math.ceil((done - view.tick) / STEPS_PER_HOUR));
-const digging = (hours: number): string => `Digging trenches, done in ${hours} h.`;
-const entrenching = (hours: number): string => `Digging in, done in ${hours} h.`;
+/** game hours until a work falls due */
+const hoursTo = (view: Pick<NationView, 'tick'>, done: number): number => (done - view.tick) / STEPS_PER_HOUR;
+const digging = (hours: number): string => `Digging trenches, done in ${inTime(hours)}.`;
+const entrenching = (hours: number): string => `Digging in, done in ${inTime(hours)}.`;
 const DUG_IN = `Dug in: takes ${ENTRENCH_PERCENT}% less damage.`;
 const PATROL = `On patrol: fights enemies at sea within ${PATROL_KM} km.`;
 const FORCED = `Forced march: loses ${FORCED_LOSS_PERCENT}% hp a day while it marches.`;
-const paving = (to: string, hours: number): string => `Building a road to ${to}, done in ${hours} h.`;
+const paving = (to: string, hours: number): string => `Building a road to ${to}, done in ${inTime(hours)}.`;
 const bombarding = (target: string): string => `Bombarding ${target}.`;
 /** on a phone, where the row of buttons has little room */
 const mergeShort = (units: number): string => `Join ${unitsText(units)}`;
@@ -137,7 +136,7 @@ export function ArmyCardBody({ view, army, onHalt, onSplit, onMerge, onChooseTar
             {army.name ? army.name : composition?.hero && army.hero ? HERO_NAME[army.hero] : mine ? (fleet ? YOUR_FLEET : YOUR_ARMY) : armyOf(owner?.name ?? UNKNOWN_NATION)}{army.units === undefined ? '' : ` · ${unitsText(army.units)}`}{mine && <InfoDot about={fleet ? 'fleet' : 'strength'} dark />}
           </h3>
           <p className="copy text-[14px] text-amber-50/80">
-            {army.retreating && goal ? retreatingTo(goal, mine ? wholeHours(hoursLeft(view, army)) : null) : army.inBattle ? inBattleAt(where) : isHolding(army) ? holdingRoad(where, goal!) : goal ? marchingTo(goal, mine ? wholeHours(hoursLeft(view, army)) : null) : standingIn(where)}
+            {army.retreating && goal ? retreatingTo(goal, mine ? hoursLeft(view, army) : null) : army.inBattle ? inBattleAt(where) : isHolding(army) ? holdingRoad(where, goal!) : goal ? marchingTo(goal, mine ? hoursLeft(view, army) : null) : standingIn(where)}
           </p>
           {army.work && (
             <p className="copy text-[14px] text-amber-50/80">

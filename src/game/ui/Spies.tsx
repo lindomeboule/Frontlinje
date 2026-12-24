@@ -1,4 +1,5 @@
 // Spies in the country panel: sending one, what it does and what it has found out; at home, the guards and where the others are.
+import { inTime } from '../realTime';
 import { useState } from 'react';
 import { guardsOf, isHostile, MISSIONS, SPIES_FROM_DAY, SPIES_MOST, SPY_COST, SPY_PAY, STEPS_PER_DAY, STEPS_PER_HOUR, STOCK_KEYS, type NationView, type Order, type Resource, type Spy, type SpyMission, type UnitType } from '../../sim';
 import { GUARD_RISK, SPY_RISK, SPY_TRAVEL_STEPS } from '../../sim/balance';
@@ -8,7 +9,7 @@ import { BUILDING_NAME, buildingName, HERO_NAME, MISSION_HELP, MISSION_NAME, uni
 import { Section } from './parts';
 
 const button = 'min-h-11 rounded-sm border border-ink/40 px-3 text-[14px] font-semibold hover:bg-ink/10 disabled:opacity-45';
-const hoursTo = (view: NationView, tick: number): number => Math.max(1, Math.ceil((tick - view.tick) / STEPS_PER_HOUR));
+const hoursTo = (view: NationView, tick: number): number => (tick - view.tick) / STEPS_PER_HOUR;
 
 function MissionPick({ value, war, label, onChange }: { value: SpyMission; war: boolean; label: string; onChange(m: SpyMission): void }) {
   return (
@@ -25,7 +26,7 @@ function AtWork({ view, spy, war, order }: { view: NationView; spy: Spy; war: bo
       <div className="flex items-center gap-2.5">
         <Sprite name="spy" size={44} />
         <div className="min-w-0 flex-1 leading-tight">
-          <div className="text-[16px] font-bold">{spy.ready > view.tick ? `There in ${hoursTo(view, spy.ready)} h` : MISSION_NAME[spy.mission]}</div>
+          <div className="text-[16px] font-bold">{spy.ready > view.tick ? `There in ${inTime(hoursTo(view, spy.ready))}` : MISSION_NAME[spy.mission]}</div>
           <div className="copy text-[13px] text-ink/75">{MISSION_HELP[spy.mission]} At least {SPY_RISK[spy.mission]}% risk of being caught each day.</div>
         </div>
       </div>
@@ -67,7 +68,7 @@ export function SpiesAbroad({ view, nation, order }: { view: NationView; nation:
                 </button>
               )}
             </div>
-            <p className="copy text-[12px] text-ink/65">Takes {SPY_TRAVEL_STEPS / STEPS_PER_HOUR} h, then {SPY_PAY} money a day.</p>
+            <p className="copy text-[12px] text-ink/65">Takes {inTime(SPY_TRAVEL_STEPS / STEPS_PER_HOUR)}, then {SPY_PAY} money a day.</p>
           </div>
         )}
       </div>
@@ -90,7 +91,7 @@ export function SpiesHome({ view, order }: { view: NationView; order(o: Order): 
         </div>
         {away.length > 0 && (
           <ul className="text-[14px]">
-            {away.map((s) => <li key={s.id}><b>{view.nations[s.at].name}</b>: {MISSION_NAME[s.mission].toLowerCase()}{s.ready > view.tick ? `, there in ${hoursTo(view, s.ready)} h` : ''}</li>)}
+            {away.map((s) => <li key={s.id}><b>{view.nations[s.at].name}</b>: {MISSION_NAME[s.mission].toLowerCase()}{s.ready > view.tick ? `, there in ${inTime(hoursTo(view, s.ready))}` : ''}</li>)}
           </ul>
         )}
         <div className="flex flex-wrap gap-2">
@@ -144,7 +145,7 @@ export function BooksReport({ view, nation }: { view: NationView; nation: number
       <Section title="What is being made">
         {b.works.length ? (
           <ul className="space-y-0.5 font-body text-[15px]">
-            {b.works.map((w) => <li key={`${w.province}${w.building ?? w.unit}`}><b>{place(w.province)}</b>: {w.building ? buildingName(w.building, view.provinces[w.province].resource) || BUILDING_NAME[w.building] : UNIT_NAME[w.unit!]}, done in {hoursTo(view, w.done)} h</li>)}
+            {b.works.map((w) => <li key={`${w.province}${w.building ?? w.unit}`}><b>{place(w.province)}</b>: {w.building ? buildingName(w.building, view.provinces[w.province].resource) || BUILDING_NAME[w.building] : UNIT_NAME[w.unit!]}, done in {inTime(hoursTo(view, w.done))}</li>)}
           </ul>
         ) : <p className="font-body text-[14px] italic text-ink/70">Nothing just now.</p>}
       </Section>

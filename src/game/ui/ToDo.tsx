@@ -1,4 +1,5 @@
 // Two lists of the player's own: what waits (provinces that build nothing, the armies, what is under way), and every province with what it makes.
+import { inTime } from '../realTime';
 import { ChevronRight, ListChecks, X } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { MORALE_CAP, type ArmyId, type NationView, type ProvinceId } from '../../sim';
@@ -69,7 +70,7 @@ function Provinces({ view, onProvince }: ListProps) {
                 <button type="button" onClick={() => onProvince(p.id, 'build')} className={row}>
                   <span className="min-w-0 flex-1 leading-tight">
                     <span className="block truncate font-semibold">{p.name}</span>
-                    <span className={`block truncate text-[14px] ${p.work.length ? 'text-ink/75' : 'italic text-ink/70'}`}>{p.work.map((w) => `${workName(view, w)}, ${w.hours} h`).join(' · ') || 'Nothing under way'}</span>
+                    <span className={`block truncate text-[14px] ${p.work.length ? 'text-ink/75' : 'italic text-ink/70'}`}>{p.work.map((w) => `${workName(view, w)}, ${inTime(w.hours)}`).join(' · ') || 'Nothing under way'}</span>
                   </span>
                   <span className="shrink-0 text-right leading-tight">
                     <span className="block font-bold">{p.extra > 0 && <span className="mr-1.5 rounded-sm bg-[#4b5a22] px-1 text-[13px] font-semibold text-amber-50">+{p.extra}%</span>}+{p.perDay}</span>
@@ -121,7 +122,7 @@ function Waiting({ view, onProvince, onArmy }: ListProps) {
                     <span className="block truncate font-semibold">{workName(view, w)}</span>
                     <span className="block truncate text-[14px] text-ink/75">{w.name}</span>
                   </span>
-                  <span className="shrink-0 text-[14px] text-ink/75">{w.hours} h left</span>
+                  <span className="shrink-0 text-[14px] text-ink/75">{inTime(w.hours)} left</span>
                 </button>
               </li>
             ))}
