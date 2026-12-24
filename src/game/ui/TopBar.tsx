@@ -8,7 +8,7 @@ import { TONE_BAR } from './Goods';
 
 const SHOW_HOME = 'Show my nation on the map';
 const CLOCK_LABEL = 'Match clock';
-const SPEED_LABEL = 'Game speed';
+const SPEED_LABEL = 'How long a day takes';
 const START_TIME = 'Start the clock (space)';
 const PAUSE = 'Pause (space)';
 const STORES = 'Your stores: open the country file';
@@ -121,7 +121,7 @@ export function TopBar(p: TopBarProps) {
                   e.currentTarget.blur();
                   p.onSpeed?.(s);
                 }}
-                className={`h-11 min-w-11 border-l border-amber-500/30 px-1.5 font-display text-[15px] ${p.speed === s ? 'bg-amber-500 font-bold text-wood-dark' : 'text-amber-100 hover:bg-white/10'}`}
+                className={`h-11 min-w-11 whitespace-nowrap border-l border-amber-500/30 px-1.5 font-body text-[14px] font-semibold ${p.speed === s ? 'bg-amber-500 font-bold text-wood-dark' : 'text-amber-100 hover:bg-white/10'}`}
               >
                 {label}
               </button>

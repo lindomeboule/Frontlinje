@@ -131,9 +131,11 @@ void main() {
   if (mod(more.z, 2.0) > 0.5) { vec2 o = (at - cam.xy) * cam.z + view * 0.5 + mid - size * 0.5; p += (floor(o * dpr + 0.5) / dpr) - o; }
   gl_Position = alpha <= 0.0 ? vec4(2, 2, 2, 1) : project(at, p);
 }`;
-/** nation names: strips bent along an arc, sized in km; they fade as they grow past reading size. `size`: km, and the zoom its capital leaves room from (0: always, below 0: only once the flags are in) */
-export const NAME_VS = `${HEAD} layout(location=0) in vec2 at; layout(location=1) in vec2 tex; layout(location=2) in vec2 size; out vec2 uv; flat out float alpha;
+/** nation names: strips bent along an arc, sized in km; they fade as they grow past reading size, and before `leave` px per km (0: never). `size`: km, and the zoom its capital leaves room from (0: always, below 0: only once the flags are in) */
+export const NAME_VS = `${HEAD} layout(location=0) in vec2 at; layout(location=1) in vec2 tex; layout(location=2) in vec2 size; uniform float leave; out vec2 uv; flat out float alpha;
 void main() { uv = tex; float px = size.x * cam.z; alpha = smoothstep(9.0, 12.0, px) * mix(0.92, 0.0, smoothstep(34.0, 72.0, px));
+  // the names of the provinces and the armies need the room: by the zoom they come in at, the country's is gone
+  if (leave > 0.0) alpha *= 1.0 - smoothstep(leave * 0.78, leave, cam.z);
   // where its capital's flag and name would lie on it, it waits: from the zoom they come in to the one where there is room beside them
   if (size.y < 0.0) alpha *= smoothstep(0.17, 0.2, cam.z);
   else if (size.y > 0.0) alpha *= max(1.0 - smoothstep(0.17, 0.2, cam.z), smoothstep(size.y, size.y * 1.15, cam.z)); gl_Position = alpha <= 0.0 ? vec4(2, 2, 2, 1) : project(at, vec2(0)); }`;

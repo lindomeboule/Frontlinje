@@ -2,7 +2,7 @@
 import { inTime } from '../realTime';
 import { ChevronRight, ListChecks, X } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
-import { MORALE_CAP, type ArmyId, type NationView, type Order, type ProvinceId } from '../../sim';
+import { MORALE_CAP, type ArmyId, type Building, type NationView, type Order, type ProvinceId } from '../../sim';
 import { buildingSprite, Sprite, unitSprite } from '../art/sprites';
 import { ArmyList } from '../mobile/ArmyList';
 import { idleArmies, idleProvinces, moraleTrend, provincesByGood, readyCount, underWay, type Work } from '../toDo';
@@ -90,7 +90,17 @@ function Provinces({ view, onProvince }: ListProps) {
   );
 }
 
-function Waiting({ view, onProvince, onArmy }: ListProps) {
+/** one press puts what is worth building there on the production list */
+function Next({ view, order, province, building, level }: { view: NationView; order(o: Order): void; province: ProvinceId; building: Building; level: number }) {
+  const p = view.provinces[province], name = `${cap(buildingName(building, p.resource))}${level > 1 ? ` ${level}` : ''}`;
+  return (
+    <button type="button" onClick={() => order({ type: 'plan', nation: view.me, province, building })} aria-label={`Put on the production list: ${name}, ${p.name}`} title="Put it on the production list" className="seal-green flex min-h-11 w-[132px] shrink-0 items-center gap-1.5 rounded-sm px-2 text-left font-body text-[14px] font-semibold leading-tight text-amber-50">
+      <Sprite name={buildingSprite(building, false)} size={26} /> <span>+ {name}</span>
+    </button>
+  );
+}
+
+function Waiting({ view, order, onProvince, onArmy }: ListProps) {
   const idle = idleProvinces(view), still = idleArmies(view).length, work = underWay(view);
   return (
     <div className="space-y-5">
@@ -98,12 +108,15 @@ function Waiting({ view, onProvince, onArmy }: ListProps) {
         {idle.length ? (
           <Rows>
             {idle.map((p) => (
-              <li key={p.id}>
+              <li key={p.id} className="flex items-center gap-2">
                 <button type="button" onClick={() => onProvince(p.id, 'build')} className={row}>
-                  <span className="min-w-0 flex-1 truncate font-semibold">{p.name}</span>
-                  <span className={`shrink-0 text-[14px] ${p.ready ? 'font-semibold text-[#4b5a22]' : 'italic text-ink/70'}`}>{p.ready ? 'Can build now' : 'Too little in store'}</span>
+                  <span className="min-w-0 flex-1 leading-tight">
+                    <span className="block truncate font-semibold">{p.name}</span>
+                    <span className={`block text-[14px] ${p.ready ? 'font-semibold text-[#4b5a22]' : 'italic text-ink/70'}`}>{p.ready ? 'Can build now' : 'Too little in store'}</span>
+                  </span>
                   <ChevronRight className="h-4 w-4 shrink-0 text-ink/60" aria-hidden />
                 </button>
+                {p.next && <Next view={view} order={order} province={p.id} {...p.next} />}
               </li>
             ))}
           </Rows>

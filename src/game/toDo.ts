@@ -10,6 +10,8 @@ export interface IdleProvince {
   name: string;
   /** there is something to build here that the stores can pay for now */
   ready: boolean;
+  /** what it could well build next */
+  next?: { building: Building; level: number };
 }
 export interface Work {
   id: ProvinceId;
@@ -28,13 +30,23 @@ const buildable = (view: NationView, p: ProvinceView): { b: Building; level: num
     ({ b, level }) => level <= MAX_LEVEL && (b !== 'harbour' || level > 1 || (p.terrain === 'coast' && (p.sails?.length ?? 0) > 0)) && opensOn(view, level) === null,
   );
 
+/** What is worth building first: what brings in more, somewhere to recruit, then a second level of what brings in more; else the first there is. */
+function suggest(view: NationView, p: ProvinceView): { building: Building; level: number } | undefined {
+  const can = buildable(view, p);
+  const recruits = view.provinces.some((q) => q.owner === view.me && (q.buildings.includes('barracks') || q.construction?.building === 'barracks')) || (view.plan ?? []).some((i) => i.building === 'barracks');
+  const wish: [Building, number][] = [...(recruits ? [] : [['barracks', 1] as [Building, number]]), ['works', 1], ['trade', 1], ['works', 2], ['trade', 2], ['hospital', 1], ['barracks', 1]];
+  for (const [b, level] of wish) if (can.some((c) => c.b === b && c.level === level)) return { building: b, level };
+  const first = [...can].sort((a, b) => a.level - b.level)[0];
+  return first && { building: first.b, level: first.level };
+}
+
 /** Own provinces that build nothing though they could: those with something to afford first, the capital before the rest. */
 export function idleProvinces(view: NationView): IdleProvince[] {
   const capital = view.nations[view.me]?.capital, rows: IdleProvince[] = [];
   for (const p of view.provinces) {
     if (p.owner !== view.me || p.construction || waitingIn(p, view.plan, 'build')) continue; // what is on the production list is seen to
     const list = buildable(view, p);
-    if (list.length) rows.push({ id: p.id, name: p.name, ready: list.some(({ b, level }) => canAfford(view.stock, buildCost(b, level))) });
+    if (list.length) rows.push({ id: p.id, name: p.name, ready: list.some(({ b, level }) => canAfford(view.stock, buildCost(b, level))), next: suggest(view, p) });
   }
   return rows.sort((a, b) => Number(b.ready) - Number(a.ready) || Number(b.id === capital) - Number(a.id === capital) || a.name.localeCompare(b.name, 'en'));
 }

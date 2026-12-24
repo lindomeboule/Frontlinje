@@ -45,6 +45,7 @@ export const MSG = {
   fullyBuilt: 'It is already at its highest level.',
   queueFull: (n: number) => `Only ${n} can wait in a province. Let one be finished first.`,
   planFull: (n: number) => `There are ${n} on the production list already.`,
+  onlyUnitsRepeat: 'Only units can be recruited over and over.',
   notInQueue: 'That is no longer waiting.',
   cantAfford: "You can't afford that.",
   unknownUnit: 'No such unit type.',

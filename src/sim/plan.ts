@@ -69,6 +69,7 @@ export function standings(plan: readonly PlanItem[], owner: number, stock: Stock
 export function runPlan(state: GameState, nation: Nation): void {
   if (!nation.plan) return;
   const stands = standings(nation.plan, nation.id, nation.stock, state.provinces, state.flights);
+  const again: PlanItem[] = [];
   const stays = nation.plan.filter((item, i) => {
     if (stands[i].is === 'gone') return false;
     if (stands[i].is !== 'starts') return true;
@@ -77,9 +78,27 @@ export function runPlan(state: GameState, nation: Nation): void {
     for (const k of STOCK_KEYS) nation.stock[k] -= cost[k] ?? 0;
     if (item.building) p.construction = { building: item.building, done: state.tick + workSteps(p, item.building, undefined, nation.perks?.faster) };
     else p.recruiting = { unit: item.unit!, done: state.tick + recruitSteps(p, item.unit!) };
-    return false;
+    if (item.again) again.push(item);
+    return item.again === true;
   });
+  for (const item of again) takeTurns(stays, item);
   keep(nation, stays);
+}
+
+/** A unit that is recruited over and over keeps its place, but lets the others that wait in its province have their turn between. */
+function takeTurns(plan: PlanItem[], item: PlanItem): void {
+  const at = plan.indexOf(item), last = plan.reduce((n, i, at) => (i.unit !== undefined && i.province === item.province ? at : n), at);
+  if (last > at) plan.splice(last, 0, ...plan.splice(at, 1));
+}
+
+/** Has a unit of the list recruited over and over, or once; a text says why not. */
+export function repeatPlan(nation: Nation, id: number, on: boolean): string | null {
+  const item = nation.plan?.find((i) => i.id === id);
+  if (!item) return MSG.notInQueue;
+  if (item.unit === undefined) return MSG.onlyUnitsRepeat;
+  if (on) item.again = true;
+  else delete item.again;
+  return null;
 }
 
 function keep(nation: Nation, plan: PlanItem[]): void {

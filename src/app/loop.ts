@@ -5,13 +5,13 @@ import { applyOrder, step, STEPS_PER_DAY, viewFor, type GameEvent, type GameStat
 export const SPEEDS = [0, 1, 6, 10, 12, 36, 60, 72, 240, 480, 600, 3600, 7200, 14400, 20000, 28800] as const;
 export type Speed = (typeof SPEEDS)[number];
 export type Gear = 1 | 2 | 3 | 4;
-/** the gears of the top bar: a game day in 4 hours, in 40 minutes, in 6 minutes and in 24 seconds of real time */
+/** the gears of the top bar, named by the length of a day: a game day in 4 hours, in 40 minutes, in 6 minutes and in 24 seconds of real time */
 export const UI_SPEEDS = { 1: 6, 2: 36, 3: 240, 4: 3600 } as const satisfies Record<Gear, Speed>;
 export const GEARS: readonly { gear: Gear; label: string; help: string }[] = [
-  { gear: 1, label: '1×', help: 'A game day takes 4 hours. Goes on while you are away' },
-  { gear: 2, label: '6×', help: 'A game day takes 40 minutes. Goes on while you are away' },
-  { gear: 3, label: '40×', help: 'A game day takes 6 minutes' },
-  { gear: 4, label: '600×', help: 'A game day takes 24 seconds' },
+  { gear: 1, label: '4 h', help: 'A game day takes 4 hours. Goes on while you are away' },
+  { gear: 2, label: '40 min', help: 'A game day takes 40 minutes. Goes on while you are away' },
+  { gear: 3, label: '6 min', help: 'A game day takes 6 minutes' },
+  { gear: 4, label: '24 s', help: 'A game day takes 24 seconds' },
 ];
 /** Never run more than this many steps in one call, so a long gap cannot freeze the page. */
 export const MAX_STEPS_PER_ADVANCE = 60;

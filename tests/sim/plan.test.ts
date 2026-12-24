@@ -101,6 +101,31 @@ test('a unit is paid for once; without its building it waits and holds nothing b
   expect(money - n.stock.money).toBe(recruitCost('infantry').money ?? 0);
 });
 
+test('a repeated unit starts again and again, and lets the others of its province in between', () => {
+  const g = game(), p = g.provinces[0], again = (id: number, on: boolean): Order => ({ type: 'planRepeat', nation: 0, id, on });
+  p.buildings = ['barracks'];
+  applyOrder(g, plan(0, { unit: 'infantry' }));
+  applyOrder(g, plan(0, { unit: 'cavalry' }));
+  applyOrder(g, plan(1, { building: 'trade' }));
+  expect(reason(g, again(1, true))).toBe('');
+  expect(reason(g, again(3, true))).toBe(MSG.onlyUnitsRepeat);
+  expect(reason(g, again(9, true))).toBe(MSG.notInQueue);
+  expect(deserialize(serialize(g))).toEqual(g);
+  const made: string[] = [];
+  for (let i = 0; i < 4; i++) {
+    step(g);
+    made.push(p.recruiting!.unit);
+    const done = p.recruiting!.done;
+    while (g.tick < done - 1) step(g);
+  }
+  expect(made).toEqual(['infantry', 'cavalry', 'infantry', 'infantry']);
+  expect(g.nations[0].plan!.map((i) => i.id)).toEqual([1]);
+  applyOrder(g, again(1, false));
+  step(g);
+  while (p.recruiting) step(g);
+  expect(g.nations[0].plan).toBeUndefined();
+});
+
 test('lost land leaves the list, and nobody else sees it', () => {
   const g = game();
   applyOrder(g, plan(0, { building: 'trade' }));

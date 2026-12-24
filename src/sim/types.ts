@@ -209,6 +209,8 @@ export interface PlanItem {
   province: ProvinceId;
   building?: Building;
   unit?: Recruit;
+  /** a unit that is recruited again and again: the line stays when one starts */
+  again?: true;
 }
 
 /** a standing work order of engineers: dig in where they stand, or pave the track to a neighbour; `done` is the tick it is finished */
@@ -457,6 +459,8 @@ export type Order =
   | { type: 'unqueue'; nation: NationId; province: ProvinceId; list: 'build' | 'recruit'; index: number }
   /** puts a building or a unit at the end of the country's production list; it is paid for when it starts */
   | { type: 'plan'; nation: NationId; province: ProvinceId; building?: Building; unit?: Recruit }
+  /** a unit on that list is recruited over and over, or once */
+  | { type: 'planRepeat'; nation: NationId; id: number; on: boolean }
   /** moves a line of that list to a place in it (0: the top), or strikes it (null) */
   | { type: 'planChange'; nation: NationId; id: number; to: number | null }
   | { type: 'launchDrone'; nation: NationId; province: ProvinceId; target: ProvinceId }

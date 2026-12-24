@@ -213,18 +213,25 @@ export interface NameItem {
 }
 
 /** Names that fit without lying on each other: best rank first, a name that would touch one already placed is left out. */
-export function layoutNames<T extends NameItem>(items: T[], kmPerPx: number, fontPx: number): T[] {
+export interface NameBox { x0: number; x1: number; y0: number; y1: number }
+/** `blocked`: what stands on the map (armies): a name it would hide moves a line down, or beside its place, if there is room. */
+export function layoutNames<T extends NameItem>(items: T[], kmPerPx: number, fontPx: number, blocked: readonly NameBox[] = []): T[] {
   const sorted = [...items].sort((a, b) => a.rank - b.rank || a.id - b.id);
-  const placed: { x0: number; x1: number; y0: number; y1: number }[] = [];
+  const placed: NameBox[] = [];
+  const on = (r: NameBox, q: NameBox) => r.x0 < q.x1 && r.x1 > q.x0 && r.y0 < q.y1 && r.y1 > q.y0;
   const out: T[] = [];
   for (const it of sorted) {
     const f = it.px ?? fontPx;
     const h = f * 1.15 * kmPerPx;
     const w = it.text.length * f * 0.52 * kmPerPx;
-    const r = { x0: it.x - w / 2, x1: it.x + w / 2, y0: it.y - h / 2, y1: it.y + h / 2 };
-    if (placed.some((q) => r.x0 < q.x1 && r.x1 > q.x0 && r.y0 < q.y1 && r.y1 > q.y0)) continue;
+    const at = (dx: number, dy: number): NameBox => ({ x0: it.x + dx - w / 2, x1: it.x + dx + w / 2, y0: it.y + dy - h / 2, y1: it.y + dy + h / 2 });
+    const beside = w / 2 + 14 * kmPerPx;
+    let [dx, dy] = [0, 0];
+    if (blocked.some((q) => on(at(0, 0), q))) [dx, dy] = [[0, h], [beside, -h * 0.9], [-beside, -h * 0.9], [beside, h * 0.6], [-beside, h * 0.6]].find(([x, y]) => !blocked.some((q) => on(at(x, y), q)) && !placed.some((q) => on(at(x, y), q))) ?? [0, 0];
+    const r = at(dx, dy);
+    if (placed.some((q) => on(r, q))) continue;
     placed.push(r);
-    out.push(it);
+    out.push(dx || dy ? { ...it, x: it.x + dx, y: it.y + dy } : it);
   }
   return out;
 }

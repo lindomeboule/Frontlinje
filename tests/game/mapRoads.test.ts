@@ -179,6 +179,16 @@ test('name layout drops a name that would land on a better one, and keeps order 
   expect(first[0]).toBe(1); // lower rank first
 });
 
+test('a name an army would hide moves aside, and never onto another name', () => {
+  const name = { id: 1, text: 'Halland', x: 0, y: 0, rank: 1 }, army = { x0: -12, x1: 12, y0: -60, y1: 4 };
+  expect(layoutNames([name], 1, 10, [])[0]).toBe(name);
+  const [down] = layoutNames([name], 1, 10, [army]);
+  expect([down.x, down.y > 5]).toEqual([0, true]);
+  const both = layoutNames([{ ...name, id: 2, x: 0, y: 12, rank: 0 }, name], 1, 10, [army]);
+  expect(both).toHaveLength(2);
+  expect(both[1].x).not.toBe(0);
+});
+
 // ---- the choice of route ----
 
 function game() {

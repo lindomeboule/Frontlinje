@@ -23,7 +23,7 @@ import { Camera } from './camera';
 import { BorderField } from './field';
 import { borderEdges, boxesOf, distanceTo, provinceAt, pushLine, sample, shoresOf, triangulate, type Edge, type P } from './geom';
 import { settings } from '../settings';
-import { isFocus, layoutArmies, layoutFlights, layoutMarks, layoutTowns, pieceScale, stackArmies, type ArmyLayout, type Item } from './layout';
+import { covered, figureBox, isFocus, layoutArmies, layoutFlights, layoutMarks, layoutTowns, NAMES_FROM, pieceScale, stackArmies, type ArmyLayout, type Item } from './layout';
 import * as S from './shaders';
 
 export interface Scene {
@@ -163,6 +163,8 @@ export class MapRenderer {
   private forts = '';
   /** capitals with an army on them */
   private occupied: ReadonlySet<number> = new Set();
+  /** the countries' names that armies cover, as one text: when it changes the names are laid again */
+  private coveredNames = '';
   private last = 0;
   private raf = 0;
   private timer = 0;
@@ -373,11 +375,16 @@ export class MapRenderer {
     if (changed('capitals', 'harbours', 'mode', 'owners', 'colors', 'map') || JSON.stringify(old?.banners) !== JSON.stringify(next.banners)) this.dirty.towns = true;
     if (changed('marks', 'mode', 'armies')) this.dirty.marks = true;
     if (changed('capitals', 'armies')) {
-      const here = new Set(next.armies.flatMap((a) => (a.anchor !== undefined && next.capitals.has(a.anchor) ? [a.anchor] : [])));
+      const here = new Set(next.armies.flatMap((a) => (a.anchor !== undefined && !a.marching ? [a.anchor] : [])));
       if (here.size !== this.occupied.size || [...here].some((p) => !this.occupied.has(p))) {
         this.occupied = here;
         this.dirty.towns = true;
       }
+    }
+    if (changed('capitals', 'armies', 'labels', 'names', 'touch')) {
+      const hidden = this.nameStrips(next).map((l) => (covered(l, this.feet(), this.small) ? 1 : 0)).join('');
+      if (hidden !== this.coveredNames) this.dirty.names = true;
+      this.coveredNames = hidden;
     }
     if (changed('mode') || (old?.flights ?? []).map((f) => `${f.x},${f.y}`).join() !== (next.flights ?? []).map((f) => `${f.x},${f.y}`).join()) this.dirty.armies = true;
     if (changed('armies', 'selectedArmy', 'touch')) {
@@ -599,13 +606,23 @@ export class MapRenderer {
     this.wake();
   }
 
+  /** where armies stand, km */
+  private feet(): P[] {
+    return [...this.occupied].map((p) => this.world.provinces[p].center as P);
+  }
+
+  /** the countries' names where there is room for them, some with a second place for when the view is closer */
+  private nameStrips(s: Scene) {
+    const all = s.labels.map((l) => ({ ...l, text: s.names[l.nation].toUpperCase() })), shown = visibleLabels(all, 1, 0);
+    return all.filter((_, i) => shown.has(i)).flatMap(({ near, ...l }) => (near ? [{ ...l, when: FAR_ONLY }, { ...l, ...near, when: NEAR_ONLY }] : [{ ...l, when: l.clearFrom ?? 0 }]));
+  }
+
   /** the nation names on a texture of their own, and the strips that carry them */
   private layNames(s: Scene): void {
     const { gl } = this, size = 2048, sheet = document.createElement('canvas');
     sheet.width = sheet.height = size;
     const c = sheet.getContext('2d')!;
-    const all = s.labels.map((l) => ({ ...l, text: s.names[l.nation].toUpperCase() }));
-    const shown = visibleLabels(all, 1, 0), labels = all.filter((_, i) => shown.has(i)).flatMap(({ near, ...l }) => (near ? [{ ...l, when: FAR_ONLY }, { ...l, ...near, when: NEAR_ONLY }] : [{ ...l, when: l.clearFrom ?? 0 }]));
+    const feet = this.feet(), labels = this.nameStrips(s).filter((l) => !covered(l, feet, this.small));
     let data: number[] = [];
     for (const px of [44, 38, 32, 26]) {
       c.clearRect(0, 0, size, size);
@@ -719,7 +736,7 @@ export class MapRenderer {
       const d = this.dirty;
       if (d.towns) {
         const data: number[] = [];
-        this.pack(data, layoutTowns({ world: this.world, capitals: s.capitals, harbours: s.harbours, holderOf: (p) => ({ nation: this.layout.flags[s.owners[p]], color: s.colors[s.owners[p]], own: s.banners?.[s.owners[p]] }), occupied: this.occupied, capitalsOnly: settings().towns === 'capitals', quiet: s.mode === 'regions' }, land, this.cull));
+        this.pack(data, layoutTowns({ world: this.world, capitals: s.capitals, harbours: s.harbours, holderOf: (p) => ({ nation: this.layout.flags[s.owners[p]], color: s.colors[s.owners[p]], own: s.banners?.[s.owners[p]] }), occupied: this.occupied, figure: figureBox(kmPerPxOfBucket(bucket), this.small), capitalsOnly: settings().towns === 'capitals', quiet: s.mode === 'regions' }, land, this.cull));
         this.fill(this.meshes.towns, data);
       }
       if (d.marks) {
@@ -910,6 +927,7 @@ export class MapRenderer {
     };
     begin(programs.name);
     gl.uniform1i(programs.name.u('atlas'), 5);
+    gl.uniform1f(programs.name.u('leave'), settings().towns === 'capitals' ? 0 : 1 / NAMES_FROM);
     this.triangles(m.names);
     // flags and town names stand on top of the nations' names
     pictures(m.towns, m.marks, m.fixed);

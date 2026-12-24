@@ -11,7 +11,7 @@ import { cleanArmyName } from './looks';
 import { MSG } from './messages';
 import { isHostile, MISSIONS, placeSpy, setSpies } from './spies';
 import { plannedLevel, queuePlaces, takeOff } from './queue';
-import { addToPlan, changePlan } from './plan';
+import { addToPlan, changePlan, repeatPlan } from './plan';
 import { routeAt, stepM } from './movement';
 import { findPath } from './path';
 import { areAtWar, canEnter, mayStrike, startPeace, trainMayEnter } from './relations';
@@ -161,6 +161,11 @@ export function applyOrder(state: GameState, order: Order): OrderResult {
   }
   if (order.type === 'plan') {
     const why = isId(order.province) ? addToPlan(state, nation, order.province, order.building, order.unit) : MSG.invalidOrder;
+    return why === null ? OK : no(why);
+  }
+  if (order.type === 'planRepeat') {
+    if (!isId(order.id) || typeof order.on !== 'boolean') return no(MSG.invalidOrder);
+    const why = repeatPlan(nation, order.id, order.on);
     return why === null ? OK : no(why);
   }
   if (order.type === 'planChange') {

@@ -47,7 +47,7 @@ const QUESTIONS: [string, string][] = [
   ['Can I join a game that has started?', `Yes, until day ${JOIN_LAST_DAY}, if it is not full.`],
   ['What if my country is conquered?', `Until day ${JOIN_LAST_DAY} you can take over another country that the computer leads. After that you can follow the game to its end.`],
   ['How do I get back to my game?', 'Log in with your account, on any device. Your games are listed under "My games".'],
-  ['Can I practise?', 'Yes. Against the computer you choose if it is calm or a challenge, and you can pause and choose the speed yourself. At 1× a game day takes 4 hours and at 6× 40 minutes, and the game goes on while you are away, for at most three game days. The two faster speeds are for watching.'],
+  ['Can I practise?', 'Yes. Against the computer you choose if it is calm or a challenge, and you can pause and choose the speed yourself. The speed buttons say how long a game day takes. With 4 hours or 40 minutes the game goes on while you are away, for at most three game days. The two faster ones are for watching.'],
 ];
 
 export function Help() {
@@ -85,7 +85,7 @@ export function Help() {
         <div className="space-y-3 font-body text-[16px] leading-snug">
           <Pictured items={BUILDINGS.map((b) => ({ sprite: buildingSprite(b, false), name: cap(BUILDING_NAME[b]), text: buildingHelp(b, 1) }))} />
           <p>Every building can be upgraded to level {MAX_LEVEL}. Each level costs more and gives more. The levels open as the war goes on: 2 from day {LEVEL_DAYS[0]}, 3 from day {LEVEL_DAYS[1]} and 4 from day {LEVEL_DAYS[2]}, the same for everyone.</p>
-          <p>While a province builds or recruits, {QUEUE_PLACES} more buildings and {QUEUE_PLACES} more units can wait their turn there. They stand on one list for the whole country: Production, under To do. Drag a line to change the order. You pay when something starts, and the top of the list gets the goods first: if it cannot be paid yet, the country saves for it. If a province is lost, so is what waits there.</p>
+          <p>While a province builds or recruits, {QUEUE_PLACES} more buildings and {QUEUE_PLACES} more units can wait their turn there. They stand on one list for the whole country: Production, under To do. Drag a line to change the order. You pay when something starts, and the top of the list gets the goods first: if it cannot be paid yet, the country saves for it. A unit can be recruited over and over: it stays on the list and starts again when it is done. If a province is lost, so is what waits there.</p>
           <p>The list called To do shows which provinces build nothing, which armies wait for orders and what is under way. Choose a line to go there. The number beside it is how many provinces can build something you can pay for now. Beside it, Provinces lists all your land by what it makes, with the amount a day.</p>
         </div>
       </Sheet>

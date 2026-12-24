@@ -1,6 +1,6 @@
 // The country's production list: what is to be built and recruited, the first most of all. A line is dragged by its handle, sent to the
 // top, or struck; new ones are added here or from a province.
-import { ArrowUpToLine, GripVertical, Plus, X } from 'lucide-react';
+import { ArrowUpToLine, GripVertical, Plus, Repeat, X } from 'lucide-react';
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent as Pointer } from 'react';
 import {
   BUILDINGS, buildCost, canRecruit, levelAhead, MAX_LEVEL, opensOn, PLANE_TYPES, queuePlaces, RECRUIT_TYPES, recruitCost, SEA_UNIT_TYPES, waitingIn,
@@ -13,7 +13,7 @@ import { InfoDot } from './InfoDot';
 import { GoodsCost } from './panelArt';
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-const icon = 'flex h-11 w-10 shrink-0 items-center justify-center rounded-sm hover:bg-ink/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-700';
+const icon = 'flex h-11 w-9 shrink-0 items-center justify-center rounded-sm hover:bg-ink/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-700';
 const select = 'h-11 w-full min-w-0 rounded-sm border border-ink/30 bg-parchment-light px-2 text-[16px]';
 
 interface Props { view: NationView; order(o: Order): void; onProvince(id: ProvinceId, to: 'build' | 'recruit'): void }
@@ -92,9 +92,14 @@ export function Production({ view, order, onProvince }: Props) {
                 <Sprite name={r.building ? buildingSprite(r.building, false) : unitSprite(r.unit!)} size={34} />
                 <span className="min-w-0 flex-1 leading-tight">
                   <span className="block text-[16px] font-semibold">{r.name}<span className="font-normal text-ink/70"> · {r.place}</span></span>
-                  <span className={`block text-[14px] ${r.lacks ? 'text-[#8e2a22]' : 'text-ink/75'}`}>{r.note}</span>
+                  <span className={`block text-[14px] ${r.lacks ? 'text-[#8e2a22]' : 'text-ink/75'}`}>{r.again && 'Over and over · '}{r.note}</span>
                 </span>
               </button>
+              {r.unit && (
+                <button type="button" aria-pressed={r.again} onClick={() => order({ type: 'planRepeat', nation: view.me, id: r.id, on: !r.again })} aria-label={`Recruit over and over: ${r.name}, ${r.place}`} title={r.again ? 'Recruited over and over. Press to have it once.' : 'Recruit it over and over'} className={`${icon} ${r.again ? 'bg-[#4b5a22] text-amber-50 hover:bg-[#4b5a22]' : ''}`}>
+                  <Repeat className="h-4 w-4" aria-hidden />
+                </button>
+              )}
               {i > 0 && <button type="button" onClick={() => move(i, 0)} aria-label={`To the top: ${r.name}, ${r.place}`} title="To the top" className={icon}><ArrowUpToLine className="h-4 w-4" aria-hidden /></button>}
               <button type="button" onClick={() => order({ type: 'planChange', nation: view.me, id: r.id, to: null })} aria-label={`Take off the list: ${r.name}, ${r.place}`} title="Take off the list" className={icon}><X className="h-4 w-4" aria-hidden /></button>
             </li>

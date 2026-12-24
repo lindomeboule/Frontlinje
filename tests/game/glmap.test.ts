@@ -1,7 +1,7 @@
 import { Camera } from '../../src/game/glmap/camera';
 import { BorderField, FIELD_KM } from '../../src/game/glmap/field';
 import { borderEdges, boxesOf, distanceTo, provinceAt, shoresOf, triangulate, type P } from '../../src/game/glmap/geom';
-import { barShare, gatherArmies, layoutArmies, layoutMarks, layoutTowns, pieceScale, type Item } from '../../src/game/glmap/layout';
+import { barShare, covered, gatherArmies, layoutArmies, layoutMarks, layoutTowns, pieceScale, type Item } from '../../src/game/glmap/layout';
 import { zoomBucket } from '../../src/game/map/lod';
 import type { ProvinceMark } from '../../src/game/map/marks';
 import { nationCapitals } from '../../src/game/map/towns';
@@ -198,6 +198,15 @@ describe('what stands on the map', () => {
     const near = texts(layoutTowns({ ...towns, capitals: new Set([moved]) }, zoomBucket(1), around(moved)));
     expect(near).toContain(WORLD.provinces[moved].name);
     expect(near).not.toContain('Stockholm');
+  });
+
+  test('aCountrysNameBehindSeveralFiguresIsLeftOut', () => {
+    const name = { x: 0, y: 0, angle: 90, size: 80, text: 'SWEDEN' };
+    expect(covered(name, [[0, 0]], 0.8)).toBe(true);
+    const big = { ...name, angle: 0, size: 300, text: 'RUSSIA' };
+    expect(covered(big, [[0, 0]], 0.8)).toBe(false);
+    expect(covered(big, [[-600, 0], [-300, 50], [0, 0], [200, 0], [500, 90], [650, 0], [100, 0]], 0.8)).toBe(true);
+    expect(covered(name, [[500, 0], [-500, 0], [0, 900]], 0.8)).toBe(false);
   });
 
   test('aHarbourShowsWhereItIsBuilt', () => {

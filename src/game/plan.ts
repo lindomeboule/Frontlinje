@@ -13,6 +13,8 @@ export interface PlanRow {
   name: string;
   /** what it waits for */
   note: string;
+  /** it is recruited over and over */
+  again: boolean;
   /** goods are lacking: the line the country saves for */
   lacks: boolean;
 }
@@ -46,7 +48,7 @@ export function planRows(view: NationView): PlanRow[] {
       ahead.set(key, before + 1);
       name = `${buildingName(item.building, p.resource)}${level > 1 ? `, level ${level}` : ''}`;
     } else name = UNIT_NAME[item.unit!];
-    rows.push({ id: item.id, province: item.province, place: p.name, building: item.building, unit: item.unit, name: cap(name), note: noteOf(view, stand, item.unit, p), lacks: stand.is === 'lacks' });
+    rows.push({ id: item.id, province: item.province, place: p.name, building: item.building, unit: item.unit, name: cap(name), note: noteOf(view, stand, item.unit, p), lacks: stand.is === 'lacks', again: item.again === true });
   });
   return rows;
 }

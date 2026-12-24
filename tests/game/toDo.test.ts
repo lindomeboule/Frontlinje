@@ -16,6 +16,19 @@ test('one that can afford a building comes before one that cannot, and only the 
   expect(readyCount(viewFor(tiny(), 0))).toBe(2);
 });
 
+test('an idle province has a suggestion: what brings in more, then a second level of it', () => {
+  const g = tiny(), next = () => idleProvinces(viewFor(g, 0)).find((r) => r.id === 0)!.next;
+  g.provinces[1].buildings = [...g.provinces[1].buildings, 'barracks'];
+  g.provinces[0].buildings = [];
+  expect(next()).toEqual({ building: 'works', level: 1 });
+  g.provinces[0].buildings = ['works', 'trade'];
+  expect(next()).toEqual({ building: 'works', level: 2 });
+  g.rules = { ...g.rules, levelDays: [5, 12, 22] };
+  expect(next()).toEqual({ building: 'hospital', level: 1 });
+  g.provinces[1].buildings = g.provinces[1].buildings.filter((b) => b !== 'barracks');
+  expect(next()).toEqual({ building: 'barracks', level: 1 });
+});
+
 test('a province at work is under way and not idle', () => {
   const g = tiny();
   g.provinces[1].construction = { building: 'barracks', done: 120 };

@@ -136,7 +136,7 @@ export function MobileTopBar(p: MobileTopBarProps & { height: number }) {
               <button
                 type="button"
                 onClick={() => p.onSpeed?.(p.speed === 0 || p.speed === undefined ? 1 : (((p.speed % GEARS.length) + 1) as GameSpeed))}
-                className={`${btn} rounded-none border-l border-amber-500/30 font-display text-[15px] font-semibold`}
+                className="flex h-11 w-[58px] shrink-0 items-center justify-center whitespace-nowrap border-l border-amber-500/30 font-body text-[15px] font-semibold"
                 aria-label={speedLabel(gearOf(p.speed).label)}
                 title={gearOf(p.speed).help}
               >

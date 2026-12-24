@@ -16,7 +16,7 @@ import type { FlagDesign } from '../../sim/looks';
 import { PAPER } from '../art/palette';
 import { goodsPx, SIDE_COLOR, type MapMode, type Side } from '../map/relations';
 import type { Box } from '../map/TownLayer';
-import { capitalName, layoutNames, type NameItem } from '../map/towns';
+import { capitalName, layoutNames, type NameBox, type NameItem } from '../map/towns';
 
 export type Pic =
   | { kind: 'sprite'; name: SpriteName }
@@ -73,7 +73,7 @@ const inBox = (b: Box | null, x: number, y: number) => !b || (x >= b.x0 && x <= 
 export const TOWNS_FROM_KM_PER_PX = 16;
 /** names come in after the towns: a nation's capital first, the others when the nations' names have begun to fade */
 const CAPITAL_NAMES_FROM_KM_PER_PX = 4.4;
-const NAMES_FROM = 2.6;
+export const NAMES_FROM = 2.6;
 /** from afar a capital is a small dot, and the other provinces have nothing: the map shows countries and armies, the rest comes closer in */
 const CAPITAL_PICTURE_FROM = 5.2;
 const DOTS_FROM = 3.4;
@@ -85,8 +85,10 @@ export interface TownInput {
   harbours?: ReadonlySet<number>;
   /** who holds a province, and their colour: a taken capital flies the flag of its new master */
   holderOf?(province: number): { nation: number; color: string; own?: FlagDesign };
-  /** capitals with an army on them: the flag moves aside so both are seen */
+  /** provinces with an army standing in them: a capital's flag moves aside so both are seen, and names keep clear of them */
   occupied?: ReadonlySet<number>;
+  /** the room one figure with its sign takes, screen px from its feet */
+  figure?: NameBox;
   /** the names of the towns are left out (the regions map has names of its own) */
   quiet?: boolean;
   /** only the capitals have names */
@@ -121,7 +123,11 @@ export function layoutTowns(t: TownInput, bucket: number, view: Box | null): Ite
     const text = nation ? `${t.quiet ? '★ ' : ''}${cityOf(t.world, p.id) ?? p.name}` : capitalName(p.name, false, across / kmPerPx, kmPerPx);
     if (text) names.push({ id: p.id, text, x, y: y + (px ? 13 : 9 + placePx(kmPerPx, across) / 2) * kmPerPx, rank: nation ? 0 : 1 + 1e5 / p.areaKm2, px: nation ? fontPx + 2 : fontPx, bold: nation });
   }
-  for (const n of layoutNames(names, kmPerPx, fontPx).slice(0, NAMES_MAX)) out.push(item(n.x, n.y, { kind: 'text', text: n.text, px: n.px, bold: n.bold }, 0, 0));
+  const f = t.figure, blocked = !f || !names.length ? [] : [...(t.occupied ?? [])].map((p): NameBox => {
+    const [x, y] = t.world.provinces[p].center;
+    return { x0: x + f.x0 * kmPerPx, x1: x + f.x1 * kmPerPx, y0: y + f.y0 * kmPerPx, y1: y + f.y1 * kmPerPx };
+  });
+  for (const n of layoutNames(names, kmPerPx, fontPx, blocked).slice(0, NAMES_MAX)) out.push(item(n.x, n.y, { kind: 'text', text: n.text, px: n.px, bold: n.bold }, 0, 0));
   return out;
 }
 
@@ -131,6 +137,21 @@ export function cityOf(world: World, province: number): string | undefined {
   let m = cities.get(world);
   if (!m) cities.set(world, (m = new Map(world.nations.flatMap((n) => (n.capital !== undefined && n.city ? [[n.capital, n.city] as const] : [])))));
   return m.get(province);
+}
+
+/** the zoom at which a country's name and the figures on its land are weighed against each other */
+const WEIGHED_AT = 4;
+/** A country's name of which standing armies would cover a quarter or more is left out: letters behind figures cannot be read, and only make the map untidy. */
+export function covered(l: { x: number; y: number; angle: number; size: number; text: string }, feet: readonly (readonly [number, number])[], small: number): boolean {
+  const f = figureBox(WEIGHED_AT, small), half = ((f.x1 - f.x0) / 2) * WEIGHED_AT, tall = (f.y1 - f.y0) * WEIGHED_AT;
+  const a = (l.angle * Math.PI) / 180, cos = Math.cos(a), sin = Math.sin(a), long = (l.text.length * l.size * 0.85) / 2, wide = l.size / 2;
+  const along = half * Math.abs(cos) + (tall / 2) * Math.abs(sin), across = half * Math.abs(sin) + (tall / 2) * Math.abs(cos);
+  let hidden = 0;
+  for (const [x, y] of feet) {
+    const dx = x - l.x, dy = y - tall / 2 - l.y, u = Math.abs(dx * cos + dy * sin), v = Math.abs(dy * cos - dx * sin);
+    if (v < wide + across) hidden += Math.max(0, Math.min(long, u + along) - Math.max(-long, u - along));
+  }
+  return hidden > long / 2;
 }
 
 // ---- goods, buildings, construction, field works ----
@@ -190,6 +211,11 @@ export function pieceScale(kmPerPx: number): number {
 
 /** the signs over the figures are to be read: a little bigger than the figures' own size gives */
 const SIGN = 1.45;
+/** what one figure and its sign cover, screen px from its feet; `small`: how much smaller than laid out everything is drawn */
+export function figureBox(kmPerPx: number, small: number): NameBox {
+  const k = pieceScale(kmPerPx) * small;
+  return { x0: -15 * k, x1: 15 * k, y0: -(PIECE_PX + BADGE_TOP_GAP + BADGE_H * (SIGN - 1)) * k, y1: 0 };
+}
 /** time left and goal of every march, the selected one's always */
 const TAGS_FROM = 4.2;
 
