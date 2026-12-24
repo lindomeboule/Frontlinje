@@ -1,9 +1,9 @@
 import { Coins, Handshake, MapPin, Shield, Swords, X } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import {
-  SHORTAGE_MORALE_LOSS, STOCK_KEYS, TAX_FREE, TAX_MAX, UPRISING_BELOW_MORALE, USED_BY, RESOURCES,
+  SHORTAGE_MORALE_LOSS, STOCK_KEYS, UPRISING_BELOW_MORALE, USED_BY, RESOURCES,
   project,
-  type Policy, type Prices, type Resource, type StateContext, type Statecraft, type Stock, type Trade,
+  type Prices, type Resource, type StateContext, type Stock, type Trade,
 } from '../../sim';
 import { PACT_DAYS } from '../../sim/balance';
 import { attitude, type ActionChoice, type DiplomacyAction } from '../diplomacy';
@@ -18,7 +18,7 @@ import { isFresh, JumpContext, type Jump } from './jump';
 import { Market, rescue, type OnMarket } from './Market';
 import { RegionRow, type RegionProgress } from './Regions';
 import { TAB_SPRITE } from './panelArt';
-import { Delta, Meter, Section, Slider, Stat } from './parts';
+import { Delta, Meter, Section, Stat } from './parts';
 
 /** a nation colour as a soft translucent band; anything but #rrggbb is used as it is */
 const bandColour = (c: string): string => (/^#[0-9a-f]{6}$/i.test(c) ? `${c}3d` : c);
@@ -38,12 +38,11 @@ export interface DiplomacyRow {
 
 /** What only a nation's own ruler knows about it. */
 export interface OwnBooks {
-  statecraft: Statecraft;
   context: StateContext;
   /** the average of its provinces */
   morale: number;
   stock: Stock;
-  /** per day after tax and production effects; money is what reaches the treasury */
+  /** per day after production effects; money is what reaches the treasury */
   income: Stock;
   /** money the armies are paid per day */
   pay: number;
@@ -109,7 +108,6 @@ export interface CountryInfo {
 export interface CountryPanelProps {
   info: CountryInfo | null;
   onClose(): void;
-  onPolicy(p: Policy): void;
   onDiplomacy(action: DiplomacyAction, nation: number, trade?: Trade, days?: number): void;
   /** buy (above 0) or sell on the world market */
   onMarket?: OnMarket;
@@ -130,10 +128,9 @@ const TABS: { id: Tab; label: string; sprite: SpriteName }[] = [
   { id: 'diplomacy', label: 'Diplomacy', sprite: TAB_SPRITE.diplomacy },
 ];
 
-/** what the tax and the wars leave of morale, in plain words */
+/** what the wars leave of morale, in plain words */
 function moraleNote(p: ReturnType<typeof project>): string {
-  const why = [p.taxMorale && `−${p.taxMorale} tax`, p.warMorale && `−${p.warMorale} war`].filter(Boolean).join(', ');
-  return `Morale can rise to ${p.moraleLimit}% at most${why ? ` (${why})` : ''}.${p.moraleLimit < UPRISING_BELOW_MORALE + 10 ? ` Below ${UPRISING_BELOW_MORALE}% there are uprisings.` : ''}`;
+  return `Morale can rise to ${p.moraleLimit}% at most${p.warMorale ? ` (−${p.warMorale} war)` : ''}.${p.moraleLimit < UPRISING_BELOW_MORALE + 10 ? ` Below ${UPRISING_BELOW_MORALE}% there are uprisings.` : ''}`;
 }
 
 /** the nearest to whole are what the player can do something about */
@@ -141,7 +138,6 @@ const REGIONS_SHOWN = 3;
 const TAB_LABEL = 'Tabs';
 const PROVINCES = 'Provinces';
 const secretBooks = (name: string): string => `The accounts of ${theNation(name)} are secret. Send a spy to read them: see Diplomacy.`;
-const TAX_NOTE = `Up to ${TAX_FREE}% the tax costs nothing. Above that, and with every war, morale cannot rise as high.`;
 const CLOSE = 'Close';
 const ELIMINATED = 'Eliminated';
 const YOUR_NATION = 'Your nation';
@@ -165,7 +161,7 @@ const ACTION_ICON: Record<DiplomacyAction, ReactNode> = {
 };
 
 /** The panel's content without a frame: the three tabs and what each shows. */
-export function CountryPanelBody({ info, onPolicy, onDiplomacy, onMarket, onAutoFood, jump = null, tab: controlled, onTab, compact = false, extra = [] }: Omit<CountryPanelProps, 'onClose'> & {
+export function CountryPanelBody({ info, onDiplomacy, onMarket, onAutoFood, jump = null, tab: controlled, onTab, compact = false, extra = [] }: Omit<CountryPanelProps, 'onClose'> & {
   /** Pass both to keep the chosen tab outside the body (the desktop frame does); otherwise the body keeps it. */
   tab?: string;
   onTab?(tab: string): void;
@@ -206,7 +202,7 @@ export function CountryPanelBody({ info, onPolicy, onDiplomacy, onMarket, onAuto
 
       <div className={`min-h-0 flex-1 overflow-y-auto ${compact ? 'space-y-2.5 px-3 py-2' : 'space-y-3.5 px-3.5 py-3'}`}>
         {tab === 'overview' && <Overview info={info} />}
-        {tab === 'economy' && <Economy info={info} onPolicy={onPolicy} onMarket={onMarket} onAutoFood={onAutoFood} />}
+        {tab === 'economy' && <Economy info={info} onMarket={onMarket} onAutoFood={onAutoFood} />}
         {tab === 'diplomacy' && <Diplomacy info={info} onDiplomacy={onDiplomacy} />}
         {tab === 'diplomacy' && info.spies}
         {extra.find((t) => t.id === tab)?.body}
@@ -221,7 +217,7 @@ export function countrySubtitle(info: CountryInfo): string {
   return [info.isPlayer ? YOUR_NATION : info.relationToPlayer ? withYou(RELATION_NAME[info.relationToPlayer]) : '', info.standing, info.place].filter(Boolean).join(' · ');
 }
 
-export function CountryPanel({ info, onClose, onPolicy, onDiplomacy, onMarket, onAutoFood, showEconomy, jump }: CountryPanelProps) {
+export function CountryPanel({ info, onClose, onDiplomacy, onMarket, onAutoFood, showEconomy, jump }: CountryPanelProps) {
   const [tab, setTab] = useState<Tab>('overview');
   useEffect(() => {
     if (showEconomy) setTab('economy');
@@ -257,7 +253,7 @@ export function CountryPanel({ info, onClose, onPolicy, onDiplomacy, onMarket, o
               </button>
             </header>
 
-            <CountryPanelBody info={info} onPolicy={onPolicy} onDiplomacy={onDiplomacy} onMarket={onMarket} onAutoFood={onAutoFood} jump={jump} tab={tab} onTab={(t) => setTab(t as Tab)} />
+            <CountryPanelBody info={info} onDiplomacy={onDiplomacy} onMarket={onMarket} onAutoFood={onAutoFood} jump={jump} tab={tab} onTab={(t) => setTab(t as Tab)} />
           </div>
         </div>
       )}
@@ -266,7 +262,7 @@ export function CountryPanel({ info, onClose, onPolicy, onDiplomacy, onMarket, o
 }
 
 function Overview({ info }: { info: CountryInfo }) {
-  const p = info.own ? project(info.own.statecraft, info.own.context) : null;
+  const p = info.own ? project(info.own.context) : null;
   return (
     <>
       {!info.own && (
@@ -322,21 +318,16 @@ export function scrollToStores(): void {
   }
 }
 
-function Economy({ info, onPolicy, onMarket, onAutoFood }: { info: CountryInfo; onPolicy(p: Policy): void; onMarket?: OnMarket; onAutoFood?(on: boolean): void }) {
+function Economy({ info, onMarket, onAutoFood }: { info: CountryInfo; onMarket?: OnMarket; onAutoFood?(on: boolean): void }) {
   if (!info.own && info.books) return <>{info.books}</>;
   if (!info.own) return <p className="rounded-sm bg-ink/10 px-3 py-2 font-body text-[15px]">{secretBooks(info.name)}</p>;
-  const { statecraft: sc, context, stock } = info.own;
-  const now = project(sc, context);
+  const { context, stock } = info.own;
+  const now = project(context);
   return (
     <>
-      <Section title="Taxes" info="taxes">
-        <Slider id="tax" label="Tax rate" value={sc.tax} min={0} max={TAX_MAX} onChange={(tax) => onPolicy({ tax })} effect={<Effect now={now} />} />
-        <p className="copy font-body text-[13px] italic text-ink/70">{TAX_NOTE}</p>
-      </Section>
-
       <Section title="Money every day" info="pay">
         <dl className="space-y-1 rounded-sm border border-ink/20 bg-parchment-light/60 px-3 py-2 font-body text-[16px]">
-          <div className="flex justify-between"><dt>Taxes</dt><dd className="font-semibold">+{now.net}</dd></div>
+          <div className="flex justify-between"><dt>From your provinces</dt><dd className="font-semibold">+{now.net}</dd></div>
           <div className="flex justify-between"><dt>Pay to armies and spies</dt><dd className="font-semibold">−{info.own.pay}</dd></div>
           <div className="flex justify-between border-t border-ink/20 pt-1 font-bold"><dt>Left</dt><dd><Delta value={now.net - info.own.pay} suffix=" money" /></dd></div>
         </dl>
@@ -361,15 +352,6 @@ function Economy({ info, onPolicy, onMarket, onAutoFood }: { info: CountryInfo; 
       )}
 
     </>
-  );
-}
-
-/** what the current settings lead to */
-function Effect({ now }: { now: ReturnType<typeof project> }) {
-  return (
-    <span>
-      Brings in <Delta value={now.net} suffix=" money/day" /> · {moraleNote(now)}
-    </span>
   );
 }
 

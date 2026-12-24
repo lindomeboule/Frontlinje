@@ -84,17 +84,16 @@ export interface ProvinceRow {
   towards: number;
   work: Work[];
 }
-/** What moves morale in the whole country as things stand: points off the highest for tax and wars, and points lost a day for what is missing. */
-export function moraleTrend(view: NationView): { tax: number; wars: number; lost: number } {
-  const p = view.statecraft ? project(view.statecraft, stateContext(view)) : null;
+/** What moves morale in the whole country as things stand: points off the highest for wars, and points lost a day for what is missing. */
+export function moraleTrend(view: NationView): { wars: number; lost: number } {
   const short = RESOURCES.filter((g) => view.stock[g] + view.income[g] < view.needs[g] && !(g === 'food' && view.autoFood && view.stock.money > 0)).length;
   const unpaid = view.stock.money + view.income.money < 0 ? 1 : 0;
-  return { tax: p?.taxMorale ?? 0, wars: p?.warMorale ?? 0, lost: (short + unpaid) * SHORTAGE_MORALE_LOSS };
+  return { wars: view.projection?.warMorale ?? 0, lost: (short + unpaid) * SHORTAGE_MORALE_LOSS };
 }
 
 /** Where a province's morale is heading (the rules are those of dailyUpdate). */
 function moraleTowards(p: ProvinceView, morale: number, t: ReturnType<typeof moraleTrend>): number {
-  const limit = Math.max(0, moraleCap(p) - t.tax - t.wars);
+  const limit = Math.max(0, moraleCap(p) - t.wars);
   // while something is missing it never rises, and falls no further than the floor
   return t.lost ? Math.min(limit, morale, SHORTAGE_MORALE_FLOOR) : limit;
 }

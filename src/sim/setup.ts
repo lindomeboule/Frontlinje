@@ -1,6 +1,5 @@
 import { CONQUEST_RULES, START_STOCK, START_UNITS, UNIT_HP } from './balance';
 import { pairCount } from './relations';
-import { START_STATECRAFT } from './statecraft';
 import { generateMap } from './mapgen';
 import { noUnits, type GameState, type MatchRules, type Nation, type NationId, type Province, type ProvinceId } from './types';
 
@@ -186,7 +185,6 @@ export function createGame(opts: NewGameOptions): GameState {
     isHuman: id === human,
     alive: true,
     stock: { ...START_STOCK },
-    statecraft: { ...START_STATECRAFT },
   }));
   for (const capital of capitals) map.provinces[capital].buildings = ['barracks'];
 

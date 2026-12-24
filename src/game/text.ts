@@ -33,7 +33,7 @@ export function costText(cost: Partial<Stock>): string {
   return STOCK_KEYS.filter((k) => cost[k]).map((k) => `${cost[k]} ${STOCK_NAME[k]}`).join(', ');
 }
 
-/** What the viewer's treasury is fed by today: money from its provinces before tax, and its wars. */
+/** What the viewer's treasury is fed by today: money from its provinces, and its wars. */
 export function stateContext(view: NationView): StateContext {
   let baseMoney = 0;
   const regions = regionBonuses(view.provinces);

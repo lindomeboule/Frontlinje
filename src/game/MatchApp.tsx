@@ -638,7 +638,6 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
         onDiplomacy={onDiplomacy}
         onMarket={(good, amount) => void order({ type: 'market', nation: view.me, good, amount })}
         onAutoFood={(on) => void order({ type: 'autoFood', nation: view.me, on })}
-        onPolicy={(p) => void order({ type: 'setPolicy', nation: view.me, ...p })}
         topBar={{
           date: calendarDate(view.tick, view.map),
           dayProgress: (view.tick % STEPS_PER_DAY) / STEPS_PER_DAY,
@@ -812,7 +811,6 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
           onAutoFood={(on) => view && void order({ type: 'autoFood', nation: view.me, on })}
           showEconomy={economy}
           jump={jump}
-          onPolicy={(p) => view && void order({ type: 'setPolicy', nation: view.me, ...p })}
           onDiplomacy={onDiplomacy}
         />
         {view && toDoOpen && canOrder && selection.province === null && <ToDoPanel view={view} order={(o) => void order(o)} onProvince={onToDo} onArmy={onToDoArmy} onClose={() => setToDoOpen(false)} />}

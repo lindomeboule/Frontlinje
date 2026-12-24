@@ -23,7 +23,7 @@ import { AwaySummary as AwayDialog } from './ui/AwaySummary';
 import { clearOldMapNotice, clearSave, loadFromBrowser, readOldMapNotice, saveToBrowser } from '../app/save';
 import {
   createWorldGame, colorNations, project, CHALLENGE_RULES, SOLO_RULES, STEPS_PER_DAY, viewFor,
-  type GameState, type NationView, type Order, type Policy, type Trade,
+  type GameState, type NationView, type Order, type Trade,
 } from '../sim';
 import { layoutOf, leadOf, OUTSIDE_COLOR, playableOn, startOwners, worldOf, type MapId } from '../world/scenarios';
 import { OLD_MAP_TEXT, WORLD } from '../world/world';
@@ -508,7 +508,6 @@ export function App() {
     setScoreOpen(false);
     if (me) setSelection({ army: null, province: me.capital });
   };
-  const onPolicy = (p: Policy) => order({ type: 'setPolicy', nation: view.me, ...p });
   const onMarket: OnMarket = (good, amount) => order({ type: 'market', nation: view.me, good, amount });
   const onAutoFood = (on: boolean) => order({ type: 'autoFood', nation: view.me, on });
   const onStores = () => {
@@ -595,7 +594,6 @@ export function App() {
         canOrder={canOrder}
         countryInfo={countryInfo}
         onDiplomacy={onDiplomacy}
-        onPolicy={onPolicy}
         onMarket={onMarket}
         onAutoFood={onAutoFood}
         topBar={{
@@ -709,7 +707,6 @@ export function App() {
         <CountryPanel
           info={info}
           onClose={() => setSelection(NONE)}
-          onPolicy={onPolicy}
           onMarket={onMarket}
           onAutoFood={onAutoFood}
           showEconomy={economy}

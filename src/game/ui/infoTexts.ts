@@ -3,7 +3,7 @@ import { inEra } from '../era';
 import { CONQUERED_MORALE, DAYS_HERO_AWAY, ENTRENCH_PERCENT, FORCED_LOSS_PERCENT, FORCED_PACE_PERCENT, QUEUE_PLACES, SCORE_PART_MAX } from '../../sim/balance';
 import { DRONE_RANGE_KM } from '../../sim/drones';
 import { PATROL_KM, BOMBARD_KM } from '../../sim/balance';
-import { ALLIANCE_WIN, BOUNTY_FROM_DAY, BOUNTY_MOST, BOUNTY_POINTS, MISSION_POINTS, MORALE_CAP, MORALE_PER_DAY, RANK_MOST, RANK_PERCENT, RANK_XP, XP_WIN, SHORTAGE_MORALE_LOSS, SOLO_WIN, TEAM_WIN_EACH, SPIES_MOST, TAX_FREE, UPRISING_BELOW_MORALE } from '../../sim';
+import { ALLIANCE_WIN, BOUNTY_FROM_DAY, BOUNTY_MOST, BOUNTY_POINTS, MISSION_POINTS, MORALE_CAP, MORALE_PER_DAY, RANK_MOST, RANK_PERCENT, RANK_XP, XP_WIN, SHORTAGE_MORALE_LOSS, SOLO_WIN, TEAM_WIN_EACH, SPIES_MOST, UPRISING_BELOW_MORALE } from '../../sim';
 
 const USUAL = {
   mission: { title: 'Your secret mission', text: `Only you can see it. Do it once, at any time, and you get ${MISSION_POINTS} points for the rest of the game. It is counted at the end of the day, and then everyone is told what it was.` },
@@ -12,7 +12,6 @@ const USUAL = {
   teams: { title: 'Teams', text: `Your team sees what you see, can cross your land and wins with you. A team needs ${2 * TEAM_WIN_EACH} points with two players and ${3 * TEAM_WIN_EACH} with three. The teams are set for the whole game.` },
   regions: { title: 'Regions', text: 'A region is two or three countries. Own every province in it and all of them give more goods and money, for as long as you hold them all. A whole region also lets you send out one more hero.' },
   morale: { title: 'Morale', text: `It rises by ${MORALE_PER_DAY} a day, up to ${MORALE_CAP}%. High morale gives more goods and money and stronger defenders. High taxes, wars and missing goods hold it back. Below ${UPRISING_BELOW_MORALE}% there may be uprisings.` },
-  taxes: { title: 'Taxes', text: `A higher tax brings in more money. Up to ${TAX_FREE}% nobody minds; above that, morale cannot rise as high.` },
   stores: { title: 'Stores', text: `Your provinces fill the stores and your country uses goods every day. For every good that runs out, morale falls by ${SHORTAGE_MORALE_LOSS} a day.` },
   market: { title: 'World market', text: 'The prices are the same for everyone. Buying drives a price up and selling drives it down; then it slowly goes back to normal.' },
   spies: { title: 'Spies', text: `You can have ${SPIES_MOST}. A spy abroad has a mission and may be caught. A spy at home stands guard and makes it harder for the spies of others.` },
@@ -38,7 +37,7 @@ const USUAL = {
   retreat: { title: 'Retreat', text: 'An army in battle can break off and go to friendly land beside it. It loses a tenth of its strength, and takes no other orders until it is there.' },
   planes: { title: 'Planes', text: 'Planes live at an airfield, fly to one province and come home again. Bombers hit troops and buildings, fighters protect them, scouts show the land. Fighters on patrol meet enemy planes and drones.' },
   drones: { title: 'Drones', text: `A drone flies up to ${DRONE_RANGE_KM} km to a province of a country you are at war with, and damages a building or morale there. It is used up. Air defence can shoot it down.` },
-  pay: { title: 'Money every day', text: 'Taxes come in once a day, and your armies and spies are paid out of them. If the treasury is empty when it is time to pay, morale falls in the whole country.' },
+  pay: { title: 'Money every day', text: 'Your provinces send in their money once a day, and your armies and spies are paid out of it. If the treasury is empty when it is time to pay, morale falls in the whole country.' },
   ties: { title: 'What they think of you', text: 'The number goes from −100 to +100. Trade and a shared enemy make it better; war, attacks without warning, broken promises, spies and land you take make it worse. With time it goes back towards 0. A country that likes you says yes more often.' },
   alliances: { title: 'Alliances', text: `Allies see what you see, can cross your land and can win together with ${ALLIANCE_WIN} points. An alliance of computers only cannot win.` },
   scoreParts: { title: 'Where points come from', text: `Five parts of at most ${SCORE_PART_MAX} each: land, buildings, army, morale and economy. A secret mission, seats of power and land taken from the leader come on top.` },

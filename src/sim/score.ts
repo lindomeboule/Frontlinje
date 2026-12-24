@@ -37,7 +37,7 @@ const MAP_LAND_SHARE = 0.45;
 
 const part = (value: number, goal: number): number => Math.min(SCORE_PART_MAX, Math.floor((SCORE_PART_MAX * Math.max(0, value)) / goal));
 
-/** the nation's projected daily money from its provinces, tax and wars (as in viewFor) */
+/** the nation's projected daily money from its provinces, and its wars (as in viewFor) */
 export function dailyProjection(state: GameState, nation: NationId): Projection | null {
   const self = state.nations[nation];
   if (!self) return null;
@@ -46,7 +46,7 @@ export function dailyProjection(state: GameState, nation: NationId): Projection 
   for (const p of state.provinces) if (p.owner === nation) baseMoney += dailyYield(p, regions[p.id])[1];
   let wars = 0;
   for (const n of state.nations) if (n.alive && n.id !== nation && areAtWar(state, nation, n.id)) wars++;
-  return project(self.statecraft, { baseMoney, wars });
+  return project({ baseMoney, wars });
 }
 
 /** the nation's net money a day */

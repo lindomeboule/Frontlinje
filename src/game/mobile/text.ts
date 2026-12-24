@@ -4,6 +4,9 @@ export const TABS_LABEL = 'Tabs';
 
 export const SHEET = {
   chooseTarget: 'Choose target',
+  move: 'Move',
+  undo: 'Undo',
+  tapToMove: 'Tap a place on the map to send it there.',
   march: 'March',
   sail: 'Sail',
   bombard: 'Bombard',

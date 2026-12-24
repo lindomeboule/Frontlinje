@@ -19,7 +19,6 @@ import { findPath } from './path';
 import { areAtWar, canEnter, mayStrike, startPeace, trainMayEnter } from './relations';
 import { bombardReason, canCarry, mayPatrol } from './sea';
 import { planMarch } from './march';
-import { checkPolicy } from './statecraft';
 import { hasTrack, isPaved, type Route } from './tracks';
 import { RECRUIT_TYPES } from './types';
 import { retreat, retreatTo } from './retreat';
@@ -91,12 +90,6 @@ export function applyOrder(state: GameState, order: Order): OrderResult {
   if (!nation.alive) return no(MSG.yourNationFallen);
   if (order.type === 'declareWar' || order.type === 'propose' || order.type === 'respond' || order.type === 'cancelTreaty')
     return applyDiplomacy(state, nation, order);
-  if (order.type === 'setPolicy') {
-    const why = checkPolicy({ tax: order.tax });
-    if (why) return no(why);
-    nation.statecraft.tax = order.tax;
-    return OK;
-  }
   if (order.type === 'market') {
     const { good, amount } = order;
     if (!RESOURCES.includes(good) || !Number.isInteger(amount) || amount === 0 || amount % MARKET_LOT !== 0 || Math.abs(amount) > MARKET_MAX) return no(MSG.badMarketOrder);

@@ -3,7 +3,7 @@ import { viewFor } from '../../src/sim';
 import { canEnter, isPhoneLayout, PHONE_QUERY, TapTracker, targetStep, type TargetMode } from '../../src/game/mobile/rules';
 import { place, tiny } from '../sim/helpers';
 
-const HINT = 'Tap the province the army should go to';
+const HINT = 'Tap where the army should go';
 const REFUSE = "The army can't go there";
 
 test('phone when narrow', () => expect(isPhoneLayout({ width: 375, height: 667, coarse: true })).toBe(true));
@@ -83,12 +83,13 @@ test('a good tap after a refusal confirms', () => {
   const refused = targetStep(choosing(), { kind: 'tapSea' }, mine()).mode;
   expect(targetStep(refused, { kind: 'tapProvince', province: 1 }, mine()).mode).toEqual({ kind: 'confirm', army: 0, to: 1 });
 });
-test('tapOwnArmySwitches', () => {
+test('another own army is a place to go, its own figure ends the mode', () => {
   const g = tiny();
   g.armies.push({ id: 2, owner: 0, hp: { ...noUnits(), infantry: 20, cavalry: 0, artillery: 0, armored: 0 }, at: 1, path: [], progressM: 0, inBattle: false });
   const r = targetStep(choosing(), { kind: 'tapArmy', army: 2 }, viewFor(g, 0));
-  expect(r.mode).toEqual({ kind: 'off' });
-  expect(r.select).toEqual({ army: 2, province: null });
+  expect(r.mode).toEqual({ kind: 'confirm', army: 0, to: 1 });
+  expect(targetStep(choosing(), { kind: 'tapArmy', army: 0 }, viewFor(g, 0)).mode).toEqual({ kind: 'off' });
+  expect(r.select).toBeUndefined();
 });
 test('tapping an enemy army aims at where it stands', () => {
   const g = tiny();

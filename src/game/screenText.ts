@@ -108,7 +108,7 @@ export const YOU_LEAD = 'You lead';
 /** the part of the hints that is left out where there are no heroes */
 export const HINT_HERO = 'You may send out one hero, to an army or a province. ';
 export const HINT_DESKTOP = 'Drag your army along a road or to a town to march, or click it and then a province. Click a country to open its file. You may send out one hero, to an army or a province. Start time with ▶ or the space bar.';
-export const HINT_PHONE = 'Tap your army, then drag it along a road, or use Choose target. Tap a country to open its file. You may send out one hero, to an army or a province. Start time with ▶.';
+export const HINT_PHONE = 'Tap your army, then the place it should go to. Tap a country to open its file. You may send out one hero, to an army or a province. Start time with ▶.';
 
 // ---- the map ----
 export const MAP_LABEL = 'World map';

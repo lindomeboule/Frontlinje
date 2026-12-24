@@ -19,7 +19,7 @@ import { pactUntil, peaceMadeAt, relationOf } from './relations';
 import { dailyProjection } from './score';
 import { armyPosition, atSea, onPatrol, submerged, within } from './sea';
 import { type ArmyWork } from './types';
-import { type Projection, type Statecraft } from './statecraft';
+import type { Projection } from './statecraft';
 import { noUnits, STOCK_KEYS, UNIT_TYPES, unitCount, type Stock, type UnitType, type ArmyId, type Flight, type HeroId, type HeroPost, type Perks, type PlanItem, type Spy, type Building, type DayEvent, type Mission, type Recruit, type GameEvent, type GameState, type MatchRules, type NationId, type Proposal, type Province, type ProvinceId, type Relation, type Resource, type ScoreCard, type Team } from './types';
 import type { UnitXp } from './veterans';
 import { countedUnits } from './levy';
@@ -193,7 +193,6 @@ export interface NationView {
   /** proposals made to or by the viewer */
   proposals: Proposal[];
   /** how the viewer runs its nation, and what that brings per day; null for an unknown nation */
-  statecraft: Statecraft | null;
   projection: Projection | null;
   /** the match rules and every nation's total score are public */
   rules: MatchRules;
@@ -321,7 +320,7 @@ function missionView(state: GameState, mission: Mission, nation: NationId): NonN
   return { mission: { ...mission }, has, needs, done: state.nations[nation].missionDone !== undefined };
 }
 
-/** what comes in a day: goods before they are used, money after tax and pay */
+/** what comes in a day: goods before they are used, money after pay */
 function incomeOf(state: GameState, nation: NationId): Stock {
   const income = zeroStock();
   const regions = regionBonuses(state.provinces), country = countryBonuses(state.provinces, state.nations.length)[nation] ?? 0;
@@ -551,7 +550,6 @@ export function viewFor(state: GameState, nation: NationId, readOnly = false): N
       .filter((p) => p.from === nation || p.to === nation)
       .filter((p) => !p.rejected || p.from === nation)
       .map((p) => ({ ...p, trade: p.trade ? { ...p.trade } : null })),
-    statecraft: self ? { ...self.statecraft } : null,
     projection,
     rules: { ...state.rules },
     scores: state.scores.map((c) => ({ total: c.total })),

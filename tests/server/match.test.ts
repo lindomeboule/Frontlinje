@@ -163,7 +163,7 @@ describe('submit', () => {
   test('an order with its own __proto__ key cannot reach another nation', () => {
     const m = running(2);
     const before = JSON.stringify(m.state.nations.filter((n) => n.id !== 2));
-    const order = JSON.parse('{"type":"setPolicy","tax":99,"__proto__":{"nation":5,"alive":false}}') as Order;
+    const order = JSON.parse('{"type":"autoFood","on":true,"__proto__":{"nation":5,"alive":false}}') as Order;
     m.submit(m.players[0].id, order, T0 + 1);
     expect(JSON.stringify(m.state.nations.filter((n) => n.id !== 2))).toBe(before);
     expect(({} as Record<string, unknown>).nation).toBeUndefined();

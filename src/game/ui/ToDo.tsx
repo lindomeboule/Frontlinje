@@ -52,12 +52,12 @@ export function ToDoBody(p: ListProps) {
 /** Every province under the good it makes: how much a day, its morale, and what is being built or recruited there. */
 function Provinces({ view, onProvince }: ListProps) {
   const groups = provincesByGood(view), none = groups.filter((g) => !g.provinces.length), trend = moraleTrend(view);
-  const held = [trend.tax && `−${trend.tax} for your tax`, trend.wars && `−${trend.wars} for your wars`].filter(Boolean).join(' and ');
+  const held = trend.wars && `−${trend.wars} for your wars`;
   return (
     <div className="space-y-3 font-body">
       <p className="text-[15px] text-ink/80">Sorted by what they make<InfoDot about="production" /></p>
       {trend.lost > 0 ? <p className="copy text-[15px] font-semibold text-bad">Goods or pay are missing: morale falls by {trend.lost} a day in every province.</p>
-        : held && <p className="copy text-[15px] text-ink/75">Morale can rise to {Math.max(0, MORALE_CAP - trend.tax - trend.wars)}% at most: {held}. A hospital raises it.</p>}
+        : held && <p className="copy text-[15px] text-ink/75">Morale can rise to {Math.max(0, MORALE_CAP - trend.wars)}% at most: {held}. A hospital raises it.</p>}
       {groups.filter((g) => g.provinces.length).map((g) => (
         <section key={g.good}>
           <h3 className="flex items-center gap-2 border-b border-ink/25 pb-1">

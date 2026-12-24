@@ -130,14 +130,14 @@ export function dailyUpdate(state: GameState): void {
     if (missing.length) pushEvent(state, { tick: state.tick, type: 'shortage', nation: nation.id, goods: missing });
   }
 
-  // taxes come in; what the tax and the wars take from the highest morale
+  // the provinces' money comes in; what the wars take from the highest morale
   const pays = dailyPay(state);
   const burden = new Array<number>(state.nations.length).fill(0);
   for (const nation of state.nations) {
     if (!nation.alive) continue;
     let wars = 0;
     for (const other of state.nations) if (other.alive && other.id !== nation.id && areAtWar(state, nation.id, other.id)) wars++;
-    const p = project(nation.statecraft, { baseMoney: baseMoney[nation.id], wars });
+    const p = project({ baseMoney: baseMoney[nation.id], wars });
     nation.stock.money += p.net;
     // the armies are paid out of it; unpaid ones stay, but the whole country hears of it
     if (nation.stock.money >= pays[nation.id]) nation.stock.money -= pays[nation.id];
@@ -146,7 +146,7 @@ export function dailyUpdate(state: GameState): void {
       short[nation.id]++;
       pushEvent(state, { tick: state.tick, type: 'unpaid', nation: nation.id });
     }
-    burden[nation.id] = p.taxMorale + p.warMorale;
+    burden[nation.id] = p.warMorale;
   }
 
   for (const p of state.provinces) {
@@ -155,7 +155,7 @@ export function dailyUpdate(state: GameState): void {
       if (p.morale > SHORTAGE_MORALE_FLOOR) p.morale = Math.max(SHORTAGE_MORALE_FLOOR, p.morale - lost);
     }
     else if (p.morale < limit) p.morale = Math.min(limit, p.morale + MORALE_PER_DAY);
-    // above what the tax and the wars allow it sinks, a day at a time
+    // above what the wars allow it sinks, a day at a time
     if (p.morale > limit) p.morale = Math.max(limit, Math.min(p.morale, before - MORALE_PER_DAY));
   }
 

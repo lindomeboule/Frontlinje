@@ -12,7 +12,6 @@ import { giveMission } from './missions';
 import { drawPlaces } from './places';
 import { pairCount } from './relations';
 import { randInt } from './rng';
-import { START_STATECRAFT } from './statecraft';
 import { noUnits, RESOURCES, type GameState, type MatchRules, type Nation, type NationId, type Province, type Resource, type Terrain } from './types';
 
 /** The nations' colours: clear enough to tell neighbours apart, soft enough for names and troops to stand out on them. */
@@ -154,7 +153,6 @@ export function createWorldGame(world: World, opts: WorldGameOptions): GameState
       isHuman: id === opts.human && plays(id),
       alive: plays(id),
       stock: { ...START_STOCK },
-      statecraft: { ...START_STATECRAFT },
     };
   });
   for (const n of nations) {

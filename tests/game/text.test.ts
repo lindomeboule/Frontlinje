@@ -25,7 +25,7 @@ test('an army standing still is drawn on its province; a marching one part of th
   expect(armyPoint(v, v.armies.find((a) => a.id === 0)!)).toEqual([15, 1.5]); // on the gentle bend of the road
 });
 
-test('what the treasury is fed by: the provinces money before tax, and the wars being fought', () => {
+test('what the treasury is fed by: the provinces money, and the wars being fought', () => {
   const g = tiny(); // two provinces at morale 80, at war with nation 1
   expect(stateContext(viewFor(g, 0))).toEqual({ baseMoney: 16, wars: 1 });
   g.relations = ['peace'];
@@ -41,8 +41,8 @@ test('events in words still work', () => {
 test('the chronicle keeps news about the player and its neighbours, and leaves out far-away quarrels', async () => {
   const { concernsMe, nearbyNations } = await import('../../src/game/text');
   const g = tiny();
-  g.nations.push({ ...g.nations[1], id: 2, name: 'Two', capital: 3, stock: { ...g.nations[1].stock }, statecraft: { ...g.nations[1].statecraft } });
-  g.nations.push({ ...g.nations[1], id: 3, name: 'Three', capital: 3, stock: { ...g.nations[1].stock }, statecraft: { ...g.nations[1].statecraft } });
+  g.nations.push({ ...g.nations[1], id: 2, name: 'Two', capital: 3, stock: { ...g.nations[1].stock } });
+  g.nations.push({ ...g.nations[1], id: 3, name: 'Three', capital: 3, stock: { ...g.nations[1].stock } });
   const v = viewFor(g, 0);
   const near = nearbyNations(v); // nation 1 owns province 2, next to the player's province 1
   expect([...near]).toEqual([1]);

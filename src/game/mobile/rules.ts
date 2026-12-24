@@ -68,7 +68,7 @@ export type TargetEvent =
   | { kind: 'march' }
   | { kind: 'view' };
 
-const HINT = 'Tap the province the army should go to';
+const HINT = 'Tap where the army should go';
 const REFUSED = "The army can't go there";
 const OFF: TargetMode = { kind: 'off' };
 
@@ -89,6 +89,12 @@ export function canEnter(view: NationView, army: ArmyId, to: ProvinceId): boolea
 function newRoute(view: NationView, a: ArmyView, to: ProvinceId): ProvinceId[] | null {
   const foes = foesOnWay(view, a, to);
   return foes && newSteps(marchWorld(view, a, foes), a, to);
+}
+
+/** is there a track out of where the army is, so that the choice between road and track means something? */
+export function hasTrack(view: NationView, army: ArmyId): boolean {
+  const a = view.armies.find((x) => x.id === army);
+  return a !== undefined && view.provinces[marchStart(a).from].neighbors.some((e) => e.track);
 }
 
 export interface RouteChoice { route: Route; label: 'Main road' | 'Track'; hours: number }
@@ -206,7 +212,8 @@ export function targetStep(
     case 'tapArmy': {
       const tapped = view.armies.find((a) => a.id === event.army);
       if (!tapped) return { mode };
-      if (tapped.owner === view.me) return { mode: OFF, select: { army: tapped.id, province: null } };
+      // its own figure ends the mode; another own army is a place to go like any other, or no two could be brought together
+      if (tapped.id === mode.army) return { mode: OFF };
       return pick(view, mode, tapped.path.length ? tapped.path[0] : tapped.at);
     }
     case 'march': {

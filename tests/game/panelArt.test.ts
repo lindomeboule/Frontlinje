@@ -47,7 +47,7 @@ function overview() {
   const view = viewFor(g, 0);
   const p = view.provinces.find((q) => q.owner === 0 && !q.buildings.length)!;
   const info = countryInfo(view, p.id, true, noop)!;
-  return renderToStaticMarkup(h(CountryPanelBody, { info, onPolicy: noop, onDiplomacy: noop }));
+  return renderToStaticMarkup(h(CountryPanelBody, { info, onDiplomacy: noop }));
 }
 
 const sprites = (markup: string) => [...markup.matchAll(/<img[^>]*src="([^"]*\/art\/[^"]*)"/g)].map((m) => m[1]);

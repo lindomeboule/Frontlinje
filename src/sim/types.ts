@@ -2,7 +2,6 @@ import { UNIT_HP } from './balance';
 import type { NationLook } from './looks';
 import type { MapId } from '../world/scenarios';
 import type { MarchStop } from './march';
-import type { Statecraft } from './statecraft';
 import type { Route } from './tracks';
 import type { UnitXp } from './veterans';
 import type { BattleCause, BattleLog, BattlePlace, BattleSide } from './battles';
@@ -180,8 +179,6 @@ export interface Nation {
   isHuman: boolean;
   alive: boolean;
   stock: Stock;
-  /** how the nation is run: the tax it takes */
-  statecraft: Statecraft;
   /** what runs low is bought on the market (see `feedFromMarket`) */
   autoFood?: true;
   /** its heroes that are out or away; the others are at home */
@@ -487,7 +484,6 @@ export type Order =
   | { type: 'propose'; nation: NationId; target: NationId; kind: ProposalKind; trade?: Trade; days?: number }
   | { type: 'respond'; nation: NationId; proposal: number; accept: boolean }
   | { type: 'cancelTreaty'; nation: NationId; target: NationId }
-  | { type: 'setPolicy'; nation: NationId; tax: number }
   /** trade with the world market: units bought, or sold when below 0, in whole lots */
   | { type: 'market'; nation: NationId; good: Resource; amount: number }
   | { type: 'autoFood'; nation: NationId; on: boolean };

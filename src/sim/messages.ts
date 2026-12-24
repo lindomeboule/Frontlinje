@@ -105,6 +105,4 @@ export const MSG = {
   alreadyDugIn: 'The province already has field works.',
   alreadyPaved: 'That track is already a road.',
 
-  // statecraft
-  taxRange: (max: number) => `Tax must be a whole number from 0 to ${max}%.`,
 } as const;

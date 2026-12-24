@@ -31,10 +31,10 @@ import { WorldMap, type WorldMapProps } from '../WorldMap';
 import { BottomSheet } from './BottomSheet';
 import { goodsStatus } from '../goods';
 import { MobileTopBar, topBarHeight, type MobileTopBarProps } from './MobileTopBar';
-import { lowGoods, preferTracksChoice, routeChoices, targetStep, type TargetMode } from './rules';
+import { hasTrack, lowGoods, preferTracksChoice, routeChoices, targetStep, type TargetMode } from './rules';
 import { CHOOSING_PEEK_H, peekFor, PROVINCE_PEEK_H, sheetHeights, TARGET_PEEK_H, type SheetStop } from './sheet';
 import { useBackCloses } from './useBackCloses';
-import { armiesHere, armyPeekNeed, homeProvince, mayChooseTarget, routeTap, type MapTap } from './shell';
+import { armiesHere, armyPeekNeed, homeProvince, mayChooseTarget, routeTap, sentBy, sentLine, type MapTap, type Sent } from './shell';
 import { TAB_BAR_H, TabBar, type MobileTab } from './TabBar';
 import { SHEET, TAB_LABEL } from './text';
 
@@ -44,6 +44,8 @@ const NONE: Selection = { army: null, province: null };
 /** the colour of the odds, on parchment */
 const ODDS_TONE: Record<Odds, string> = { free: 'text-good', good: 'text-good', even: 'text-brass', poor: 'text-bad', unknown: 'text-ink/70' };
 const OFF: TargetMode = { kind: 'off' };
+/** how long the line about an army just sent stays, in ms */
+const SENT_MS = 7000;
 const TITLE: Record<Exclude<MobileTab, 'map'>, string> = { armies: TAB_LABEL.armies, realm: TAB_LABEL.realm, paper: TAB_LABEL.paper, post: TAB_LABEL.post };
 
 export interface MobileShellProps {
@@ -60,7 +62,6 @@ export interface MobileShellProps {
   canOrder: boolean;
   countryInfo(view: NationView, province: number, canOrder: boolean, order: (o: Order) => unknown): CountryInfo | null;
   onDiplomacy(action: DiplomacyAction, target: number, trade?: Trade, days?: number): void;
-  onPolicy: CountryPanelProps['onPolicy'];
   onMarket?: CountryPanelProps['onMarket'];
   onAutoFood?: CountryPanelProps['onAutoFood'];
   /** several own armies chosen with a box: the next tap is where they all go */
@@ -116,6 +117,7 @@ export function MobileShell(p: MobileShellProps) {
   const [stop, setStop] = useState<SheetStop>(selection.army !== null || selection.province !== null ? 'peek' : 'closed');
   const [target, setTarget] = useState<TargetMode>(OFF);
   const [focusArmy, setFocusArmy] = useState(0);
+  const [sent, setSent] = useState<Sent | null>(null);
   const [mapMode, setMapMode] = useState<MapMode>('nations');
   const [modeMenu, setModeMenu] = useState(false);
   const [boxing, setBoxing] = useState(false);
@@ -149,6 +151,13 @@ export function MobileShell(p: MobileShellProps) {
     setTarget((m) => (m.kind === 'off' ? m : targetStep(m, { kind: 'view' }, view).mode));
   }, [view]);
 
+  // the line about an army just sent stays long enough to undo a slip
+  useEffect(() => {
+    if (!sent) return;
+    const t = window.setTimeout(() => setSent(null), SENT_MS);
+    return () => window.clearTimeout(t);
+  }, [sent]);
+
   const close = useCallback(() => {
     setStop('closed');
     setTab('map');
@@ -160,9 +169,12 @@ export function MobileShell(p: MobileShellProps) {
   const tap = (t: MapTap) => {
     setModeMenu(false);
     if (many) return t.kind === 'sea' ? p.onUngroup() : t.kind === 'army' ? p.mapProps.onArmyClick?.(t.army) : p.mapProps.onSelect(t.province);
-    const r = routeTap(target, t, view, selectedArmy && mayChooseTarget(view, selectedArmy, canOrder) ? selectedArmy : null);
+    const r = routeTap(target, t, view, selectedArmy && mayChooseTarget(view, selectedArmy, canOrder) ? selectedArmy : null, preferTracks);
     setTarget(r.mode);
-    if (r.order) order(r.order);
+    if (r.order) {
+      setSent(sentBy(view, r.order));
+      order(r.order);
+    }
     if (r.select) onSelection(r.select);
     if (r.sheet === 'closed') close();
     else if (r.sheet) {
@@ -244,7 +256,7 @@ export function MobileShell(p: MobileShellProps) {
 
   const panel = (info: CountryInfo | null, extra?: ExtraTab[], page?: { tab: string; onTab(t: string): void }) => (
     <div className="-mx-3 flex flex-col font-body">
-      <CountryPanelBody info={info} onPolicy={p.onPolicy} onMarket={p.onMarket} onAutoFood={p.onAutoFood} onDiplomacy={p.onDiplomacy} jump={p.jump} compact extra={extra} tab={page?.tab} onTab={page?.onTab} />
+      <CountryPanelBody info={info} onMarket={p.onMarket} onAutoFood={p.onAutoFood} onDiplomacy={p.onDiplomacy} jump={p.jump} compact extra={extra} tab={page?.tab} onTab={page?.onTab} />
     </div>
   );
 
@@ -270,7 +282,15 @@ export function MobileShell(p: MobileShellProps) {
     );
     if (target.kind === 'choosing') action = <div className="flex w-24 shrink-0">{cancel}</div>;
     body = target.kind === 'choosing' ? (
-      <p role="status" className="text-[16px] leading-snug">{target.hint}</p>
+      <div className="flex items-center justify-between gap-2">
+        <p role="status" className="text-[16px] leading-snug">{target.hint}</p>
+        {!target.action && hasTrack(view, target.army) && (
+          <label className="flex min-h-9 shrink-0 cursor-pointer items-center gap-1.5 text-[14px]">
+            <input type="checkbox" className="h-5 w-5 accent-[#7a231d]" checked={preferTracks} onChange={(e) => setPreferTracks(e.target.checked)} />
+            {PREFER_TRACKS}
+          </label>
+        )}
+      </div>
     ) : (
       <div className="space-y-2 pt-1">
         <p className="text-[16px]">{SHEET.target}: <b>{view.provinces[target.to]?.name}</b></p>
@@ -365,8 +385,8 @@ export function MobileShell(p: MobileShellProps) {
   } else if (selectedArmy) {
     const actions = canOrder ? armyActions(view, selectedArmy) : [];
     armyNeed = armyPeekNeed(view, selectedArmy, actions);
-    title = SHEET.army; // short: 'Choose target' sits beside it in a 375 px handle row
-    // 'Choose target' sits in the handle row, so it is in view even at a low peek (a phone on its side)
+    title = SHEET.army; // short: 'Move' sits beside it in a 375 px handle row
+    // 'Move' sits in the handle row, so it is in view even at a low peek (a phone on its side)
     if (mayChooseTarget(view, selectedArmy, canOrder)) {
       action = (
         <button
@@ -375,9 +395,9 @@ export function MobileShell(p: MobileShellProps) {
             setTarget(targetStep(target, { kind: 'start', army: selectedArmy.id }, view).mode);
             setStop('peek');
           }}
-          className="mr-1 flex h-11 shrink-0 items-center gap-1.5 rounded-sm seal px-3 font-display text-[15px] font-semibold text-amber-50"
+          className="mr-1 flex h-9 shrink-0 items-center gap-1.5 rounded-sm seal px-3 font-display text-[14px] font-semibold text-amber-50"
         >
-          <Crosshair className="h-4 w-4" aria-hidden /> {SHEET.chooseTarget}
+          <Crosshair className="h-4 w-4" aria-hidden /> {SHEET.move}
         </button>
       );
     }
@@ -391,6 +411,7 @@ export function MobileShell(p: MobileShellProps) {
           ))}
         </div>
       )}
+      {mayChooseTarget(view, selectedArmy, canOrder) && <p className="pb-1 text-[14px] text-ink/75">{SHEET.tapToMove}</p>}
       <div className="rounded-sm bg-wood p-2 font-body text-amber-50">
         <ArmyCardBody
           view={view}
@@ -414,6 +435,7 @@ export function MobileShell(p: MobileShellProps) {
     title = provinceInfo.place ?? provinceInfo.name; // in view however far down the list is
     body = panel(provinceInfo);
   }
+  const sentText = sent && sentLine(view, sent);
   const heights = sheetHeights(viewportH, TOP_BAR_H, tabH);
   useBackCloses(body !== null && stop !== 'closed' || modeMenu || searching, () => (searching ? setSearching(false) : (setModeMenu(false), close())));
   // a phone on its side has no half way
@@ -495,6 +517,16 @@ export function MobileShell(p: MobileShellProps) {
           ))}
           <div className="flex h-9 items-center px-4 text-[14px] text-amber-100/80">What is this?<InfoDot about="mapModes" dark /></div>
           <button type="button" onClick={() => { setModeMenu(false); p.onSettings(); }} className="flex h-11 items-center gap-2 border-t border-amber-500/40 px-4 text-left font-display text-[15px] text-amber-100 hover:bg-white/10"><Settings className="h-4 w-4" aria-hidden /> Settings</button>
+        </div>
+      )}
+      {sent && sentText && shown !== 'full' && !many && (
+        <div role="status" className="wood-bar fixed left-2 right-[64px] z-30 flex h-11 items-center gap-2 rounded-sm border border-amber-500/60 pl-3 pr-1 font-body text-[15px] text-amber-50 shadow-lg" style={{ bottom: tabH + sheetH + 10 }}>
+          <span className="min-w-0 flex-1 truncate">{sentText}</span>
+          {sent.undo && (
+            <button type="button" onClick={() => { order(sent.undo!); setSent(null); }} className="h-9 shrink-0 rounded-sm border border-amber-500/60 px-3 font-semibold text-amber-200 hover:bg-white/10">
+              {SHEET.undo}
+            </button>
+          )}
         </div>
       )}
       {shown !== 'full' && !many && (

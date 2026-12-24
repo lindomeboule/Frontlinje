@@ -1,42 +1,48 @@
+import { applyOrder, dailyUpdate, viewFor, type Order } from '../../src/sim';
 import { MORALE_CAP } from '../../src/sim/balance';
-import { START_STATECRAFT, TAX_FREE, TAX_MAX, checkPolicy, project } from '../../src/sim/statecraft';
+import { project } from '../../src/sim/statecraft';
+import { tiny } from './helpers';
 
-const calm = { baseMoney: 100, wars: 0 };
-
-test('at the start settings the treasury gets what the provinces yield and morale is untouched', () => {
-  expect(project(START_STATECRAFT, calm)).toEqual({ net: 100, taxMorale: 0, warMorale: 0, moraleLimit: MORALE_CAP });
-});
-
-test('a tax up to the free rate costs nothing; above it every step brings money and takes morale', () => {
-  for (let tax = 0; tax <= TAX_FREE; tax++) expect(project({ tax }, calm).moraleLimit).toBe(MORALE_CAP);
-  for (let tax = TAX_FREE + 1; tax <= TAX_MAX; tax++) {
-    const a = project({ tax: tax - 1 }, calm), b = project({ tax }, calm);
-    expect(b.net).toBeGreaterThan(a.net);
-    expect(b.moraleLimit).toBeLessThan(a.moraleLimit);
-  }
-  expect(project({ tax: 30 }, calm).moraleLimit).toBe(65);
+test('the treasury gets what the provinces yield, and in peace morale is untouched', () => {
+  expect(project({ baseMoney: 100, wars: 0 })).toEqual({ net: 100, warMorale: 0, moraleLimit: MORALE_CAP });
 });
 
 test('every war lowers the highest morale a little, together never by more than 15', () => {
-  expect(project(START_STATECRAFT, { ...calm, wars: 1 }).moraleLimit).toBe(77);
-  expect(project(START_STATECRAFT, { ...calm, wars: 40 }).moraleLimit).toBe(65);
+  expect(project({ baseMoney: 100, wars: 1 }).moraleLimit).toBe(77);
+  expect(project({ baseMoney: 100, wars: 40 }).moraleLimit).toBe(65);
 });
 
-test('every projected number is a whole number and morale never goes below 0', () => {
-  for (const tax of [0, 7, 33, 60]) {
-    const p = project({ tax }, { baseMoney: 37, wars: 50 });
-    for (const v of Object.values(p)) expect(Number.isInteger(v)).toBe(true);
-    expect(p.moraleLimit).toBeGreaterThanOrEqual(0);
+test('there is no tax to set', () => {
+  const g = tiny(), before = JSON.stringify(g);
+  expect(applyOrder(g, { type: 'setPolicy', nation: 0, tax: 30 } as unknown as Order).ok).toBe(false);
+  expect(JSON.stringify(g)).toBe(before);
+});
+
+test('a day brings the money of the provinces, less the pay', () => {
+  const g = tiny();
+  g.relations = ['peace'];
+  const before = g.nations[0].stock.money;
+  dailyUpdate(g);
+  // two provinces at morale 80 yield 8 money each, and five infantry are paid 1 each
+  expect(g.nations[0].stock.money - before).toBe(11);
+});
+
+test('a war lowers the highest morale in both countries, and brings no uprisings by itself', () => {
+  const g = tiny();
+  g.armies = [];
+  let uprisings = 0;
+  for (let d = 0; d < 100; d++) {
+    for (const n of g.nations) n.stock = { food: 500, wood: 500, iron: 500, coal: 500, oil: 500, money: 500 };
+    g.events = [];
+    dailyUpdate(g);
+    uprisings += g.events.filter((e) => e.type === 'uprising').length;
   }
+  expect([g.provinces[0].morale, g.provinces[3].morale]).toEqual([MORALE_CAP - 3, MORALE_CAP - 3]);
+  expect(uprisings).toBe(0);
 });
 
-test('the highest tax pays less in the long run than a middling one: money follows morale', () => {
-  const settled = (tax: number) => project({ tax }, calm).net * project({ tax }, calm).moraleLimit;
-  expect(settled(TAX_MAX)).toBeLessThan(settled(35));
-  expect(settled(35)).toBeGreaterThan(settled(TAX_FREE));
-});
-
-test('policies outside the allowed range are refused with a reason', () => {
-  expect(checkPolicy({ tax: 20 })).toBeNull();
-  for (const tax of [61, -1, 20.5, NaN, undefined as never]) expect(checkPolicy({ tax })).toMatch(/tax/i);
+test('a nation sees what its day brings; of others nothing', () => {
+  const v = viewFor(tiny(), 0);
+  expect(v.projection?.net).toBe(16);
+  expect(v.nations[1]).not.toHaveProperty('projection');
 });

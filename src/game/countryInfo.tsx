@@ -79,8 +79,8 @@ export function countryInfo(view: NationView, province: number, canOrder: boolea
     standing: [sameTeam(view, view.me, n.id) ? 'your team' : n.team && !isPlayer ? `team ${n.team}` : '', leadersOf(view).includes(n.id) ? (view.rules.teams ? 'leading team' : 'leads the game') : ''].filter(Boolean).join(' · '),
     provinces: n.provinces,
     own:
-      isPlayer && view.statecraft
-        ? { statecraft: view.statecraft, context: stateContext(view), morale: averageMorale(view), stock: view.stock, income: view.income, pay: view.pay, upkeep: view.upkeep, stores: goodsStatus(view), prices: view.market, marketStep: view.marketStep, marketDays: view.marketDays, autoFood: view.autoFood }
+      isPlayer && view.projection
+        ? { context: stateContext(view), morale: averageMorale(view), stock: view.stock, income: view.income, pay: view.pay, upkeep: view.upkeep, stores: goodsStatus(view), prices: view.market, marketStep: view.marketStep, marketDays: view.marketDays, autoFood: view.autoFood }
         : null,
     goods: goodsMade(view, n.id),
     regions,

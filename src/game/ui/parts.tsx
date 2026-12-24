@@ -37,46 +37,6 @@ export function Meter(props: { label: string; value: number; target?: number; to
   );
 }
 
-/** A labelled slider with its value and an effect line under it. */
-export function Slider(props: {
-  id: string;
-  label: string;
-  value: number;
-  min: number;
-  max: number;
-  unit?: string;
-  disabled?: boolean;
-  onChange(v: number): void;
-  effect?: ReactNode;
-}) {
-  const { id, label, value, min, max, unit = '%' } = props;
-  return (
-    <div className="space-y-1">
-      <div className="flex items-baseline justify-between font-body text-[15px]">
-        <label htmlFor={id} className="font-semibold">
-          {label}
-        </label>
-        <output htmlFor={id} className="text-lg font-semibold">
-          {value}
-          {unit}
-        </output>
-      </div>
-      <input
-        id={id}
-        type="range"
-        min={min}
-        max={max}
-        step={1}
-        value={value}
-        disabled={props.disabled}
-        onChange={(e) => props.onChange(Number(e.target.value))}
-        className="ledger-range w-full"
-      />
-      {props.effect && <div className="copy font-body text-[13px] leading-snug text-ink/75">{props.effect}</div>}
-    </div>
-  );
-}
-
 /** A number with a sign and colour: +12 green, −4 red. */
 export function Delta({ value, suffix = '' }: { value: number; suffix?: string }) {
   const color = value > 0 ? 'text-good' : value < 0 ? 'text-bad' : 'text-ink/60';

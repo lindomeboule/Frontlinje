@@ -1,6 +1,7 @@
 import { noUnits } from '../../src/sim';
-import { viewFor } from '../../src/sim';
-import { armyButtonCount, armyPeekNeed, armyRows, armyStatus, homeProvince, mayChooseTarget, routeTap } from '../../src/game/mobile/shell';
+import { applyOrder, viewFor } from '../../src/sim';
+import { marchOdds } from '../../src/game/map/odds';
+import { armyButtonCount, armyPeekNeed, armyRows, armyStatus, homeProvince, mayChooseTarget, routeTap, sentBy, sentLine } from '../../src/game/mobile/shell';
 import type { TargetMode } from '../../src/game/mobile/rules';
 import { tiny } from '../sim/helpers';
 
@@ -50,13 +51,35 @@ test('a province tap with target mode off selects the province and opens the car
   const r = routeTap(OFF, { kind: 'province', province: 2 }, mine());
   expect(r).toEqual({ mode: OFF, select: { army: null, province: 2 }, sheet: 'peek' });
 });
-test('with an own army chosen, a tap on a place it can go to asks to march there', () => {
+test('with an own army chosen, a tap on a place it can go to sends it there at once', () => {
   const v = mine(), a = v.armies.find((x) => x.id === 0)!;
-  expect(routeTap(OFF, { kind: 'province', province: 2 }, v, a)).toEqual({ mode: { kind: 'confirm', army: 0, to: 2 }, sheet: 'peek' });
+  const go = (to: number) => ({ mode: OFF, order: { type: 'move', nation: 0, army: 0, to }, sheet: 'closed' });
+  expect(routeTap(OFF, { kind: 'province', province: 1 }, v, a)).toEqual(go(1));
+  expect(routeTap(OFF, { kind: 'province', province: 1 }, v, a, true).order).toEqual({ type: 'move', nation: 0, army: 0, to: 1, tracks: true });
   // an enemy army there means the same; its own province, and the sea, are as before
-  expect(routeTap(OFF, { kind: 'army', army: 1 }, { ...v, armies: [a, { ...a, id: 1, owner: 1, at: 3 }] }, a).mode).toEqual({ kind: 'confirm', army: 0, to: 3 });
+  expect(routeTap(OFF, { kind: 'army', army: 1 }, { ...v, armies: [a, { ...a, id: 1, owner: 1, at: 2 }] }, a).order ?? routeTap(OFF, { kind: 'army', army: 1 }, { ...v, armies: [a, { ...a, id: 1, owner: 1, at: 2 }] }, a).mode).toMatchObject({ army: 0, to: 2 });
   expect(routeTap(OFF, { kind: 'province', province: 0 }, v, a).select).toEqual({ army: null, province: 0 });
   expect(routeTap(OFF, { kind: 'sea' }, v, a).sheet).toBe('closed');
+});
+test('a march that is likely to end badly is asked about first', () => {
+  const g = tiny();
+  g.armies[0].at = 1;
+  g.armies[1].at = 2;
+  g.armies[1].hp.infantry = 2000;
+  const v = viewFor(g, 0), a = v.armies.find((x) => x.id === 0)!;
+  expect(marchOdds(v, a, 2, false)?.odds).toBe('poor');
+  expect(routeTap(OFF, { kind: 'province', province: 2 }, v, a)).toEqual({ mode: { kind: 'confirm', army: 0, to: 2 }, sheet: 'peek' });
+});
+test('an army just sent can be called back, and the line about it goes when it is not on its way', () => {
+  const g = tiny(), v = viewFor(g, 0), order = { type: 'move', nation: 0, army: 0, to: 1 } as const;
+  const sent = sentBy(v, order)!;
+  expect(sent).toEqual({ army: 0, to: 1, undo: { type: 'move', nation: 0, army: 0, to: 0 } });
+  expect(sentLine(v, sent)).toBeNull();
+  applyOrder(g, order);
+  expect(sentLine(viewFor(g, 0), sent)).toMatch(/^To P1 · /);
+  expect(applyOrder(g, sent.undo!).ok).toBe(true);
+  expect(g.armies[0]).toMatchObject({ at: 0, path: [] });
+  expect(sentLine(viewFor(g, 0), sent)).toBeNull();
 });
 test('an army tap with target mode off selects the army and opens the card', () => {
   const r = routeTap(OFF, { kind: 'army', army: 0 }, mine());
@@ -67,18 +90,18 @@ test('a sea tap with target mode off lets go and closes the sheet', () => {
   expect(r).toEqual({ mode: OFF, select: { army: null, province: null }, sheet: 'closed' });
 });
 test('while choosing, a sea tap is refused through targetStep', () => {
-  const choosing: TargetMode = { kind: 'choosing', army: 0, hint: 'Tap the province the army should go to' };
+  const choosing: TargetMode = { kind: 'choosing', army: 0, hint: 'Tap where the army should go' };
   const r = routeTap(choosing, { kind: 'sea' }, mine());
   expect(r.mode).toEqual({ kind: 'choosing', army: 0, hint: "The army can't go there" });
   expect(r.select).toBeUndefined();
   expect(r.sheet).toBeUndefined();
 });
-test('while choosing, a province tap asks to confirm and keeps the selection', () => {
-  const choosing: TargetMode = { kind: 'choosing', army: 0, hint: 'Tap the province the army should go to' };
-  const r = routeTap(choosing, { kind: 'province', province: 2 }, mine());
-  expect(r.mode).toEqual({ kind: 'confirm', army: 0, to: 2 });
+test('while choosing, a province tap sends the army', () => {
+  const choosing: TargetMode = { kind: 'choosing', army: 0, hint: 'Tap where the army should go' };
+  const r = routeTap(choosing, { kind: 'province', province: 1 }, mine());
+  expect(r.mode).toEqual(OFF);
   expect(r.select).toBeUndefined();
-  expect(r.order).toBeUndefined();
+  expect(r.order).toEqual({ type: 'move', nation: 0, army: 0, to: 1 });
 });
 
 test('the army list highlights a battle by the shared status constant and counts units', async () => {

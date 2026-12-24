@@ -7,7 +7,7 @@ import type { UnitType } from '../sim/types';
 import { isMapId } from '../world/scenarios';
 import { PLACE_KINDS, SEAT_MOST } from '../sim/places';
 import { refreshFromWorld } from '../sim/worldSetup';
-import { checkPolicy, MARKET_DAYS, MARKET_HIGHEST, MARKET_LOWEST, SOLO_RULES, STEPS_PER_DAY, type GameState } from '../sim';
+import { MARKET_DAYS, MARKET_HIGHEST, MARKET_LOWEST, SOLO_RULES, STEPS_PER_DAY, type GameState } from '../sim';
 
 export const SAVE_KEY = 'frontlinje.save.v7';
 /** keys of older versions, removed when a game is saved */
@@ -147,10 +147,7 @@ function read(json: string, versions: number[]): GameState {
     check(n.planned === undefined || isNat(n.planned), 'production count');
     check(n.plan === undefined || (Array.isArray(n.plan) && n.plan.length > 0 && n.plan.length <= 50 && new Set(n.plan.map((i: unknown) => isObj(i) && i.id)).size === n.plan.length && n.plan.every((i: unknown) => isObj(i) && isNat(i.id) && i.id <= (n.planned ?? 0) && isProvince(i.province) && (i.building === undefined) !== (i.unit === undefined) && (i.again === undefined || (i.again === true && i.unit !== undefined)) && (i.building === undefined || BUILDINGS.includes(i.building)) && (i.unit === undefined || i.unit === 'drone' || PLANES.includes(i.unit as string) || UNITS.includes(i.unit as string)))), 'production list');
     check(n.perks === undefined || (isObj(n.perks) && isNat(n.perks.queue) && n.perks.queue <= 20 && isNat(n.perks.faster) && n.perks.faster <= 50), 'membership');
-    const sc = n.statecraft;
-    check(isObj(sc) && checkPolicy({ tax: sc.tax as number }) === null, 'policy');
-    // games from before politics was dropped still carry a budget, a government and a mood
-    n.statecraft = { tax: sc.tax };
+    delete n.statecraft; // games from before politics and taxes were dropped still carry them
   });
   const ids = new Set<number>();
   for (const a of s.armies as unknown[]) {

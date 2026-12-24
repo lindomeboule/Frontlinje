@@ -197,19 +197,19 @@ test('medals buy a membership, which counts at once in the games one is in, but 
   for (const tier of ['gold', 'free', null]) expect((await anna.call('POST', '/api/account/tier', { tier })).status).toBe(400);
   const { code, key } = (await anna.create(a)).json;
   await anna.call('POST', `/api/matches/${code}/start`, {}, { 'x-player-key': key });
-  const first = await orderOver(key, { type: 'setPolicy', tax: 10 });
+  const first = await orderOver(key, { type: 'autoFood', on: true });
   expect(first.result).toEqual({ ok: true });
   expect(first.view.perks).toBeUndefined();
   expect((await anna.me()).medals).toBe(MEDALS.day);
   db.raw.prepare("INSERT INTO medals (account, kind, ref, amount, at) VALUES (1, 'win', 'old', 900, 0)").run();
   const bought = await anna.call('POST', '/api/account/tier', { tier: 'silver' });
   expect(bought.json.account).toMatchObject({ tier: 'silver', until: START + 30 * DAY, medals: 903 - TIER_PRICE.silver });
-  expect((await orderOver(key, { type: 'setPolicy', tax: 11 })).view.perks).toEqual({ queue: 6, faster: 10 });
+  expect((await orderOver(key, { type: 'autoFood', on: true })).view.perks).toEqual({ queue: 6, faster: 10 });
   const fair = (await anna.create(a, { fair: true })).json;
   expect((await anna.call('GET', `/api/matches/${fair.code}`)).json.fair).toBe(true);
   expect((await anna.call('GET', '/api/matches')).json.matches.find((m: any) => m.code === fair.code).fair).toBe(true);
   await anna.call('POST', `/api/matches/${fair.code}/start`, {}, { 'x-player-key': fair.key });
-  expect((await orderOver(fair.key, { type: 'setPolicy', tax: 10 })).view.perks).toBeUndefined();
+  expect((await orderOver(fair.key, { type: 'autoFood', on: true })).view.perks).toBeUndefined();
   expect((await anna.call('POST', '/api/matches', { name: 'x', nation: a, fair: 'yes' })).status).toBe(400);
 });
 

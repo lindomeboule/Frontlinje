@@ -58,9 +58,10 @@ test('whatRunsLowIsBoughtWhenAskedFor', () => {
   expect(g.nations[0].stock.iron).toBeGreaterThan(0);
 });
 
-test('aGameFromBeforePoliticsWasDroppedIsReadAndLosesIt', () => {
+test('aGameFromBeforePoliticsAndTaxesWereDroppedIsReadAndLosesThem', () => {
   const old = JSON.parse(serialize(game()));
-  for (const n of old.nations) Object.assign(n.statecraft, { government: 'monarchy', stability: 60, discontent: 25, influence: 20, lastReformDay: null, spending: 120, budget: { military: 40, administration: 20, infrastructure: 20, welfare: 20 } });
+  for (const n of old.nations) n.statecraft = ({ tax: 60, government: 'monarchy', stability: 60, discontent: 25, influence: 20, lastReformDay: null, spending: 120, budget: { military: 40, administration: 20, infrastructure: 20, welfare: 20 } });
   const read = deserialize(JSON.stringify(old));
-  expect(read.nations[0].statecraft).toEqual(game().nations[0].statecraft);
+  expect(read.nations[0]).not.toHaveProperty('statecraft');
+  expect(serialize(read)).toBe(serialize(game()));
 });

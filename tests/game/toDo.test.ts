@@ -80,15 +80,13 @@ const settled = (change: (g: ReturnType<typeof tiny>) => void) => {
   return { said: said.towards, is: g.provinces[1].morale, from: said.morale };
 };
 test.each([
-  ['just taken', 25, 20, []],
-  ['a high tax', 80, 40, []],
-  ['a hospital', 60, 20, ['hospital']],
-] as const)('morale is said to go where the days take it: %s', (_, morale, tax, buildings) => {
+  ['just taken', 25, []],
+  ['a hospital', 60, ['hospital']],
+] as const)('morale is said to go where the days take it: %s', (_, morale, buildings) => {
   let first = true;
   const r = settled((g) => {
     if (first) Object.assign(g.provinces[1], { morale, buildings: [...buildings] });
     first = false;
-    g.nations[0].statecraft.tax = tax;
     for (const k of ['food', 'wood', 'iron', 'coal', 'oil', 'money'] as const) g.nations[0].stock[k] = 9000;
   });
   expect(r.said).toBe(r.is);

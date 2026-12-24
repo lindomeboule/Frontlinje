@@ -9,7 +9,7 @@ const walk = (g: GameState, steps: number) => { for (let i = 0; i < steps; i++) 
 const rich = { food: 1000, wood: 1000, iron: 1000, coal: 1000, oil: 1000 };
 
 describe('pay', () => {
-  test('every unit is paid each day out of the taxes, and the view shows what is left', () => {
+  test('every unit is paid each day out of the treasury, and the view shows what is left', () => {
     const g = tiny();
     g.relations = ['peace'];
     g.armies[0].hp = { ...noUnits(), infantry: 30, tank: 25 };
