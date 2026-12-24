@@ -4,7 +4,7 @@ import { beginWar } from './diplomacy';
 import { areAtWar, canEnter, mayStep, mayStrike, trainMayEnter } from './relations';
 import { isHolding } from './march';
 import { bridged, crossesRiver } from './rivers';
-import { fleetSpeed, sailKm } from './sea';
+import { fleetSpeed, portSpeed, sailKm } from './sea';
 import { joinAtRally } from './rally';
 import { isPaved, type Route } from './tracks';
 import { LAND_UNIT_TYPES, landUnits, type Army, type GameEvent, type GameState } from './types';
@@ -67,7 +67,7 @@ export function trackSpeed(army: Army): number {
 /** Metres an army covers per step on a route: a track is half the pace (mountain troops keep theirs) and no railway helps it. */
 export function stepSpeed(state: GameState, army: Army, route: Route): number {
   // ships sail at their own pace, whatever walks aboard
-  if (route === 'sail') return fleetSpeed(army.hp, army.hero);
+  if (route === 'sail') return fleetSpeed(army.hp, army.hero, portSpeed(state.provinces[army.at], army.owner));
   // a paved track is a road in all but name: road pace, and still no railway
   if (route === 'track') return isPaved(state.paved, army.at, army.path[0]) ? armySpeed(army) : trackSpeed(army);
   // a return goes at the pace of its road, whatever railway lies behind it

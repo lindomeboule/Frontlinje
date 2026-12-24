@@ -1,3 +1,4 @@
+import { RANK_XP } from './veterans';
 import {
   MONEY_PER_DAY, MORALE_PER_DAY, RESOURCE_PER_DAY,
   HERO_PERCENT, PLANES, DESERTING_PERCENT, SHORTAGE_MORALE_FLOOR, SHORTAGE_MORALE_LOSS, UNIT_HP, UPRISING_BELOW_MORALE, UPRISING_CHANCE,
@@ -11,12 +12,13 @@ import { areAtWar } from './relations';
 import { project } from './statecraft';
 import { dailyNeeds, dailyPay } from './upkeep';
 import { placeRecruit } from './rally';
+import { RICHES_PERCENT } from './places';
 import { DRONES_MAX } from './drones';
 import { startNext } from './queue';
 import { runPlan } from './plan';
 import { addPlanes, isPlane, mendPlanes } from './planes';
 import { countryBonuses, goodsPercent, levelOf, MAX_LEVEL, moneyPercent, moraleCap, setLevel, type Built } from './buildings';
-import { BUILDINGS, landUnits, WARSHIPS, noUnits, RESOURCES, STOCK_KEYS, TROOP_TYPES, UNIT_TYPES, type GameState, type NationId, type Resource, type Stock } from './types';
+import { BUILDINGS, landUnits, WARSHIPS, noUnits, RESOURCES, SEA_UNIT_TYPES, STOCK_KEYS, TROOP_TYPES, UNIT_TYPES, type GameState, type NationId, type Resource, type Stock, type UnitType } from './types';
 
 export function canAfford(stock: Stock, cost: Partial<Stock>): boolean {
   for (const k of STOCK_KEYS) if ((cost[k] ?? 0) > stock[k]) return false;
@@ -53,7 +55,7 @@ export function finishWork(state: GameState): void {
         pushEvent(state, { tick: state.tick, type: 'recruited', nation: p.owner, province: p.id, unit });
         continue;
       }
-      placeRecruit(state, p, unit);
+      placeRecruit(state, p, unit, p.place === 'warriors' && !(SEA_UNIT_TYPES as UnitType[]).includes(unit) ? { [unit]: RANK_XP[0] } : undefined);
       pushEvent(state, { tick: state.tick, type: 'recruited', nation: p.owner, province: p.id, unit });
     }
   }
@@ -64,9 +66,9 @@ export function finishWork(state: GameState): void {
 /** What a province yields in a day at its present morale: [of its resource, money]. `region`: percent more for a region held whole (see regions.ts); it is added to what the buildings give.
  * `country`: percent more goods for the country's factories (see countryBonuses). `day`: percent of it all that the event of the day leaves (see today.ts). */
 export function dailyYield(p: Built & { morale: number }, region = 0, country = 0, day = { goods: 100, money: 100 }): [number, number] {
-  const hero = p.hero === 'finch' ? HERO_PERCENT.finch : 100;
+  const hero = p.hero === 'finch' ? HERO_PERCENT.finch : 100, find = p.place === 'riches' ? RICHES_PERCENT : 100;
   return [
-    Math.floor((RESOURCE_PER_DAY * p.morale * (100 + goodsPercent(p) + region + country) * (p.rich ?? 100) * hero * day.goods) / 10000000000),
+    Math.floor((RESOURCE_PER_DAY * p.morale * (100 + goodsPercent(p) + region + country) * (p.rich ?? 100) * hero * day.goods * find) / 1000000000000),
     Math.floor((MONEY_PER_DAY * p.morale * (100 + moneyPercent(p) + region) * (p.rich ?? 100) * hero * day.money) / 10000000000),
   ];
 }

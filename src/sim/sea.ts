@@ -1,5 +1,6 @@
 // The sea: how far a fleet is from another, where an army at sea is, who fights whom there. Pure and integer.
 // An army is "at sea" while it marches a `'sail'` step, or a link marked `sea`; a fleet in port is an ordinary standing army.
+import { PORT_SPEED_PERCENT } from './places';
 import { buildSteps, levelOf, setLevel, workSteps } from './buildings';
 import {
   HERO_PERCENT, ATTACK_PER_UNIT, PATROL_KM, SPEED_M_PER_STEP, UNIT_HP, BOMBARD_BUILDING_CHANCE, BOMBARD_KM, BOMBARD_MORALE, DAMAGE_ROLL_MAX, DAMAGE_ROLL_MIN, SEA_FIGHT_KM,
@@ -9,7 +10,7 @@ import { MSG } from './messages';
 import { pushEvent, routeAt, stepM } from './movement';
 import { areAtWar } from './relations';
 import { randInt } from './rng';
-import { LAND_UNIT_TYPES, landUnits, SEA_UNIT_TYPES, shipCount, UNIT_TYPES, unitCount, warshipCount, type Army, type GameState, type HeroId, type NationId, type Province, type ProvinceId, type UnitType } from './types';
+import { LAND_UNIT_TYPES, landUnits, SEA_UNIT_TYPES, shipCount, UNIT_TYPES, unitCount, warshipCount, type Army, type GameState, type HeroId, type NationId, type PlaceKind, type Province, type ProvinceId, type UnitType } from './types';
 
 type Pt = [number, number];
 
@@ -19,12 +20,15 @@ export function sailKm(a: Pt, b: Pt): number {
   return Math.max(1, Math.round(Math.sqrt(dx * dx + dy * dy))); // no Math.hypot: its last digit differs between engines
 }
 
-/** Metres a step at sea: the pace of the slowest ship (hit points or numbers of each kind). */
-export function fleetSpeed(units: Readonly<Record<UnitType, number>>, hero?: HeroId): number {
+/** Metres a step at sea: the pace of the slowest ship (hit points or numbers of each kind). `port`: percent, for the port it sails from (see portSpeed). */
+export function fleetSpeed(units: Readonly<Record<UnitType, number>>, hero?: HeroId, port = 100): number {
   let speed = Infinity;
   for (const t of SEA_UNIT_TYPES) if (units[t] > 0) speed = Math.min(speed, SPEED_M_PER_STEP[t]);
-  return Math.floor(((speed === Infinity ? SPEED_M_PER_STEP.ship : speed) * (hero === 'hale' ? HERO_PERCENT.haleSpeed : 100)) / 100);
+  return Math.floor(((speed === Infinity ? SPEED_M_PER_STEP.ship : speed) * (hero === 'hale' ? HERO_PERCENT.haleSpeed : 100) * port) / 10000);
 }
+
+/** a fleet leaves its own country's great port faster */
+export const portSpeed = (from: { place?: PlaceKind; owner: number }, owner: number): number => (from.place === 'port' && from.owner === owner ? PORT_SPEED_PERCENT : 100);
 
 /** True when the army has ships, and transports enough to carry all its land units. */
 export function canCarry(army: Pick<Army, 'hp'>): boolean {

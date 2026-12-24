@@ -86,6 +86,9 @@ export function ScoreBody({ view }: { view: NationView }) {
           {mine?.mission !== undefined && (
             <li className="flex items-baseline justify-between text-[14px]"><span>{MISSION}</span><span className="text-ink/75">+{mine.mission}</span></li>
           )}
+          {mine?.seats !== undefined && (
+            <li className="flex items-baseline justify-between text-[14px]"><span>Seats of power</span><span className="text-ink/75">+{mine.seats}</span></li>
+          )}
           {mine?.bounty !== undefined && (
             <li className="flex items-baseline justify-between text-[14px]"><span>{BOUNTY}</span><span className="text-ink/75">+{mine.bounty}</span></li>
           )}

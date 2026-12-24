@@ -11,7 +11,7 @@ import { kmPerPxOfBucket } from '../map/lod';
 import {
   badgeWidth, BADGE_H, BADGE_TOP_GAP, BUILDING_PX, closeBoost, ETA_H, goodsDrawKind, goodsPlacement, markSlots, marksVisible, pieceX, PIECE_PX, rowBuildings, type FlightMark, type ProvinceMark,
 } from '../map/marks';
-import type { UnitType } from '../../sim/types';
+import type { PlaceKind, UnitType } from '../../sim/types';
 import { FLAG_FOOT } from '../art/flags';
 import type { FlagDesign } from '../../sim/looks';
 import { PAPER } from '../art/palette';
@@ -35,6 +35,8 @@ export type Pic =
   | { kind: 'sign'; text: string; color: string }
   | { kind: 'bar'; width: number; share: number }
   | { kind: 'dot'; color: string }
+  /** the sign of a special place */
+  | { kind: 'medal'; of: PlaceKind }
   | { kind: 'here'; color: string }
   | { kind: 'flag'; nation: number; color: string; /** a flag of its player's own */ own?: FlagDesign }
   | { kind: 'place' | 'arrow' | 'pontoon' | 'shadow' | 'ring' | 'fortRing' };
@@ -169,6 +171,8 @@ const RINGS_FROM_KM_PER_PX = 3.6;
 const BAR_STEPS = 16;
 export const barShare = (share: number): number => Math.max(1, Math.round(Math.max(0, Math.min(1, share)) * BAR_STEPS)) / BAR_STEPS;
 
+/** the signs of special places are seen from here, as soon as the flags are */
+const PLACES_FROM = 5.2;
 export function layoutMarks(marks: readonly ProvinceMark[], bucket: number, view: Box | null, mode: MapMode, armies: ReadonlyMap<number, number>): Item[] {
   const kmPerPx = kmPerPxOfBucket(bucket);
   const vis = marksVisible(kmPerPx, mode), close = closeBoost(kmPerPx);
@@ -183,6 +187,7 @@ export function layoutMarks(marks: readonly ProvinceMark[], bucket: number, view
     if (!vis.buildings && mode !== 'regions' && kmPerPx <= RINGS_FROM_KM_PER_PX && m.buildings.includes('fortress')) out.push(item(m.x, m.y, { kind: 'fortRing' }, 0, 0));
     if (goods === 'dot') out.push(item(m.x, m.y, { kind: 'dot', color: GOODS_DOT[m.resource] }, 0, 0, kmPerPx <= DOTS_FROM ? 1.9 : 1.3)); // in the middle of the province's marker
     const n = armies.get(m.id) ?? 1;
+    if (m.place && mode !== 'regions' && kmPerPx <= PLACES_FROM) out.push(item(m.x, m.y, { kind: 'medal', of: m.place }, 22, -10, kmPerPx <= 2.6 ? 1.25 : 1));
     if (goods === 'sprite') {
       const g = goodsPlacement(n, goodsPx(mode), shrink, close);
       out.push(item(m.x, m.y, { kind: 'sprite', name: goodsSprite(m.resource) }, g.x, g.y, g.px, 0.5, 1));

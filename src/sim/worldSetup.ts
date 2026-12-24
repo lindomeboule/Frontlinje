@@ -9,6 +9,7 @@ const RICH: Record<number, number> = { 8: 150, 10: 125 };
 export const richOn = (provinces: number): number => (provinces < 8 ? 100 : Math.max(20, Math.min(150, Math.round(1200 / provinces))));
 import { CONQUEST_RULES, LEVY_START, RESOURCE_ODDS, START_MORALE, START_STOCK, START_UNITS, UNIT_HP } from './balance';
 import { giveMission } from './missions';
+import { drawPlaces } from './places';
 import { pairCount } from './relations';
 import { randInt } from './rng';
 import { START_STATECRAFT } from './statecraft';
@@ -196,6 +197,7 @@ export function createWorldGame(world: World, opts: WorldGameOptions): GameState
     scores: [],
   };
   if (state.rules.levy) addGarrisons(state);
+  if (state.rules.places) drawPlaces(state);
   for (const n of state.nations) if (n.isHuman) giveMission(state, n.id);
   return state;
 }

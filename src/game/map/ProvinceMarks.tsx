@@ -1,3 +1,4 @@
+import { PLACE_COLOR, PLACE_SIGN } from '../places';
 import { memo, useMemo } from 'react';
 import { INK, PAPER } from '../art/palette';
 import { buildingSprite, goodsSprite, spriteUrl } from '../art/sprites';
@@ -54,6 +55,13 @@ export const ProvinceMarks = memo(function ProvinceMarks({
     const r = 6 * kmPerPx;
     const dr = 2.2 * kmPerPx;
     for (const m of inSight) {
+      if (m.place && mode !== 'regions' && kmPerPx <= 5.2)
+        items.push(
+          <g key={`p${m.id}`} transform={`translate(${m.x + 17 * kmPerPx} ${m.y - 8 * kmPerPx}) scale(${0.32 * kmPerPx})`}>
+            <circle r={29} fill={PLACE_COLOR[m.place]} stroke="#e8c26a" strokeWidth={5} />
+            <path d={PLACE_SIGN[m.place]} fill="#fff6dc" transform="scale(.86)" />
+          </g>,
+        );
       if (!showBuildings && m.buildings.includes('fortress')) rings += `M${m.x - r} ${m.y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0`;
       if (goodsKind === 'dot') {
         const cx = m.x + 5 * kmPerPx, cy = m.y - 5 * kmPerPx;

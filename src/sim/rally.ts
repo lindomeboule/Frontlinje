@@ -5,7 +5,7 @@ import { areAtWar, canEnter, trainMayEnter } from './relations';
 import { hasTrack } from './tracks';
 import { UNIT_HP } from './balance';
 import { landUnits, noUnits, UNIT_TYPES, WARSHIPS, type Army, type GameState, type Province, type UnitType } from './types';
-import { takeIn } from './veterans';
+import { takeIn, type UnitXp } from './veterans';
 
 /** Sends a newly recruited army on its way to where the troops of `p` gather. False: there is no way, and it stays. */
 export function sendToRally(state: GameState, p: Province, army: Army): boolean {
@@ -31,10 +31,10 @@ export function sendToRally(state: GameState, p: Province, army: Army): boolean 
 }
 
 /** A new unit of troops or a ship comes to a province: on its way to where they gather, into the army that stands there, or as an army of its own. */
-export function placeRecruit(state: GameState, p: Province, unit: UnitType): void {
+export function placeRecruit(state: GameState, p: Province, unit: UnitType, xp?: UnitXp): void {
   // warships gather in a fleet of their own, and no troops go aboard one on patrol
   const war = WARSHIPS.includes(unit);
-  const fresh = (): Army => ({ id: state.nextArmyId, owner: p.owner, hp: { ...noUnits(), [unit]: UNIT_HP[unit] }, at: p.id, path: [], progressM: 0, inBattle: false });
+  const fresh = (): Army => ({ id: state.nextArmyId, owner: p.owner, hp: { ...noUnits(), [unit]: UNIT_HP[unit] }, at: p.id, path: [], progressM: 0, inBattle: false, ...(xp ? { xp: { ...xp } } : {}) });
   const goes = p.rally !== undefined && !war && unit !== 'ship' ? fresh() : null;
   if (goes && sendToRally(state, p, goes)) {
     state.armies.push(goes);
@@ -42,7 +42,7 @@ export function placeRecruit(state: GameState, p: Province, unit: UnitType): voi
     return;
   }
   const home = state.armies.find((a) => a.owner === p.owner && a.at === p.id && a.path.length === 0 && !a.inBattle && a.hp.hero === 0 && (war ? landUnits(a) === 0 : unit === 'ship' || !a.patrol));
-  if (home) return takeIn(home, { [unit]: UNIT_HP[unit] }); // recruits know nothing yet
+  if (home) return takeIn(home, { [unit]: UNIT_HP[unit] }, xp); // recruits know nothing yet, but for those of a land of warriors
   state.armies.push(fresh());
   state.nextArmyId++;
 }

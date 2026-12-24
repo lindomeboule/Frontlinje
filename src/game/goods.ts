@@ -1,4 +1,5 @@
 // How a nation stands with each good: what it makes, and for the player's own whether there is enough. Pure: no React, no DOM.
+import { RICHES_PERCENT } from '../sim/places';
 import { BUILDING_COST, RESOURCE_PER_DAY, RESOURCES, UNIT_COST, type NationView, type Resource } from '../sim';
 
 /** what a nation's land yields of one good: known of every nation, since every province's good is public */
@@ -15,7 +16,7 @@ export function goodsMade(view: Pick<NationView, 'provinces' | 'me' | 'income'>,
   for (const p of view.provinces) {
     if (p.owner !== nation) continue;
     count.set(p.resource, (count.get(p.resource) ?? 0) + 1);
-    full.set(p.resource, (full.get(p.resource) ?? 0) + Math.floor((RESOURCE_PER_DAY * (p.rich ?? 100)) / 100));
+    full.set(p.resource, (full.get(p.resource) ?? 0) + Math.floor((RESOURCE_PER_DAY * (p.rich ?? 100) * (p.place === 'riches' ? RICHES_PERCENT : 100)) / 10000));
   }
   return RESOURCES.map((good) => {
     const provinces = count.get(good) ?? 0;

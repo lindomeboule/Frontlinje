@@ -36,6 +36,7 @@ export function causeText(c: BattleCause, me: number, name: (n: number) => strin
   switch (c.what) {
     case 'terrain': return `The land protected ${whom}: ${c.value}% less damage.`;
     case 'fortress': return `The fortress protected ${whom}: ${c.value}% less damage.`;
+    case 'stronghold': return `The stronghold protected ${whom}: ${c.value}% less damage.`;
     case 'works': return `Trenches protected ${whom}: ${c.value}% less damage.`;
     case 'dugIn': return `${who} had dug in: ${c.value}% less damage.`;
     case 'river': return `${who} came across a river: ${c.value}% weaker at first.`;

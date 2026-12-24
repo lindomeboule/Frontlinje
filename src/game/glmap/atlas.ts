@@ -3,6 +3,7 @@
 import { FLAG_BOX, paintFlag } from '../art/flags';
 import { INK, PAPER } from '../art/palette';
 import type { UnitType } from '../../sim/types';
+import { PLACE_COLOR, PLACE_SIGN } from '../places';
 import { SPRITE_NAMES, type SpriteName } from '../art/sprites';
 import { SIDE_COLOR } from '../map/relations';
 import { BADGE, PLATE_ROWS, plateSize, type Pic } from './layout';
@@ -111,6 +112,7 @@ const keyOf = (p: Pic): string => {
     case 'sign': return `S${p.color}|${p.text}`;
     case 'bar': return `r${p.width}|${p.share}`;
     case 'dot': return `d${p.color}`;
+    case 'medal': return `m${p.of}`;
     case 'here': return `H${p.color}`;
     case 'flag': return `f${p.own ? JSON.stringify(p.own) : p.nation}`;
     default: return `*${p.kind}`;
@@ -477,6 +479,26 @@ export class Atlas {
               c.fillStyle = color;
               c.fill();
             }
+          },
+        };
+      case 'medal':
+        return {
+          w: 26, h: 26,
+          paint: (c) => {
+            c.beginPath();
+            c.arc(13, 13, 11.2, 0, Math.PI * 2);
+            c.fillStyle = PLACE_COLOR[p.of];
+            c.fill();
+            c.strokeStyle = '#2a1d12';
+            c.lineWidth = 3;
+            c.stroke();
+            c.strokeStyle = '#e8c26a';
+            c.lineWidth = 1.7;
+            c.stroke();
+            c.translate(13, 13);
+            c.scale(0.34, 0.34);
+            c.fillStyle = '#fff6dc';
+            c.fill(new Path2D(PLACE_SIGN[p.of]));
           },
         };
       case 'dot':

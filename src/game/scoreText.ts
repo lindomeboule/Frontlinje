@@ -5,7 +5,7 @@ import type { NationId, ScoreCard, Team } from '../sim/types';
 /** all the ranking needs of a nation's score: its total */
 type Total = { total: number };
 
-export type ScorePart = Exclude<keyof ScoreCard, 'total' | 'mission' | 'bounty'>;
+export type ScorePart = Exclude<keyof ScoreCard, 'total' | 'mission' | 'bounty' | 'seats'>;
 
 export const PART_NAMES: Record<ScorePart, string> = { land: 'Land', building: 'Buildings', army: 'Army', morale: 'Morale', economy: 'Economy' };
 /** the order the parts are shown in */

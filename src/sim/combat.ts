@@ -1,5 +1,6 @@
 import { closeBattles, countUnits, followBattles, noteCauses, noteLoss } from './battles';
 import { defensePercent } from './buildings';
+import { STRONGHOLD_PERCENT } from './places';
 import {
   HERO_PERCENT, ATTACK_PER_UNIT, DAMAGE_ROLL_MAX, DAMAGE_ROLL_MIN, DEFENSE_PER_UNIT, MOUNTAIN_STRENGTH_PERCENT,
   MOUNTAIN_TERRAIN_PERCENT, NO_SHIP_SEA_PERCENT, RIVER_ATTACK_PERCENT, SHIP_SEA_PERCENT, SUBMARINES_FOUND, STEPS_PER_HOUR, TERRAIN_DEFENSE, UNIT_HP, ENTRENCH_PERCENT, STORM_PERCENT,
@@ -198,7 +199,7 @@ export function fightRound(state: GameState, battle: Battle): void {
     if (damage <= 0) continue;
     if (battle.inProvince && province.owner === nation) {
       const fortress = 100 - Math.floor((defensePercent(province) * (100 - stormed(state, battle, nation))) / 100);
-      damage = Math.max(1, Math.floor((damage * (100 - TERRAIN_DEFENSE[province.terrain]) * fortress) / 10000));
+      damage = Math.max(1, Math.floor((damage * (100 - TERRAIN_DEFENSE[province.terrain]) * fortress * (province.place === 'stronghold' ? 100 - STRONGHOLD_PERCENT : 100)) / 1000000));
     }
     for (const army of battle.armies) {
       if (army.owner !== nation || damage <= 0) continue;

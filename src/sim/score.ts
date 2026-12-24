@@ -2,6 +2,7 @@ import { levelOf } from './buildings';
 import { ALLIANCE_WIN, COMPUTER_WINS_FROM_DAY, FULL_LAND_PERCENT, SCORE_ARMY_UNITS, SCORE_BUILDINGS_PER_PROVINCE, SCORE_INCOME, SCORE_PART_MAX, SOLO_WIN, STEPS_PER_DAY } from './balance';
 import { dailyYield } from './economy';
 import { missionPoints } from './missions';
+import { countSeats } from './places';
 import { pushEvent } from './movement';
 import { regionBonuses } from './regions';
 import { areAtWar, relationOf, sameTeam } from './relations';
@@ -75,8 +76,8 @@ export function scoreNation(state: GameState, nation: NationId, by = measure(sta
   const army = part(units, SCORE_ARMY_UNITS * by.share);
   const moraleScore = part(morale, m * 80);
   const economy = part(dailyNet(state, nation), SCORE_INCOME * by.share);
-  const mission = missionPoints(self), bounty = self.bounty ?? 0;
-  return { land, building, army, morale: moraleScore, economy, ...(mission ? { mission } : {}), ...(bounty ? { bounty } : {}), total: land + building + army + moraleScore + economy + mission + bounty };
+  const mission = missionPoints(self), bounty = self.bounty ?? 0, seats = self.seats ?? 0;
+  return { land, building, army, morale: moraleScore, economy, ...(mission ? { mission } : {}), ...(bounty ? { bounty } : {}), ...(seats ? { seats } : {}), total: land + building + army + moraleScore + economy + mission + bounty + seats };
 }
 
 export function scoreAll(state: GameState): ScoreCard[] {
@@ -160,6 +161,7 @@ const computerCanWin = (state: GameState): boolean => state.rules.aiCanWin === t
 
 /** Daily: refresh the scores, then decide whether a group has won. */
 export function scoreDay(state: GameState): void {
+  countSeats(state);
   state.scores = scoreAll(state);
   const held = new Map<NationId, number>();
   for (const p of state.provinces) held.set(p.owner, (held.get(p.owner) ?? 0) + 1);

@@ -4,6 +4,9 @@ import {
   BUILDINGS, EDGE_PERCENT, FORTRESS_PERCENT, MAX_LEVEL, RESOURCES, SHORTAGE_MORALE_LOSS, TAX_FREE, SOLO_WIN, ALLIANCE_WIN, MISSION_POINTS, RECRUIT_TYPES, USED_BY, MISSIONS, HERO_IDS, PLANE_TYPES, regionPercent, RANK_PERCENT, type Recruit,
 } from '../../sim';
 import { teamLine } from '../../sim/teams';
+import { PLACE_KINDS } from '../../sim/places';
+import { PLACE_NAME, PLACE_TEXT } from '../places';
+import { PlaceSign } from '../ui/PlaceRow';
 import { BOUNTY_FROM_DAY, BOUNTY_MOST, BOUNTY_POINTS, PACT_BROKEN_MORALE, PACT_DAYS, LEVEL_DAYS, CAPITAL_LOST_MORALE, ENTRENCH_PERCENT, FORCED_LOSS_PERCENT, FORCED_PACE_PERCENT, CONQUERED_MORALE, DESERTING_PERCENT, FIELDWORKS_DEFENSE, MORALE_CAP, MORALE_PER_DAY, SCORE_RULES, TERRAIN_DEFENSE, UPRISING_BELOW_MORALE, GUARD_RISK, SPIES_FROM_DAY, SPIES_MOST, SPY_COST, SPY_PAY, SPY_RISK, QUEUE_PLACES, DAYS_HERO_AWAY, PLANES, SCOUTED_KM, BOMBARD_KM, PATROL_KM, SUBMARINES_FOUND } from '../../sim/balance';
 import { AUTO_FOOD_BELOW_DAYS } from '../../sim/market';
 import { JOIN_LAST_DAY } from '../../match/joinWindow';
@@ -69,6 +72,8 @@ export function Help() {
           <p>Every day your country gets points for its land, buildings, army, morale and economy. Reach <b>{SOLO_WIN} points</b> alone, or <b>{ALLIANCE_WIN}</b> together with your allies, and you win.</p>
           <p>If nobody has done it by day {SCORE_RULES.lastDay}, whoever has come closest wins.</p>
           <p>From day {BOUNTY_FROM_DAY}, a player who takes a province from <b>whoever leads</b> gets {BOUNTY_POINTS} points for it, at most {BOUNTY_MOST} in a game. The scoreboard shows who leads.</p>
+          <p>Every country has one <b>special place</b>, shown by a round sign on the map:</p>
+          <ul className="space-y-1.5">{PLACE_KINDS.map((k) => <li key={k} className="flex items-center gap-2.5"><PlaceSign kind={k} size={30} /><span><b>{PLACE_NAME[k]}.</b> {PLACE_TEXT[k]}</span></li>)}</ul>
           <p>A game can also be played by <b>two teams</b> of two or three players. A team sees what each of its players sees, and wins together with {teamLine(2)} points for two players or {teamLine(3)} for three. The teams are set when the game is created and joined.</p>
           <p>Every player also gets a <b>secret mission</b>, such as holding a whole region or building fortresses. Doing it gives {MISSION_POINTS} points for the rest of the game. Nobody else knows what yours is until it is done.</p>
         </div>

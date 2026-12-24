@@ -206,9 +206,9 @@ export const SCORE_RULES: MatchRules = { victory: 'score', lastDay: 80, maxAllie
 /** the war grows step by step: level 2 of every building opens on this day, then 3, then 4 */
 export const LEVEL_DAYS: [number, number, number] = [5, 12, 22];
 /** a new match between players: the same, with secret missions and the event of the day */
-export const MATCH_RULES: MatchRules = { ...SCORE_RULES, cards: true, levelDays: LEVEL_DAYS, bounty: true, retreat: true, levy: true };
+export const MATCH_RULES: MatchRules = { ...SCORE_RULES, cards: true, levelDays: LEVEL_DAYS, bounty: true, retreat: true, levy: true, places: true };
 /** single player: points like a match, and no last day */
-export const SOLO_RULES: MatchRules = { victory: 'score', lastDay: null, maxAllies: 3, cards: true, levelDays: LEVEL_DAYS, retreat: true, levy: true };
+export const SOLO_RULES: MatchRules = { victory: 'score', lastDay: null, maxAllies: 3, cards: true, levelDays: LEVEL_DAYS, retreat: true, levy: true, places: true };
 
 /** in a challenge a computer nation can win from this day */
 export const COMPUTER_WINS_FROM_DAY = 80;

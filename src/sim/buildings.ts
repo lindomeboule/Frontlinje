@@ -1,11 +1,12 @@
 // Buildings and their four levels: what a level costs, how long it takes and what it gives.
+import { PORT_BUILD_PERCENT } from './places';
 import { HERO_PERCENT, PLANES, BUILDING_COST, BUILDING_STEPS, DRONE_COST, DRONE_LEVEL, DRONE_STEPS, FIELDWORKS_DEFENSE, MORALE_CAP, UNIT_COST, UNIT_LEVEL, UNIT_NEEDS, UNIT_STEPS, STEPS_PER_DAY } from './balance';
 import { STOCK_KEYS, type Building, type GameState, type PlaneType, type UnitType, type Province, type Recruit, type Stock } from './types';
 
 export const MAX_LEVEL = 4;
 
 /** the buildings of a province, as the rules and the view both carry them */
-export type Built = Pick<Province, 'buildings' | 'levels' | 'rich' | 'hero'>;
+export type Built = Pick<Province, 'buildings' | 'levels' | 'rich' | 'hero' | 'place'>;
 
 /** each by level 1–4 */
 type ByLevel = readonly [number, number, number, number];
@@ -59,7 +60,7 @@ export const workSteps = (p: Built, b: Building, level = Math.min(MAX_LEVEL, lev
   Math.ceil((buildSteps(b, level) * (p.hero === 'okoye' ? HERO_PERCENT.okoye : 100) * (100 - faster)) / 10000);
 
 export const recruitSteps = (p: Built, u: Recruit): number =>
-  Math.ceil(((u === 'drone' ? DRONE_STEPS : u in PLANES ? PLANES[u as PlaneType].steps : UNIT_STEPS[u as UnitType]) * given(p, neededFor(u).building, RECRUIT_PERCENT, 100) * (p.hero === 'ruiz' ? HERO_PERCENT.ruiz : 100)) / 10000);
+  Math.ceil(((u === 'drone' ? DRONE_STEPS : u in PLANES ? PLANES[u as PlaneType].steps : UNIT_STEPS[u as UnitType]) * given(p, neededFor(u).building, RECRUIT_PERCENT, 100) * (p.hero === 'ruiz' ? HERO_PERCENT.ruiz : 100) * (p.place === 'port' && neededFor(u).building === 'harbour' ? PORT_BUILD_PERCENT : 100)) / 1000000);
 /** the building, and its level, that a unit or a drone needs */
 export function neededFor(u: Recruit): { building: Building; level: number } {
   if (u in PLANES) return { building: 'airfield', level: PLANES[u as PlaneType].level };

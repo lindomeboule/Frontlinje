@@ -1,7 +1,9 @@
 // What makes a province give more (or less) than it would by itself, each cause by name. No React.
 import { FACTORY_PERCENT, levelOf, TRADE_PERCENT, WORKS_PERCENT } from '../sim/buildings';
 import { HERO_PERCENT } from '../sim/balance';
+import { RICHES_PERCENT } from '../sim/places';
 import type { ProvinceView } from '../sim';
+import { PLACE_NAME } from './places';
 import { buildingName, HERO_NAME, STOCK_NAME } from './words';
 
 export interface Extra { from: string; percent: number; of: string }
@@ -9,10 +11,11 @@ export interface Extra { from: string; percent: number; of: string }
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** `region`: percent for a region held whole; `country`: percent for the factories of the whole country; `today`: percent of the usual the day leaves */
-export function extrasOf(p: Pick<ProvinceView, 'buildings' | 'levels' | 'resource' | 'hero'>, region: number, country: number, today: { goods: number; money: number }): Extra[] {
+export function extrasOf(p: Pick<ProvinceView, 'buildings' | 'levels' | 'resource' | 'hero' | 'place'>, region: number, country: number, today: { goods: number; money: number }): Extra[] {
   const good = STOCK_NAME[p.resource], out: Extra[] = [];
   const add = (from: string, percent: number, of: string) => percent !== 0 && out.push({ from, percent, of });
   const works = levelOf(p, 'works'), factory = levelOf(p, 'factory'), trade = levelOf(p, 'trade');
+  if (p.place === 'riches') add(PLACE_NAME.riches, RICHES_PERCENT - 100, good);
   if (works) add(cap(buildingName('works', p.resource)), WORKS_PERCENT[works - 1], good);
   if (factory) add('Factory here', FACTORY_PERCENT[factory - 1], good);
   add('All your factories', country, good);

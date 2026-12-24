@@ -2,6 +2,7 @@
 // Only battles with a player in them are followed: nobody reads the others.
 import { ENTRENCH_PERCENT, FIELDWORKS_DEFENSE, RIVER_ATTACK_PERCENT, TERRAIN_DEFENSE, UNIT_HP, STEPS_PER_HOUR } from './balance';
 import { defensePercent } from './buildings';
+import { STRONGHOLD_PERCENT } from './places';
 import { pushEvent } from './movement';
 import { areAtWar } from './relations';
 import { UNIT_TYPES, type Army, type ArmyId, type GameState, type HeroId, type NationId, type ProvinceId, type UnitType } from './types';
@@ -16,7 +17,7 @@ export interface BattleSide {
   away?: number;
 }
 /** what helped `nation` (or held it back: a river, low morale); `value` in percent */
-export interface BattleCause { what: 'terrain' | 'fortress' | 'works' | 'dugIn' | 'river' | 'surprise' | 'morale' | 'stars' | 'hero'; nation: NationId; value?: number; hero?: HeroId }
+export interface BattleCause { what: 'terrain' | 'fortress' | 'stronghold' | 'works' | 'dugIn' | 'river' | 'surprise' | 'morale' | 'stars' | 'hero'; nation: NationId; value?: number; hero?: HeroId }
 export type BattlePlace = 'province' | 'road' | 'sea';
 export interface BattleLog {
   province: ProvinceId;
@@ -87,6 +88,7 @@ export function noteCauses(state: GameState, b: Fought): void {
     if (TERRAIN_DEFENSE[p.terrain]) note({ what: 'terrain', nation: p.owner, value: TERRAIN_DEFENSE[p.terrain] });
     const cover = defensePercent(p);
     if (cover) note({ what: cover === FIELDWORKS_DEFENSE && p.fieldworks && !p.buildings.includes('fortress') ? 'works' : 'fortress', nation: p.owner, value: cover });
+    if (p.place === 'stronghold') note({ what: 'stronghold', nation: p.owner, value: STRONGHOLD_PERCENT });
     if (p.morale < LOW_MORALE) note({ what: 'morale', nation: p.owner, value: Math.floor((100 - p.morale) / 2) });
     if (p.hero === 'varga') note({ what: 'hero', nation: p.owner, hero: 'varga' });
   }

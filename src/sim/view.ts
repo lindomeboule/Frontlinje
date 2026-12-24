@@ -353,7 +353,7 @@ function bookOf(state: GameState, nation: NationId): Book {
 function quickView(p: Province, seen: boolean, own: boolean, spied: boolean): ProvinceView {
   return {
     id: p.id, name: p.name, center: p.center, polygon: p.polygon, neighbors: p.neighbors, terrain: p.terrain, owner: p.owner, out: p.out, resource: p.resource,
-    sails: p.sails, rich: p.rich, region: p.region,
+    sails: p.sails, rich: p.rich, region: p.region, place: p.place,
     morale: seen ? p.morale : null,
     buildings: seen ? p.buildings : NOTHING_BUILT,
     levels: seen ? p.levels : undefined,

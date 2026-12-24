@@ -5,9 +5,9 @@ import { HERO_NAME } from '../words';
 import { armyPower } from '../../sim/power';
 import { goodsPercent, railPercent, workSteps } from '../../sim/buildings';
 import { DIG_STEPS, RIVER_STEP_PERCENT, STEPS_PER_HOUR } from '../../sim/balance';
-import { fleetSpeed, sailKm } from '../../sim/sea';
+import { fleetSpeed, portSpeed, sailKm } from '../../sim/sea';
 import { isPaved } from '../../sim/tracks';
-import { PLANE_TYPES, type PlaneType, noUnits, SEA_UNIT_TYPES, UNIT_TYPES, type Building, type Resource, type UnitType } from '../../sim/types';
+import { PLANE_TYPES, type PlaneType, noUnits, SEA_UNIT_TYPES, UNIT_TYPES, type Building, type PlaceKind, type Resource, type UnitType } from '../../sim/types';
 import { dailyYield, dayPercent, regionBonuses, type ArmyView, type NationView, type ProvinceView } from '../../sim';
 import type { ArmyMarker } from '../mapModel';
 import { armyTitle } from '../screenText';
@@ -59,7 +59,7 @@ export function hoursLeft(
       // a voyage: the straight line between the two centres at the ships' pace
       const length = sailKm(view.provinces[from].center, view.provinces[to].center) * 1000;
       const left = length - (i === 0 ? army.progressM : 0);
-      if (left > 0) steps += Math.ceil(left / fleetSpeed(army.composition ?? noUnits(), army.hero));
+      if (left > 0) steps += Math.ceil(left / fleetSpeed(army.composition ?? noUnits(), army.hero, portSpeed(view.provinces[from], army.owner)));
       from = to;
       return;
     }
@@ -261,6 +261,8 @@ export interface ProvinceMark {
   bonus: number;
   /** what an own province gives of its good in a day */
   perDay?: number;
+  /** a special place, which everyone knows of */
+  place?: PlaceKind;
   /** the province is dug in (the viewer sees it only where it sees the province) */
   fieldworks: boolean;
 }
@@ -282,6 +284,7 @@ export function provinceMarks(view: NationView): ProvinceMark[] {
       bonus: p.owner === view.me ? goodsPercent(p) : 0,
       ...(p.owner === view.me && p.morale !== null ? { perDay: perDay(view, p, regions[p.id]) } : {}),
       fieldworks: p.fieldworks === true,
+      ...(p.place && !p.out ? { place: p.place } : {}),
     };
   });
 }

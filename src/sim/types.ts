@@ -130,11 +130,15 @@ export interface Province {
   fieldworks?: true;
   /** where the troops recruited here go by themselves (its owner sees it; see rally.ts) */
   rally?: ProvinceId;
+  /** a place worth more than others (see places.ts); everyone knows of it */
+  place?: PlaceKind;
   /** percent of the usual yield, when it is not 100: nations of 8 and 10 provinces start with as much in all as those of 12 */
   rich?: number;
   /** the region it belongs to (world map games only; its number in world/regions.ts): see regions.ts */
   region?: number;
 }
+
+export type PlaceKind = 'riches' | 'stronghold' | 'port' | 'warriors' | 'seat';
 
 export type SpyMission = 'watch' | 'books' | 'sabotage' | 'unrest';
 /** a spy: in another country with a mission, or at home as a guard (the mission does not count then); at work from the tick `ready` */
@@ -199,6 +203,8 @@ export interface Nation {
   team?: Team;
   /** points for land taken from the leader (see bounty.ts) */
   bounty?: number;
+  /** points for the seats of power it has held, a day at a time (see places.ts) */
+  seats?: number;
   /** the capital it has lost and not taken back; it is ruled from another town meanwhile */
   lostCapital?: ProvinceId;
 }
@@ -335,6 +341,8 @@ export interface MatchRules {
   bounty?: true;
   /** an army can leave a battle; absent in games from before that */
   retreat?: true;
+  /** every country has a special place (see places.ts); absent in games from before that */
+  places?: true;
   /** every province has a garrison from the start and raises an infantry a day (see levy.ts) */
   levy?: true;
 }
@@ -350,6 +358,8 @@ export interface ScoreCard {
   mission?: number;
   /** for land taken from the leader; absent when there is none */
   bounty?: number;
+  /** for seats of power; absent when there is none */
+  seats?: number;
   total: number;
 }
 

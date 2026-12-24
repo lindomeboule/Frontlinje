@@ -18,6 +18,7 @@ import { useJump } from './jump';
 import { WORKS_PERCENT } from '../../sim/buildings';
 import { extrasOf } from '../extras';
 import type { PlanRow } from '../plan';
+import { PlaceRow } from './PlaceRow';
 import { hasBuilding, hasUnit } from '../../world/eras';
 import { eraNow } from '../era';
 import { InfoDot } from './InfoDot';
@@ -322,7 +323,7 @@ export function ProvinceSection({ rules, province: p, ownerName, isCapital, stoc
   // a harbour is for the coast, and ships (like the harbour) only where a fleet has water to sail: not inland, not on a closed coast
   const sails = p.terrain === 'coast' && (p.sails?.length ?? 0) > 0;
   const whole = region && region.owned === region.size ? region.percent : 0, today = dayPercent(region?.today && { kind: region.today, region: region.region }, p);
-  const yieldNow = p.morale === null ? null : dailyYield({ morale: p.morale, buildings: p.buildings, levels: p.levels, rich: p.rich, hero: p.hero }, whole, mine ? factoryBonus : 0, today);
+  const yieldNow = p.morale === null ? null : dailyYield({ morale: p.morale, buildings: p.buildings, levels: p.levels, rich: p.rich, hero: p.hero, place: p.place }, whole, mine ? factoryBonus : 0, today);
   const extras = mine ? extrasOf(p, whole, factoryBonus, today) : [];
   const good = cap(STOCK_NAME[p.resource]);
 
@@ -381,6 +382,7 @@ export function ProvinceSection({ rules, province: p, ownerName, isCapital, stoc
         </div>
       )}
 
+      {p.place && <PlaceRow kind={p.place} />}
       {region && <RegionRow r={region} mine={mine} info />}
 
       {p.visible && p.buildings.length > 0 && (
@@ -424,8 +426,8 @@ export function ProvinceSection({ rules, province: p, ownerName, isCapital, stoc
           <div className="flex items-center">
           <div role="tablist" aria-label="Orders" className="flex min-w-0 flex-1 overflow-hidden rounded-sm border border-ink/35 font-display text-[15px] font-semibold">
             {([['build', BUILD, 'barracks'], ['upgrade', UPGRADE, 'factory'], ['recruit', RECRUIT, 'soldier']] as const).map(([id, label, sprite]) => (
-              <button key={id} type="button" role="tab" aria-selected={shown === id} onClick={() => setShown(id)} className={`flex h-11 flex-1 items-center justify-center gap-2 ${shown === id ? 'chosen' : 'hover:bg-ink/10'}`}>
-                <Sprite name={sprite} size={26} /> {label}
+              <button key={id} type="button" role="tab" aria-selected={shown === id} onClick={() => setShown(id)} className={`flex h-14 min-w-0 flex-1 flex-col items-center justify-center text-[14px] leading-none ${shown === id ? 'chosen' : 'hover:bg-ink/10'}`}>
+                <Sprite name={sprite} size={28} /> {label}
               </button>
             ))}
           </div>
