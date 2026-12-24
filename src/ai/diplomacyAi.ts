@@ -28,13 +28,16 @@ export const AI_CHALLENGE_PEACE_DAYS = 10;
 /** and gets peace for the asking once it is down to this percent of the land it began with */
 export const AI_MERCY_PERCENT = 75;
 
+/** and at this percent of it the computer only defends itself against the player: a country is never wiped out by it */
+export const AI_SPARE_PERCENT = 50;
+
 /** The computer's own countries only fill the map, unless the player has asked for a challenge. One that looks after an absent player's country does its best. */
 export const isFiller = (view: NationView): boolean => !view.nations[view.me].isHuman && !view.rules.challenge;
 
 /** a player in a challenge who has lost a good part of its country */
-function beaten(view: NationView, n: NationSummary): boolean {
+export function beaten(view: NationView, n: NationSummary, percent = AI_MERCY_PERCENT): boolean {
   const { owners } = layoutOf(view.map);
-  return n.isHuman && !!view.rules.challenge && owners.length === view.provinces.length && n.provinces * 100 <= owners.reduce((sum, o) => sum + (o === n.id ? 1 : 0), 0) * AI_MERCY_PERCENT;
+  return n.isHuman && !!view.rules.challenge && owners.length === view.provinces.length && n.provinces * 100 <= owners.reduce((sum, o) => sum + (o === n.id ? 1 : 0), 0) * percent;
 }
 
 const tradeValue = (good: keyof Stock, amount: number) => AI_VALUE[good] * amount;

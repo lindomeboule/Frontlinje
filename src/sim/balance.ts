@@ -4,8 +4,8 @@ export const STEPS_PER_HOUR = 6;
 export const STEPS_PER_DAY = 144;
 /** hit points of one unit of each kind */
 export const UNIT_HP: Record<UnitType, number> = { infantry: 10, cavalry: 12, artillery: 8, armored: 16, engineer: 8, mountain: 10, machinegun: 8, tank: 25, storm: 12, train: 30, hero: 60, ship: 10, destroyer: 14, submarine: 10, battleship: 40 };
-/** land troops at 9.6, 19.2, 7.2 and 28.8 km/h: well over twice what men and horses really manage in a day, so that something has happened when the player looks in; ships at 8 and 16 */
-export const SPEED_M_PER_STEP: Record<UnitType, number> = { infantry: 1600, cavalry: 3200, artillery: 1200, armored: 4800, engineer: 1600, mountain: 1600, machinegun: 1200, tank: 1200, storm: 1600, train: 3200, hero: 3200, ship: 1333, destroyer: 2667, submarine: 1333, battleship: 1333 };
+/** metres a step: 63, 126, 48 and 180 km/h in game time. Far beyond real marches, on purpose: in the usual pace a country like Sweden is crossed in about two and a half real hours */
+export const SPEED_M_PER_STEP: Record<UnitType, number> = { infantry: 10500, cavalry: 21000, artillery: 8000, armored: 30000, engineer: 10500, mountain: 10500, machinegun: 8000, tank: 8000, storm: 10500, train: 21000, hero: 21000, ship: 10500, destroyer: 21000, submarine: 10500, battleship: 10500 };
 /** hp damage per unit and combat round */
 export const ATTACK_PER_UNIT: Record<UnitType, number> = { infantry: 2, cavalry: 3, artillery: 5, armored: 6, engineer: 1, mountain: 2, machinegun: 2, tank: 9, storm: 5, train: 7, hero: 10, ship: 0, destroyer: 4, submarine: 7, battleship: 9 };
 /** the same, for units fighting in a province their own nation owns; for warships: on patrol */
@@ -81,9 +81,9 @@ export const DRONE_COST: Cost = { wood: 20, iron: 30, oil: 30, money: 120 };
 export const DRONE_STEPS = 288;
 /** the planes: strength, hit points, reach, pace, price, time to build, level of the airfield, and what each takes a day */
 export const PLANES: Record<PlaneType, { attack: number; defence: number; hp: number; km: number; speedM: number; cost: Cost; steps: number; level: number; oil: number; pay: number }> = {
-  scout: { attack: 0, defence: 1, hp: 6, km: 1000, speedM: 25000, cost: { wood: 20, oil: 10, money: 60 }, steps: 144, level: 1, oil: 1, pay: 2 },
-  fighter: { attack: 5, defence: 5, hp: 10, km: 400, speedM: 30000, cost: { wood: 20, iron: 20, oil: 20, money: 110 }, steps: 216, level: 2, oil: 1, pay: 4 },
-  bomber: { attack: 8, defence: 1, hp: 12, km: 600, speedM: 20000, cost: { wood: 30, iron: 30, oil: 40, money: 180 }, steps: 288, level: 3, oil: 2, pay: 7 },
+  scout: { attack: 0, defence: 1, hp: 6, km: 1000, speedM: 100000, cost: { wood: 20, oil: 10, money: 60 }, steps: 144, level: 1, oil: 1, pay: 2 },
+  fighter: { attack: 5, defence: 5, hp: 10, km: 400, speedM: 120000, cost: { wood: 20, iron: 20, oil: 20, money: 110 }, steps: 216, level: 2, oil: 1, pay: 4 },
+  bomber: { attack: 8, defence: 1, hp: 12, km: 600, speedM: 80000, cost: { wood: 30, iron: 30, oil: 40, money: 180 }, steps: 288, level: 3, oil: 2, pay: 7 },
 };
 /** planes an airfield keeps for each of its levels */
 export const AIRFIELD_PLANES = 4;
@@ -145,9 +145,10 @@ export const ENTRENCH_STEPS = 72;
 /** percent of its hit points an army loses when it breaks off a battle */
 export const RETREAT_LOSS_PERCENT = 10;
 export const ENTRENCH_PERCENT = 15;
-/** a forced march: percent of the usual pace, and the percent of its hit points an army loses for every full day of it */
+/** a forced march: percent of the usual pace, and the percent of its hit points an army loses for every quarter of a day of it */
 export const FORCED_PACE_PERCENT = 150;
 export const FORCED_LOSS_PERCENT = 5;
+export const FORCED_LOSS_STEPS = STEPS_PER_DAY / 4;
 export const DIG_STEPS = 144;
 export const PAVE_STEPS = 432;
 /** units one ship carries */

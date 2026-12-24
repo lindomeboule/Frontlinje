@@ -113,7 +113,7 @@ test('armies show what they are made of, their speed and what the nation eats an
   const g = tiny();
   g.armies[0].hp = { ...noUnits(), infantry: 25, cavalry: 0, artillery: 8, armored: 0 };
   const v = viewFor(g, 0);
-  expect(v.armies.find((a) => a.id === 0)).toMatchObject({ units: 4, composition: { ...noUnits(), infantry: 3, cavalry: 0, artillery: 1, armored: 0 }, speedM: 1200 });
+  expect(v.armies.find((a) => a.id === 0)).toMatchObject({ units: 4, composition: { ...noUnits(), infantry: 3, cavalry: 0, artillery: 1, armored: 0 }, speedM: 8000 });
   expect(v.upkeep).toBe(4);
   expect(v.income).toEqual({ food: 16, wood: 0, iron: 0, coal: 0, oil: 0, money: 16 - (3 + 3) }); // three infantry and a gun are paid
 });
@@ -181,9 +181,9 @@ test('stepM, pontoon and the near-only paces', () => {
   expect(enemy.pontoon).toBe(true);
   expect(enemy.stepM).toBe(30000);
   const own = viewFor(g, 0).armies.find((v) => v.id === 0)!;
-  expect(own.trackSpeedM).toBe(800);
+  expect(own.trackSpeedM).toBe(5250);
   expect(own.bridged).toBe(true);
-  expect(own.speedM).toBe(1600);
+  expect(own.speedM).toBe(10500);
   // a far view of the army hides its make-up (no pace) but still shows the bridge: a pontoon is a physical thing
   expect(enemy.speedM).toBeUndefined();
   expect(enemy.pontoon).toBe(true);

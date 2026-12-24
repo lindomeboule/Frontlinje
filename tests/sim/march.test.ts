@@ -92,7 +92,7 @@ test('peace that closes the land ahead sends it back to its side; halt and turni
   expect(a.stopM).toBeUndefined();
   const h = calm(), b = h.armies[0];
   move(h, 0, 1, { towards: 2, percent: 50 });
-  walk(h, 5);
+  walk(h, 1);
   applyOrder(h, { type: 'halt', nation: 0, army: 0 });
   walk(h);
   expect(b).toMatchObject({ at: 1, path: [] });

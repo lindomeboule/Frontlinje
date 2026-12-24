@@ -128,7 +128,7 @@ export function App() {
   const [scoreOpen, setScoreOpen] = useState(false);
   const [heroesOpen, setHeroesOpen] = useState(false);
   const [toDoOpen, setToDoOpen] = useState(false);
-  /** several own armies chosen with a box (computer only) */
+  /** several own armies chosen with a box */
   const [group, setGroup] = useState<readonly number[]>([]);
   const [jump, setJump] = useState<Jump | null>(null);
   const [preferTracks, setPreferTracks] = useState(false);
@@ -581,6 +581,8 @@ export function App() {
         mapProps={mapProps}
         selection={selection}
         onSelection={setSelection}
+        grouped={grouped}
+        onUngroup={() => setGroup([])}
         onFind={onFind}
         onToDo={onToDo}
         jump={jump}

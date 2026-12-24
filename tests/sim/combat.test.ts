@@ -83,7 +83,7 @@ test('arriving in a province with an enemy army stops the march', () => {
   g.provinces[3].owner = 0;
   place(g, 1, 1);
   applyOrder(g, { type: 'move', nation: 0, army: 0, to: 2 });
-  for (let i = 0; i < 46; i++) step(g);
+  for (let i = 0; i < 5; i++) step(g);
   expect(g.armies.find((a) => a.id === 0)).toMatchObject({ at: 1, path: [], inBattle: true });
 });
 
@@ -189,11 +189,11 @@ test('an army moves at the pace of its slowest unit type', () => {
   const g = tiny();
   const a = g.armies[0];
   a.hp = { ...noUnits(), infantry: 0, cavalry: 10, artillery: 0, armored: 10 };
-  expect(armySpeed(a)).toBe(3200);
+  expect(armySpeed(a)).toBe(21000);
   a.hp = { ...noUnits(), infantry: 10, cavalry: 10, artillery: 10, armored: 10 };
-  expect(armySpeed(a)).toBe(1200);
+  expect(armySpeed(a)).toBe(8000);
   a.hp = { ...noUnits(), infantry: 0, cavalry: 0, artillery: 0, armored: 20 };
-  expect(armySpeed(a)).toBe(4800);
+  expect(armySpeed(a)).toBe(30000);
 });
 
 import { setRelation } from '../../src/sim/relations';

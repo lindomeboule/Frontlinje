@@ -1,6 +1,8 @@
 // The phone layout: the map between a slim top bar and a tab bar, with a sheet that slides up from below.
 // It owns only what is on screen (tab, sheet stop, target mode); the game, the selection and orders stay with the caller.
-import { Crosshair, Eye, Home, Layers, Search, Settings } from 'lucide-react';
+import { CHOOSE_SEVERAL } from '../screenText';
+import { GroupCard } from '../ui/GroupCard';
+import { BoxSelect, Crosshair, Eye, Home, Layers, Search, Settings } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { ArmyId, ArmyView, NationView, Order, Trade } from '../../sim';
 import type { World } from '../../world/world';
@@ -61,6 +63,9 @@ export interface MobileShellProps {
   onPolicy: CountryPanelProps['onPolicy'];
   onMarket?: CountryPanelProps['onMarket'];
   onAutoFood?: CountryPanelProps['onAutoFood'];
+  /** several own armies chosen with a box: the next tap is where they all go */
+  grouped: ArmyView[];
+  onUngroup(): void;
   topBar: MobileTopBarProps;
   tabs: MobileTab[];
   /** what a match adds: the newspaper tab, more tabs under Realm, and extra content under Post */
@@ -113,6 +118,8 @@ export function MobileShell(p: MobileShellProps) {
   const [focusArmy, setFocusArmy] = useState(0);
   const [mapMode, setMapMode] = useState<MapMode>('nations');
   const [modeMenu, setModeMenu] = useState(false);
+  const [boxing, setBoxing] = useState(false);
+  const many = p.grouped.length > 1;
   const [searching, setSearching] = useState(false);
   const { w: viewportW, h: viewportH } = useViewport();
   const TOP_BAR_H = topBarHeight(viewportW);
@@ -142,6 +149,7 @@ export function MobileShell(p: MobileShellProps) {
 
   const tap = (t: MapTap) => {
     setModeMenu(false);
+    if (many) return t.kind === 'sea' ? p.onUngroup() : t.kind === 'army' ? p.mapProps.onArmyClick?.(t.army) : p.mapProps.onSelect(t.province);
     const r = routeTap(target, t, view, selectedArmy && mayChooseTarget(view, selectedArmy, canOrder) ? selectedArmy : null);
     setTarget(r.mode);
     if (r.order) order(r.order);
@@ -155,6 +163,8 @@ export function MobileShell(p: MobileShellProps) {
 
   const onTab = (t: MobileTab) => {
     setTarget(OFF);
+    setBoxing(false);
+    p.onUngroup();
     if (t === 'map') {
       // on the bare map the Map tab opens its menu (the map modes); anywhere else it brings the map back
       const bare = tab === 'map' && shown === 'closed';
@@ -428,6 +438,8 @@ export function MobileShell(p: MobileShellProps) {
           {...p.mapProps}
           mapMode={mapMode}
           onMapMode={setMapMode}
+          boxing={boxing}
+          onBoxing={setBoxing}
           candidates={candidates}
           selectedProvince={mapSel}
           selectedNation={mapSel === null ? null : p.mapProps.owners[mapSel]}
@@ -472,7 +484,7 @@ export function MobileShell(p: MobileShellProps) {
           <button type="button" onClick={() => { setModeMenu(false); p.onSettings(); }} className="flex h-11 items-center gap-2 border-t border-amber-500/40 px-4 text-left font-display text-[15px] text-amber-100 hover:bg-white/10"><Settings className="h-4 w-4" aria-hidden /> Settings</button>
         </div>
       )}
-      {shown !== 'full' && (
+      {shown !== 'full' && !many && (
         <button
           type="button"
           onClick={() => {
@@ -487,7 +499,18 @@ export function MobileShell(p: MobileShellProps) {
           <Home className="h-5 w-5" aria-hidden />
         </button>
       )}
-      {shown === 'closed' && (
+      {shown === 'closed' && canOrder && !many && (
+        <button
+          type="button" aria-label={CHOOSE_SEVERAL} title={CHOOSE_SEVERAL} aria-pressed={boxing}
+          onClick={() => { setTarget(OFF); setModeMenu(false); setBoxing((o) => !o); }}
+          className={`fixed right-3 z-30 flex h-11 w-11 items-center justify-center rounded-full border border-amber-500/60 shadow-lg ${boxing ? 'bg-amber-500 text-wood-dark' : 'wood-bar text-amber-200'}`}
+          style={{ bottom: tabH + 166 }}
+        >
+          <BoxSelect className="h-5 w-5" aria-hidden />
+        </button>
+      )}
+      {many && shown === 'closed' && <div className="fixed inset-x-2 z-30" style={{ bottom: tabH + 8 }}><GroupCard touch view={view} armies={p.grouped} order={order} onClose={p.onUngroup} /></div>}
+      {shown === 'closed' && !many && (
         <button
           type="button" aria-label={SHEET.mapMode} title={SHEET.mapMode} aria-expanded={modeMenu}
           onClick={() => { setTarget(OFF); setModeMenu((o) => !o); }}
@@ -497,7 +520,7 @@ export function MobileShell(p: MobileShellProps) {
           <Layers className="h-5 w-5" aria-hidden />
         </button>
       )}
-      {shown !== 'full' && !searching && (
+      {shown !== 'full' && !searching && !many && (
         <button
           type="button"
           onClick={() => {

@@ -1,5 +1,6 @@
 // What lies round the map on a desktop: the label by the pointer, the map modes, the zoom buttons. Both maps use it.
-import { ZOOM_IN, ZOOM_OUT, ZOOM_RESET } from '../screenText';
+import { BoxSelect, X } from 'lucide-react';
+import { CHOOSE_SEVERAL, ZOOM_IN, ZOOM_OUT, ZOOM_RESET } from '../screenText';
 import { InfoDot } from '../ui/InfoDot';
 import { MAP_MODE_LABEL, MAP_MODES, type MapMode } from './relations';
 
@@ -38,7 +39,7 @@ export function MapModes({ mode, onMode }: { mode: MapMode; onMode(m: MapMode): 
 }
 
 /** `right`: before a game the panel stands to the left, so the buttons go to the other side */
-export function ZoomButtons({ onZoom, onReset, right }: { onZoom(factor: number): void; onReset(): void; right?: boolean }) {
+export function ZoomButtons({ onZoom, onReset, right, boxing, onBoxing }: { onZoom(factor: number): void; onReset(): void; right?: boolean; boxing?: boolean; onBoxing?(on: boolean): void }) {
   const buttons: [string, string, () => void][] = [
     ['+', ZOOM_IN, () => onZoom(1.6)],
     ['−', ZOOM_OUT, () => onZoom(1 / 1.6)],
@@ -58,6 +59,24 @@ export function ZoomButtons({ onZoom, onReset, right }: { onZoom(factor: number)
           {label}
         </button>
       ))}
+      {onBoxing && (
+        <button
+          type="button" title={`${CHOOSE_SEVERAL} (or hold Shift and drag)`} aria-label={CHOOSE_SEVERAL} aria-pressed={!!boxing} onClick={() => onBoxing(!boxing)}
+          className={`flex h-11 w-11 items-center justify-center border-t border-amber-500/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400 ${boxing ? 'bg-amber-500 text-wood-dark' : 'text-amber-100/90 hover:bg-wood-light'}`}
+        >
+          <BoxSelect className="h-5 w-5" aria-hidden />
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** while the next drag draws a box: what to do, and the way out of it */
+export function BoxHint({ touch, onStop }: { touch: boolean; onStop(): void }) {
+  return (
+    <div role="status" className={`pointer-events-none absolute left-1/2 z-20 flex w-max max-w-[94vw] -translate-x-1/2 items-center gap-1 rounded-sm border border-amber-500/60 bg-wood/95 pl-4 font-body text-[15px] text-amber-50 shadow-lg ${touch ? 'top-20' : 'bottom-20'}`}>
+      {touch ? 'Draw a box round your armies with a finger' : 'Draw a box round your armies'}
+      <button type="button" aria-label="Stop choosing" onClick={onStop} className="pointer-events-auto flex h-11 w-11 items-center justify-center"><X className="h-4 w-4" aria-hidden /></button>
     </div>
   );
 }

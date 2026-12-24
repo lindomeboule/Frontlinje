@@ -101,7 +101,7 @@ test('oldSaveWithoutRoutesMarchesByRoad', () => {
   const g = lone();
   g.armies[0].path = [1];
   expect('routes' in g.armies[0]).toBe(false);
-  expect(ticksToStop(g)).toBe(19);
+  expect(ticksToStop(g)).toBe(3);
   expect(g.armies[0].at).toBe(1);
 });
 
@@ -161,7 +161,7 @@ test('surpriseGivesFirstRoundOnly', () => {
 test('surpriseIsSetOnArrivalByTrackAndEndsWhenMovingOn', () => {
   const g = lone();
   g.provinces[1].owner = 0;
-  g.tick = 1; // not on the hour, when unspent surprise is dropped
+  g.tick = 2; // not on the hour when it arrives, when unspent surprise is dropped
   applyOrder(g, { type: 'move', nation: 0, army: 0, to: 1, tracks: true });
   g.armies[0].progressM = 29900;
   step(g);
@@ -182,7 +182,7 @@ test('turnBackReturnsHome', () => {
   expect(a).toMatchObject({ at: 1, path: [0], routes: ['road'], progressM: 18000 });
   expect(a.surprise).toBeUndefined();
   const ticks = ticksToStop(g);
-  expect(ticks).toBe(Math.ceil(12000 / 1600));
+  expect(ticks).toBe(Math.ceil(12000 / 10500));
   expect(a).toMatchObject({ at: 0, path: [] });
   expect(a.routes ?? []).toEqual([]);
   expect(a.surprise).toBeUndefined();
@@ -196,7 +196,7 @@ test('turnBackOnTrackKeepsTrackSpeed', () => {
   a.progressM = 12000;
   applyOrder(g, { type: 'turnBack', nation: 0, army: 0 });
   expect(a.routes).toEqual(['track']);
-  expect(ticksToStop(g)).toBe(Math.ceil(12000 / 800));
+  expect(ticksToStop(g)).toBe(Math.ceil(12000 / 5250));
   expect(a).toMatchObject({ at: 0, path: [] });
   expect(a.surprise).toBeUndefined(); // an army that turned back gets no surprise
 });
@@ -212,7 +212,7 @@ test('turnBackRefusals', () => {
 test('ownerChangeMidTrackStops', () => {
   const g = lone();
   applyOrder(g, { type: 'move', nation: 0, army: 0, to: 1, tracks: true });
-  for (let i = 0; i < 10; i++) step(g);
+  for (let i = 0; i < 2; i++) step(g);
   g.relations = ['peace'];
   g.provinces[1].owner = 1;
   step(g);
@@ -233,7 +233,7 @@ test('returningEndsWithTheReturnStep', () => {
   expect(g.armies[0].returning).toBe(true);
   ticksToStop(g);
   expect(g.armies[0].returning).toBeUndefined();
-  g.tick = 1; // not on the hour
+  g.tick = 2; // not on the hour when it arrives
   applyOrder(g, { type: 'move', nation: 0, army: 0, to: 2, tracks: true });
   g.armies[0].progressM = 0;
   const army = g.armies[0];

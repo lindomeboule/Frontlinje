@@ -39,7 +39,7 @@ const digging = (hours: number): string => `Digging trenches, done in ${inTime(h
 const entrenching = (hours: number): string => `Digging in, done in ${inTime(hours)}.`;
 const DUG_IN = `Dug in: takes ${ENTRENCH_PERCENT}% less damage.`;
 const PATROL = `On patrol: fights enemies at sea within ${PATROL_KM} km.`;
-const FORCED = `Forced march: loses ${FORCED_LOSS_PERCENT}% hp a day while it marches.`;
+const forcedText = (): string => `Forced march: loses ${FORCED_LOSS_PERCENT}% hp every ${inTime(6)} while it marches.`;
 const paving = (to: string, hours: number): string => `Building a road to ${to}, done in ${inTime(hours)}.`;
 const bombarding = (target: string): string => `Bombarding ${target}.`;
 /** on a phone, where the row of buttons has little room */
@@ -144,7 +144,7 @@ export function ArmyCardBody({ view, army, onHalt, onSplit, onMerge, onChooseTar
             </p>
           )}
           {army.dugIn && <p className="copy text-[14px] text-amber-50/80">{DUG_IN}</p>}
-          {army.forced && <p className="copy text-[14px] text-amber-50/80">{FORCED}</p>}
+          {army.forced && <p className="copy text-[14px] text-amber-50/80">{forcedText()}</p>}
           {army.patrol && <p className="copy text-[14px] text-amber-50/80">{PATROL}</p>}
           {army.bombard !== undefined && <p className="copy text-[14px] text-amber-50/80">{bombarding(view.provinces[army.bombard]?.name ?? '')}</p>}
         </div>

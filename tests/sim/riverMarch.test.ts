@@ -35,10 +35,10 @@ function stepsToArrive(g: GameState): number {
 test('a river step takes half as long again', () => {
   const g = lone({ river: true });
   g.armies[0].path = [1];
-  expect(stepsToArrive(g)).toBe(Math.ceil(45000 / 1600));
+  expect(stepsToArrive(g)).toBe(Math.ceil(45000 / 10500));
   const dry = lone();
   dry.armies[0].path = [1];
-  expect(stepsToArrive(dry)).toBe(Math.ceil(30000 / 1600));
+  expect(stepsToArrive(dry)).toBe(Math.ceil(30000 / 10500));
 });
 
 test('engineers bridge the river', () => {
@@ -46,12 +46,12 @@ test('engineers bridge the river', () => {
   set(ok.armies[0], { infantry: 90, engineer: 8 });
   expect(bridged(ok.armies[0])).toBe(true);
   ok.armies[0].path = [1];
-  expect(stepsToArrive(ok)).toBe(Math.ceil(30000 / 1600));
+  expect(stepsToArrive(ok)).toBe(Math.ceil(30000 / 10500));
   const big = lone({ river: true });
   set(big.armies[0], { infantry: 100, engineer: 8 });
   expect(bridged(big.armies[0])).toBe(false);
   big.armies[0].path = [1];
-  expect(stepsToArrive(big)).toBe(Math.ceil(45000 / 1600));
+  expect(stepsToArrive(big)).toBe(Math.ceil(45000 / 10500));
 });
 
 test('mountain troops keep road pace on a track', () => {
@@ -59,14 +59,14 @@ test('mountain troops keep road pace on a track', () => {
   set(g.armies[0], { mountain: 50 });
   g.armies[0].path = [1];
   g.armies[0].routes = ['track'];
-  expect(trackSpeed(g.armies[0])).toBe(1600);
-  expect(stepsToArrive(g)).toBe(Math.ceil(30000 / 1600));
+  expect(trackSpeed(g.armies[0])).toBe(10500);
+  expect(stepsToArrive(g)).toBe(Math.ceil(30000 / 10500));
   const mixed = lone({ track: true });
   set(mixed.armies[0], { mountain: 50, infantry: 10 });
   mixed.armies[0].path = [1];
   mixed.armies[0].routes = ['track'];
-  expect(trackSpeed(mixed.armies[0])).toBe(800);
-  expect(stepsToArrive(mixed)).toBe(Math.ceil(30000 / 800));
+  expect(trackSpeed(mixed.armies[0])).toBe(5250);
+  expect(stepsToArrive(mixed)).toBe(Math.ceil(30000 / 5250));
 });
 
 test('turning back on a river step goes back the way it came', () => {
@@ -75,7 +75,7 @@ test('turning back on a river step goes back the way it came', () => {
   g.armies[0].progressM = 15000;
   applyOrder(g, { type: 'turnBack', nation: 0, army: 0 });
   expect(g.armies[0].at).toBe(1);
-  expect(stepsToArrive(g)).toBe(Math.ceil(15000 / 1600));
+  expect(stepsToArrive(g)).toBe(Math.ceil(15000 / 10500));
   expect(g.armies[0].at).toBe(0);
 });
 
@@ -88,7 +88,7 @@ test('losing engineers mid-crossing never strands the army', () => {
   expect(stepM(g, a, 0, 1, 'road')).toBe(30000);
   a.hp.engineer = 0;
   expect(stepM(g, a, 0, 1, 'road')).toBe(45000);
-  expect(stepsToArrive(g)).toBeLessThanOrEqual(Math.ceil(16000 / 1600) + 1);
+  expect(stepsToArrive(g)).toBeLessThanOrEqual(Math.ceil(16000 / 10500) + 1);
   expect(a.at).toBe(1);
 });
 

@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { TapTracker } from '../mobile/rules';
 import type { ArmyMarker } from '../mapModel';
-import { MapModes, MapTip, ZoomButtons } from '../map/MapChrome';
+import { BoxHint, MapModes, MapTip, ZoomButtons } from '../map/MapChrome';
 import { nationLabels, regionLabels } from '../map/nationLabels';
 import type { DragPlan } from '../map/dragMarch';
 import { LOOK_FILTER, onSettings, settings } from '../settings';
@@ -116,6 +116,10 @@ export function GlWorldMap(props: WorldMapProps & { onFail(): void }) {
   const [hover, setHover] = useState<(Hit & { x: number; y: number }) | null>(null);
   const [drag, setDrag] = useState<DragPlan | null>(null);
   const [box, setBox] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
+  const [ownBoxing, setOwnBoxing] = useState(false);
+  const boxing = !!props.onBox && (props.boxing ?? ownBoxing);
+  const box1 = useRef({ on: boxing, set: (_: boolean) => {} });
+  box1.current = { on: boxing, set: props.onBoxing ?? setOwnBoxing };
   const [ownMode, setOwnMode] = useState<MapMode>('nations');
   const mode = props.mapMode ?? ownMode;
 
@@ -258,7 +262,7 @@ export function GlWorldMap(props: WorldMapProps & { onFail(): void }) {
     const point = (e: MouseEvent) => {
       const [x, y] = at(e), hit = map.look(x, y);
       map.setHover(hit.province, hit.track);
-      canvas.style.cursor = hit.army || hit.track !== null ? 'pointer' : 'grab';
+      canvas.style.cursor = box1.current.on ? 'crosshair' : hit.army || hit.track !== null ? 'pointer' : 'grab';
       setHover(hit.army || hit.province !== null ? { ...hit, x: e.clientX, y: e.clientY } : null);
     };
     const forget = () => {
@@ -287,7 +291,11 @@ export function GlWorldMap(props: WorldMapProps & { onFail(): void }) {
       // a finger drags only the army already chosen, so that moving the map never moves an army
       const p = latest.current, army = down.size === 1 && p.onArmyDrag ? map.look(...at(e)).army : null;
       letGo();
-      if (e.shiftKey && e.pointerType === 'mouse' && p.onBox) {
+      if (down.size > 1) {
+        // a second finger: the map is moved after all
+        corner = null;
+        setBox(null);
+      } else if (p.onBox && (box1.current.on || (e.shiftKey && e.pointerType === 'mouse'))) {
         corner = at(e);
         grabbed = null;
       } else if (army?.movable && (e.pointerType === 'mouse' || army.id === p.selectedArmy)) grabbed = army.id;
@@ -352,8 +360,11 @@ export function GlWorldMap(props: WorldMapProps & { onFail(): void }) {
         const inside = (latest.current.armies ?? []).filter((m) => {
           if (m.side !== 'self') return false;
           const [x, y] = camera.toPx(m.x, m.y);
-          return x >= Math.min(ax, bx) && x <= Math.max(ax, bx) && y - 14 >= Math.min(ay, by) - 14 && y - 14 <= Math.max(ay, by);
+          // the whole figure counts, from its feet to its head
+          return x + 12 >= Math.min(ax, bx) && x - 12 <= Math.max(ax, bx) && y >= Math.min(ay, by) && y - 44 <= Math.max(ay, by);
         });
+        // an empty box: it may be tried again at once
+        if (inside.length) box1.current.set(false);
         latest.current.onBox?.(inside.map((m) => m.id));
         return;
       }
@@ -395,6 +406,7 @@ export function GlWorldMap(props: WorldMapProps & { onFail(): void }) {
     on<KeyboardEvent>(window, 'keydown', (e) => {
       if (e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented || typing(e.target)) return;
       if (e.key === 'Escape' && grabbed !== null) letGo();
+      if (e.key === 'Escape' && box1.current.on) box1.current.set(false);
       if (/^(Key[WASD]|Arrow(Up|Down|Left|Right))$/.test(e.code)) {
         // the arrows scroll a panel that has the focus; the letters are always the map's
         if (e.code.startsWith('Arrow') && e.target !== document.body && e.target !== canvas) return;
@@ -437,6 +449,7 @@ export function GlWorldMap(props: WorldMapProps & { onFail(): void }) {
     <div className="relative h-full w-full select-none overflow-hidden" style={{ background: SEA_COLOR }}>
       <div ref={host} className="absolute inset-0" />
       {box && <div className="pointer-events-none absolute border-2 border-amber-300 bg-amber-300/20" style={{ left: box.x, top: box.y, width: box.w, height: box.h }} />}
+      {boxing && !box && <BoxHint touch={touch} onStop={() => box1.current.set(false)} />}
       {drag && camera && <DragLine plan={drag} toPx={(p) => camera.toPx(...p)} />}
       {over && over.army && <MapTip x={over.x} y={over.y} title={over.army.title} />}
       {over && nation !== null && (
@@ -446,6 +459,8 @@ export function GlWorldMap(props: WorldMapProps & { onFail(): void }) {
       {!touch && (
         <ZoomButtons
           right={!props.sides}
+          boxing={props.onBox && boxing}
+          onBoxing={props.onBox && ((on) => box1.current.set(on))}
           onZoom={(f) => (camera?.zoomBy(f, camera.vw / 2, camera.vh / 2), map?.wake())}
           onReset={() => (camera?.showAll(calm() ? 0 : 0.6), map?.wake())}
         />

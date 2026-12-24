@@ -31,7 +31,7 @@ const within1 = (g: GameState) => {
   const p = predicted(g);
   const n = ticksToArrive(g);
   expect(Math.abs(n - p)).toBeLessThanOrEqual(1);
-  expect(n).toBeGreaterThan(5);
+  expect(n).toBeGreaterThan(2);
 };
 
 test('hoursLeft matches the sim: a road march of two steps', () => {

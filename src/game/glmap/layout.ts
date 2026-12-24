@@ -31,6 +31,7 @@ export type Pic =
   | { kind: 'goal'; text: string; color: string }
   | { kind: 'bar'; width: number; share: number }
   | { kind: 'dot'; color: string }
+  | { kind: 'here'; color: string }
   | { kind: 'flag'; nation: number; color: string; /** a flag of its player's own */ own?: FlagDesign }
   | { kind: 'place' | 'arrow' | 'pontoon' | 'shadow' | 'ring' | 'fortRing' };
 
@@ -51,7 +52,12 @@ export interface Item {
   squash?: number;
   /** degrees, clockwise, about the map point */
   angle?: number;
+  /** it stands back, for something else is looked at */
+  faint?: true;
 }
+
+/** the army that is looked at, or one of several chosen at once */
+export const isFocus = (a: ArmyMarker, selected: number | null): boolean => a.id === selected || a.chosen === true;
 
 const item = (x: number, y: number, pic: Pic, dx: number, dy: number, scale = 1, ax = 0.5, ay = 0.5): Item => ({ x, y, pic, dx, dy, scale, ax, ay });
 /** a sprite stands on its feet, on a soft shadow */
@@ -267,16 +273,40 @@ export function gatherArmies(armies: readonly ArmyMarker[], kmPerPx: number, sel
 
 const spotOf = (a: ArmyMarker) => (a.anchor !== undefined ? 'p' + a.anchor : Math.round(a.x) + ',' + Math.round(a.y));
 
+/** Plates that would lie on another one: the chosen army's comes first, then the biggest; the rest show their number alone. */
+function crowdedPlates(shown: readonly ArmyMarker[], spots: ReadonlyMap<string, number>, kmPerPx: number, k: number, selected: number | null): Set<number> {
+  const out = new Set<number>();
+  if (kmPerPx > PLATES_FROM) return out;
+  const seen = new Map<string, number>(), boxes: { a: ArmyMarker; x0: number; x1: number; y0: number; y1: number }[] = [];
+  for (const a of shown) {
+    const spot = spotOf(a), n = seen.get(spot) ?? 0;
+    seen.set(spot, n + 1);
+    if (!a.plate?.length) continue;
+    const { w, h } = plateSize(a.plate.length, !!a.stars), x = a.x / kmPerPx + pieceX(n, spots.get(spot)!) * k, y = a.y / kmPerPx - PIECE_PX * k;
+    boxes.push({ a, x0: x - (w / 2) * k, x1: x + (w / 2) * k, y0: y - h * k, y1: y });
+  }
+  boxes.sort((p, q) => Number(isFocus(q.a, selected)) - Number(isFocus(p.a, selected)) || (q.a.units ?? 0) - (p.a.units ?? 0) || p.a.id - q.a.id);
+  const kept: typeof boxes = [], room = 4 * k; // a little on top of each other is still easy to read
+  for (const b of boxes)
+    if (!isFocus(b.a, selected) && kept.some((o) => b.x0 + room < o.x1 && b.x1 - room > o.x0 && b.y0 + room < o.y1 && b.y1 - room > o.y0)) out.add(b.a.id);
+    else kept.push(b);
+  return out;
+}
+
 export function layoutArmies(armies: readonly ArmyMarker[], bucket: number, selected: number | null, touch = false, quiet = false, badges = false): ArmyLayout {
   const kmPerPx = kmPerPxOfBucket(bucket), k = pieceScale(kmPerPx);
   const shown = gatherArmies(armies.filter((a) => a.side !== 'neutral' || a.inBattle || a.id === selected || (!quiet && kmPerPx <= NEUTRAL_FROM_KM_PER_PX)), kmPerPx, selected);
   const spots = new Map<string, number>(), seen = new Map<string, number>();
   for (const a of shown) spots.set(spotOf(a), (spots.get(spotOf(a)) ?? 0) + 1);
+  // an army is chosen: it stands out with its way, and the others stand back (but not the enemy's, for that is where it may be going)
+  const focus = shown.some((a) => isFocus(a, selected));
+  const back = (a: ArmyMarker) => focus && !isFocus(a, selected) && !a.inBattle && a.side !== 'enemy';
+  const crowded = crowdedPlates(shown, spots, kmPerPx, k, selected);
   const fixed: Item[] = [];
   const goalsOf = [...shown].sort((a, b) => Number(b.id === selected) - Number(a.id === selected) || Number(b.side === 'self') - Number(a.side === 'self'));
   for (const a of goalsOf)
-    if (a.goal && (kmPerPx <= TAGS_FROM || a.id === selected)) fixed.push(item(a.goal[0], a.goal[1], { kind: 'goal', text: a.eta ? `Goal · ${a.eta}` : 'Goal', color: a.color }, 0, 0, 1, 0, 1));
-  if (kmPerPx <= HEADINGS_FROM) for (const a of armies) headings(fixed, a, kmPerPx, k);
+    if (a.goal && !back(a) && (kmPerPx <= TAGS_FROM || a.id === selected)) fixed.push(item(a.goal[0], a.goal[1], { kind: 'goal', text: a.eta ? `Goal · ${a.eta}` : 'Goal', color: a.color }, 0, 0, 1, 0, 1));
+  if (kmPerPx <= HEADINGS_FROM) for (const a of armies) if (!back(a)) headings(fixed, a, kmPerPx, k);
   const pieces = shown.map((a): Piece => {
     if (a.pontoon) fixed.push(item(a.pontoon[0], a.pontoon[1], { kind: 'pontoon' }, 0, 0));
     const spot = spotOf(a), n = seen.get(spot) ?? 0, of = spots.get(spot)!;
@@ -294,6 +324,8 @@ export function layoutArmies(armies: readonly ArmyMarker[], bucket: number, sele
     const S = PIECE_PX * k, x = pieceX(n, of) * k, top = -(PIECE_PX + BADGE_TOP_GAP) * k;
     const items: Item[] = [];
     const add = (pic: Pic, dx: number, dy: number, scale: number, ax = 0.5, ay = 0.5, more: Partial<Item> = {}) => items.push({ ...item(0, 0, pic, dx, dy, scale, ax, ay), ...more });
+    // on the march: a disc on the very spot of the road where it is, under the figure's feet
+    if (a.legs?.length && !a.inBattle) add({ kind: 'here', color: SIDE_COLOR[a.side] }, 0, 0, k);
     if (a.id === selected || a.chosen) add({ kind: 'ring' }, x, -S * 0.04, S * 1.35, 0.5, 0.5, { squash: 0.46 });
     add({ kind: 'shadow' }, x + 2, -S * 0.04, S * 0.95, 0.5, 0.5, { squash: 0.36 });
     if (a.marching) add({ kind: 'arrow' }, x, 0, k, 0, 0.5, { angle: (Math.atan2(a.marching[1] - a.y, a.marching[0] - a.x) * 180) / Math.PI });
@@ -304,13 +336,14 @@ export function layoutArmies(armies: readonly ArmyMarker[], bucket: number, sele
     if (a.inBattle) add({ kind: 'sprite', name: 'battle' }, x, S * 0.05, S * 1.2, 0.5, 1);
     const label = pillLabel(a.units, a.size);
     // close by, or when chosen, the badge is a plate that tells what the army is made of
-    const plate = a.plate && a.plate.length > 0 && (kmPerPx <= PLATES_FROM || a.id === selected) ? plateSize(a.plate.length, !!a.stars) : null;
+    const plate = a.plate && a.plate.length > 0 && !back(a) && !crowded.has(a.id) && (kmPerPx <= PLATES_FROM || a.id === selected) ? plateSize(a.plate.length, !!a.stars) : null;
     const lift = plate ? (plate.h - BADGE_H + 9) * k : 0; // the plate clears the head
     if (plate) add({ kind: 'plate', rows: a.plate!, power: a.power ?? 0, ...(a.stars ? { stars: a.plate!.map(([t]) => a.stars![t] ?? 0) } : {}), side: a.side, color: a.color }, x, top - lift, k, 0.5, 0);
     else add({ kind: 'badge', label, side: a.side, color: a.color }, x, top, k, 0.5, 0);
-    const eta = a.eta !== undefined && (kmPerPx <= TAGS_FROM || a.id === selected);
+    const eta = a.eta !== undefined && !back(a) && !crowded.has(a.id) && (kmPerPx <= TAGS_FROM || a.id === selected);
     if (eta) add({ kind: 'eta', text: a.eta! }, x, top - lift - 3 * k, k, 0.5, 1);
     const half = Math.max(touch ? 24 : 0, (PIECE_PX / 2) * k, ((plate?.w ?? badgeWidth(label.length)) / 2) * k);
+    if (back(a)) for (const i of items) i.faint = true;
     return { army: a, items, dx: x, hit: { x0: x - half, x1: x + half, y0: top - lift - (touch ? 8 : 2), y1: touch ? 14 : 4 } };
   });
   return thinTags(pieces, fixed, selected, kmPerPx);

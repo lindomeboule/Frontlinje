@@ -111,7 +111,7 @@ test('a forced march is half as fast again and costs five percent for a full day
   expect(forced.n / usual.n).toBeCloseTo(2 / 3, 1);
   expect(usual.hp).toBe(50);
   const g = calm(), a = g.armies[0];
-  Object.assign(a, { forced: true, forcedSteps: STEPS_PER_DAY - 1, path: [1] });
+  Object.assign(a, { forced: true, forcedSteps: STEPS_PER_DAY / 4 - 1, path: [1] });
   a.hp.tank = 1;
   step(g);
   expect(a.hp).toMatchObject({ infantry: 47, tank: 1 });

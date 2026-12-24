@@ -1,5 +1,6 @@
 // The world map drawn with WebGL2. The still parts live in GPU buffers, so a frame is a handful of draw calls whatever the zoom; what is so
 // of each province (owner, colour, fog) is a small texture that a conquest rewrites. `update` takes the scene and works out what changed.
+import { stepLength } from '../realTime';
 import type { Terrain } from '../../sim/types';
 import type { World } from '../../world/world';
 import { loadFlags } from '../art/flags';
@@ -22,7 +23,7 @@ import { Camera } from './camera';
 import { BorderField } from './field';
 import { borderEdges, boxesOf, distanceTo, provinceAt, pushLine, sample, shoresOf, triangulate, type Edge, type P } from './geom';
 import { settings } from '../settings';
-import { layoutArmies, layoutFlights, layoutMarks, layoutTowns, pieceScale, type ArmyLayout, type Item } from './layout';
+import { isFocus, layoutArmies, layoutFlights, layoutMarks, layoutTowns, pieceScale, type ArmyLayout, type Item } from './layout';
 import * as S from './shaders';
 
 export interface Scene {
@@ -143,6 +144,9 @@ export class MapRenderer {
   private army: ArmyLayout = { pieces: [], fixed: [] };
   /** where each army is drawn this frame, on its way to where it is */
   private readonly at = new Map<number, P>();
+  /** the way each army is sliding now: from where it was drawn to where it is, and when it is to be there (ms) */
+  private glidePx = 0; // the fastest of them, screen px a second
+  private readonly slides = new Map<number, { from: P; to: P; start: number; ms: number }>();
   private gliding = false;
   private dpr = 1;
   private time = 0;
@@ -210,7 +214,7 @@ export class MapRenderer {
     this.meshes = {
       land: this.mesh(land, [2, 1], 0), province: lines(provinceLines), coast: lines(coast), river: lines(rivers), border: lines(borders),
       road: lines(), track: lines(), sea: lines(), chosen: lines(), regions: lines(), wonMine: lines(), wonOther: lines(), regionHere: lines(), walls: lines(), litRoad: lines(), litTrack: lines(),
-      pencilRoad: lines(), pencilTrack: lines(), routeRoad: lines(), routeTrack: lines(),
+      walked: lines(), pencilRoad: lines(), pencilTrack: lines(), routeRoad: lines(), routeTrack: lines(),
       towns: quads(), marks: quads(), fixed: quads(), armies: quads(), fire: this.mesh(NONE, [2, 2, 2], 1), smoke: this.mesh(NONE, [2, 2, 2], 1), names: this.mesh(NONE, [2, 2, 2], 0),
     };
 
@@ -286,6 +290,7 @@ export class MapRenderer {
     this.running = true;
     // another screen, maybe another game: nothing glides or spreads over from the last one
     this.at.clear();
+    this.slides.clear();
     this.waves.clear();
     for (let i = this.world.provinces.length * 8 + 3; i < this.stateData.length; i += 4) this.stateData[i] = 255;
     this.scene = null;
@@ -541,10 +546,16 @@ export class MapRenderer {
   }
 
   private layRoutes(s: Scene): void {
+    const done: number[] = [];
     const out = { pencil: { road: [] as number[], track: [] as number[] }, route: { road: [] as number[], track: [] as number[] } };
+    // while an army is chosen only its own way is drawn: the others would hide it
+    const focus = s.armies.some((a) => isFocus(a, s.selectedArmy));
     for (const a of s.armies) {
+      if (focus && !isFocus(a, s.selectedArmy)) continue;
       const legs: readonly Leg[] = a.legs ?? NONE, to = out[a.route ? 'route' : 'pencil'];
       for (const l of legs) {
+        // the part already walked, back to the town it left
+        if (l === legs[0] && l.from > 0) pushLine(done, sample((t) => legPoint(l.a, l.b, t, l.track ? 'track' : 'road'), 10, 0, l.from));
         const kind = l.track ? 'track' : 'road', pts = sample((t) => legPoint(l.a, l.b, t, kind), 10, l.from, l.to);
         if (l === legs[0] && l.from > 0) pts[0] = [a.x, a.y];
         pushLine(to[kind], pts);
@@ -552,6 +563,7 @@ export class MapRenderer {
       if (!legs.length && a.route) pushLine(to.track, a.route);
     }
     const m = this.meshes;
+    this.fill(m.walked, done);
     this.fill(m.pencilRoad, out.pencil.road);
     this.fill(m.pencilTrack, out.pencil.track);
     this.fill(m.routeRoad, out.route.road);
@@ -636,17 +648,21 @@ export class MapRenderer {
       const p = this.atlas.place(i.pic);
       if (!p) continue;
       const w = p.w * i.scale, h = p.h * i.scale * (i.squash ?? 1);
-      out.push(x ?? i.x, y ?? i.y, i.dx + (0.5 - i.ax) * w, i.dy + (0.5 - i.ay) * h, w, h, p.u0, p.v0, p.u1, p.v1, i.angle ? (i.angle * Math.PI) / 180 : 0, 0, i.pic.kind === 'text' ? 1 : 0);
+      out.push(x ?? i.x, y ?? i.y, i.dx + (0.5 - i.ax) * w, i.dy + (0.5 - i.ay) * h, w, h, p.u0, p.v0, p.u1, p.v1, i.angle ? (i.angle * Math.PI) / 180 : 0, 0, (i.pic.kind === 'text' ? 1 : 0) + (i.faint ? 2 : 0));
     }
+  }
+
+  private isFocus(a: ArmyMarker): boolean {
+    return isFocus(a, this.scene?.selectedArmy ?? null);
   }
 
   private placeOf(a: ArmyMarker): P {
     return this.at.get(a.id) ?? [a.x, a.y];
   }
 
-  /** those further down the map stand in front */
+  /** those further down the map stand in front, and the chosen ones before all */
   private drawOrder() {
-    return this.army.pieces.slice().sort((a, b) => this.placeOf(a.army)[1] - this.placeOf(b.army)[1] || a.army.id - b.army.id);
+    return this.army.pieces.slice().sort((a, b) => Number(this.isFocus(a.army)) - Number(this.isFocus(b.army)) || this.placeOf(a.army)[1] - this.placeOf(b.army)[1] || a.army.id - b.army.id);
   }
 
   private packArmies(): void {
@@ -715,11 +731,11 @@ export class MapRenderer {
     this.atlas.settle();
   }
 
-  private frameDt = 0;
-  /** armies slide from where they were drawn to where they are; true when one moved */
+  /** an army on the march slides at an even pace through the whole time until the next step, so that it never stands and jumps; true when one moved */
   private glide(s: Scene): boolean {
-    const k = 1 - Math.exp(-this.frameDt * 5), near = 0.3 / this.camera.s;
+    const now = performance.now(), length = Math.max(200, stepLength()), still = this.calm || settings().graphics === 'light';
     let moved = false;
+    this.glidePx = 0;
     this.gliding = false;
     const alive = new Set<number>();
     for (const a of s.armies) {
@@ -730,14 +746,24 @@ export class MapRenderer {
         moved = true;
         continue;
       }
-      const dx = a.x - p[0], dy = a.y - p[1];
-      if (!dx && !dy) continue;
+      const d = Math.hypot(a.x - p[0], a.y - p[1]);
+      if (!d) continue;
       moved = true;
-      const d = Math.hypot(dx, dy);
-      if (d < near || d > GLIDE_MAX_KM || !this.lively) (p[0] = a.x), (p[1] = a.y);
-      else (p[0] += dx * k), (p[1] += dy * k), (this.gliding = true);
+      let slide = this.slides.get(a.id);
+      if (!slide || slide.to[0] !== a.x || slide.to[1] !== a.y) this.slides.set(a.id, (slide = { from: [p[0], p[1]], to: [a.x, a.y], start: now, ms: length }));
+      // a clock set to run faster: the rest of the way goes at the new pace
+      else if (slide.ms > length * 1.01) this.slides.set(a.id, (slide = { ...slide, from: [p[0], p[1]], start: now, ms: length }));
+      const share = (now - slide.start) / slide.ms;
+      if (still || share >= 1 || d > GLIDE_MAX_KM) {
+        (p[0] = a.x), (p[1] = a.y);
+        this.slides.delete(a.id);
+      } else {
+        for (const i of [0, 1]) p[i] = slide.from[i] + (slide.to[i] - slide.from[i]) * share;
+        this.gliding = true;
+        this.glidePx = Math.max(this.glidePx, (Math.hypot(slide.to[0] - slide.from[0], slide.to[1] - slide.from[1]) * this.camera.s * 1000) / slide.ms);
+      }
     }
-    for (const id of this.at.keys()) if (!alive.has(id)) this.at.delete(id), (moved = true);
+    for (const id of this.at.keys()) if (!alive.has(id)) this.at.delete(id), this.slides.delete(id), (moved = true);
     return moved;
   }
 
@@ -749,11 +775,12 @@ export class MapRenderer {
     const dt = this.last ? Math.min(0.06, (now - this.last) / 1000) : 0.016;
     this.last = now;
     this.time += dt;
-    this.frameDt = dt;
     const moving = this.camera.step(dt, this.held, this.keys.right, this.keys.down);
     this.spread(dt);
     if (this.scene) this.draw();
-    if (moving || this.gliding || this.waves.size) this.wake();
+    // slow slides need no more pictures than the eye can tell apart
+    if (moving || (this.gliding && this.glidePx > 25) || this.waves.size) this.wake();
+    else if (this.gliding) this.timer = window.setTimeout(() => this.wake(), this.glidePx > 3 ? 40 : 100);
     else if (this.lively || this.battles) this.timer = window.setTimeout(() => this.wake(), (this.battles ? BATTLE_MS : IDLE_MS) * (settings().graphics === 'high' ? 0.5 : settings().graphics === 'light' ? 3 : 1));
     else this.last = 0;
   }
@@ -850,6 +877,8 @@ export class MapRenderer {
     if (z >= 0.1) {
       // the way every own and allied army is going, on the road itself; the arrows along it are laid with the armies
       const w = 1 + 0.5 * smooth(0.2, 0.7, z);
+      line(m.walked, '#3d2a10', 0.85, 4.2 * w, { cap: true });
+      line(m.walked, '#a8977a', 1, 2 * w, { dash: [3, 5, 0] });
       line(m.pencilRoad, '#3d2a10', 0.95, 4.6 * w, { cap: true });
       line(m.pencilTrack, '#3d2a10', 0.95, 4.6 * w, { cap: true });
       line(m.pencilRoad, '#f7cf6b', 1, 2.5 * w);

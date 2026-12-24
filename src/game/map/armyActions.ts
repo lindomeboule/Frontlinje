@@ -16,7 +16,7 @@ export const isPlain = (a: ArmyAction): a is PlainAction => a !== 'sail' && a !=
 export const ACTION_TIP: Partial<Record<ArmyAction, string>> = {
   dig: `Engineers dig field works here: ${FIELDWORKS_DEFENSE}% less damage for whoever holds the province.`,
   get entrench() { return `Takes ${inTime(ENTRENCH_STEPS / STEPS_PER_HOUR)}. The army takes ${ENTRENCH_PERCENT}% less damage until it moves.`; },
-  force: `${FORCED_PACE_PERCENT - 100}% faster, but the army loses ${FORCED_LOSS_PERCENT}% of its hp for every day on the march.`,
+  get force() { return `${FORCED_PACE_PERCENT - 100}% faster, but the army loses ${FORCED_LOSS_PERCENT}% of its hp for every ${inTime(6)} on the march.`; },
   calm: 'Marches at its usual pace again.',
   patrol: `The warships stay in port and fight every enemy at sea within ${PATROL_KM} km. Submarines are found only by destroyers.`,
   stopPatrol: 'The warships rest in port and fight nobody at sea.',

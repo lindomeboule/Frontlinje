@@ -112,4 +112,5 @@ export const HINT_PHONE = 'Tap your army, then drag it along a road, or use Choo
 export const MAP_LABEL = 'World map';
 export const ZOOM_IN = 'Zoom in';
 export const ZOOM_OUT = 'Zoom out';
+export const CHOOSE_SEVERAL = 'Choose several armies';
 export const ZOOM_RESET = 'Show the whole world';

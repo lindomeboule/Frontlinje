@@ -205,7 +205,7 @@ test('a paved track has road pace, no railway, no hiding, no surprise', () => {
 
   const unpaved = lone();
   addTrack(unpaved, 0, 1);
-  expect(marchOn(unpaved)).toBeGreaterThan(roadSteps + 5);
+  expect(marchOn(unpaved)).toBeGreaterThan(roadSteps);
 
   const paved = lone();
   addTrack(paved, 0, 1);

@@ -110,6 +110,7 @@ const keyOf = (p: Pic): string => {
     case 'goal': return `g${p.color}|${p.text}`;
     case 'bar': return `r${p.width}|${p.share}`;
     case 'dot': return `d${p.color}`;
+    case 'here': return `H${p.color}`;
     case 'flag': return `f${p.own ? JSON.stringify(p.own) : p.nation}`;
     default: return `*${p.kind}`;
   }
@@ -435,6 +436,19 @@ export class Atlas {
             c.roundRect(1, 1, Math.max(3.4, p.width * p.share), 3.4, 1.7);
             c.fillStyle = '#e2b04f';
             c.fill();
+          },
+        };
+      // where on the road an army is now
+      case 'here':
+        return {
+          w: 26, h: 26,
+          paint: (c) => {
+            for (const [r, color] of [[12.5, '#2a1d12'], [10.5, '#fff8e6'], [7, p.color]] as const) {
+              c.beginPath();
+              c.arc(13, 13, r, 0, Math.PI * 2);
+              c.fillStyle = color;
+              c.fill();
+            }
           },
         };
       case 'dot':

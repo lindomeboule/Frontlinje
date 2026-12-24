@@ -203,7 +203,7 @@ test('a fleet at sea bombards from its position and the reach of both ports', ()
   expect(applyOrder(g, { type: 'sail', nation: 0, army: 0, to: B })).toEqual({ ok: true });
   expect([...seaReach(g, g.armies[0])].sort()).toEqual([0, A, B].sort());
   expect(bombard(g, B)).toEqual({ ok: false, reason: MSG.cantBombard }); // 400 km away at the start
-  for (let i = 0; i < 100; i++) moveArmies(g);
+  for (let i = 0; i < 13; i++) moveArmies(g);
   expect(g.armies[0].progressM).toBeGreaterThan(0);
   expect(bombard(g, B)).toEqual({ ok: true });
   expect(g.armies[0].path).toEqual([B]); // the voyage goes on

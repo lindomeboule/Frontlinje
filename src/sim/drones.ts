@@ -9,7 +9,7 @@ import type { Building, Flight, GameState, NationId, Province, ProvinceId } from
 
 /** how far one flies, km, and how fast, metres a step */
 export const DRONE_RANGE_KM = 800;
-export const DRONE_M_PER_STEP = 8000;
+export const DRONE_M_PER_STEP = 48000;
 /** the most a province keeps ready */
 export const DRONES_MAX = 5;
 /** percent of drones an air defence shoots down, by its level */

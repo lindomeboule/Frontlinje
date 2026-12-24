@@ -3,7 +3,7 @@ import {
   buildCost, canAfford, canRecruit, levelOf, opensOn, LAND_UNIT_TYPES, pay, SHIP_CAPACITY,
   BOMBARD_KM, unitsAtLeast, WARSHIPS, type ArmyView, type Building, type NationView, type Order, type ProvinceId, type ProvinceView, type Stock, type UnitType,
 } from '../sim';
-import { diplomacyOrders, isFiller } from './diplomacyAi';
+import { AI_SPARE_PERCENT, beaten, diplomacyOrders, isFiller } from './diplomacyAi';
 import { marketOrders } from './marketAi';
 import { within } from '../sim/sea';
 import { layoutOf } from '../world/scenarios';
@@ -289,9 +289,10 @@ export function decideOrders(view: NationView): Order[] {
   // a player's land is safe from the computer: it only takes back what was its own when the game began
   const filler = isFiller(view), layout = layoutOf(view.map);
   const was = (p: ProvinceId) => (layout.owners.length === view.provinces.length ? layout.owners[p] : -1);
-  const prey = (p: ProvinceView) => atWar(p.owner) && (!filler || !view.nations[p.owner].isHuman || was(p.id) === me);
+  const prey = (p: ProvinceView) => atWar(p.owner) && (!(filler || spared.has(p.owner)) || !view.nations[p.owner].isHuman || was(p.id) === me);
+  const spared = new Set(self.isHuman ? [] : view.nations.filter((n) => beaten(view, n, AI_SPARE_PERCENT)).map((n) => n.id));
   const closed = new Set(madePeace);
-  if (filler) for (const n of view.nations) if (n.isHuman && n.relation === 'war') closed.add(n.id);
+  for (const n of view.nations) if (n.isHuman && n.relation === 'war' && (filler || spared.has(n.id))) closed.add(n.id);
   const capital = self.capital;
 
   // visible enemy units standing in, or heading for, each province

@@ -147,7 +147,7 @@ describe('what each is good at', () => {
     return armyStrength(g, battle, a, false);
   };
   test('Falk, Orlov, Brandt and Moreau', () => {
-    expect(armySpeed(army(0, 0, 0, { infantry: 1 }, 'falk'))).toBe(Math.floor(1600 * 1.3));
+    expect(armySpeed(army(0, 0, 0, { infantry: 1 }, 'falk'))).toBe(Math.floor(10500 * 1.3));
     expect(strength({ cavalry: 10 }, 'orlov')).toBe(42);
     expect(strength({ infantry: 10 }, 'orlov')).toBe(20);
     expect(strength({ artillery: 10 }, 'brandt')).toBe(70);

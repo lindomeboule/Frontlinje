@@ -127,7 +127,7 @@ test('a voyage to a land that closes ends in the home port', () => {
   const g = seaMap();
   applyOrder(g, { type: 'sail', nation: 0, army: 0, to: 2 });
   const a = g.armies[0];
-  for (let i = 0; i < 200; i++) moveArmies(g);
+  for (let i = 0; i < 20; i++) moveArmies(g);
   expect(a.progressM).toBeGreaterThan(0);
   setRelation(g, 0, 1, 'peace');
   moveArmies(g);
@@ -158,7 +158,7 @@ test('fleets at war fight within 150 km', () => {
     if (a.inBattle) first = n;
     else before = dist(g, a, b);
   }
-  expect(first).toBeGreaterThan(200);
+  expect(first).toBeGreaterThan(20);
   expect(before).toBeGreaterThan(150);
   expect(dist(g, a, b)).toBeLessThanOrEqual(150);
   expect(b.inBattle).toBe(true);

@@ -96,7 +96,6 @@ describe('armoured trains', () => {
   test('it stops when the railway ahead is gone, and holds back the whole army until it is split off', () => {
     const g = railway();
     applyOrder(g, { type: 'move', nation: 0, army: 0, to: 1 });
-    walk(g, 2);
     g.provinces[1].buildings = [];
     walk(g, 2);
     expect(g.armies[0]).toMatchObject({ at: 0, path: [] });

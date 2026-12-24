@@ -1,3 +1,5 @@
+import { SPEED_M_PER_STEP, STEPS_PER_DAY } from '../../src/sim/balance';
+import { worldOf } from '../../src/world/scenarios';
 import { afterEach, expect, test } from 'vitest';
 import { ACTION_TIP } from '../../src/game/map/armyActions';
 import { inTime, realText, setDayLength } from '../../src/game/realTime';
@@ -32,4 +34,13 @@ test('it never says nothing is left, and rounds up', () => {
   expect(realText(59_500)).toBe('1 min');
   expect(realText(61_000)).toBe('2 min');
   expect(realText(HOUR - 1000)).toBe('1 h');
+});
+
+test('in the usual pace infantry goes from the north of Sweden to Gotaland in about two and a half hours', () => {
+  const w = worldOf('world'), at = (n: string) => w.provinces.findIndex((p) => p.name === n);
+  const way = ['Norrbotten', 'Vasterbotten', 'Angermanland', 'Halsingland', 'Dalarna', 'Svealand', 'Gotaland'].map(at);
+  const km = way.slice(1).reduce((sum, to, i) => sum + w.provinces[way[i]].links.find((l) => l.to === to)!.km, 0);
+  const hours = ((km * 1000) / SPEED_M_PER_STEP.infantry / STEPS_PER_DAY) * 4;
+  expect(hours).toBeGreaterThan(2.2);
+  expect(hours).toBeLessThan(2.8);
 });

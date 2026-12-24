@@ -1,5 +1,5 @@
 import { railPercent } from './buildings';
-import { HERO_PERCENT, EVENTS_PER_NATION, MAX_EVENTS, RIVER_ROUNDS, RIVER_STEP_PERCENT, SPEED_M_PER_STEP, FORCED_LOSS_PERCENT, FORCED_PACE_PERCENT, STEPS_PER_DAY } from './balance';
+import { HERO_PERCENT, EVENTS_PER_NATION, MAX_EVENTS, RIVER_ROUNDS, RIVER_STEP_PERCENT, SPEED_M_PER_STEP, FORCED_LOSS_PERCENT, FORCED_LOSS_STEPS, FORCED_PACE_PERCENT } from './balance';
 import { beginWar } from './diplomacy';
 import { areAtWar, canEnter, mayStep, mayStrike, trainMayEnter } from './relations';
 import { isHolding } from './march';
@@ -17,10 +17,10 @@ export function pushEvent(state: GameState, e: GameEvent): void {
 
 const forcedPace = (army: Army, speed: number): number => Math.floor((speed * (army.forced ? FORCED_PACE_PERCENT : 100) * (army.hero === 'falk' ? HERO_PERCENT.falk : 100)) / 10000);
 
-/** A step of forced marching: after every full day of it the army is a little weaker, but never wiped out by it. */
+/** A step of forced marching: after every quarter of a day of it the army is a little weaker, but never wiped out by it. */
 function wear(army: Army): void {
   army.forcedSteps = (army.forcedSteps ?? 0) + 1;
-  if (army.forcedSteps < STEPS_PER_DAY) return;
+  if (army.forcedSteps < FORCED_LOSS_STEPS) return;
   delete army.forcedSteps;
   for (const t of LAND_UNIT_TYPES) if (army.hp[t] > 1) army.hp[t] -= Math.min(army.hp[t] - 1, Math.ceil((army.hp[t] * FORCED_LOSS_PERCENT) / 100));
 }
