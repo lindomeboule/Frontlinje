@@ -1,3 +1,5 @@
+import type { Era } from '../../world/eras';
+import { eraNow } from '../era';
 import { createElement } from 'react';
 import type { Building, HeroId, Recruit, Resource } from '../../sim/types';
 
@@ -61,9 +63,18 @@ function baseUrl(): string {
   return base.endsWith('/') ? base : `${base}/`;
 }
 
+/** the pictures there are of the Viking age (public/art/…/v_*.png); what is being built has one picture for all */
+const OF_VIKINGS: ReadonlySet<string> = new Set(['soldier', 'stormtrooper', 'destroyer', 'cavalry', 'mountain', 'machinegun', 'cannon', 'armored', 'tank', 'ship', 'battleship', 'spy', 'barracks', 'factory', 'fortress', 'railway', 'harbour', 'works', 'trade', 'hospital', 'capital', 'coal', 'oil', 'unknown']);
+/** the file a picture is in, in the era that is played */
+export function fileOf(name: SpriteName, era: Era = eraNow()): string {
+  if (era !== 'viking') return name;
+  if (name === 'town') return 'v_barracks';
+  return name.endsWith('_build') ? 'v_build' : OF_VIKINGS.has(name) ? `v_${name}` : name;
+}
+
 export function spriteUrl(name: SpriteName, cssPx: number, dpr: number): string {
   const size = cssPx * dpr <= 128 ? 128 : 256;
-  return `${baseUrl()}art/${size}/${name}.png`;
+  return `${baseUrl()}art/${size}/${fileOf(name)}.png`;
 }
 
 const cache = new Map<string, Promise<ImageBitmap>>();
@@ -72,14 +83,15 @@ const cache = new Map<string, Promise<ImageBitmap>>();
 export async function loadSprites(
   names: readonly SpriteName[],
   size: 128 | 256,
+  era: Era = eraNow(),
 ): Promise<Map<SpriteName, ImageBitmap>> {
   const out = new Map<SpriteName, ImageBitmap>();
   await Promise.all(
     names.map(async (n) => {
-      const key = `${size}/${n}`;
+      const file = fileOf(n, era), key = `${size}/${file}`;
       let p = cache.get(key);
       if (!p) {
-        p = fetch(`${baseUrl()}art/${size}/${n}.png`)
+        p = fetch(`${baseUrl()}art/${size}/${file}.png`)
           .then((r) => r.blob())
           .then((b) => createImageBitmap(b));
         cache.set(key, p);

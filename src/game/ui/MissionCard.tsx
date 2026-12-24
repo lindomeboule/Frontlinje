@@ -1,4 +1,5 @@
 // The player's secret mission: what it is, how far it has come and what it gives.
+import { eraNow } from '../era';
 import { Lock, Trophy } from 'lucide-react';
 import { useRef } from 'react';
 import { missionText } from '../../match/cards';
@@ -16,7 +17,7 @@ export function MissionCard({ view }: { view: NationView }) {
       <div className={`rounded-sm border px-3 py-2 font-body ${done ? 'border-amber-600 bg-lit' : 'border-ink/20 bg-parchment-light/60'}`}>
         <div className="flex items-center gap-2 text-[16px] font-semibold leading-tight">
           <Icon className="h-4 w-4 shrink-0 text-brass" aria-hidden />
-          <span className="min-w-0 flex-1">{missionText(mission, (id) => view.provinces[id]?.name ?? '')}</span>
+          <span className="min-w-0 flex-1">{missionText(mission, (id) => view.provinces[id]?.name ?? '', eraNow())}</span>
           {!done && needs > 1 && <span className="shrink-0">{Math.min(has, needs)} of {needs}</span>}
         </div>
         {!done && needs > 1 && (

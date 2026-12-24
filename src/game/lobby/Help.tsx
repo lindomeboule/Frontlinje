@@ -47,6 +47,7 @@ const QUESTIONS: [string, string][] = [
   ['Can I join a game that has started?', `Yes, until day ${JOIN_LAST_DAY}, if it is not full.`],
   ['What if my country is conquered?', `Until day ${JOIN_LAST_DAY} you can take over another country that the computer leads. After that you can follow the game to its end.`],
   ['How do I get back to my game?', 'Log in with your account, on any device. Your games are listed under "My games".'],
+  ['What is the Viking Age?', 'A map of the year 878 with the same rules. The countries, troops, buildings and goods are those of the time: longships, berserkers and ring forts in place of destroyers, stormtroopers and fortresses, and stone and furs in place of coal and oil. There are no planes, drones, trains or heroes.'],
   ['Can I practise?', 'Yes. Against the computer you choose if it is calm or a challenge, and you can pause and choose the speed yourself. The speed buttons say how long a game day takes. With 4 hours or 40 minutes the game goes on while you are away, for at most three game days. The two faster ones are for watching.'],
 ];
 

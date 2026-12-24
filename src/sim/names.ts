@@ -31,7 +31,7 @@ export function makeNames(s: RngState, count: number): string[] {
 const TAKES_THE = new Set([
   'United Kingdom', 'USA', 'United Arab Emirates', 'Netherlands', 'Bahamas', 'Philippines', 'Gambia',
   'Central African Republic', 'Dominican Republic', 'Solomon Islands', 'Falkland Islands', 'Ivory Coast',
-  'Congo', 'DR Congo', 'Western Sahara',
+  'Congo', 'DR Congo', 'Western Sahara', 'Danelaw', 'Abbasid Caliphate', 'Aghlabid Emirate',
 ]);
 
 /**

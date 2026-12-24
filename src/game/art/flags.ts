@@ -1,6 +1,7 @@
 // The countries' flags: one sheet with all of them flat (scripts/make-flags.mjs), and how one is drawn as cloth in the wind.
 import { createElement } from 'react';
 import { flagShapes, type FlagDesign } from '../../sim/looks';
+import { bannerOf } from '../../world/banners';
 
 export const FLAG_COLS = 14, FLAG_W = 120, FLAG_H = 80;
 const SHEET = 'art/flags.png';
@@ -44,7 +45,8 @@ function ownCloth(design: FlagDesign): HTMLCanvasElement {
 }
 
 /** A flag on a brass pole, waving: narrow strips of it moved up and down along a wave, and lit by the slope. Without a sheet the cloth is `plain`. */
-export function paintFlag(c: CanvasRenderingContext2D, flags: ImageBitmap | null, nation: number, plain: string, own?: FlagDesign): void {
+export function paintFlag(c: CanvasRenderingContext2D, flags: ImageBitmap | null, nation: number, plain: string, its?: FlagDesign): void {
+  const own = its ?? bannerOf(nation);
   const x0 = 6.5, y0 = 6, w = 38, h = 25, phase = (t: number) => t * 6.6 + 0.5;
   const wave = (t: number) => Math.sin(phase(t)) * h * 0.1 * (0.25 + 0.75 * t);
   c.lineCap = c.lineJoin = 'round';
@@ -99,7 +101,8 @@ export function OwnFlag({ design, width, className = '' }: { design: FlagDesign;
 }
 
 /** A country's flag, flat, for panels and lists; its player's own when there is one. */
-export function Flag({ nation, own, width, className = '' }: { nation: number; own?: FlagDesign; width: number; className?: string }) {
+export function Flag({ nation, own: its, width, className = '' }: { nation: number; own?: FlagDesign; width: number; className?: string }) {
+  const own = its ?? bannerOf(nation);
   if (own) return createElement(OwnFlag, { design: own, width, className });
   const k = width / FLAG_W, [x, y] = flagCell(nation);
   return createElement('span', {

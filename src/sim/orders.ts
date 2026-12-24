@@ -11,6 +11,8 @@ import { cleanArmyName } from './looks';
 import { MSG } from './messages';
 import { isHostile, MISSIONS, placeSpy, setSpies } from './spies';
 import { plannedLevel, queuePlaces, takeOff } from './queue';
+import { eraOf } from '../world/scenarios';
+import { hasBuilding, hasHeroes, hasUnit } from '../world/eras';
 import { addToPlan, changePlan, repeatPlan } from './plan';
 import { routeAt, stepM } from './movement';
 import { findPath } from './path';
@@ -119,6 +121,7 @@ export function applyOrder(state: GameState, order: Order): OrderResult {
     if (province.owner !== nation.id) return no(MSG.notYourProvince);
     if (order.type === 'build') {
       if (!BUILDINGS.includes(order.building)) return no(MSG.unknownBuilding);
+      if (!hasBuilding(eraOf(state.map), order.building)) return no(MSG.notThen);
       if (order.building === 'harbour' && province.terrain !== 'coast') return no(MSG.notCoastal);
       const level = plannedLevel(province, order.building) + 1, waits = province.construction !== null;
       if (level > MAX_LEVEL) return no(MSG.fullyBuilt);
@@ -131,6 +134,7 @@ export function applyOrder(state: GameState, order: Order): OrderResult {
       return OK;
     }
     if (order.unit !== 'drone' && !isPlane(order.unit) && !RECRUIT_TYPES.includes(order.unit)) return no(MSG.unknownUnit);
+    if (!hasUnit(eraOf(state.map), order.unit)) return no(MSG.notThen);
     if (!canRecruit(province, order.unit)) return no(MSG.buildingMissing);
     if (order.unit === 'drone' && (province.drones ?? 0) + [province.recruiting?.unit, ...(province.recruitQueue ?? [])].filter((u) => u === 'drone').length >= DRONES_MAX) return no(MSG.dronesFull(DRONES_MAX));
     if (province.recruiting && (province.recruitQueue?.length ?? 0) >= queuePlaces(nation)) return no(MSG.queueFull(queuePlaces(nation)));
@@ -186,6 +190,7 @@ export function applyOrder(state: GameState, order: Order): OrderResult {
   if (order.type === 'hero') {
     const { hero, army, province } = order;
     if (!HERO_IDS.includes(hero)) return no(MSG.unknownHero);
+    if (!hasHeroes(eraOf(state.map))) return no(MSG.notThen);
     const post = nation.heroes?.find((p) => p.hero === hero);
     if (post && isAway(post)) return no(MSG.heroAway);
     if (order.alone === true) {

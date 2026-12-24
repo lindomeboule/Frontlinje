@@ -2,6 +2,7 @@
 // Pure: the same rules as the SVG layers (lod.ts, marks.ts, towns.ts); the atlas knows what a picture looks like.
 import { boatOf } from '../map/marks';
 import type { World } from '../../world/world';
+import { oldCity, VIKING_WORLD } from '../../world/eras';
 import { buildingSprite, goodsSprite, heroSprite, unitSprite, type SpriteName } from '../art/sprites';
 import type { ArmyMarker } from '../mapModel';
 import { pillLabel } from '../screenText';
@@ -137,6 +138,7 @@ export function layoutTowns(t: TownInput, bucket: number, view: Box | null): Ite
 const cities = new WeakMap<World, Map<number, string>>();
 /** the city a country's capital is in the world, if this is its province (a government that has fled sits in a province without one) */
 export function cityOf(world: World, province: number): string | undefined {
+  if (world === VIKING_WORLD) return oldCity(province);
   let m = cities.get(world);
   if (!m) cities.set(world, (m = new Map(world.nations.flatMap((n) => (n.capital !== undefined && n.city ? [[n.capital, n.city] as const] : [])))));
   return m.get(province);

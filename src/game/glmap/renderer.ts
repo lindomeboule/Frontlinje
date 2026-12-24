@@ -24,6 +24,7 @@ import { Camera } from './camera';
 import { BorderField } from './field';
 import { borderEdges, boxesOf, distanceTo, provinceAt, pushLine, sample, shoresOf, triangulate, type Edge, type P } from './geom';
 import { settings } from '../settings';
+import { VIKING_WORLD } from '../../world/eras';
 import { covered, figureBox, isFocus, layoutArmies, layoutFlights, layoutMarks, layoutSigns, layoutTowns, NAMES_FROM, pieceScale, stackArmies, type ArmyLayout, type Item } from './layout';
 import * as S from './shaders';
 
@@ -176,7 +177,7 @@ export class MapRenderer {
   /** throws when the browser cannot do it: the caller then shows the SVG map */
   static async create(world: World, touch: boolean): Promise<MapRenderer> {
     const fonts = Promise.all(['600 40px Cinzel', '500 13px "EB Garamond"', '700 12px "EB Garamond"'].map((f) => document.fonts.load(f)));
-    const [sprites, flags] = await Promise.all([loadSprites(SPRITE_NAMES, 128), loadFlags()]);
+    const [sprites, flags] = await Promise.all([loadSprites(SPRITE_NAMES, 128, world === VIKING_WORLD ? 'viking' : 'modern'), loadFlags()]);
     // a slow or blocked font does not hold up the map: its texts are drawn again when it comes
     const ready = await Promise.race([fonts.then(() => true, () => true), new Promise<false>((r) => setTimeout(() => r(false), 1500))]);
     const map = new MapRenderer(world, touch, sprites, flags);
@@ -705,11 +706,13 @@ export class MapRenderer {
       if (!army.inBattle || this.calm) continue;
       const own = (army.id * 0.618) % 1;
       const at = dx * this.small;
-      fire.push(x, y, at, 0, 0, own);
-      for (let i = 0; i < FLASHES; i++) fire.push(x, y, at, 0, 1, (own + i / FLASHES) % 1);
-      for (let i = 0; i < PUFFS; i++) smoke.push(x, y, at, 0, 2, (own + i / PUFFS) % 1);
+      // without powder there is only the dust of many feet
+      const powder = this.world !== VIKING_WORLD;
+      if (powder) fire.push(x, y, at, 0, 0, own);
+      if (powder) for (let i = 0; i < FLASHES; i++) fire.push(x, y, at, 0, 1, (own + i / FLASHES) % 1);
+      for (let i = 0; i < (powder ? PUFFS : 3); i++) smoke.push(x, y, at, 0, 2, (own + i / PUFFS) % 1);
     }
-    this.battles = fire.length > 0;
+    this.battles = smoke.length > 0;
     this.fill(this.meshes.armies, data);
     this.fill(this.meshes.fire, fire);
     this.fill(this.meshes.smoke, smoke);

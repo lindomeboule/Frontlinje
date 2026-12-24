@@ -1,5 +1,8 @@
 // A match on the server: the same map and panels as the single-player game, fed with the views the
 // server sends for the player's own nation. Orders go to the server; no pause, no speeds, no browser save.
+import { hasHeroes } from '../world/eras';
+import { eraOf } from '../world/scenarios';
+import { eraNow, setEra } from './era';
 import { setDayLength } from './realTime';
 import { Home, Mail, Newspaper as PaperIcon, Trophy, WifiOff } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -101,6 +104,7 @@ function OnScreen({ onShow, onHide, children }: { onShow(): void; onHide(): void
 export function MatchApp({ code, playerKey }: { code: string; playerKey: string }) {
   const connRef = useRef<MatchConnection | null>(null);
   const [view, setView] = useState<NationView | null>(null);
+  setEra(eraOf(view?.map)); // before anything is drawn
   const [clock, setClock] = useState<Clock | null>(null);
   const [match, setMatch] = useState<MatchInfo | null>(null);
   const [status, setStatus] = useState<ConnectionStatus>('connecting');
@@ -650,7 +654,7 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
         extraTabs={{
           paper: paperTab, noPaper: !shownOrLatest,
           realmTabs: [
-            { id: 'heroes', label: 'Heroes', body: <HeroesBody view={view} order={canOrder ? order : undefined} /> },
+            ...(hasHeroes(eraNow()) ? [{ id: 'heroes', label: 'Heroes', body: <HeroesBody view={view} order={canOrder ? order : undefined} /> }] : []),
             { id: 'score', label: 'Score', body: <ScoreBody view={view} /> },
           ],
           postTop: away && (
@@ -738,7 +742,7 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
               letters.setShown(false);
               setSelection(NONE);
             }} />}
-            {view && <HeroesButton
+            {view && hasHeroes(eraNow()) && <HeroesButton
               view={view}
               open={heroesOpen}
               onClick={() => {

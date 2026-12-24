@@ -1,5 +1,7 @@
 // Heroes: fourteen invented people, each with one thing they are good at. A country sends a few of them out, each to an army or a
 // province of its own. `Nation.heroes` says who is where; the army or province carries the name of the hero that has arrived, for the rules.
+import { hasHeroes } from '../world/eras';
+import { eraOf } from '../world/scenarios';
 import { DAYS_HERO_AWAY, HEROES_MOST, HERO_TRAVEL_STEPS, STEPS_PER_DAY, UNIT_HP } from './balance';
 import { pushEvent } from './movement';
 import { regionStandings } from './regions';
@@ -121,6 +123,7 @@ export function tendHeroes(state: GameState): void {
 
 /** Holding whole regions lets a country have more heroes out; what it has won it keeps. */
 export function earnSlots(state: GameState): void {
+  if (!hasHeroes(eraOf(state.map))) return;
   const held = new Map<NationId, number>();
   for (const r of regionStandings(state.provinces).values()) if (r.holder !== null) held.set(r.holder, (held.get(r.holder) ?? 0) + 1);
   for (const [id, regions] of held) {

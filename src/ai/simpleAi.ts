@@ -1,3 +1,5 @@
+import { hasBuilding, hasHeroes, hasUnit } from '../world/eras';
+import { eraOf } from '../world/scenarios';
 import {
   SPIES_FROM_DAY, SPY_COST, STEPS_PER_DAY, heroesOut, PROVINCE_HEROES, type HeroId, airfieldRoom, flightKm, planeCount, planesOf, PLANES, recruitCost, unitKeep, isPlane, type PlaneType, type Recruit,
   buildCost, canAfford, canRecruit, levelOf, opensOn, LAND_UNIT_TYPES, pay, SHIP_CAPACITY,
@@ -100,6 +102,7 @@ function economyOrders(view: NationView, budget: Stock): Order[] {
   const ships = overseas ? shipsWanted(view, capital) : 0;
   const naval = navalWar(view), atWar = view.nations.some((n) => n.alive && n.relation === 'war');
   const mountainous = mine.filter((p) => p.terrain === 'mountain' || p.terrain === 'forest').length >= AI_MOUNTAIN_PROVINCES;
+  const era = eraOf(view.map);
   const base: UnitType[] = mountainous
     ? ['tank', 'armored', 'storm', 'artillery', 'mountain', 'cavalry', 'machinegun', 'infantry']
     : AI_UNIT_PREFERENCE;
@@ -112,7 +115,7 @@ function economyOrders(view: NationView, budget: Stock): Order[] {
     if (p === capital && atWar && planesOf(view, p) < airfieldRoom(p)) preference = [...AI_PLANES.filter(([t, most]) => planeCount(p.planes, t) + airborne(view, t) < most).map(([t]) => t), ...preference];
     for (const unit of preference) {
       const cost = recruitCost(unit), wage = unit === 'drone' ? 0 : unitKeep(unit).money;
-      if (!canRecruit(p, unit) || !canAfford(budget, cost)) continue;
+      if (!hasUnit(era, unit) || !canRecruit(p, unit) || !canAfford(budget, cost)) continue;
       if (isPlane(unit) && view.income.oil <= view.needs.oil) continue;
       const left = budget.food - (cost.food ?? 0);
       const fed =
@@ -129,7 +132,7 @@ function economyOrders(view: NationView, budget: Stock): Order[] {
 
   const wants = (province: typeof capital, building: Building, moneyFactor = 1, top = 1): boolean => {
     const level = levelOf(province, building) + 1;
-    if (level > top || opensOn(view, level) !== null) return false;
+    if (level > top || !hasBuilding(era, building) || opensOn(view, level) !== null) return false;
     const cost = buildCost(building, level);
     return (
       province.owner === me &&
@@ -207,7 +210,7 @@ function sailTarget(view: NationView, army: ArmyView, enemyUnits: number[], atWa
 /** A computer nation has one hero out at a time: with its largest army or in its capital, by a taste of its own. */
 const AI_HEROES: readonly HeroId[] = ['finch', 'falk', 'ruiz', 'moreau', 'varga', 'brandt'];
 function heroOrders(view: NationView): Order[] {
-  if (heroesOut(view.heroes.posts) > 0) return [];
+  if (heroesOut(view.heroes.posts) > 0 || !hasHeroes(eraOf(view.map))) return [];
   const own = view.armies.filter((a) => a.owner === view.me && landOf(a) > 0).sort((a, b) => landOf(b) - landOf(a) || a.id - b.id);
   for (let i = 0; i < AI_HEROES.length; i++) {
     const hero = AI_HEROES[(view.me + i) % AI_HEROES.length];

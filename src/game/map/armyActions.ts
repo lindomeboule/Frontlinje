@@ -1,5 +1,6 @@
 // Which special orders an army can be given, and the provinces they can be aimed at. Pure, and shared by the desktop card
 // and the phone sheet. It mirrors the sim's checks (orders.ts, sea.ts, works.ts) on what a view shows, like mobile/rules.ts `canEnter`.
+import { inEra } from '../era';
 import { inTime } from '../realTime';
 import { PATROL_KM, BOMBARD_KM, ENTRENCH_PERCENT, ENTRENCH_STEPS, FIELDWORKS_DEFENSE, FORCED_LOSS_PERCENT, FORCED_PACE_PERCENT, SHIP_CAPACITY, STEPS_PER_HOUR } from '../../sim/balance';
 import { attackable } from './surprise';
@@ -13,19 +14,19 @@ export type PlainAction = Exclude<ArmyAction, PickAction>;
 export const isPlain = (a: ArmyAction): a is PlainAction => a !== 'sail' && a !== 'bombard' && a !== 'pave';
 
 /** what a button does, where its name does not say it all */
-export const ACTION_TIP: Partial<Record<ArmyAction, string>> = {
+export const ACTION_TIP: Partial<Record<ArmyAction, string>> = inEra<Partial<Record<ArmyAction, string>>>({
   dig: `Engineers dig field works here: ${FIELDWORKS_DEFENSE}% less damage for whoever holds the province.`,
   get entrench() { return `Takes ${inTime(ENTRENCH_STEPS / STEPS_PER_HOUR)}. The army takes ${ENTRENCH_PERCENT}% less damage until it moves.`; },
   get force() { return `${FORCED_PACE_PERCENT - 100}% faster, but the army loses ${FORCED_LOSS_PERCENT}% of its hp for every ${inTime(6)} on the march.`; },
   calm: 'Marches at its usual pace again.',
   patrol: `The warships stay in port and fight every enemy at sea within ${PATROL_KM} km. Submarines are found only by destroyers.`,
   stopPatrol: 'The warships rest in port and fight nobody at sea.',
-};
+}, { viking: { patrol: `The ships stay in port and fight every enemy at sea within ${PATROL_KM} km.` } });
 
 /** the orders that need a province picked on the map */
 export type PickAction = 'sail' | 'bombard' | 'pave';
 
-export const ACTION_LABEL: Record<ArmyAction, string> = {
+export const ACTION_LABEL: Record<ArmyAction, string> = inEra<Record<ArmyAction, string>>({
   sail: 'Sail to…',
   bombard: 'Bombard',
   stopBombard: 'Stop bombarding',
@@ -36,21 +37,21 @@ export const ACTION_LABEL: Record<ArmyAction, string> = {
   patrol: 'Patrol',
   stopPatrol: 'Stop patrol',
   pave: 'Build road',
-};
+}, { viking: { bombard: 'Plunder', stopBombard: 'Stop plundering' } });
 
 /** what the card says while a province is being picked: desktop clicks, the phone taps */
-export const PICK_HINT: Record<PickAction, { click: string; tap: string }> = {
+export const PICK_HINT: Record<PickAction, { click: string; tap: string }> = inEra<Record<PickAction, { click: string; tap: string }>>({
   sail: { click: 'Click the coast to sail to.', tap: 'Tap the coast to sail to' },
   bombard: { click: 'Click the enemy coast to bombard.', tap: 'Tap the enemy coast to bombard' },
   pave: { click: 'Click the other end of the track.', tap: 'Tap the other end of the track' },
-};
+}, { viking: { bombard: { click: 'Click the enemy coast to plunder.', tap: 'Tap the enemy coast to plunder' } } });
 
 /** what a tap on a province that is no target says (the phone's target sheet) */
-export const PICK_REFUSED: Record<PickAction, string> = {
+export const PICK_REFUSED: Record<PickAction, string> = inEra<Record<PickAction, string>>({
   sail: "The ships can't sail there.",
   bombard: "The ships can't shell that coast.",
   pave: "There's no track to build a road on there.",
-};
+}, { viking: { bombard: "The ships can't plunder that coast." } });
 
 type Pt = [number, number];
 

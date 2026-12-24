@@ -1,10 +1,11 @@
 // What the info dots say. Short, and the numbers come from the rules so they cannot fall behind.
+import { inEra } from '../era';
 import { CONQUERED_MORALE, DAYS_HERO_AWAY, ENTRENCH_PERCENT, FORCED_LOSS_PERCENT, FORCED_PACE_PERCENT, QUEUE_PLACES, SCORE_PART_MAX } from '../../sim/balance';
 import { DRONE_RANGE_KM } from '../../sim/drones';
 import { PATROL_KM, BOMBARD_KM } from '../../sim/balance';
 import { ALLIANCE_WIN, BOUNTY_FROM_DAY, BOUNTY_MOST, BOUNTY_POINTS, MISSION_POINTS, MORALE_CAP, MORALE_PER_DAY, RANK_MOST, RANK_PERCENT, RANK_XP, XP_WIN, SHORTAGE_MORALE_LOSS, SOLO_WIN, TEAM_WIN_EACH, SPIES_MOST, TAX_FREE, UPRISING_BELOW_MORALE } from '../../sim';
 
-export const INFO = {
+const USUAL = {
   mission: { title: 'Your secret mission', text: `Only you can see it. Do it once, at any time, and you get ${MISSION_POINTS} points for the rest of the game. It is counted at the end of the day, and then everyone is told what it was.` },
   points: { title: 'Points', text: `Counted at the end of every game day. The first to reach ${SOLO_WIN} alone, or ${ALLIANCE_WIN} together with allies, wins. More land, buildings, units, morale and income all give more.` },
   leader: { title: 'The leader', text: `From day ${BOUNTY_FROM_DAY}, the player or team with the most points leads. Every province taken from the leader gives the one who takes it ${BOUNTY_POINTS} points, at most ${BOUNTY_MOST} in a game. The same province gives points only once.` },
@@ -47,4 +48,13 @@ export const INFO = {
   fair: { title: 'Advantages', text: 'Members can have small advantages in a game, such as a longer waiting list. Here you decide whether they count, or everyone plays on the same terms.' },
 } as const satisfies Record<string, { title: string; text: string }>;
 
-export type InfoKey = keyof typeof INFO;
+export type InfoKey = keyof typeof USUAL;
+export const INFO: Record<InfoKey, { title: string; text: string }> = inEra<Record<InfoKey, { title: string; text: string }>>(USUAL, {
+  viking: {
+    odds: { title: 'The odds', text: 'A guess from what you can see now: the units on both sides, the land, ring forts, earthworks, rivers and veterans. More warriors may arrive before you do, on either side.' },
+    fleet: { title: 'Fleets', text: `Ships sail from coast to coast. Warriors aboard go down with their ships, so send longships along with the knarrs. Longships in port can patrol, and then meet every enemy within ${PATROL_KM} km. Dragon ships plunder coasts within ${BOMBARD_KM} km.` },
+    extra: { title: 'Extra', text: 'What makes this province give more than it would by itself: its own farm, pit or trapper, a smithy or a whole region. On the map the plate beside its goods shows what it gives a day; a green one has extra from buildings.' },
+    recruit: { title: 'Recruiting', text: `The buildings here decide whom you can recruit: a longhouse for most, a smithy for catapults, mailed riders and housecarls, a boathouse for ships. ${QUEUE_PLACES} more units can wait on the production list. Every unit is paid and fed each day, so do not take more than you can keep.` },
+    rally: { title: 'Where new troops gather', text: 'Those recruited here, and the warriors who come by themselves, march to this town and join the army there. They only go through friendly land, and stay here if there is no way. Ships stay where they are built.' },
+  },
+});

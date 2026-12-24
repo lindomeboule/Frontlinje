@@ -1,6 +1,6 @@
 // What a price lacks, in words. Pure: no React, no DOM.
 import { neededFor, STOCK_KEYS, type Recruit, type Resource, type Stock } from '../sim';
-import { STOCK_NAME } from './words';
+import { BUILDING_NAME, STOCK_NAME } from './words';
 
 export interface Missing {
   good: Resource | 'money';
@@ -25,7 +25,6 @@ export function missingText(m: Missing[]): string {
 
 /** What to build before a unit can be recruited. */
 export function unlockText(unit: Recruit): string {
-  const { building, level } = neededFor(unit), article = building === 'airfield' ? 'an' : 'a';
-  if (level > 1) return `Needs ${building === 'barracks' ? 'barracks' : `${article} ${building}`} of level ${level}`;
-  return building === 'barracks' ? 'Build barracks' : `Build ${article} ${building}`;
+  const { building, level } = neededFor(unit), name = BUILDING_NAME[building], its = name === 'barracks' ? name : `${/^[aeiou]/.test(name) ? 'an' : 'a'} ${name}`;
+  return level > 1 ? `Needs ${its} of level ${level}` : `Build ${its}`;
 }

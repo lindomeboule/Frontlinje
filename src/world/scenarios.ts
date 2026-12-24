@@ -2,11 +2,12 @@
 // Those are laid out on the same provinces, so roads, names and drawings are shared: a map says which countries there
 // are, what land each has at the start, and leaves the rest of the world out of the game. The states of the USA have a land of their own (`worldOf`).
 import { REGION_OF_PROVINCE, REGION_OF_STATE_PROVINCE } from './regions';
+import { VIKING_WORLD, type Era } from './eras';
 import { isPlayable, PLAYABLE_FROM, STATES, WORLD, type World } from './world';
 
-export type MapId = 'world' | 'asia' | 'america' | 'europe1914' | 'russia1918' | 'europe1939' | 'states';
+export type MapId = 'world' | 'asia' | 'america' | 'europe1914' | 'russia1918' | 'europe1939' | 'states' | 'vikings878';
 /** the provinces a map lies on */
-export const worldOf = (id: MapId | undefined): World => (id === 'states' ? STATES : WORLD);
+export const worldOf = (id: MapId | undefined): World => (id === 'states' ? STATES : id === 'vikings878' ? VIKING_WORLD : WORLD);
 
 /** a country on a map: known by a country of the world map, whose number it has */
 interface Country {
@@ -35,6 +36,8 @@ export interface MapInfo {
   maxPlayers: number;
   /** the country shown first when somebody chooses the map */
   lead: string;
+  /** the time it is set in, when it is not our own with its tanks and planes */
+  era?: Era;
 }
 
 export const MAPS: readonly MapInfo[] = [
@@ -45,9 +48,12 @@ export const MAPS: readonly MapInfo[] = [
   { id: 'russia1918', name: 'Russian Civil War', about: 'Reds, Whites and new states.', start: [1918, 6, 1], maxPlayers: 6, lead: 'Russia' },
   { id: 'europe1939', name: 'World War II', about: 'Europe and the Mediterranean.', start: [1939, 9, 1], maxPlayers: 10, lead: 'United Kingdom' },
   { id: 'states', name: 'Divided States', about: '48 states, Mexico and Central America.', start: [1910, 1, 1], maxPlayers: 24, lead: 'Texas' },
+  { id: 'vikings878', name: 'Viking Age', about: 'Longships, shield walls and plunder.', start: [878, 4, 1], maxPlayers: 8, lead: 'Denmark', era: 'viking' },
 ];
 export const isMapId = (v: unknown): v is MapId => MAPS.some((m) => m.id === v);
 export const mapInfo = (id: MapId | undefined): MapInfo => MAPS.find((m) => m.id === id) ?? MAPS[0];
+
+export const eraOf = (id: MapId | undefined): Era => mapInfo(id).era ?? 'modern';
 
 /** the flags of other times, numbered on after the world's: the order is the sheet's */
 export const OLD_FLAGS = ['German Empire', 'Austria-Hungary', 'Ottoman Empire', 'Russian Empire', 'Kingdom of Italy', 'Kingdom of Serbia', 'Soviet Russia', 'Volunteer Army', 'Siberian Government', 'Far Eastern Host', 'Alash', 'Turkestan', 'Yugoslavia', 'Kingdom of Romania', 'Kingdom of Bulgaria', 'Kingdom of Greece', 'Kingdom of Egypt', 'Kingdom of Hungary'] as const;
@@ -57,6 +63,9 @@ const same = (...names: string[]): Record<string, Country> => Object.fromEntries
 const OVERSEAS = ['Guiana', 'Inini', 'Kourou'];
 const NORTH_FINLAND = ['Inari', 'Sodankyla', 'Rovaniemi'];
 const NORTH_SWEDEN = ['Kiruna', 'Jokkmokk', 'Gallivare'];
+/** the countries of 878 have numbers from here on their flags: banners put together from the patterns of players' own (see banners.ts) */
+export const BANNER_FROM = 1000;
+const banner = (n: number): number => BANNER_FROM + n;
 const EUROPEAN_RUSSIA = ['Muscovy', 'Rostov', 'Samara', 'Urals', 'Perm'];
 
 const LAYOUT: Record<Exclude<MapId, 'world' | 'states'>, Record<string, Country>> = {
@@ -120,6 +129,60 @@ const LAYOUT: Record<Exclude<MapId, 'world' | 'states'>, Record<string, Country>
     Spain: {},
     Egypt: { flag: flag('Kingdom of Egypt') },
   },
+  // the lands of 878; peoples without a country of their own today go under the numbers of countries that are not on this map
+  vikings878: {
+    Denmark: { flag: banner(0) },
+    Norway: { without: ['Finnmark', 'Svalbard', 'Spitsbergen East', 'Longyear'], capital: 'Hordaland', flag: banner(1) },
+    Sweden: { name: 'Svitjod', without: ['Gotaland', 'Jamtland'], capital: 'Svealand', flag: banner(2) },
+    // so that all three of the north can have a player, there is land between them that has none
+    Guatemala: { name: 'Gautland', land: ['Gotaland'], capital: 'Gotaland', flag: banner(47) },
+    Nicaragua: { name: 'Jamtaland', land: ['Jamtland'], capital: 'Jamtland', flag: banner(48) },
+    Iceland: { flag: banner(3) },
+    France: { name: 'West Francia', land: ['Paris', 'Charente', 'Bourbonnais', 'Languedoc', 'Vivarais', 'Flanders', 'Ghent', 'Hainaut', 'Antwerp'], capital: 'Paris', flag: banner(4) },
+    Germany: { name: 'East Francia', land: ['Germany', 'Salzburg', 'Upper Austria'], without: ['Brandenburg', 'Pomerania'], capital: 'Bavaria', flag: banner(5) },
+    Ukraine: { name: 'Kievan Rus', land: ['Kiev', 'Chernigov', 'Poltava', 'Vitebsk', 'Mogilev', 'Gomel', 'Minsk', 'Bobruisk', 'Muscovy'], capital: 'Kiev', flag: banner(6) },
+    Turkey: { name: 'Byzantium', land: ['Thrace', 'Smyrna', 'Kastamonu', 'Ankara', 'Amasya', 'Attica', 'Peloponnese', 'Laconia', 'Thessaly', 'Salonica'], capital: 'Thrace', flag: banner(7) },
+    Bulgaria: { land: ['Bulgaria', 'Wallachia', 'Dobruja'], capital: 'Varna', flag: banner(8) },
+    // the computer's
+    'United Kingdom': { name: 'Wessex', land: ['Wessex', 'London', 'Wales'], capital: 'Wessex', flag: banner(9) },
+    Jamaica: { name: 'Danelaw', land: ['Yorkshire', 'East Anglia', 'Midlands'], capital: 'Yorkshire', flag: banner(10) },
+    Cuba: { name: 'Alba', land: ['Lothian', 'Scottish Highlands', 'Argyll'], capital: 'Lothian', flag: banner(11) },
+    Ireland: { land: ['Ireland', 'Ulster'], capital: 'Dublin', flag: banner(12) },
+    Netherlands: { name: 'Frisia', land: ['Holland', 'Zeeland', 'Drenthe', 'Friesland', 'Groningen', 'Gelderland'], capital: 'Friesland', flag: banner(13) },
+    Belgium: { name: 'Lotharingia', land: ['Liege', 'Namur', 'Ardennes', 'Brabant Plain', 'Limburg', 'Brabant', 'Lorraine'], capital: 'Liege', flag: banner(14) },
+    Switzerland: { name: 'Burgundy', land: ['Bern', 'Geneva', 'Valais', 'Neuchatel', 'Savoy', 'Provence', 'Corsica'], capital: 'Provence', flag: banner(15) },
+    Lapponia: { name: 'Sapmi', land: ['Lapponia', 'Finnmark'], flag: banner(16) },
+    Finland: { name: 'Tavastland', land: ['Uusimaa', 'Satakunta', 'Tavastia', 'Kymi', 'Savonia'], capital: 'Tavastia', flag: banner(17) },
+    Fiji: { name: 'Kvenland', land: ['Ostrobothnia', 'Oulu', 'Kainuu', 'Kuusamo', 'Karelia'], capital: 'Oulu', flag: banner(18) },
+    Estonia: { name: 'Estonia', flag: banner(19) },
+    Latvia: { name: 'Kurland', flag: banner(20) },
+    Lithuania: { name: 'Lithuania', flag: banner(21) },
+    Poland: { name: 'Polania', land: ['Greater Poland', 'Kuyavia', 'Masovia', 'Lublin', 'Podlachia', 'Lesser Poland', 'Danzig'], capital: 'Greater Poland', flag: banner(22) },
+    Haiti: { name: 'Wendland', land: ['Brandenburg', 'Pomerania', 'West Pomerania', 'Silesia', 'Masuria'], capital: 'Pomerania', flag: banner(23) },
+    Russia: { name: 'Khazaria', land: ['Rostov', 'Samara', 'Donbas', 'Zaporozhye', 'Kherson', 'Crimea', 'Kharkov'], capital: 'Samara', flag: banner(24) },
+    Czechia: { name: 'Great Moravia', capital: 'Brno', flag: banner(25) },
+    Slovakia: { name: 'Nitra', flag: banner(26) },
+    Luxembourg: { name: 'Moselgau', flag: banner(27) },
+    Austria: { name: 'Carantania', land: ['Tyrol', 'Styria', 'Lienz', 'Lower Austria', 'Carinthia', 'Burgenland', 'Zala'], capital: 'Carinthia', flag: banner(28) },
+    Panama: { name: 'Alemannia', land: ['Zurich', 'Basel', 'Ticino', 'Graubunden'], capital: 'Zurich', flag: banner(29) },
+    'North Macedonia': { name: 'Berzitia', flag: banner(30) },
+    Serbia: { name: 'Serbia', flag: banner(31) },
+    Belarus: { name: 'Derevia', land: ['Grodno', 'Pinsk', 'Lida', 'Volhynia', 'Galicia', 'Podolia'], capital: 'Volhynia', flag: banner(32) },
+    Syria: { name: 'Abbasid Caliphate', land: ['Konya', 'Trebizond', 'Cilicia', 'Sivas', 'Erzurum', 'Diyarbakir', 'Kurdistan'], capital: 'Diyarbakir', flag: banner(33) },
+    Greece: { name: 'Sclavinia', land: ['Aetolia', 'Macedonia', 'Epirus'], capital: 'Epirus', flag: banner(34) },
+    Albania: { name: 'Arbanon', flag: banner(35) },
+    Romania: { name: 'Vlachia', land: ['Transylvania', 'Oltenia', 'Banat', 'Crisana', 'Maramures', 'Romanian Moldavia'], capital: 'Transylvania', flag: banner(36) },
+    Moldova: { name: 'Levedia', land: ['Moldova', 'Odessa'], flag: banner(37) },
+    Italy: { land: ['Lombardy', 'Piedmont', 'Liguria', 'Venetia', 'Tuscany', 'Romagna'], capital: 'Lombardy', flag: banner(38) },
+    Honduras: { name: 'Benevento', land: ['Naples', 'Latium'], capital: 'Naples', flag: banner(39) },
+    Tunisia: { name: 'Aghlabid Emirate', land: ['Sicily', 'Calabria'], capital: 'Sicily', flag: banner(40) },
+    Hungary: { name: 'Avaria', without: ['Zala'], flag: banner(41) },
+    Croatia: { name: 'Croatia', flag: banner(42) },
+    Slovenia: { name: 'Carniola', flag: banner(43) },
+    'Bosnia and Herzegovina': { name: 'Bosna', flag: banner(44) },
+    Montenegro: { name: 'Duklja', flag: banner(45) },
+    Kosovo: { name: 'Rascia', flag: banner(46) },
+  },
 };
 
 export interface MapLayout {
@@ -171,6 +234,7 @@ function lay(id: MapId): MapLayout {
   let owners = WORLD.provinces.map((p) => p.nation);
   if (id !== 'world') {
     const layout = Object.entries(LAYOUT[id]);
+    for (const [key] of layout) if (!nationId.has(key)) throw new Error(`No country called ${key}`);
     owners = owners.map(() => -1);
     const give = (land: string[], n: number) => { for (const l of land) for (const p of landOf(l)) owners[p] = n; };
     // whole countries first, single provinces after, so that the order of the list does not matter

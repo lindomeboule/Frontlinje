@@ -44,6 +44,7 @@ export const MSG = {
   unknownBuilding: 'No such building.',
   fullyBuilt: 'It is already at its highest level.',
   queueFull: (n: number) => `Only ${n} can wait in a province. Let one be finished first.`,
+  notThen: 'There was no such thing in those days.',
   planFull: (n: number) => `There are ${n} on the production list already.`,
   onlyUnitsRepeat: 'Only units can be recruited over and over.',
   notInQueue: 'That is no longer waiting.',

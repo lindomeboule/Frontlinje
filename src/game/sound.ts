@@ -1,5 +1,6 @@
 // Two sounds, made here and now without any files: boots and a drum when an army sets out, and distant guns when there is a battle.
 import type { GameEvent, NationId } from '../sim';
+import { eraNow } from './era';
 import { settings } from './settings';
 
 let ctx: AudioContext | null = null;
@@ -74,6 +75,14 @@ export function playBattle(): void {
   // a war is not a drum kit: at most one salvo in a while
   if (!s || s.c.currentTime - lastBattle < 6) return;
   const { c, out } = s, t = (lastBattle = c.currentTime) + 0.02;
+  if (eraNow() === 'viking') {
+    // blades and shields: short, bright strokes and dull knocks
+    for (const [after, size] of [[0, 1], [0.23, 0.6], [0.4, 0.8], [0.78, 0.5], [0.96, 0.9]]) {
+      burst(c, out, t + after, { hz: 3400 + size * 900, type: 'bandpass', q: 9, seconds: 0.28, gain: 0.5 * size });
+      thump(c, out, t + after + 0.05, 150, 0.12, 0.45 * size);
+    }
+    return;
+  }
   for (const [after, size] of [[0, 1], [0.42, 0.65], [0.95, 0.85]]) {
     burst(c, out, t + after, { hz: 900 * size, to: 70, seconds: 1.1, gain: 0.7 * size });
     thump(c, out, t + after, 78, 0.55, 0.75 * size);

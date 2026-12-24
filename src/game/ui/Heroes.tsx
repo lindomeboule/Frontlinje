@@ -1,4 +1,6 @@
 // Heroes on the screen: who is with an army or a province and who can be sent there, and all fourteen in one list.
+import { hasHeroes } from '../../world/eras';
+import { eraOf } from '../../world/scenarios';
 import { inTime } from '../realTime';
 import { UserRound, X } from 'lucide-react';
 import { InfoDot } from './InfoDot';
@@ -44,6 +46,7 @@ export function HeroHere({ hero }: { hero: HeroId }) {
 /** The hero with one of the player's armies or provinces, or the choice of one to send. */
 export function HeroSpot({ view, target, order, dark = false, tile = false }: { view: NationView; target: { army: number } | { province: number }; order(o: Order): unknown; dark?: boolean; /** a small square among the army's other buttons, on a phone; opened, or with a hero, it takes the whole row */ tile?: boolean }) {
   const [open, setOpen] = useState(false);
+  if (!hasHeroes(eraOf(view.map))) return null;
   const { posts, slots } = view.heroes;
   const here = posts.find((p) => ('army' in target ? p.army === target.army : p.province === target.province));
   const btn = `flex min-h-11 items-center justify-center gap-1.5 rounded-sm border px-3 font-display text-[14px] font-semibold ${dark ? 'border-amber-500/40 text-amber-50 hover:bg-wood-light' : 'border-ink/40 hover:bg-ink/10'}`;

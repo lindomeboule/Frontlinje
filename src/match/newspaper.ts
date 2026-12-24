@@ -1,3 +1,4 @@
+import { eraOf } from '../world/scenarios';
 import { dayEventEffect, dayEventTitle, missionText } from './cards';
 import { joinNames, theNation } from '../sim/names';
 import { regionName } from '../world/regions';
@@ -85,13 +86,13 @@ export function makeNewspaper(state: GameState, dayEvents: GameEvent[], yesterda
         break;
       }
       case 'today': {
-        const text = dayEventTitle(e);
-        lines.push(`${text}. ${dayEventEffect(e.kind)}`);
+        const text = dayEventTitle(e, eraOf(state.map));
+        lines.push(`${text}. ${dayEventEffect(e.kind, eraOf(state.map))}`);
         offer(5, text);
         break;
       }
       case 'mission': {
-        const what = missionText(e.mission, (id) => state.provinces[id]?.name ?? '');
+        const what = missionText(e.mission, (id) => state.provinces[id]?.name ?? '', eraOf(state.map));
         const text = `${Name(e.nation)} has done a secret mission`;
         lines.push(`${text}: ${what.charAt(0).toLowerCase()}${what.slice(1)}`);
         offer(2.5, text);

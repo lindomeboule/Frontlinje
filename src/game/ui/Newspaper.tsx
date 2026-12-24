@@ -1,3 +1,4 @@
+import { eraNow } from '../era';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import type { Newspaper as Paper } from '../../match/newspaper';
@@ -9,7 +10,7 @@ import { toGoal } from '../scoreText';
 
 /** a world war is a long list: the nearest ones, and the rest on request */
 const WARS_SHOWN = 6;
-const MASTHEAD = 'The Frontlinje Gazette';
+export const masthead = (): string => (eraNow() === 'viking' ? 'The Frontlinje Saga' : 'The Frontlinje Gazette');
 const SECTION_LINE = 'World News';
 const PREVIOUS = 'Previous';
 const NEXT = 'Next';
@@ -91,7 +92,7 @@ export function NewspaperBody({ paper, nameOf, latestDay, loading, onDay, traili
 
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4 pt-3 font-body sm:px-7">
         <header className="border-b-4 border-double border-ink/70 pb-2 text-center">
-          <h2 className="font-display text-[30px] font-bold tracking-[0.08em] sm:text-[40px]">{MASTHEAD}</h2>
+          <h2 className="font-display text-[30px] font-bold tracking-[0.08em] sm:text-[40px]">{masthead()}</h2>
           <p className="flex items-center justify-center gap-3 border-t border-ink/40 pt-1 text-[14px] uppercase tracking-[0.2em] text-ink/75">
             <span>{paperDayText(paper.day)}</span>
             <span aria-hidden>✦</span>
@@ -186,7 +187,7 @@ export function Newspaper({ onClose, ...body }: NewspaperBodyProps & { onClose()
     <div className="absolute inset-0 z-[35] flex items-center justify-center bg-black/50 p-2 sm:p-4" onClick={onClose}>
       <article
         role="dialog"
-        aria-label={`${MASTHEAD}, ${paperDayText(body.paper.day)}`}
+        aria-label={`${masthead()}, ${paperDayText(body.paper.day)}`}
         onClick={(e) => e.stopPropagation()}
         className="wood-frame flex max-h-full w-[min(96vw,760px)] flex-col rounded-sm border border-amber-500/50 p-1.5 shadow-2xl"
       >

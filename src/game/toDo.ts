@@ -1,4 +1,6 @@
 // What waits for the player: provinces that build nothing, armies that stand still, and what is being made. No React.
+import { hasBuilding } from '../world/eras';
+import { eraOf } from '../world/scenarios';
 import {
   BUILDINGS, buildCost, canAfford, dailyYield, dayPercent, goodsPercent, levelOf, MAX_LEVEL, moraleCap, opensOn, plannedLevel, project, regionBonuses, RESOURCES, SHORTAGE_MORALE_FLOOR, SHORTAGE_MORALE_LOSS, STEPS_PER_HOUR, waitingIn,
   type ArmyId, type Building, type NationView, type ProvinceId, type ProvinceView, type Recruit, type Resource,
@@ -27,7 +29,7 @@ export interface Work {
 /** what can be ordered here today: a harbour only where a fleet has water to sail, a level only when its day has come */
 const buildable = (view: NationView, p: ProvinceView): { b: Building; level: number }[] =>
   BUILDINGS.map((b) => ({ b, level: plannedLevel(p, b) + 1 })).filter(
-    ({ b, level }) => level <= MAX_LEVEL && (b !== 'harbour' || level > 1 || (p.terrain === 'coast' && (p.sails?.length ?? 0) > 0)) && opensOn(view, level) === null,
+    ({ b, level }) => level <= MAX_LEVEL && hasBuilding(eraOf(view.map), b) && (b !== 'harbour' || level > 1 || (p.terrain === 'coast' && (p.sails?.length ?? 0) > 0)) && opensOn(view, level) === null,
   );
 
 /** What is worth building first: what brings in more, somewhere to recruit, then a second level of what brings in more; else the first there is. */

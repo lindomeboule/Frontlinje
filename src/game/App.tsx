@@ -1,5 +1,8 @@
 // The game screen: the world map with its armies, the top bar, the country panel and the start screen.
 // It reads the game only through viewFor and changes it only through orders given to the loop.
+import { hasHeroes } from '../world/eras';
+import { eraOf } from '../world/scenarios';
+import { eraNow, setEra } from './era';
 import { inTime, setDayLength } from './realTime';
 import { Menu, Newspaper as PaperIcon, Trophy } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -36,7 +39,7 @@ import { StartScreen } from './StartScreen';
 import { calendarDate, concernsMe, distanceFrom, nearbyNations, stateContext, TERRAIN_NAME } from './text';
 import { marchOrders, trackMarchOrders } from './map/routeOrders';
 import {
-  CLICK_TO_MARCH, FIRST_PAPER_COMES, NO_PAPER_THAT_DAY, THE_PAPER, UNKNOWN_NATION, PICK_HERE, END_LABEL, endBody, endTitle, GAME_BROKE, HINT_DESKTOP, HINT_PHONE, LOOK_AT_MAP, MENU, NEW_GAME, PAUSED, provinceHint, provincesToChoose, relationText, SCOREBOARD, YOU_LEAD, COMPUTER_ONLY,
+  CLICK_TO_MARCH, FIRST_PAPER_COMES, NO_PAPER_THAT_DAY, THE_PAPER, UNKNOWN_NATION, PICK_HERE, END_LABEL, endBody, endTitle, GAME_BROKE, HINT_DESKTOP, HINT_HERO, HINT_PHONE, LOOK_AT_MAP, MENU, NEW_GAME, PAUSED, provinceHint, provincesToChoose, relationText, SCOREBOARD, YOU_LEAD, COMPUTER_ONLY,
 } from './screenText';
 import { theNation } from '../sim/names';
 import { ViewThrottle } from './refresh';
@@ -95,6 +98,7 @@ export function App() {
   const meRef = useRef(0);
   const dirty = useRef(true);
   const [view, setView] = useState<NationView | null>(null);
+  setEra(eraOf(view?.map)); // before anything is drawn
   const [gear, setGear] = useState<GameSpeed>(0);
   const lastGear = useRef<GameSpeed>(1);
   const gearRef = useRef<GameSpeed>(0);
@@ -609,7 +613,7 @@ export function App() {
           noPaper: !paperProps,
           paper: paperProps ? <div className="-mx-3 flex flex-col text-ink"><NewspaperBody {...paperProps} /></div> : <p className="pt-1 font-body text-[15px] italic text-ink/75">{FIRST_PAPER_COMES}</p>,
           realmTabs: [
-            { id: 'heroes', label: 'Heroes', body: <HeroesBody view={view} order={canOrder ? order : undefined} /> },
+            ...(hasHeroes(eraNow()) ? [{ id: 'heroes', label: 'Heroes', body: <HeroesBody view={view} order={canOrder ? order : undefined} /> }] : []),
             { id: 'score', label: 'Score', body: <ScoreBody view={view} /> },
           ],
         }}
@@ -620,7 +624,7 @@ export function App() {
               <div className="w-full max-w-[480px] group-data-[sheet=full]:hidden">{firstSteps}</div>
               {firstHint && (
                 <div className="hidden parchment w-full group-data-[sheet=full]:hidden max-w-[480px] rounded-sm border border-amber-600/50 px-4 py-3 font-body text-[15px] text-ink shadow-xl">
-                  {YOU_LEAD} <b>{me ? theNation(me.name) : ''}</b>. {HINT_PHONE}
+                  {YOU_LEAD} <b>{me ? theNation(me.name) : ''}</b>. {hasHeroes(eraNow()) ? HINT_PHONE : HINT_PHONE.replace(HINT_HERO, '')}
                 </div>
               )}
               {note && (
@@ -663,7 +667,7 @@ export function App() {
               setHeroesOpen(false);
               setSelection(NONE);
             }} />}
-            <HeroesButton
+            {hasHeroes(eraNow()) && <HeroesButton
               view={view}
               open={heroesOpen}
               onClick={() => {
@@ -672,7 +676,7 @@ export function App() {
                 setScoreOpen(false);
                 setSelection(NONE);
               }}
-            />
+            />}
             <button
               type="button"
               onClick={() => {
@@ -740,7 +744,7 @@ export function App() {
         {ribbon}
         {firstHint && (
           <div className="parchment absolute bottom-6 left-1/2 z-20 w-[min(92vw,480px)] -translate-x-1/2 rounded-sm border border-amber-600/50 px-4 py-3 font-body text-[15px] text-ink shadow-xl">
-            {YOU_LEAD} <b>{me ? theNation(me.name) : ''}</b>. {HINT_DESKTOP}
+            {YOU_LEAD} <b>{me ? theNation(me.name) : ''}</b>. {hasHeroes(eraNow()) ? HINT_DESKTOP : HINT_DESKTOP.replace(HINT_HERO, '')}
           </div>
         )}
         {note && (

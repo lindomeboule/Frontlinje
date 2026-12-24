@@ -4,6 +4,8 @@
 import { buildCost, canRecruit, levelOf, MAX_LEVEL, opensOn, recruitCost, recruitSteps, workSteps } from './buildings';
 import { DRONES_MAX } from './drones';
 import { MSG } from './messages';
+import { eraOf } from '../world/scenarios';
+import { hasBuilding, hasUnit } from '../world/eras';
 import { airfieldRoom, isPlane, planesOf } from './planes';
 import { plannedLevel, queuePlaces } from './queue';
 import { BUILDINGS, PLANE_TYPES, RECRUIT_TYPES, STOCK_KEYS, type Building, type GameState, type Nation, type PlanItem, type Province, type ProvinceId, type Recruit, type Stock } from './types';
@@ -114,6 +116,7 @@ export function addToPlan(state: GameState, nation: Nation, at: ProvinceId, buil
   if ((building === undefined) === (unit === undefined)) return MSG.invalidOrder;
   if (building !== undefined) {
     if (!BUILDINGS.includes(building)) return MSG.unknownBuilding;
+    if (!hasBuilding(eraOf(state.map), building)) return MSG.notThen;
     if (building === 'harbour' && p.terrain !== 'coast') return MSG.notCoastal;
     const level = levelAhead(p, nation.plan, building) + 1;
     if (level > MAX_LEVEL) return MSG.fullyBuilt;
@@ -121,6 +124,7 @@ export function addToPlan(state: GameState, nation: Nation, at: ProvinceId, buil
     if (opens !== null) return MSG.levelOpens(level, opens);
   } else {
     if (unit !== 'drone' && !(PLANE_TYPES as readonly Recruit[]).includes(unit!) && !(RECRUIT_TYPES as readonly Recruit[]).includes(unit!)) return MSG.unknownUnit;
+    if (!hasUnit(eraOf(state.map), unit!)) return MSG.notThen;
     if (!canRecruit(p, unit!)) return MSG.buildingMissing;
   }
   if (waitingIn(p, nation.plan, building !== undefined ? 'build' : 'recruit') >= queuePlaces(nation)) return MSG.queueFull(queuePlaces(nation));

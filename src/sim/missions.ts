@@ -6,6 +6,8 @@ import { alliesOf } from './relations';
 import { regionStandings } from './regions';
 import { randInt } from './rng';
 import { countedUnits } from './levy';
+import { eraOf } from '../world/scenarios';
+import { hasBuilding } from '../world/eras';
 import { type Building, type GameState, type Mission, type NationId, type Province } from './types';
 
 /** a region with more provinces than this left to take is nobody's mission */
@@ -61,7 +63,7 @@ export function giveMission(state: GameState, nation: NationId): void {
     .map((n) => state.provinces[n.capital])
     .sort((a, b) => km(a) - km(b) || a.id - b.id)
     .slice(0, NEAREST);
-  const [building, count] = pick(BUILD);
+  const [building, count] = pick(BUILD.filter(([b]) => hasBuilding(eraOf(state.map), b)));
   const land = state.provinces.reduce((n, p) => n + (p.owner === nation ? 1 : 0), 0);
 
   // to hold a region is the most fun to guess at: it comes up twice as often as the others

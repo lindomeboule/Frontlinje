@@ -1,4 +1,5 @@
 // How far a nation has come with a region: a bar, and what it gives when it is whole.
+import { eraNow } from '../era';
 import { dayEventEffect, dayEventTitle } from '../../match/cards';
 import type { DayEventKind } from '../../sim';
 import { InfoDot } from './InfoDot';
@@ -30,7 +31,7 @@ export function RegionRow({ r, mine, info = false }: { r: RegionProgress; mine: 
       <div className="copy text-[13px] leading-snug text-ink/75">
         {whole ? `+${r.percent}% from every province here` : r.holder ? `${r.holder} holds all of it (+${r.percent}%)` : `${mine ? 'Own' : 'Whoever owns'} them all ${mine ? 'for' : 'gets'} +${r.percent}% here`}
       </div>
-      {r.today && <p className="copy mt-1 border-t border-ink/15 pt-1 text-[13px] leading-snug"><b>{dayEventTitle({ kind: r.today, region: r.region })}.</b> {dayEventEffect(r.today)}.</p>}
+      {r.today && <p className="copy mt-1 border-t border-ink/15 pt-1 text-[13px] leading-snug"><b>{dayEventTitle({ kind: r.today, region: r.region }, eraNow())}.</b> {dayEventEffect(r.today, eraNow())}.</p>}
     </div>
   );
 }

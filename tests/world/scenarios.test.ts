@@ -11,8 +11,8 @@ const game = (map: MapId, human: number | null = null) => createWorldGame(worldO
 const id = (name: string) => WORLD.nations.findIndex((n) => n.name === name);
 const owner = (map: MapId, province: string) => layoutOf(map).owners[WORLD.provinces.findIndex((p) => p.name === province)];
 
-test('there are seven maps, and the world map is the world as it always was', () => {
-  expect(MAPS.map((m) => m.id)).toEqual(['world', 'asia', 'america', 'europe1914', 'russia1918', 'europe1939', 'states']);
+test('there are eight maps, and the world map is the world as it always was', () => {
+  expect(MAPS.map((m) => m.id)).toEqual(['world', 'asia', 'america', 'europe1914', 'russia1918', 'europe1939', 'states', 'vikings878']);
   expect(startOwners()).toEqual(WORLD.provinces.map((p) => p.nation));
   expect(createWorldGame(WORLD, { seed: 1, human: 0, map: 'world' })).toEqual(createWorldGame(WORLD, { seed: 1, human: 0 }));
 });

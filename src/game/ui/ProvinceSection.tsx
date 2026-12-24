@@ -18,6 +18,8 @@ import { useJump } from './jump';
 import { WORKS_PERCENT } from '../../sim/buildings';
 import { extrasOf } from '../extras';
 import type { PlanRow } from '../plan';
+import { hasBuilding, hasUnit } from '../../world/eras';
+import { eraNow } from '../era';
 import { InfoDot } from './InfoDot';
 import type { InfoKey } from './infoTexts';
 import { RegionRow, type RegionProgress } from './Regions';
@@ -341,9 +343,9 @@ export function ProvinceSection({ rules, province: p, ownerName, isCapital, stoc
   };
   const places = queuePlaces({ perks });
   const buildFull = waits.build >= places ? queueFull(places) : undefined;
-  const buildings = !mine ? [] : BUILDINGS.filter((b) => (b !== 'harbour' || sails) && levelAhead(p, plan?.items, b) === 0).map(work);
-  const upgrades = !mine ? [] : BUILDINGS.filter((b) => levelAhead(p, plan?.items, b) > 0 && levelAhead(p, plan?.items, b) < MAX_LEVEL).map(work);
-  const units = !mine ? [] : ([...RECRUIT_TYPES, 'drone', ...PLANE_TYPES] as Recruit[]).filter((u) => sails || !(SEA_UNIT_TYPES as Recruit[]).includes(u)).map((u): Choice => queued({
+  const buildings = !mine ? [] : BUILDINGS.filter((b) => hasBuilding(eraNow(), b) && (b !== 'harbour' || sails) && levelAhead(p, plan?.items, b) === 0).map(work);
+  const upgrades = !mine ? [] : BUILDINGS.filter((b) => hasBuilding(eraNow(), b) && levelAhead(p, plan?.items, b) > 0 && levelAhead(p, plan?.items, b) < MAX_LEVEL).map(work);
+  const units = !mine ? [] : ([...RECRUIT_TYPES, 'drone', ...PLANE_TYPES] as Recruit[]).filter((u) => hasUnit(eraNow(), u)).filter((u) => sails || !(SEA_UNIT_TYPES as Recruit[]).includes(u)).map((u): Choice => queued({
     key: u, sprite: unitSprite(u), name: cap(UNIT_NAME[u]), help: `${UNIT_HELP[u]} ${strengthText(u)}.`, cost: recruitCost(u), hours: hoursFor(recruitSteps(p, u)),
     first: canRecruit(p, u) ? undefined : unlockText(u), lack: missingFor(recruitCost(u), stock), buy: buyFor(recruitCost(u)), order: () => onRecruit(u, missingFor(recruitCost(u), stock).length > 0),
   }, 'recruit', { unit: u }));

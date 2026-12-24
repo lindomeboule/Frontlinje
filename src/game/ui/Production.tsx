@@ -8,7 +8,9 @@ import {
 } from '../../sim';
 import { buildingSprite, Sprite, unitSprite } from '../art/sprites';
 import { dropPlace, movedTo, planRows } from '../plan';
-import { buildingName, UNIT_NAME } from '../words';
+import { eraOf } from '../../world/scenarios';
+import { hasBuilding, hasUnit } from '../../world/eras';
+import { BUILDING_NAME, buildingName, UNIT_NAME } from '../words';
 import { InfoDot } from './InfoDot';
 import { GoodsCost } from './panelArt';
 
@@ -113,10 +115,10 @@ export function Production({ view, order, onProvince }: Props) {
 
 /** what a province can have put on the list today */
 export function plannable(view: NationView, p: ProvinceView): { buildings: { b: Building; level: number }[]; units: Recruit[] } {
-  const sails = p.terrain === 'coast' && (p.sails?.length ?? 0) > 0, places = queuePlaces({ perks: view.perks });
+  const sails = p.terrain === 'coast' && (p.sails?.length ?? 0) > 0, places = queuePlaces({ perks: view.perks }), era = eraOf(view.map);
   return {
-    buildings: waitingIn(p, view.plan, 'build') >= places ? [] : BUILDINGS.map((b) => ({ b, level: levelAhead(p, view.plan, b) + 1 })).filter(({ b, level }) => level <= MAX_LEVEL && (b !== 'harbour' || sails) && opensOn(view, level) === null),
-    units: waitingIn(p, view.plan, 'recruit') >= places ? [] : ([...RECRUIT_TYPES, 'drone', ...PLANE_TYPES] as Recruit[]).filter((u) => canRecruit(p, u) && (sails || !(SEA_UNIT_TYPES as Recruit[]).includes(u))),
+    buildings: waitingIn(p, view.plan, 'build') >= places ? [] : BUILDINGS.map((b) => ({ b, level: levelAhead(p, view.plan, b) + 1 })).filter(({ b, level }) => level <= MAX_LEVEL && hasBuilding(era, b) && (b !== 'harbour' || sails) && opensOn(view, level) === null),
+    units: waitingIn(p, view.plan, 'recruit') >= places ? [] : ([...RECRUIT_TYPES, 'drone', ...PLANE_TYPES] as Recruit[]).filter((u) => hasUnit(era, u) && canRecruit(p, u) && (sails || !(SEA_UNIT_TYPES as Recruit[]).includes(u))),
   };
 }
 
@@ -143,7 +145,7 @@ function Add({ view, order }: Pick<Props, 'view' | 'order'>) {
         </select>
       </label>
       {!can.units.length && !can.buildings.length && <p className="copy text-[14px] italic text-ink/75">Nothing more can wait in {p.name} just now.</p>}
-      {can.buildings.length > 0 && !can.units.length && !waitingIn(p, view.plan, 'recruit') && <p className="copy text-[14px] italic text-ink/75">To recruit here, build a barracks first.</p>}
+      {can.buildings.length > 0 && !can.units.length && !waitingIn(p, view.plan, 'recruit') && <p className="copy text-[14px] italic text-ink/75">To recruit here, build {/^[aeiou]/.test(BUILDING_NAME.barracks) ? 'an' : 'a'} {BUILDING_NAME.barracks} first.</p>}
       {cost && <div className="text-[15px]"><GoodsCost cost={cost} lacking={[]} size={18} /></div>}
       <div className="flex gap-2">
         <button type="button" disabled={!cost} onClick={() => order({ type: 'plan', nation: view.me, province: p.id, ...(building ? { building: building.b } : { unit: unit! }) })} className="seal-green min-h-11 flex-1 rounded-sm text-[16px] font-semibold text-amber-50 disabled:opacity-50">Add</button>

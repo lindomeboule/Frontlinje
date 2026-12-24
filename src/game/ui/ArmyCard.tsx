@@ -1,3 +1,4 @@
+import { eraNow } from '../era';
 import { inTime } from '../realTime';
 import { Anchor, Pencil, Ban, Radar, Bomb, ChevronsRight, Footprints, Shield, Construction, Crosshair, Merge, Shovel, Split, Star, Undo2, Square, X, type LucideIcon } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
@@ -41,7 +42,7 @@ const DUG_IN = `Dug in: takes ${ENTRENCH_PERCENT}% less damage.`;
 const PATROL = `On patrol: fights enemies at sea within ${PATROL_KM} km.`;
 const forcedText = (): string => `Forced march: loses ${FORCED_LOSS_PERCENT}% hp every ${inTime(6)} while it marches.`;
 const paving = (to: string, hours: number): string => `Building a road to ${to}, done in ${inTime(hours)}.`;
-const bombarding = (target: string): string => `Bombarding ${target}.`;
+const bombarding = (target: string): string => `${eraNow() === 'viking' ? 'Plundering' : 'Bombarding'} ${target}.`;
 /** on a phone, where the row of buttons has little room */
 const mergeShort = (units: number): string => `Join ${unitsText(units)}`;
 const mergeWith = (units: number): string => `Merge with the army of ${unitsText(units)} here`;

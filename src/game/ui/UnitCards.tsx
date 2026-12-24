@@ -1,4 +1,6 @@
 // The kinds of units as cards: attack, defence and hp at a glance, and pictures of what each is strong against.
+import { hasUnit } from '../../world/eras';
+import { eraNow } from '../era';
 import { Heart, Lock, Shield, Swords, type LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { PLANES, ATTACK_PER_UNIT, DEFENSE_PER_UNIT, UNIT_HP } from '../../sim/balance';
@@ -44,7 +46,7 @@ export function UnitValues({ unit }: { unit: Recruit }) {
 
 /** the units it does more damage to, as pictures */
 export function StrongAgainst({ unit }: { unit: Recruit }) {
-  const foes: readonly Recruit[] = unit === 'fighter' ? ['scout', 'bomber', 'drone'] : unit === 'drone' || isPlane(unit) ? [] : STRONG_AGAINST[unit];
+  const foes: readonly Recruit[] = unit === 'fighter' ? ['scout', 'bomber', 'drone'] : unit === 'drone' || isPlane(unit) ? [] : STRONG_AGAINST[unit].filter((t) => hasUnit(eraNow(), t));
   if (!foes.length) return null;
   return (
     <div className="flex items-center gap-1 text-[13px] text-ink/75" role="img" aria-label={`Strong against ${foes.map((f) => UNIT_NAME[f]).join(', ')}`}>

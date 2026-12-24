@@ -1,4 +1,5 @@
 // Pure helpers for the game screen: dates, words and where things are drawn. No React, no DOM.
+import { eraOf } from '../world/scenarios';
 import { dayEventEffect, dayEventTitle, missionText } from '../match/cards';
 import { DAYS_HERO_AWAY, MISSION_POINTS } from '../sim/balance';
 import { HERO_NAME, MISSION_NAME } from './words';
@@ -140,9 +141,9 @@ export function describeEvent(view: NationView, e: GameEvent): string | null {
       return e.nation === view.me ? `You no longer hold all of ${place}. The extra yield is gone until you do.` : `${nation(e.nation, true)} no longer holds all of ${place}.`;
     }
     case 'today':
-      return `${dayEventTitle(e)}. ${dayEventEffect(e.kind)}.`;
+      return `${dayEventTitle(e, eraOf(view.map))}. ${dayEventEffect(e.kind, eraOf(view.map))}.`;
     case 'mission': {
-      const what = missionText(e.mission, province);
+      const what = missionText(e.mission, province, eraOf(view.map));
       return e.nation === view.me ? `Your secret mission is done: ${what.charAt(0).toLowerCase()}${what.slice(1)}. ${MISSION_POINTS} points!` : `${nation(e.nation, true)} has done a secret mission: ${what.charAt(0).toLowerCase()}${what.slice(1)}.`;
     }
     case 'victory': {

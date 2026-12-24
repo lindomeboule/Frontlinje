@@ -1,26 +1,28 @@
+import { eraNow, inEra } from './era';
+import { hasUnit } from '../world/eras';
 import { inTime } from './realTime';
 import { joinNames } from '../sim/names';
 import { AIR_DEFENCE_PERCENT, DRONE_RANGE_KM, FACTORY_COUNTRY_PERCENT, FACTORY_PERCENT, FORTRESS_PERCENT, HOSPITAL_MORALE, RAILWAY_PERCENT, RECRUIT_PERCENT, STRONG_AGAINST, TRADE_PERCENT, WORKS_PERCENT, WARSHIPS, isPlane, type PlaneType, type HeroId, type SpyMission, type Building, type Recruit, type Resource, type UnitType } from '../sim';
 import { SABOTAGE_PERCENT, SPY_MORALE, HERO_PERCENT, AIRFIELD_PLANES, PLANES, SCOUTED_HOURS, BOMBARD_KM, STORM_PERCENT } from '../sim/balance';
 import { ATTACK_PER_UNIT, DEFENSE_PER_UNIT } from '../sim/balance';
 
-export const UNIT_NAME: Record<Recruit, string> = { hero: 'hero', machinegun: 'machine gun', tank: 'tank', storm: 'stormtrooper', train: 'armoured train', drone: 'drone', infantry: 'infantry', cavalry: 'cavalry', artillery: 'artillery', armored: 'armoured car', engineer: 'engineer', mountain: 'mountain trooper', ship: 'transport ship', destroyer: 'destroyer', submarine: 'submarine', battleship: 'battleship', scout: 'scout plane', fighter: 'fighter', bomber: 'bomber' };
-export const BUILDING_NAME: Record<Building, string> = { barracks: 'barracks', factory: 'factory', fortress: 'fortress', railway: 'railway', harbour: 'harbour', works: 'farm or mine', trade: 'trading house', hospital: 'hospital', airdefence: 'air defence', airfield: 'airfield' };
-const WORKS_NAME: Record<Resource, string> = { food: 'farm', wood: 'sawmill', iron: 'iron mine', coal: 'coal mine', oil: 'oil well' };
+export const UNIT_NAME: Record<Recruit, string> = inEra({ hero: 'hero', machinegun: 'machine gun', tank: 'tank', storm: 'stormtrooper', train: 'armoured train', drone: 'drone', infantry: 'infantry', cavalry: 'cavalry', artillery: 'artillery', armored: 'armoured car', engineer: 'engineer', mountain: 'mountain trooper', ship: 'transport ship', destroyer: 'destroyer', submarine: 'submarine', battleship: 'battleship', scout: 'scout plane', fighter: 'fighter', bomber: 'bomber' }, { viking: { infantry: 'warrior', cavalry: 'rider', mountain: 'hunter', machinegun: 'archer', storm: 'berserker', artillery: 'catapult', armored: 'mailed rider', tank: 'housecarl', ship: 'knarr', destroyer: 'longship', battleship: 'dragon ship' } });
+export const BUILDING_NAME: Record<Building, string> = inEra({ barracks: 'barracks', factory: 'factory', fortress: 'fortress', railway: 'railway', harbour: 'harbour', works: 'farm or mine', trade: 'trading house', hospital: 'hospital', airdefence: 'air defence', airfield: 'airfield' }, { viking: { barracks: 'longhouse', factory: 'smithy', fortress: 'ring fort', railway: 'stable', harbour: 'boathouse', trade: 'market', hospital: 'healer' } });
+const WORKS_NAME: Record<Resource, string> = inEra({ food: 'farm', wood: 'sawmill', iron: 'iron mine', coal: 'coal mine', oil: 'oil well' }, { viking: { wood: 'woodcutter', iron: 'bog iron pit', coal: 'quarry', oil: 'trapper' } });
 /** what a building is called where it stands: a farm on farmland, a mine where there is ore */
 export const buildingName = (b: Building, land: Resource): string => (b === 'works' ? WORKS_NAME[land] : BUILDING_NAME[b]);
 export const BUILDING_ICON: Record<Building, string> = { barracks: '⚑', factory: '⚙', fortress: '♜', railway: '≡', harbour: '⚓', works: '⚒', trade: '⚖', hospital: '✚', airdefence: '⌃', airfield: '✈' };
-const UNLOCKS = { airfield: ['', 'fighters', 'bombers', ''], harbour: ['', 'destroyers', 'submarines', 'battleships'], factory: ['', 'armoured cars', 'tanks', 'drones'], barracks: ['', 'machine guns', '', ''] };
+const UNLOCKS = inEra<Record<'airfield' | 'harbour' | 'factory' | 'barracks', string[]>>({ airfield: ['', 'fighters', 'bombers', ''], harbour: ['', 'destroyers', 'submarines', 'battleships'], factory: ['', 'armoured cars', 'tanks', 'drones'], barracks: ['', 'machine guns', '', ''] }, { viking: { harbour: ['', 'longships', '', 'dragon ships'], factory: ['', 'mailed riders', 'housecarls', ''], barracks: ['', 'archers', '', ''] } });
 /** what a building gives at a level (1–4) */
 const unlocks = (b: 'factory' | 'barracks' | 'harbour' | 'airfield', i: number): string => (UNLOCKS[b][i] ? ` Unlocks ${UNLOCKS[b][i]}.` : '');
 export function buildingHelp(b: Building, level: number): string {
   const i = level - 1, faster = level > 1 ? `${100 - RECRUIT_PERCENT[i]}% faster` : '';
   switch (b) {
-    case 'barracks': return level === 1 ? 'Lets you recruit infantry, cavalry and mountain troops here.' : `Its units are recruited ${faster}.${unlocks('barracks', i)}`;
-    case 'factory': return `${FACTORY_PERCENT[i]}% more goods here and ${FACTORY_COUNTRY_PERCENT * level}% in the whole country.${level === 1 ? ' Lets you recruit artillery here.' : ` Its units are made ${faster}.${unlocks('factory', i)}`}`;
+    case 'barracks': return level === 1 ? `Lets you recruit ${UNIT_PLURAL.infantry}, ${UNIT_PLURAL.cavalry} and ${UNIT_PLURAL.mountain} here.` : `Its units are recruited ${faster}.${unlocks('barracks', i)}`;
+    case 'factory': return `${FACTORY_PERCENT[i]}% more goods here and ${FACTORY_COUNTRY_PERCENT * level}% in the whole country.${level === 1 ? ` Lets you recruit ${UNIT_PLURAL.artillery} here.` : ` Its units are made ${faster}.${unlocks('factory', i)}`}`;
     case 'fortress': return `Your armies here take ${FORTRESS_PERCENT[i]}% less damage.`;
     case 'railway': return `Your armies leave the province ${level === 1 ? 'twice' : `${RAILWAY_PERCENT[i] / 100} times`} as fast.`;
-    case 'harbour': return faster ? `Ships are built ${faster}.${unlocks('harbour', i)}` : 'Lets you build transport ships here.';
+    case 'harbour': return faster ? `Ships are built ${faster}.${unlocks('harbour', i)}` : `Lets you build ${UNIT_PLURAL.ship} here.`;
     case 'works': return `${WORKS_PERCENT[i]}% more goods from the land.`;
     case 'trade': return `${TRADE_PERCENT[i]}% more money from the province.`;
     case 'airdefence': return `Shoots down ${AIR_DEFENCE_PERCENT[i]}% of the drones sent here, and about half as many planes.`;
@@ -29,7 +31,7 @@ export function buildingHelp(b: Building, level: number): string {
   }
 }
 /** what each unit is for, in a few words */
-export const UNIT_HELP: Record<Recruit, string> = {
+export const UNIT_HELP: Record<Recruit, string> = inEra({
   machinegun: 'Slow, but holds its ground.',
   tank: 'The strongest there is. Slow, dear and thirsty.',
   storm: 'Gets past half of a fortress or trench.',
@@ -49,10 +51,10 @@ export const UNIT_HELP: Record<Recruit, string> = {
   scout: 'Shows what is hidden in the fog.',
   fighter: 'Shoots down planes and drones, and escorts your bombers.',
   bomber: 'Hits troops and buildings, and comes home again.',
-};
+}, { viking: { tank: 'The strongest there is. Slow and dear.', battleship: 'Rules the sea and plunders the coast.', destroyer: 'Fast. Guards your cargo ships and hunts others.' } });
 /** one short line about a unit, for what its values do not say */
-export const UNIT_NOTE: Partial<Record<Recruit, string>> = {
-  cavalry: 'Twice as fast as infantry',
+export const UNIT_NOTE: Partial<Record<Recruit, string>> = inEra<Partial<Record<Recruit, string>>>({
+  cavalry: 'Twice as fast on the march',
   artillery: 'Slow',
   armored: 'The fastest on roads',
   engineer: 'Bridges rivers, digs in, builds roads',
@@ -69,8 +71,8 @@ export const UNIT_NOTE: Partial<Record<Recruit, string>> = {
   fighter: `Can patrol from its airfield. Reaches ${PLANES.fighter.km} km`,
   bomber: `Hits troops and buildings. Reaches ${PLANES.bomber.km} km`,
   drone: `Damages an enemy building within ${DRONE_RANGE_KM} km. Flies once.`,
-};
-export const STOCK_NAME: Record<Resource | 'money', string> = { food: 'food', wood: 'timber', iron: 'iron', coal: 'coal', oil: 'oil', money: 'money' };
+}, { viking: { destroyer: 'Fast', battleship: `Plunders coasts within ${BOMBARD_KM} km` } });
+export const STOCK_NAME: Record<Resource | 'money', string> = inEra({ food: 'food', wood: 'timber', iron: 'iron', coal: 'coal', oil: 'oil', money: 'money' }, { viking: { coal: 'stone', oil: 'furs' } });
 export const STOCK_ICON: Record<Resource | 'money', string> = { food: '🌾', wood: '🪵', iron: '⛏', coal: '⚫', oil: '🛢', money: '💰' };
 
 /** the words used for each kind of proposal or treaty in a sentence ("proposes an alliance", "agreed on peace") */
@@ -92,7 +94,7 @@ export const RELATION_NAME: Record<'war' | 'peace' | 'passage' | 'alliance', str
 export function strengthText(u: Recruit): string {
   if (u === 'drone') return 'Air defence can shoot it down';
   if (isPlane(u)) return `Attack ${PLANES[u].attack} · defence ${PLANES[u].defence}${u === 'fighter' ? ' · strong against scout planes, bombers and drones' : ''}`;
-  const good = STRONG_AGAINST[u].map((t) => UNIT_PLURAL[t]);
+  const good = STRONG_AGAINST[u].filter((t) => hasUnit(eraNow(), t)).map((t) => UNIT_PLURAL[t]);
   const against = good.length ? ` · strong against ${joinNames(good)}${u === 'mountain' ? ' in mountains' : ''}` : '';
   return u === 'ship' ? 'Carries, does not fight on land' : `${WARSHIPS.includes(u) ? 'At sea: attack' : 'Attack'} ${ATTACK_PER_UNIT[u]} · defence ${DEFENSE_PER_UNIT[u]}${u === 'mountain' ? ', twice that in mountains and forests' : ''}${against}`;
 }
@@ -100,7 +102,7 @@ export function strengthText(u: Recruit): string {
 /** "1 unit", "3 units" */
 export const unitsText = (n: number): string => `${n} ${n === 1 ? 'unit' : 'units'}`;
 
-const UNIT_PLURAL: Record<UnitType, string> = { hero: 'heroes', machinegun: 'machine guns', tank: 'tanks', storm: 'stormtroopers', train: 'armoured trains', infantry: 'infantry', cavalry: 'cavalry', artillery: 'artillery', armored: 'armoured cars', engineer: 'engineers', mountain: 'mountain troops', ship: 'transport ships', destroyer: 'destroyers', submarine: 'submarines', battleship: 'battleships' };
+const UNIT_PLURAL: Record<UnitType, string> = inEra({ hero: 'heroes', machinegun: 'machine guns', tank: 'tanks', storm: 'stormtroopers', train: 'armoured trains', infantry: 'infantry', cavalry: 'cavalry', artillery: 'artillery', armored: 'armoured cars', engineer: 'engineers', mountain: 'mountain troops', ship: 'transport ships', destroyer: 'destroyers', submarine: 'submarines', battleship: 'battleships' }, { viking: { infantry: 'warriors', cavalry: 'riders', mountain: 'hunters', machinegun: 'archers', storm: 'berserkers', artillery: 'catapults', armored: 'mailed riders', tank: 'housecarls', ship: 'knarrs', destroyer: 'longships', battleship: 'dragon ships' } });
 
 export const MISSION_NAME: Record<SpyMission, string> = { watch: 'Watch the armies', books: 'Read the books', sabotage: 'Sabotage', unrest: 'Stir up unrest' };
 export const MISSION_HELP: Record<SpyMission, string> = {
