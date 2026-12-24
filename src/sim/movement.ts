@@ -77,6 +77,20 @@ export function stepSpeed(state: GameState, army: Army, route: Route): number {
   return rail ? Math.floor((armySpeed(army) * rail) / 100) : armySpeed(army);
 }
 
+/** Somebody it is at war with is on the same road, on the way here from the town it is about to enter. Two who mean to attack each other's countries are at war from now on. */
+function meetsFoe(state: GameState, army: Army, route: Route): boolean {
+  const strikes = (x: Army, y: Army) => x.sneak?.includes(y.owner) === true && mayStrike(state, x.owner, y.owner);
+  for (const o of state.armies) {
+    if (o.owner === army.owner || o.at !== army.path[0] || o.path[0] !== army.at || routeAt(o, 0) !== route) continue;
+    if (areAtWar(state, army.owner, o.owner)) return true;
+    const by = strikes(army, o) ? army : strikes(o, army) ? o : null;
+    if (!by) continue;
+    beginWar(state, by.owner, by === army ? o.owner : army.owner, true);
+    return true;
+  }
+  return false;
+}
+
 export function moveArmies(state: GameState): void {
   /** new troops that have come to where they gather */
   const gathered: Army[] = [];
@@ -123,7 +137,13 @@ export function moveArmies(state: GameState): void {
       army.progressM = Math.min(army.progressM, army.stopM);
       continue;
     }
-    if (army.progressM < stepM(state, army, army.at, army.path[0], route)) continue;
+    const length = stepM(state, army, army.at, army.path[0], route);
+    if (army.progressM < length) continue;
+    // an enemy is coming the other way on this road: they are not to slip past each other in one long step, so it stops before the town and they fight
+    if (route !== 'sail' && meetsFoe(state, army, route)) {
+      army.progressM = Math.max(0, length - 1);
+      continue;
+    }
     // the way back ends with its one step; a later march is an ordinary march
     const wasReturning = army.returning === true;
     delete army.returning;

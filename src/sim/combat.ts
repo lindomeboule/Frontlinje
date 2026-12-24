@@ -64,7 +64,7 @@ function findBattles(state: GameState): Battle[] {
     const met = road.armies.filter((x) =>
       road.armies.some((y) => {
         if (!areAtWar(state, x.owner, y.owner)) return false;
-        // going the same way: the one that comes up with an army holding the road has met it
+        // going the same way: the one that comes up with another has met it
         if (y.at === x.at) return overtakes(state, x, y) || overtakes(state, y, x);
         const xl = len(x), yl = len(y);
         return x.progressM * yl + y.progressM * xl >= xl * yl;
@@ -75,10 +75,13 @@ function findBattles(state: GameState): Battle[] {
   return battles;
 }
 
-/** `mover` has just come to where `holder` stands on the road, from behind */
+/** `mover` has come up, from behind, with `holder`, who stands on the road or marches there more slowly */
 function overtakes(state: GameState, mover: Army, holder: Army): boolean {
-  const ahead = mover.progressM - holder.progressM;
-  return isHolding(holder) && ahead >= 0 && ahead <= stepSpeed(state, mover, routeAt(mover, 0));
+  const ahead = mover.progressM - holder.progressM, pace = stepSpeed(state, mover, routeAt(mover, 0));
+  if (isHolding(holder)) return ahead >= 0 && ahead <= pace;
+  // both march: as near as it gains in one step counts, or it would pass between two steps
+  const gains = pace - stepSpeed(state, holder, routeAt(holder, 0));
+  return gains > 0 && Math.abs(ahead) <= gains;
 }
 
 /** Hit points of the land units: an army with none left is destroyed on land, ships and all. */
