@@ -65,7 +65,7 @@ export interface Hit {
   track: number | null;
 }
 
-const MAX_SCALE_DESKTOP = 3, MAX_SCALE_TOUCH = 1.8;
+const MAX_SCALE_DESKTOP = 1.7, MAX_SCALE_TOUCH = 1.1;
 /**
  * How big everything that stands on the map is (towns, flags, goods, buildings, armies) against its own size. The land is
  * laid out as if the screen had so many more px: smaller figures and more room between them, which is a bigger map.
@@ -146,6 +146,7 @@ export class MapRenderer {
   private scene: Scene | null = null;
   private hover = { province: -1, track: -1 };
   private bucket = NaN;
+  private landBucket = NaN;
   private cull: Box | null = null;
   private atlasVersion = 0;
   private dirty = { towns: true, marks: true, armies: true, names: true };
@@ -695,15 +696,16 @@ export class MapRenderer {
 
   /** lay out again what the zoom, the view or the scene has changed; twice when the atlas had to start over on the way */
   private layOut(s: Scene): void {
-    const { camera } = this, bucket = zoomBucket(this.small / camera.s), hw = camera.vw / 2 / camera.s, hh = camera.vh / 2 / camera.s;
+    const { camera } = this, bucket = zoomBucket(this.small / camera.s), land = zoomBucket(1 / camera.s), hw = camera.vw / 2 / camera.s, hh = camera.vh / 2 / camera.s;
     const c = this.cull;
     const outside = !c || camera.x - hw < c.x0 || camera.x + hw > c.x1 || camera.y - hh < c.y0 || camera.y + hh > c.y1;
-    const zoomed = bucket !== this.bucket;
+    const zoomed = bucket !== this.bucket || land !== this.landBucket; // names, goods and buildings come in at the zoom of the land itself, so that the smaller size gives room
     if (outside || zoomed) {
       // room for what stands just outside with a foot or a name inside
       const px = 90 / camera.s;
       this.cull = { x0: camera.x - hw * 1.5 - px, x1: camera.x + hw * 1.5 + px, y0: camera.y - hh * 1.5 - px, y1: camera.y + hh * 1.5 + px };
       this.bucket = bucket;
+      this.landBucket = land;
       this.dirty.towns = this.dirty.marks = this.dirty.armies = true;
     }
     if (this.dirty.names) this.layNames(s);
@@ -717,13 +719,13 @@ export class MapRenderer {
       const d = this.dirty;
       if (d.towns) {
         const data: number[] = [];
-        this.pack(data, layoutTowns({ world: this.world, capitals: s.capitals, harbours: s.harbours, holderOf: (p) => ({ nation: this.layout.flags[s.owners[p]], color: s.colors[s.owners[p]], own: s.banners?.[s.owners[p]] }), occupied: this.occupied, capitalsOnly: settings().towns === 'capitals', quiet: s.mode === 'regions' }, bucket, this.cull));
+        this.pack(data, layoutTowns({ world: this.world, capitals: s.capitals, harbours: s.harbours, holderOf: (p) => ({ nation: this.layout.flags[s.owners[p]], color: s.colors[s.owners[p]], own: s.banners?.[s.owners[p]] }), occupied: this.occupied, capitalsOnly: settings().towns === 'capitals', quiet: s.mode === 'regions' }, land, this.cull));
         this.fill(this.meshes.towns, data);
       }
       if (d.marks) {
         const data: number[] = [], counts = new Map<number, number>();
         for (const a of stackArmies(s.armies, kmPerPxOfBucket(bucket), s.selectedArmy)) if (a.anchor !== undefined) counts.set(a.anchor, (counts.get(a.anchor) ?? 0) + 1);
-        if (s.marks) this.pack(data, layoutMarks(s.marks, bucket, this.cull, s.mode, counts));
+        if (s.marks) this.pack(data, layoutMarks(s.marks, land, this.cull, s.mode, counts));
         this.fill(this.meshes.marks, data);
       }
       if (d.armies) {
