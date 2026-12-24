@@ -25,7 +25,7 @@ export function PlanesHere({ planes, patrol, onPatrol }: { planes: PlaneHp; patr
         <li><InfoDot about="planes" /></li>
       </ul>
       {onPatrol && !!planes.fighter && (
-        <label className="flex min-h-11 cursor-pointer items-center gap-2 text-[15px]">
+        <label className="flex min-h-9 cursor-pointer items-center gap-2 text-[15px]">
           <input type="checkbox" className="h-5 w-5 accent-amber-600" checked={!!patrol} onChange={(e) => onPatrol(e.target.checked)} />
           <span className="leading-tight">Fighters on patrol<span className="block text-[13px] text-ink/70">Meet enemy planes and drones within {PLANES.fighter.km} km</span></span>
         </label>
@@ -63,7 +63,7 @@ function Base({ base, target, own, onSend }: { base: AirBase; target: Pick<Provi
           setChosen({});
           onSend(pick);
         }}
-        className="seal min-h-11 w-full rounded-sm px-3 font-display text-[15px] font-semibold tracking-wide text-amber-50 disabled:opacity-50"
+        className="seal min-h-9 w-full rounded-sm px-3 font-display text-[15px] font-semibold tracking-wide text-amber-50 disabled:opacity-50"
       >
         {own ? 'Move planes here' : 'Send planes here'}
       </button>

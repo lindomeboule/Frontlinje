@@ -8,12 +8,12 @@ import { goodsSprite, Sprite } from '../art/sprites';
 import { BUILDING_NAME, buildingName, HERO_NAME, MISSION_HELP, MISSION_NAME, unitNamed, UNIT_NAME } from '../words';
 import { Section } from './parts';
 
-const button = 'min-h-11 rounded-sm border border-ink/40 px-3 text-[14px] font-semibold hover:bg-ink/10 disabled:opacity-45';
+const button = 'min-h-9 rounded-sm border border-ink/40 px-3 text-[14px] font-semibold hover:bg-ink/10 disabled:opacity-45';
 const hoursTo = (view: NationView, tick: number): number => (tick - view.tick) / STEPS_PER_HOUR;
 
 function MissionPick({ value, war, label, onChange }: { value: SpyMission; war: boolean; label: string; onChange(m: SpyMission): void }) {
   return (
-    <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value as SpyMission)} className="h-11 min-w-0 flex-1 rounded-sm border border-ink/30 bg-parchment-light px-2 text-[15px]">
+    <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value as SpyMission)} className="h-9 min-w-0 flex-1 rounded-sm border border-ink/30 bg-parchment-light px-2 text-[15px]">
       {MISSIONS.map((m) => <option key={m} value={m} disabled={isHostile(m) && !war}>{MISSION_NAME[m]}{isHostile(m) && !war ? ' (only in war)' : ''}</option>)}
     </select>
   );

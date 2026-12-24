@@ -163,7 +163,7 @@ export function ScorePanel({ view, onClose }: { view: NationView; onClose(): voi
             </button>
           </header>
 
-          <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 py-4 font-body">
+          <div className="min-h-0 flex-1 space-y-3.5 overflow-y-auto px-3.5 py-3 font-body">
             <MissionCard view={view} />
             <ScoreBody view={view} />
           </div>

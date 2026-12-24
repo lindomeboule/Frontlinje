@@ -14,7 +14,7 @@ import { Production } from './Production';
 export const TO_DO = 'To do';
 /** the rows shown before the rest is asked for */
 const ROWS = 6;
-const row = 'flex min-h-11 w-full items-center gap-2.5 py-1 text-left font-body text-[16px] hover:bg-ink/5';
+const row = 'flex min-h-9 w-full items-center gap-2.5 py-0.5 text-left font-body text-[15px] hover:bg-ink/5';
 const none = 'font-body text-[15px] italic text-ink/75';
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -23,7 +23,7 @@ function Rows({ children }: { children: ReactNode[] }) {
   return (
     <>
       <ul className="divide-y divide-ink/15">{all ? children : children.slice(0, ROWS)}</ul>
-      {children.length > ROWS && <button type="button" onClick={() => setAll((a) => !a)} className="h-11 font-body text-[15px] font-semibold underline underline-offset-2">{all ? 'Show fewer' : `Show all ${children.length}`}</button>}
+      {children.length > ROWS && <button type="button" onClick={() => setAll((a) => !a)} className="h-9 font-body text-[15px] font-semibold underline underline-offset-2">{all ? 'Show fewer' : `Show all ${children.length}`}</button>}
     </>
   );
 }
@@ -38,10 +38,10 @@ const workName = (view: NationView, w: Work): string => `${cap(w.building ? buil
 export function ToDoBody(p: ListProps) {
   const [list, setList] = useState<List>(last);
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       <div role="tablist" aria-label="Lists" className="mt-1 flex overflow-hidden rounded-sm border border-ink/35 font-display text-[15px] font-semibold">
         {([['toDo', TO_DO], ['plan', 'Production'], ['provinces', 'Provinces']] as const).map(([id, label]) => (
-          <button key={id} type="button" role="tab" aria-selected={list === id} onClick={() => setList((last = id))} className={`h-11 flex-1 ${list === id ? 'chosen' : 'hover:bg-ink/10'}`}>{label}</button>
+          <button key={id} type="button" role="tab" aria-selected={list === id} onClick={() => setList((last = id))} className={`h-9 flex-1 ${list === id ? 'chosen' : 'hover:bg-ink/10'}`}>{label}</button>
         ))}
       </div>
       {list === 'toDo' ? <Waiting {...p} /> : list === 'plan' ? <Production view={p.view} order={p.order} onProvince={p.onProvince} /> : <Provinces {...p} />}
@@ -54,14 +54,14 @@ function Provinces({ view, onProvince }: ListProps) {
   const groups = provincesByGood(view), none = groups.filter((g) => !g.provinces.length), trend = moraleTrend(view);
   const held = [trend.tax && `−${trend.tax} for your tax`, trend.wars && `−${trend.wars} for your wars`].filter(Boolean).join(' and ');
   return (
-    <div className="space-y-4 font-body">
+    <div className="space-y-3 font-body">
       <p className="text-[15px] text-ink/80">Sorted by what they make<InfoDot about="production" /></p>
       {trend.lost > 0 ? <p className="copy text-[15px] font-semibold text-bad">Goods or pay are missing: morale falls by {trend.lost} a day in every province.</p>
         : held && <p className="copy text-[15px] text-ink/75">Morale can rise to {Math.max(0, MORALE_CAP - trend.tax - trend.wars)}% at most: {held}. A hospital raises it.</p>}
       {groups.filter((g) => g.provinces.length).map((g) => (
         <section key={g.good}>
           <h3 className="flex items-center gap-2 border-b border-ink/25 pb-1">
-            <Sprite name={g.good} size={32} />
+            <Sprite name={g.good} size={26} />
             <span className="flex-1 font-display text-[16px] font-semibold">{cap(STOCK_NAME[g.good])}</span>
             <span className="text-[16px] font-bold">{g.perDay} a day</span>
           </h3>
@@ -94,8 +94,8 @@ function Provinces({ view, onProvince }: ListProps) {
 function Next({ view, order, province, building, level }: { view: NationView; order(o: Order): void; province: ProvinceId; building: Building; level: number }) {
   const p = view.provinces[province], name = `${cap(buildingName(building, p.resource))}${level > 1 ? ` ${level}` : ''}`;
   return (
-    <button type="button" onClick={() => order({ type: 'plan', nation: view.me, province, building })} aria-label={`Put on the production list: ${name}, ${p.name}`} title="Put it on the production list" className="seal-green flex min-h-11 w-[132px] shrink-0 items-center gap-1.5 rounded-sm px-2 text-left font-body text-[14px] font-semibold leading-tight text-amber-50">
-      <Sprite name={buildingSprite(building, false)} size={26} /> <span>+ {name}</span>
+    <button type="button" onClick={() => order({ type: 'plan', nation: view.me, province, building })} aria-label={`Put on the production list: ${name}, ${p.name}`} title="Put it on the production list" className="seal-green flex min-h-8 w-[112px] shrink-0 items-center gap-1.5 rounded-sm px-2 text-left font-body text-[13px] font-semibold leading-tight text-amber-50">
+      <Sprite name={buildingSprite(building, false)} size={22} /> <span>+ {name}</span>
     </button>
   );
 }
@@ -103,7 +103,7 @@ function Next({ view, order, province, building, level }: { view: NationView; or
 function Waiting({ view, order, onProvince, onArmy }: ListProps) {
   const idle = idleProvinces(view), still = idleArmies(view).length, work = underWay(view);
   return (
-    <div className="space-y-5">
+    <div className="space-y-3.5">
       <Section title={idle.length ? `Building nothing (${idle.length})` : 'Provinces'} info="toDo">
         {idle.length ? (
           <Rows>
@@ -175,7 +175,7 @@ export function ToDoPanel({ onClose, ...body }: Parameters<typeof ToDoBody>[0] &
               <X className="h-5 w-5" aria-hidden />
             </button>
           </header>
-          <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4"><ToDoBody {...body} /></div>
+          <div className="min-h-0 flex-1 overflow-y-auto px-3.5 py-3"><ToDoBody {...body} /></div>
         </div>
       </div>
     </aside>

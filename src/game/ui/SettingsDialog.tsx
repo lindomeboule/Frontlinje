@@ -28,7 +28,7 @@ export function SettingsDialog({ onClose }: { onClose(): void }) {
   return (
     <div className="pointer-events-auto absolute inset-0 z-[45] flex items-center justify-center p-3" onClick={onClose}>
       <section role="dialog" aria-label={LABEL} onClick={(e) => e.stopPropagation()} className="wood-frame flex max-h-full w-[min(94vw,420px)] flex-col rounded-sm border border-amber-500/50 p-1.5 shadow-2xl">
-        <div className="parchment min-h-0 space-y-4 overflow-y-auto rounded-[2px] px-4 pb-5 pt-3 font-body text-ink">
+        <div className="parchment min-h-0 space-y-3 overflow-y-auto rounded-[2px] px-4 pb-5 pt-3 font-body text-ink">
           <header className="flex items-center gap-2">
             <h2 className="flex-1 font-display text-[24px] font-bold">{LABEL}</h2>
             <button type="button" onClick={onClose} aria-label="Close" className="-mr-2 flex h-11 w-11 items-center justify-center rounded-sm hover:bg-ink/10"><X className="h-5 w-5" aria-hidden /></button>
@@ -38,7 +38,7 @@ export function SettingsDialog({ onClose }: { onClose(): void }) {
               <legend className="text-[16px] font-semibold">{r.name}</legend>
               <div className="mt-1 flex overflow-hidden rounded-sm border border-ink/35">
                 {CHOICES[r.key].map((v) => (
-                  <button key={v} type="button" aria-pressed={s[r.key] === v} onClick={() => setSettings({ [r.key]: v } as Partial<Settings>)} className={`min-h-11 flex-1 border-l border-ink/25 px-1 text-[15px] first:border-l-0 ${s[r.key] === v ? 'chosen font-bold' : 'hover:bg-ink/10'}`}>{r.names[v]}</button>
+                  <button key={v} type="button" aria-pressed={s[r.key] === v} onClick={() => setSettings({ [r.key]: v } as Partial<Settings>)} className={`min-h-9 flex-1 border-l border-ink/25 px-1 text-[15px] first:border-l-0 ${s[r.key] === v ? 'chosen font-bold' : 'hover:bg-ink/10'}`}>{r.names[v]}</button>
                 ))}
               </div>
               <p className="mt-0.5 text-[13px] text-ink/70">{r.note}</p>

@@ -60,12 +60,12 @@ export function FirstSteps({ view, looked, onStep, compact = false }: { view: Na
     <section aria-label="First steps" className="parchment pointer-events-auto w-full rounded-sm border border-amber-600/60 font-body text-ink shadow-xl">
       <div className="flex items-center">
         {compact && !open && (
-          <button type="button" disabled={!next} onClick={() => next && take(next.key)} className="flex min-h-11 min-w-0 flex-1 items-center gap-2 py-1 pl-3 text-left text-[16px] leading-tight">
+          <button type="button" disabled={!next} onClick={() => next && take(next.key)} className="flex min-h-9 min-w-0 flex-1 items-center gap-2 py-1 pl-3 text-left text-[16px] leading-tight">
             <span className="shrink-0 text-[14px] text-ink/70">{done.length} of {steps.length}</span>
             <span className="min-w-0 font-semibold">{next ? next.text : 'All done'}{next && hint === next.key && <span className="block text-[13px] font-normal italic text-ink/75">{next.how}</span>}</span>
           </button>
         )}
-        <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label={compact && !open ? 'Show all the first steps' : undefined} className={`flex h-11 items-center gap-2 px-3 text-left font-display text-[15px] font-semibold ${compact && !open ? 'shrink-0' : 'min-w-0 flex-1'}`}>
+        <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label={compact && !open ? 'Show all the first steps' : undefined} className={`flex h-9 items-center gap-2 px-3 text-left font-display text-[15px] font-semibold ${compact && !open ? 'shrink-0' : 'min-w-0 flex-1'}`}>
           {!(compact && !open) && <>First steps <span className="font-body text-[14px] font-normal text-ink/70">{done.length} of {steps.length}</span></>}
           {open ? <ChevronUp className="ml-auto h-4 w-4" aria-hidden /> : <ChevronDown className="ml-auto h-4 w-4" aria-hidden />}
         </button>

@@ -14,8 +14,8 @@ export function PlaceSign({ kind, size }: { kind: PlaceKind; size: number }) {
 
 export function PlaceRow({ kind }: { kind: PlaceKind }) {
   return (
-    <div className="flex items-center gap-2.5 rounded-sm border border-amber-600 bg-lit px-2.5 py-1.5 font-body">
-      <PlaceSign kind={kind} size={36} />
+    <div className="flex items-center gap-2.5 rounded-sm border border-amber-600 bg-lit px-2.5 py-1 font-body">
+      <PlaceSign kind={kind} size={30} />
       <div className="min-w-0 leading-tight">
         <div className="text-[16px] font-semibold">{PLACE_NAME[kind]}<InfoDot about="places" /></div>
         <div className="copy text-[14px] text-ink/80">{PLACE_TEXT[kind]}</div>

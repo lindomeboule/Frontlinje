@@ -49,7 +49,7 @@ export function HeroSpot({ view, target, order, dark = false, tile = false }: { 
   if (!hasHeroes(eraOf(view.map))) return null;
   const { posts, slots } = view.heroes;
   const here = posts.find((p) => ('army' in target ? p.army === target.army : p.province === target.province));
-  const btn = `flex min-h-11 items-center justify-center gap-1.5 rounded-sm border px-3 font-display text-[14px] font-semibold ${dark ? 'border-amber-500/40 text-amber-50 hover:bg-wood-light' : 'border-ink/40 hover:bg-ink/10'}`;
+  const btn = `flex min-h-9 items-center justify-center gap-1.5 rounded-sm border px-3 font-display text-[14px] font-semibold ${dark ? 'border-amber-500/40 text-amber-50 hover:bg-wood-light' : 'border-ink/40 hover:bg-ink/10'}`;
   const small = tile ? 'h-12 w-14 rounded-sm border border-amber-500/40 font-body text-[13px] font-semibold leading-tight text-amber-50 hover:bg-wood-light' : btn;
   const withArmy = here?.army !== undefined ? view.armies.find((a) => a.id === here.army) : undefined;
   // it can step out of a town, or of troops that stand still
@@ -124,14 +124,14 @@ export function HeroesBody({ view, order }: { view: NationView; order?(o: Order)
           const post = posts.find((p) => p.hero === hero);
           return (
             <li key={hero} className={`flex items-center gap-2.5 py-1.5 ${post && !isAway(post) ? 'bg-lit' : ''}`}>
-              <Portrait hero={hero} size={56} />
+              <Portrait hero={hero} size={44} />
               <div className="min-w-0 flex-1 leading-tight">
                 <div className="text-[16px] font-bold">{HERO_NAME[hero]}</div>
                 <div className="copy text-[14px] text-ink/80">{HERO_BONUS[hero]}</div>
                 {post && <div className="text-[13px] font-semibold text-brass">{whereIs(view, post)}</div>}
               </div>
               {post && !isAway(post) && order && (
-                <button type="button" className="min-h-11 shrink-0 rounded-sm border border-ink/40 px-2 text-[14px] font-semibold hover:bg-ink/10" onClick={() => order({ type: 'hero', nation: view.me, hero })}>Call home</button>
+                <button type="button" className="min-h-9 shrink-0 rounded-sm border border-ink/40 px-2 text-[14px] font-semibold hover:bg-ink/10" onClick={() => order({ type: 'hero', nation: view.me, hero })}>Call home</button>
               )}
             </li>
           );
@@ -140,7 +140,7 @@ export function HeroesBody({ view, order }: { view: NationView; order?(o: Order)
     </section>
   );
   return (
-    <div className="space-y-4 font-body text-ink">
+    <div className="space-y-3 font-body text-ink">
       <div className="rounded-sm border border-ink/20 bg-parchment-light/60 px-3 py-2 text-[15px]">
         <b>Heroes: {heroesOut(posts)} of {slots} out.</b>{' '}
         {slots < HEROES_MOST ? `Hold ${slots === 1 ? 'a whole region' : 'two whole regions'} and you may have ${slots + 1}. ` : ''}
@@ -176,7 +176,7 @@ export function HeroesPanel({ view, order, onClose }: { view: NationView; order(
               <X className="h-5 w-5" aria-hidden />
             </button>
           </header>
-          <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4"><HeroesBody view={view} order={order} /></div>
+          <div className="min-h-0 flex-1 overflow-y-auto px-3.5 py-3"><HeroesBody view={view} order={order} /></div>
         </div>
       </div>
     </aside>

@@ -45,14 +45,14 @@ export function Market({ goods, stock, prices, step, days, autoFood, onMarket, o
   onAutoFood?(on: boolean): void;
 }) {
   const [amount, setAmount] = useState(50);
-  const button = 'flex min-h-11 w-[86px] shrink-0 flex-col items-center justify-center rounded-sm px-2 text-[13px] font-semibold leading-tight text-amber-50 disabled:cursor-not-allowed disabled:opacity-40';
+  const button = 'flex min-h-9 w-[86px] shrink-0 flex-col items-center justify-center rounded-sm px-2 text-[13px] font-semibold leading-tight text-amber-50 disabled:cursor-not-allowed disabled:opacity-40';
   return (
     <div className="space-y-2 font-body">
       <div className="flex items-center gap-2" role="group" aria-label="Amount">
         <span className="text-[15px] font-semibold">Amount</span>
         <div className="flex overflow-hidden rounded-sm border border-ink/35">
           {AMOUNTS.map((n) => (
-            <button key={n} type="button" aria-pressed={amount === n} onClick={() => setAmount(n)} className={`h-11 min-w-12 px-3 text-[15px] font-semibold ${amount === n ? 'chosen' : 'hover:bg-ink/10'}`}>
+            <button key={n} type="button" aria-pressed={amount === n} onClick={() => setAmount(n)} className={`h-9 min-w-12 px-3 text-[15px] font-semibold ${amount === n ? 'chosen' : 'hover:bg-ink/10'}`}>
               {n}
             </button>
           ))}
@@ -91,7 +91,7 @@ export function Market({ goods, stock, prices, step, days, autoFood, onMarket, o
         })}
       </ul>
       {onAutoFood && (
-        <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-sm border border-ink/20 bg-parchment-light/60 px-3 py-2">
+        <label className="flex min-h-9 cursor-pointer items-center gap-3 rounded-sm border border-ink/20 bg-parchment-light/60 px-3 py-2">
           <input type="checkbox" className="h-5 w-5 shrink-0 accent-[#55602f]" checked={autoFood} onChange={(e) => onAutoFood(e.target.checked)} />
           <span className="leading-tight">
             <span className="block text-[15px] font-semibold">Buy what runs low</span>

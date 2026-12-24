@@ -30,10 +30,10 @@ export function InboxList({ view, onRespond }: { view: NationView; onRespond(pro
         <section key={p.id} role="alert" className="parchment pointer-events-auto rounded-sm border border-amber-600/60 px-3 py-2 font-body text-ink shadow-xl">
           <p className="text-[15px]">{proposalText(view, p)}</p>
           <div className="mt-2 flex gap-2">
-            <button type="button" onClick={() => onRespond(p.id, true)} className="flex h-11 flex-1 items-center justify-center gap-1 rounded-sm seal-green font-display text-[14px] font-semibold text-amber-50">
+            <button type="button" onClick={() => onRespond(p.id, true)} className="flex h-9 flex-1 items-center justify-center gap-1 rounded-sm seal-green font-display text-[14px] font-semibold text-amber-50">
               <Check className="h-4 w-4" aria-hidden /> {YES}
             </button>
-            <button type="button" onClick={() => onRespond(p.id, false)} className="flex h-11 flex-1 items-center justify-center gap-1 rounded-sm border border-ink/40 font-display text-[14px] font-semibold hover:bg-ink/10">
+            <button type="button" onClick={() => onRespond(p.id, false)} className="flex h-9 flex-1 items-center justify-center gap-1 rounded-sm border border-ink/40 font-display text-[14px] font-semibold hover:bg-ink/10">
               <X className="h-4 w-4" aria-hidden /> {NO}
             </button>
           </div>

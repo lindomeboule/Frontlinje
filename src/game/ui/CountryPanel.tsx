@@ -192,7 +192,7 @@ export function CountryPanelBody({ info, onPolicy, onDiplomacy, onMarket, onAuto
             role="tab"
             aria-selected={tab === t.id}
             onClick={() => setTab(t.id)}
-            className={`-mb-px flex min-h-11 min-w-0 flex-col items-center gap-0 border-b-2 font-semibold transition-colors ${compact ? 'flex-auto justify-center px-1 font-body text-[15px]' : 'flex-1 justify-end pt-0.5 font-display text-[13px]'} ${tab === t.id ? 'border-mark text-ink' : 'border-transparent text-ink/55 hover:text-ink'}`}
+            className={`-mb-px flex min-h-9 min-w-0 flex-col items-center gap-0 border-b-2 font-semibold transition-colors ${compact ? 'flex-auto justify-center px-1 font-body text-[15px]' : 'flex-1 justify-end pt-0.5 font-display text-[13px]'} ${tab === t.id ? 'border-mark text-ink' : 'border-transparent text-ink/55 hover:text-ink'}`}
           >
             {!compact && t.sprite && (
               <span className={tab === t.id ? '' : 'opacity-70'}>
@@ -204,7 +204,7 @@ export function CountryPanelBody({ info, onPolicy, onDiplomacy, onMarket, onAuto
         ))}
       </nav>
 
-      <div className={`min-h-0 flex-1 overflow-y-auto ${compact ? 'space-y-4 px-3 py-2.5' : 'space-y-5 px-4 py-4'}`}>
+      <div className={`min-h-0 flex-1 overflow-y-auto ${compact ? 'space-y-2.5 px-3 py-2' : 'space-y-3.5 px-3.5 py-3'}`}>
         {tab === 'overview' && <Overview info={info} />}
         {tab === 'economy' && <Economy info={info} onPolicy={onPolicy} onMarket={onMarket} onAutoFood={onAutoFood} />}
         {tab === 'diplomacy' && <Diplomacy info={info} onDiplomacy={onDiplomacy} />}
@@ -304,7 +304,7 @@ function Rescue({ good, own, onMarket }: { good: GoodStatus; own: OwnBooks; onMa
   const deal = rescue(good.good, own.stock, own.prices, own.marketStep);
   if (!deal) return null;
   return (
-    <button type="button" onClick={() => onMarket(good.good, deal.amount)} className="seal-green flex min-h-11 shrink-0 flex-col items-center justify-center rounded-sm px-2.5 text-[13px] font-semibold leading-tight text-amber-50">
+    <button type="button" onClick={() => onMarket(good.good, deal.amount)} className="seal-green flex min-h-9 shrink-0 flex-col items-center justify-center rounded-sm px-2.5 text-[13px] font-semibold leading-tight text-amber-50">
       Buy {deal.amount}
       <span className="font-normal">−{deal.money} money</span>
     </button>
@@ -400,7 +400,7 @@ function Diplomacy({ info, onDiplomacy }: { info: CountryInfo; onDiplomacy: Coun
                   disabled={a.disabled !== null}
                   title={a.help}
                   onClick={() => (a.action === 'trade' ? setTrading((t) => !t) : a.action === 'pact' ? setPromising((t) => !t) : onDiplomacy(a.action, info.id))}
-                  className={`flex h-11 w-full items-center justify-center gap-2 rounded-sm font-display text-[14px] font-semibold tracking-wide disabled:cursor-not-allowed disabled:opacity-50 ${a.action === 'declareWar' || a.action === 'cancelTreaty' ? 'seal text-amber-50' : 'border border-ink/40 hover:bg-ink/10'}`}
+                  className={`flex h-9 w-full items-center justify-center gap-2 rounded-sm font-display text-[14px] font-semibold tracking-wide disabled:cursor-not-allowed disabled:opacity-50 ${a.action === 'declareWar' || a.action === 'cancelTreaty' ? 'seal text-amber-50' : 'border border-ink/40 hover:bg-ink/10'}`}
                 >
                   {ACTION_ICON[a.action]}
                   {a.label}
@@ -408,7 +408,7 @@ function Diplomacy({ info, onDiplomacy }: { info: CountryInfo; onDiplomacy: Coun
                 <p className="copy mt-0.5 font-body text-[13px] italic text-ink/65">{a.disabled ?? a.help}</p>
                 {a.action === 'pact' && promising && a.disabled === null && (
                   <div className="mt-1 flex gap-2" role="group" aria-label="For how long">
-                    {PACT_DAYS.map((d) => <button key={d} type="button" onClick={() => { onDiplomacy('pact', info.id, undefined, d); setPromising(false); }} className="h-11 flex-1 rounded-sm seal font-display text-[14px] font-semibold text-amber-50">{d} days</button>)}
+                    {PACT_DAYS.map((d) => <button key={d} type="button" onClick={() => { onDiplomacy('pact', info.id, undefined, d); setPromising(false); }} className="h-9 flex-1 rounded-sm seal font-display text-[14px] font-semibold text-amber-50">{d} days</button>)}
                   </div>
                 )}
                 {a.action === 'trade' && trading && a.disabled === null && info.own && (
@@ -436,7 +436,7 @@ function TradeForm({ stock, onSend }: { stock: Stock; onSend(t: Trade): void }) 
   const [get, setGet] = useState<keyof Stock>('food');
   const [giveAmount, setGiveAmount] = useState(20);
   const [getAmount, setGetAmount] = useState(20);
-  const field = 'h-11 rounded-sm border border-ink/30 bg-parchment-light px-2 font-body text-[16px]';
+  const field = 'h-9 rounded-sm border border-ink/30 bg-parchment-light px-2 font-body text-[16px]';
   const ok = give !== get && giveAmount > 0 && getAmount > 0 && giveAmount <= stock[give];
   return (
     <form
@@ -461,7 +461,7 @@ function TradeForm({ stock, onSend }: { stock: Stock; onSend(t: Trade): void }) 
         </select>
       </div>
       {giveAmount > stock[give] && <p className="copy text-[13px] italic text-bad">You only have {stock[give]} {STOCK_NAME[give]}.</p>}
-      <button type="submit" disabled={!ok} className="h-11 w-full rounded-sm border border-ink/40 font-display text-[14px] font-semibold hover:bg-ink/10 disabled:opacity-50">
+      <button type="submit" disabled={!ok} className="h-9 w-full rounded-sm border border-ink/40 font-display text-[14px] font-semibold hover:bg-ink/10 disabled:opacity-50">
         Send the proposal
       </button>
     </form>

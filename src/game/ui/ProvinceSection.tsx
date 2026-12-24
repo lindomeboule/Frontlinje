@@ -105,7 +105,7 @@ interface Choice {
 /** Three facts at a glance: what it makes, how content it is, what the land is like. */
 function Fact({ picture, value, label }: { picture: ReactNode; value: ReactNode; label: string }) {
   return (
-    <div className="flex min-w-0 flex-auto items-center gap-2 px-2 py-1.5">
+    <div className="flex min-w-0 flex-auto items-center gap-1.5 px-2 py-1">
       {picture}
       <div className="min-w-0 leading-tight">
         <div className="text-[17px] font-bold">{value}</div>
@@ -159,7 +159,7 @@ function Waiting({ list, onOff, off = 'Take off the list and get the price back'
   );
 }
 
-const orderClass = (c: Choice): string => `${c.lack.length ? 'seal-gold text-wood-dark' : 'seal-green text-amber-50'} min-h-11 shrink-0 rounded-sm px-1 text-[14px] font-semibold leading-tight`;
+const orderClass = (c: Choice): string => `${c.lack.length ? 'seal-gold text-wood-dark' : 'seal-green text-amber-50'} min-h-8 shrink-0 rounded-sm px-1 text-[13px] font-semibold leading-tight`;
 const orderLabel = (c: Choice, verb: string): string => `${c.lack.length ? `Buy and ${verb.toLowerCase()}` : verb}: ${c.name}`;
 
 /** The phone's list: a short row each. A tap on it tells more, the button orders. */
@@ -168,10 +168,10 @@ function ShortRows({ list, verb, line, more }: { list: Choice[]; verb: string; /
   return (
     <ul className="divide-y divide-ink/10 rounded-sm border border-ink/20 bg-parchment-light/60">
       {list.map((c) => (
-        <li key={c.key} className="px-2 py-1">
+        <li key={c.key} className="px-2 py-0.5">
           <div className="flex items-center gap-2">
-            <button type="button" aria-expanded={open === c.key} onClick={() => setOpen(open === c.key ? null : c.key)} className="flex min-h-11 min-w-0 flex-1 items-center gap-2 text-left">
-              <Sprite name={c.sprite} size={36} />
+            <button type="button" aria-expanded={open === c.key} onClick={() => setOpen(open === c.key ? null : c.key)} className="flex min-h-9 min-w-0 flex-1 items-center gap-2 text-left">
+              <Sprite name={c.sprite} size={30} />
               <span className="min-w-0 flex-1 space-y-0.5">
                 <span className="flex flex-wrap items-center gap-x-2 text-[16px] font-semibold leading-tight">{c.name}{c.level && <Level level={c.level} />}{line?.(c)}</span>
                 <span className="flex flex-wrap items-center gap-x-2 text-[14px] leading-tight">
@@ -180,7 +180,7 @@ function ShortRows({ list, verb, line, more }: { list: Choice[]; verb: string; /
                 </span>
               </span>
             </button>
-            <button type="button" onClick={c.order} aria-label={orderLabel(c, verb)} className={`${orderClass(c)} w-[66px]`}>{c.lack.length ? `Buy & ${verb.toLowerCase()}` : verb}</button>
+            <button type="button" onClick={c.order} aria-label={orderLabel(c, verb)} className={`${orderClass(c)} w-[58px]`}>{c.lack.length ? `Buy & ${verb.toLowerCase()}` : verb}</button>
           </div>
           {open === c.key && <div className="copy space-y-1 pb-1 pl-11 text-[15px] leading-snug text-ink/80">{more(c)}</div>}
           {open === c.key && c.lack.length > 0 && c.buy && <div className="copy pb-1 pl-11 text-[14px] font-semibold text-brass">{purchaseText(c.buy)}</div>}
@@ -194,7 +194,7 @@ function ShortRows({ list, verb, line, more }: { list: Choice[]; verb: string; /
 /** instead of buying what is lacking: the production list, where the country saves for it */
 function SaveFor({ c }: { c: Choice }) {
   if (!c.save) return null;
-  return <button type="button" onClick={c.save} aria-label={`Save for it: ${c.name}`} title="Put it on the production list. It is paid for when it starts." className="min-h-11 text-left text-[14px] font-semibold text-ink underline underline-offset-2">Save for it on the list</button>;
+  return <button type="button" onClick={c.save} aria-label={`Save for it: ${c.name}`} title="Put it on the production list. It is paid for when it starts." className="min-h-9 text-left text-[14px] font-semibold text-ink underline underline-offset-2">Save for it on the list</button>;
 }
 
 /** what cannot be ordered yet, folded away with what it waits for */
@@ -202,7 +202,7 @@ function NotYet({ list, open }: { list: Choice[]; open: boolean }) {
   if (!list.length) return null;
   return (
     <details open={open} className="rounded-sm border border-ink/15">
-      <summary className="flex min-h-11 cursor-pointer items-center px-3 text-[14px] font-semibold text-ink/75 hover:bg-ink/5">{notYet(list.length)}</summary>
+      <summary className="flex min-h-9 cursor-pointer items-center px-3 text-[14px] font-semibold text-ink/75 hover:bg-ink/5">{notYet(list.length)}</summary>
       <ul className="divide-y divide-ink/10 border-t border-ink/10">
         {list.map((c) => (
           <li key={c.key} title={c.help} className="flex items-center gap-2.5 px-2 py-1.5">
@@ -233,8 +233,8 @@ function Choices({ list, verb, busy, done }: { list: Choice[]; verb: string; bus
       {ready.length > 0 && phone ? <ShortRows list={ready} verb={verb} more={(c) => c.help} /> : ready.length > 0 ? (
         <ul className="divide-y divide-ink/10 rounded-sm border border-ink/20 bg-parchment-light/60">
           {ready.map((c) => (
-            <li key={c.key} className="flex items-center gap-2.5 px-2 py-2">
-              <Sprite name={c.sprite} size={44} />
+            <li key={c.key} className="flex items-center gap-2.5 px-2 py-1.5">
+              <Sprite name={c.sprite} size={36} />
               <div className="min-w-0 flex-1 space-y-0.5">
                 <div className="flex items-center gap-2 text-[16px] font-semibold leading-tight">{c.name}{c.level && <Level level={c.level} />}</div>
                 <div className="copy text-[13px] leading-snug text-ink/70">{c.help}</div>
@@ -245,7 +245,7 @@ function Choices({ list, verb, busy, done }: { list: Choice[]; verb: string; bus
                 {c.lack.length > 0 && c.buy && <div className="copy text-[13px] font-semibold text-brass">{purchaseText(c.buy)}</div>}
                 {c.lack.length > 0 && <SaveFor c={c} />}
               </div>
-              <button type="button" onClick={c.order} aria-label={orderLabel(c, verb)} className={`${orderClass(c)} w-[78px]`}>
+              <button type="button" onClick={c.order} aria-label={orderLabel(c, verb)} className={`${orderClass(c)} w-[66px]`}>
                 {c.lack.length ? `Buy & ${verb.toLowerCase()}` : verb}
               </button>
             </li>
@@ -290,7 +290,7 @@ function Units({ list, verb, busy, free }: { /** what costs nothing to keep in t
             free={free(c.key as Recruit)}
             locked={can(c) ? undefined : (c.first ?? cap(missingText(c.lack)))}
             action={can(c) && !busy && (
-              <button type="button" onClick={c.order} aria-label={orderLabel(c, verb)} title={c.lack.length && c.buy ? purchaseText(c.buy) : undefined} className={`${orderClass(c)} w-[78px]`}>
+              <button type="button" onClick={c.order} aria-label={orderLabel(c, verb)} title={c.lack.length && c.buy ? purchaseText(c.buy) : undefined} className={`${orderClass(c)} w-[66px]`}>
                 {c.lack.length ? `Buy & ${verb.toLowerCase()}` : verb}
               </button>
             )}
@@ -310,7 +310,7 @@ function Units({ list, verb, busy, free }: { /** what costs nothing to keep in t
 }
 
 /** on a phone the name stands in the sheet's title already */
-const Plain = ({ children }: { title: string; info?: InfoKey; children: ReactNode }) => <section className="space-y-2.5">{children}</section>;
+const Plain = ({ children }: { title: string; info?: InfoKey; children: ReactNode }) => <section className="space-y-2">{children}</section>;
 
 /** A province: what it gives and has, what is under way, and for the player's own one list at a time of what it can build or recruit. */
 export function ProvinceSection({ rules, province: p, ownerName, isCapital, stock, tick, perks, region, prices = normalPrices(), marketStep = 5, factoryBonus = 0, drones = null, airBases = [], hero, rally, plan, onUnqueue, onFly, onAirPatrol, onBuild, onRecruit, onDrone }: ProvinceSectionProps) {
@@ -360,10 +360,10 @@ export function ProvinceSection({ rules, province: p, ownerName, isCapital, stoc
   return (
     <Frame title={p.name} info="province">
       <div className="flex divide-x divide-ink/15 rounded-sm border border-ink/20 bg-parchment-light/60 font-body">
-        <Fact picture={<Sprite name={goodsSprite(p.resource)} size={38} />} value={yieldNow ? `+${yieldNow[0]} ${STOCK_NAME[p.resource]}` : good} label={yieldNow ? 'a day' : 'Makes'} />
-        <Fact picture={<Sprite name={isCapital ? 'capital' : 'town'} size={38} />} value={TERRAIN_NAME[p.terrain]} label={isCapital ? 'Capital' : mine ? 'Your land' : ownerName} />
+        <Fact picture={<Sprite name={goodsSprite(p.resource)} size={30} />} value={yieldNow ? `+${yieldNow[0]} ${STOCK_NAME[p.resource]}` : good} label={yieldNow ? 'a day' : 'Makes'} />
+        <Fact picture={<Sprite name={isCapital ? 'capital' : 'town'} size={30} />} value={TERRAIN_NAME[p.terrain]} label={isCapital ? 'Capital' : mine ? 'Your land' : ownerName} />
         {p.morale !== null && (
-          <div className="min-w-[72px] flex-1 space-y-1 px-2.5 py-1.5 leading-tight">
+          <div className="min-w-[72px] flex-1 space-y-1 px-2.5 py-1 leading-tight">
             <div className="text-[17px] font-bold">{p.morale}%</div>
             <Bar value={p.morale / 100} tone={p.morale < 35 ? 'red' : 'ink'} />
             <div className="text-[13px] text-ink/65">Morale</div>
@@ -371,30 +371,8 @@ export function ProvinceSection({ rules, province: p, ownerName, isCapital, stoc
         )}
       </div>
 
-      {mine && (
-        <div className="rounded-sm border border-ink/20 bg-parchment-light/60 px-2.5 py-1.5 font-body">
-          <p className="text-[15px] font-semibold leading-tight">{extras.length ? 'What it gives extra' : 'Nothing extra yet'}<InfoDot about="extra" /></p>
-          {extras.length ? (
-            <ul className="text-[15px] leading-snug">
-              {extras.map((x) => <li key={x.from + x.of} className="flex justify-between gap-2"><span>{x.from}</span><span className={`shrink-0 font-semibold ${x.percent > 0 ? 'text-good' : 'text-bad'}`}>{x.percent > 0 ? '+' : '−'}{Math.abs(x.percent)}% {x.of}</span></li>)}
-            </ul>
-          ) : <p className="copy text-[14px] text-ink/75">Build a {buildingName('works', p.resource)} here for {WORKS_PERCENT[0]}% more {STOCK_NAME[p.resource]}.</p>}
-        </div>
-      )}
-
       {p.place && <PlaceRow kind={p.place} />}
-      {region && <RegionRow r={region} mine={mine} info />}
-
-      {p.visible && p.buildings.length > 0 && (
-        <ul className="flex flex-wrap gap-x-3 gap-y-1 font-body text-[14px]">
-          {p.buildings.map((b) => (
-            <li key={b} title={buildingHelp(b, levelOf(p, b))} className="flex items-center gap-1.5">
-              <Sprite name={buildingSprite(b, false)} size={30} /> {cap(buildingName(b, p.resource))} <Level level={levelOf(p, b)} />
-            </li>
-          ))}
-        </ul>
-      )}
-
+      {/* what can be done here comes before what there is to know */}
       {mine && p.construction && (
         <UnderWay sprite={buildingSprite(p.construction.building, true)} name={`${buildingName(p.construction.building, p.resource)}${levelOf(p, p.construction.building) ? `, level ${levelOf(p, p.construction.building) + 1}` : ''}`} hours={hours(p.construction.done)} share={1 - (p.construction.done - tick) / workSteps(p, p.construction.building, undefined, perks?.faster)} />
       )}
@@ -406,28 +384,13 @@ export function ProvinceSection({ rules, province: p, ownerName, isCapital, stoc
 
       {mine && p.recruitQueue && <Waiting list={p.recruitQueue.map((u) => ({ sprite: unitSprite(u), name: UNIT_NAME[u] }))} onOff={onUnqueue && ((i) => onUnqueue('recruit', i))} />}
       {mine && listed('recruit')}
-      {mine && (p.drones ?? 0) > 0 && (
-        <p className="copy flex items-center gap-2 rounded-sm border border-ink/20 bg-parchment-light/60 px-2 py-1.5 font-body text-[15px]">
-          <Sprite name="drone" size={36} /> <span>{dronesReady(p.drones!)}<InfoDot about="drones" /></span>
-        </p>
-      )}
-      {hero}
-      {p.planes && <PlanesHere planes={p.planes} patrol={p.airPatrol} onPatrol={mine ? onAirPatrol : undefined} />}
-      {onFly && <SendPlanes key={p.id} bases={airBases} target={p} own={mine} onSend={onFly} />}
-      {drones && (
-        <button type="button" onClick={onDrone} className="seal flex min-h-12 w-full items-center gap-3 rounded-sm px-3 py-1.5 text-left font-display text-[15px] font-semibold tracking-wide text-amber-50">
-          <Sprite name="drone" size={36} />
-          <span className="flex-1">{SEND_DRONE}<span className="block font-body text-[13px] font-normal opacity-90">{droneNote(drones.ready, drones.hours)}</span></span>
-        </button>
-      )}
-
       {mine && (
         <div ref={orders} className="space-y-2">
           <div className="flex items-center">
           <div role="tablist" aria-label="Orders" className="flex min-w-0 flex-1 overflow-hidden rounded-sm border border-ink/35 font-display text-[15px] font-semibold">
-            {([['build', BUILD, 'barracks'], ['upgrade', UPGRADE, 'factory'], ['recruit', RECRUIT, 'soldier']] as const).map(([id, label, sprite]) => (
-              <button key={id} type="button" role="tab" aria-selected={shown === id} onClick={() => setShown(id)} className={`flex h-14 min-w-0 flex-1 flex-col items-center justify-center text-[14px] leading-none ${shown === id ? 'chosen' : 'hover:bg-ink/10'}`}>
-                <Sprite name={sprite} size={28} /> {label}
+            {([['build', BUILD], ['upgrade', UPGRADE], ['recruit', RECRUIT]] as const).map(([id, label]) => (
+              <button key={id} type="button" role="tab" aria-selected={shown === id} onClick={() => setShown(id)} className={`flex h-9 min-w-0 flex-1 items-center justify-center text-[14px] leading-none ${shown === id ? 'chosen' : 'hover:bg-ink/10'}`}>
+                {label}
               </button>
             ))}
           </div>
@@ -444,19 +407,57 @@ export function ProvinceSection({ rules, province: p, ownerName, isCapital, stoc
               <div className="mb-2 rounded-sm border border-ink/20 bg-parchment-light/60 px-2.5 py-1.5 font-body">
                 <label className="flex flex-wrap items-center gap-x-2 text-[15px]">
                   <span className="font-semibold">New troops go to<InfoDot about="rally" /></span>
-                  <select value={rally.to ?? ''} onChange={(k) => rally.onChange(k.target.value === '' ? null : Number(k.target.value), false)} className="h-11 min-w-0 flex-1 rounded-sm border border-ink/30 bg-parchment-light px-2 text-[16px]">
+                  <select value={rally.to ?? ''} onChange={(k) => rally.onChange(k.target.value === '' ? null : Number(k.target.value), false)} className="h-9 min-w-0 flex-1 rounded-sm border border-ink/30 bg-parchment-light px-2 text-[16px]">
                     <option value="">They stay here</option>
                     {rally.places.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
                   </select>
                 </label>
-                {rally.to !== undefined && <button type="button" onClick={() => rally.onChange(rally.to!, true)} className="h-11 text-[15px] font-semibold underline underline-offset-2">Send all new troops in the country there</button>}
-                {rally.to === undefined && <button type="button" onClick={() => rally.onChange(p.id, true)} className="h-11 text-[15px] font-semibold underline underline-offset-2">Gather all new troops here</button>}
+                {rally.to !== undefined && <button type="button" onClick={() => rally.onChange(rally.to!, true)} className="h-9 text-[15px] font-semibold underline underline-offset-2">Send all new troops in the country there</button>}
+                {rally.to === undefined && <button type="button" onClick={() => rally.onChange(p.id, true)} className="h-9 text-[15px] font-semibold underline underline-offset-2">Gather all new troops here</button>}
               </div>
             )}
             <Units free={(u) => rules?.levy === true && u === 'infantry'} list={units} verb={later.recruit || p.recruiting ? QUEUE : RECRUIT} busy={waits.recruit >= places ? queueFull(places) : undefined} />
           </div>
         </div>
       )}
+      {mine && (
+        <div className="rounded-sm border border-ink/20 bg-parchment-light/60 px-2.5 py-1.5 font-body">
+          <p className="text-[15px] font-semibold leading-tight">{extras.length ? 'What it gives extra' : 'Nothing extra yet'}<InfoDot about="extra" /></p>
+          {extras.length ? (
+            <ul className="text-[15px] leading-snug">
+              {extras.map((x) => <li key={x.from + x.of} className="flex justify-between gap-2"><span>{x.from}</span><span className={`shrink-0 font-semibold ${x.percent > 0 ? 'text-good' : 'text-bad'}`}>{x.percent > 0 ? '+' : '−'}{Math.abs(x.percent)}% {x.of}</span></li>)}
+            </ul>
+          ) : <p className="copy text-[14px] text-ink/75">Build a {buildingName('works', p.resource)} here for {WORKS_PERCENT[0]}% more {STOCK_NAME[p.resource]}.</p>}
+        </div>
+      )}
+
+      {region && <RegionRow r={region} mine={mine} info />}
+
+      {p.visible && p.buildings.length > 0 && (
+        <ul className="flex flex-wrap gap-x-3 gap-y-1 font-body text-[14px]">
+          {p.buildings.map((b) => (
+            <li key={b} title={buildingHelp(b, levelOf(p, b))} className="flex items-center gap-1.5">
+              <Sprite name={buildingSprite(b, false)} size={30} /> {cap(buildingName(b, p.resource))} <Level level={levelOf(p, b)} />
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {mine && (p.drones ?? 0) > 0 && (
+        <p className="copy flex items-center gap-2 rounded-sm border border-ink/20 bg-parchment-light/60 px-2 py-1.5 font-body text-[15px]">
+          <Sprite name="drone" size={36} /> <span>{dronesReady(p.drones!)}<InfoDot about="drones" /></span>
+        </p>
+      )}
+      {hero}
+      {p.planes && <PlanesHere planes={p.planes} patrol={p.airPatrol} onPatrol={mine ? onAirPatrol : undefined} />}
+      {onFly && <SendPlanes key={p.id} bases={airBases} target={p} own={mine} onSend={onFly} />}
+      {drones && (
+        <button type="button" onClick={onDrone} className="seal flex min-h-10 w-full items-center gap-3 rounded-sm px-3 py-1.5 text-left font-display text-[15px] font-semibold tracking-wide text-amber-50">
+          <Sprite name="drone" size={36} />
+          <span className="flex-1">{SEND_DRONE}<span className="block font-body text-[13px] font-normal opacity-90">{droneNote(drones.ready, drones.hours)}</span></span>
+        </button>
+      )}
+
     </Frame>
   );
 }

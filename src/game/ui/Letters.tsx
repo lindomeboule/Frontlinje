@@ -56,7 +56,7 @@ export function LettersBody(p: LettersProps) {
             <div className="truncate text-[14px] text-ink/70">{country(open)}</div>
           </div>
           {other && (
-            <button type="button" onClick={() => p.onBlock(open, !isBlocked)} className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-sm px-2 text-[14px] hover:bg-ink/10">
+            <button type="button" onClick={() => p.onBlock(open, !isBlocked)} className="flex min-h-9 shrink-0 items-center gap-1.5 rounded-sm px-2 text-[14px] hover:bg-ink/10">
               <Ban className="h-4 w-4" aria-hidden /> {isBlocked ? 'Unblock' : 'Block'}
             </button>
           )}
@@ -75,7 +75,7 @@ export function LettersBody(p: LettersProps) {
         const last = talkIn(c, p.talk!.talks).at(-1), news = p.talk!.unreadIn(c);
         return (
           <li key={circleKey(c)}>
-            <button type="button" onClick={() => p.talk!.onOpen(c)} className="flex min-h-12 w-full items-center gap-2.5 bg-good/10 px-1 py-1.5 text-left hover:bg-good/20">
+            <button type="button" onClick={() => p.talk!.onOpen(c)} className="flex min-h-10 w-full items-center gap-2.5 bg-good/10 px-1 py-1.5 text-left hover:bg-good/20">
               <Users className="h-4 w-4 shrink-0" aria-hidden />
               <span className="min-w-0 flex-1 leading-tight">
                 <span className="block truncate text-[16px]"><b>{circleName(view)}</b> <span className="text-ink/70">· {joinNames(c.filter((n) => n !== me).map(country))}</span></span>
@@ -88,7 +88,7 @@ export function LettersBody(p: LettersProps) {
       })}
       {people.map((o) => (
         <li key={o.nation}>
-          <button type="button" onClick={() => p.onOpen(o.nation)} className="flex min-h-12 w-full items-center gap-2.5 px-1 py-1.5 text-left hover:bg-ink/5">
+          <button type="button" onClick={() => p.onOpen(o.nation)} className="flex min-h-10 w-full items-center gap-2.5 px-1 py-1.5 text-left hover:bg-ink/5">
             {dot(o.nation)}
             <span className="min-w-0 flex-1 leading-tight">
               <span className="block truncate text-[16px]"><b>{o.name}</b> <span className="text-ink/70">· {country(o.nation)}</span></span>
@@ -124,10 +124,10 @@ function Circle({ view, players, blocked, talk: t, circle }: LettersProps & { ta
         nameOf={(n) => `${player(n)} · ${view.nations[n]?.name ?? ''}`}
         signOf={(l) => l.sign && (
           <span className="flex flex-wrap items-center gap-x-2">
-            <button type="button" onClick={() => t.onShow(l.sign!.province)} className="flex min-h-11 items-center gap-1.5 text-left font-semibold underline underline-offset-2">
+            <button type="button" onClick={() => t.onShow(l.sign!.province)} className="flex min-h-9 items-center gap-1.5 text-left font-semibold underline underline-offset-2">
               <MapPin className="h-4 w-4 shrink-0" style={{ color: SIGN_COLOR[l.sign.kind] }} aria-hidden /> {SIGN_NAME[l.sign.kind]}: {view.provinces[l.sign.province]?.name}
             </button>
-            {l.sign.until <= t.tick ? <span className="text-[13px] italic text-ink/70">no longer up</span> : l.from === me && <button type="button" onClick={() => t.onTakeDown(l.id)} className="min-h-11 text-[14px] underline underline-offset-2">Take down</button>}
+            {l.sign.until <= t.tick ? <span className="text-[13px] italic text-ink/70">no longer up</span> : l.from === me && <button type="button" onClick={() => t.onTakeDown(l.id)} className="min-h-9 text-[14px] underline underline-offset-2">Take down</button>}
           </span>
         )}
       />
@@ -179,7 +179,7 @@ function Write({ onSend, label = 'Your letter' }: { onSend(text: string): boolea
         }}
         className="w-full resize-none rounded-sm border border-ink/30 bg-parchment-light px-2.5 py-2 text-[16px]"
       />
-      <button type="submit" disabled={!text.trim()} className="flex h-11 w-full items-center justify-center gap-2 rounded-sm seal font-display text-[15px] font-semibold text-amber-50 disabled:opacity-50"><Send className="h-4 w-4" aria-hidden /> Send</button>
+      <button type="submit" disabled={!text.trim()} className="flex h-9 w-full items-center justify-center gap-2 rounded-sm seal font-display text-[15px] font-semibold text-amber-50 disabled:opacity-50"><Send className="h-4 w-4" aria-hidden /> Send</button>
     </form>
   );
 }
@@ -194,7 +194,7 @@ export function LettersPanel({ onClose, ...body }: LettersProps & { onClose(): v
             <h2 className="min-w-0 flex-1 font-display text-[26px] font-bold leading-[1.05] tracking-wide">{LETTERS}<InfoDot about="letters" /></h2>
             <button type="button" onClick={onClose} aria-label="Close" className="-mr-1 flex h-11 w-11 items-center justify-center rounded-sm hover:bg-ink/10"><X className="h-5 w-5" aria-hidden /></button>
           </header>
-          <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4"><LettersBody {...body} /></div>
+          <div className="min-h-0 flex-1 overflow-y-auto px-3.5 py-3"><LettersBody {...body} /></div>
         </div>
       </div>
     </aside>

@@ -16,7 +16,7 @@ import { GoodsCost } from './panelArt';
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const icon = 'flex h-11 w-9 shrink-0 items-center justify-center rounded-sm hover:bg-ink/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-700';
-const select = 'h-11 w-full min-w-0 rounded-sm border border-ink/30 bg-parchment-light px-2 text-[16px]';
+const select = 'h-9 w-full min-w-0 rounded-sm border border-ink/30 bg-parchment-light px-2 text-[16px]';
 
 interface Props { view: NationView; order(o: Order): void; onProvince(id: ProvinceId, to: 'build' | 'recruit'): void }
 interface Drag { id: number; from: number; to: number; y0: number; dy: number; tops: number[]; heights: number[] }
@@ -90,8 +90,8 @@ export function Production({ view, order, onProvince }: Props) {
               >
                 <GripVertical className="h-5 w-5" aria-hidden />
               </button>
-              <button type="button" onClick={() => onProvince(r.province, r.building ? 'build' : 'recruit')} className="flex min-h-[54px] min-w-0 flex-1 items-center gap-2 py-1 text-left">
-                <Sprite name={r.building ? buildingSprite(r.building, false) : unitSprite(r.unit!)} size={34} />
+              <button type="button" onClick={() => onProvince(r.province, r.building ? 'build' : 'recruit')} className="flex min-h-[44px] min-w-0 flex-1 items-center gap-2 py-1 text-left">
+                <Sprite name={r.building ? buildingSprite(r.building, false) : unitSprite(r.unit!)} size={28} />
                 <span className="min-w-0 flex-1 leading-tight">
                   <span className="block text-[16px] font-semibold">{r.name}<span className="font-normal text-ink/70"> · {r.place}</span></span>
                   <span className={`block text-[14px] ${r.lacks ? 'text-bad' : 'text-ink/75'}`}>{r.again && 'Over and over · '}{r.note}</span>
@@ -128,7 +128,7 @@ function Add({ view, order }: Pick<Props, 'view' | 'order'>) {
   const mine = view.provinces.filter((p) => p.owner === view.me).sort((a, b) => Number(b.id === capital) - Number(a.id === capital) || a.name.localeCompare(b.name, 'en'));
   const p = mine.find((q) => q.id === place) ?? mine[0];
   if (!p) return null;
-  if (!open) return <button type="button" onClick={() => setOpen(true)} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-sm border border-ink/40 text-[16px] font-semibold hover:bg-ink/10"><Plus className="h-4 w-4" aria-hidden /> Add to the list</button>;
+  if (!open) return <button type="button" onClick={() => setOpen(true)} className="flex min-h-9 w-full items-center justify-center gap-2 rounded-sm border border-ink/40 text-[16px] font-semibold hover:bg-ink/10"><Plus className="h-4 w-4" aria-hidden /> Add to the list</button>;
   const can = plannable(view, p), building = can.buildings.find(({ b }) => b === what), unit = can.units.find((u) => u === what);
   const cost = building ? buildCost(building.b, building.level) : unit ? recruitCost(unit) : null;
   const name = ({ b, level }: { b: Building; level: number }) => `${cap(buildingName(b, p.resource))}${level > 1 ? `, level ${level}` : ''}`;
@@ -148,8 +148,8 @@ function Add({ view, order }: Pick<Props, 'view' | 'order'>) {
       {can.buildings.length > 0 && !can.units.length && !waitingIn(p, view.plan, 'recruit') && <p className="copy text-[14px] italic text-ink/75">To recruit here, build {/^[aeiou]/.test(BUILDING_NAME.barracks) ? 'an' : 'a'} {BUILDING_NAME.barracks} first.</p>}
       {cost && <div className="text-[15px]"><GoodsCost cost={cost} lacking={[]} size={18} /></div>}
       <div className="flex gap-2">
-        <button type="button" disabled={!cost} onClick={() => order({ type: 'plan', nation: view.me, province: p.id, ...(building ? { building: building.b } : { unit: unit! }) })} className="seal-green min-h-11 flex-1 rounded-sm text-[16px] font-semibold text-amber-50 disabled:opacity-50">Add</button>
-        <button type="button" onClick={() => setOpen(false)} className="min-h-11 flex-1 rounded-sm border border-ink/40 text-[16px] font-semibold hover:bg-ink/10">Done</button>
+        <button type="button" disabled={!cost} onClick={() => order({ type: 'plan', nation: view.me, province: p.id, ...(building ? { building: building.b } : { unit: unit! }) })} className="seal-green min-h-9 flex-1 rounded-sm text-[16px] font-semibold text-amber-50 disabled:opacity-50">Add</button>
+        <button type="button" onClick={() => setOpen(false)} className="min-h-9 flex-1 rounded-sm border border-ink/40 text-[16px] font-semibold hover:bg-ink/10">Done</button>
       </div>
     </div>
   );
