@@ -46,7 +46,7 @@ export function StartScreen({ map, onMap, choice, onChoose, challenge, onChallen
               <RotateCcw className="h-4 w-4" aria-hidden /> {savedGameText(saved.nation, saved.date)}
             </button>
           )}
-          <MapPicker solo strip={phone} value={map} onChange={onMap} />
+          <MapPicker solo strip={phone} small={!phone} value={map} onChange={onMap} />
           <fieldset className="shrink-0">
             <legend className="mb-1 font-display text-[13px] font-semibold tracking-wide text-ink/80">The computer<InfoDot about="computer" /></legend>
             <div className="grid grid-cols-2 gap-2">
@@ -57,7 +57,7 @@ export function StartScreen({ map, onMap, choice, onChoose, challenge, onChallen
               ))}
             </div>
           </fieldset>
-          <NationPicker map={map} choice={choice} onChoose={onChoose} taken={NOBODY} />
+          <NationPicker folded map={map} choice={choice} onChoose={onChoose} taken={NOBODY} />
           <p className="shrink-0 font-body text-[13px] italic text-ink/65">
             {HOW_TO_WIN}
           </p>

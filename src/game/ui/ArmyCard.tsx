@@ -127,7 +127,7 @@ export function ArmyCardBody({ view, army, onHalt, onSplit, onMerge, onChooseTar
     : [];
   const phone = useIsPhone();
   const btn = `flex items-center justify-center rounded-sm border border-amber-500/40 font-semibold text-amber-50 hover:bg-wood-light disabled:cursor-not-allowed disabled:opacity-50 ${phone ? 'h-[50px] flex-col gap-1 px-0.5 text-center font-body text-[13px] leading-none' : 'h-11 gap-1.5 px-3 font-display text-[13px] tracking-wide'}`;
-  const hero = order && <HeroSpot key={army.id} view={view} target={{ army: army.id }} order={order} dark tile={phone} />;
+  const hero = order && <HeroSpot key={`${army.id}${splitting === army.id ? ' split' : ''}`} onOpen={() => setSplitting(null)} view={view} target={{ army: army.id }} order={order} dark tile={phone} />;
   return (
     <>
       <header className="mb-2 flex items-start gap-2">
@@ -248,13 +248,15 @@ export function ArmyCardBody({ view, army, onHalt, onSplit, onMerge, onChooseTar
 /** The selected army: what it is made of, where it is going, and what it can be told to do. */
 export function ArmyCard({ onClose, ...body }: ArmyCardProps) {
   const close = (
-    <button type="button" onClick={onClose} aria-label={DESELECT} className="-mr-1 -mt-1 flex h-11 w-11 items-center justify-center rounded-sm hover:bg-wood-light">
+    <button type="button" onClick={onClose} aria-label={DESELECT} className="wood-bar absolute right-2 top-2 z-10 flex h-10 w-10 items-center justify-center rounded-sm hover:bg-wood-light">
       <X className="h-5 w-5" aria-hidden />
     </button>
   );
   return (
-    <section aria-label={SELECTED_ARMY} className="wood-frame w-[min(92vw,340px)] rounded-sm border border-amber-500/50 p-3 font-body text-amber-50 shadow-[0_10px_30px_rgba(0,0,0,0.55)]">
-      <ArmyCardBody {...body} trailing={close} />
+    <section aria-label={SELECTED_ARMY} className="wood-frame pointer-events-auto relative flex max-h-full min-h-0 w-[min(92vw,340px)] flex-col rounded-sm border border-amber-500/50 font-body text-amber-50 shadow-[0_10px_30px_rgba(0,0,0,0.55)]">
+      {/* the card is never higher than the map; the way out of it stays in sight when the rest is drawn up */}
+      {close}
+      <div className="min-h-0 overflow-y-auto p-3"><ArmyCardBody {...body} trailing={<span className="w-9 shrink-0" aria-hidden />} /></div>
     </section>
   );
 }

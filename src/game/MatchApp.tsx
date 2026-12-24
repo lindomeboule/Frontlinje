@@ -22,6 +22,7 @@ import { eliminatedText, rejoinChoices } from './rejoin';
 import { SettingsButton, SettingsDialog } from './ui/SettingsDialog';
 import { useSounds } from './useSounds';
 import { useSurprise } from './useSurprise';
+import { SentLine, useSent } from './ui/SentLine';
 import { MobileShell } from './mobile/MobileShell';
 import { useIsPhone } from './mobile/useIsPhone';
 import { calendarDate, distanceFrom, stateContext, TERRAIN_NAME } from './text';
@@ -304,9 +305,20 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
     [],
   );
 
+  /** lets go of what is chosen; with nothing chosen it closes the list that is open, unless something is being written. A dialog on top takes its own Escape. */
+  const escape = useRef((_writing: boolean) => {});
+  escape.current = (writing) => {
+    if (selection.army !== null || selection.province !== null) return setSelection(NONE);
+    if (writing || document.querySelector('[role=dialog], [role=alertdialog]')) return;
+    setToDoOpen(false);
+    setHeroesOpen(false);
+    setScoreOpen(false);
+    letters.setShown(false);
+  };
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.code === 'Escape' && !e.defaultPrevented) setSelection(NONE); // an open phone sheet takes Escape first
+      if (e.code === 'Escape' && !e.defaultPrevented) escape.current(e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLInputElement); // an open phone sheet takes Escape first
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -360,13 +372,18 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
     return () => window.removeEventListener('keydown', key);
   }, []);
 
+  const sent = useSent(view);
   const pick = usePick(view, selectedArmy, canOrder, order);
 
   const onProvince = (p: number | null) => {
     if (!view) return;
     if (grouped.length > 1) {
       // each goes its own way there; those in battle or already there stay
-      if (p !== null && canOrder) for (const a of grouped) if (!a.inBattle && !a.retreating && (a.at !== p || a.path.length)) void order(marchOrders(view.me, a, p, preferTracks)[0]);
+      if (p !== null && canOrder) {
+        const orders = grouped.filter((a) => !a.inBattle && !a.retreating && (a.at !== p || a.path.length)).map((a) => marchOrders(view.me, a, p, preferTracks)[0]);
+        sent.note(...orders);
+        for (const o of orders) void order(o);
+      }
       setGroup([]);
       return;
     }
@@ -382,7 +399,9 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
     }
     if (p !== null && selectedArmy && selectedArmy.owner === view.me && canOrder) {
       const army = selectedArmy.id;
-      void order(marchOrders(view.me, selectedArmy, p, preferTracks)[0]).then((ok) => ok && setSelection((s) => (s.army === army ? NONE : s)));
+      const o = marchOrders(view.me, selectedArmy, p, preferTracks)[0];
+      sent.note(o);
+      void order(o).then((ok) => ok && setSelection((s) => (s.army === army ? NONE : s)));
       return;
     }
     setSelection(p === null ? NONE : { army: null, province: p });
@@ -395,6 +414,7 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
     if (!view || !selectedArmy || selectedArmy.owner !== view.me || !canOrder || selectedArmy.inBattle) return;
     const army = selectedArmy.id;
     const [move, route] = trackMarchOrders(view.me, selectedArmy, to, preferTracks);
+    sent.note(move);
     void order(move).then(async (ok) => {
       if (!ok) return;
       await order(route);
@@ -422,6 +442,7 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
     const r = armyClicked(view, selection, id, canOrder);
     if (r.order) {
       const army = selection.army;
+      sent.note(r.order);
       void order(r.order).then((ok) => ok && setSelection((s) => (s.army === army ? NONE : s)));
     } else setSelection(r.selection);
   };
@@ -453,6 +474,7 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
 
   const onArmyDrop = (o: Order) => {
     pick.end();
+    sent.note(o);
     void order(o).then((ok) => ok && setSelection(NONE));
   };
 
@@ -818,9 +840,9 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
         {view && heroesOpen && selection.province === null && <HeroesPanel view={view} order={canOrder ? order : () => undefined} onClose={() => setHeroesOpen(false)} />}
         {view && letters.shown && selection.province === null && <LettersPanel view={view} players={match?.players ?? []} {...letters.props} talk={{ ...talks.props, onShow: onToDo }} onClose={() => letters.setShown(false)} />}
         {view && scoreOpen && selection.province === null && <ScorePanel view={view} onClose={() => setScoreOpen(false)} />}
-        {view && grouped.length > 1 && <div className="absolute bottom-4 left-20 z-20"><GroupCard view={view} armies={grouped} order={order} onClose={() => setGroup([])} onPick={(id) => setSelection({ army: id, province: null })} /></div>}
+        {view && grouped.length > 1 && <div className="absolute bottom-20 left-20 z-20"><GroupCard view={view} armies={grouped} order={order} onClose={() => setGroup([])} onPick={(id) => setSelection({ army: id, province: null })} /></div>}
         {view && selectedArmy && (
-          <div className="absolute bottom-4 left-20 z-20">
+          <div className="pointer-events-none absolute bottom-20 left-20 top-3 z-20 flex flex-col justify-end">
             <ArmyCard
               view={view}
               army={selectedArmy}
@@ -881,11 +903,14 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
         {stoppedDialog ?? (
           status !== 'open' && <div className="absolute left-1/2 top-14 z-30 -translate-x-1/2">{connectionNotice}</div>
         )}
-        {note && (
-          <div role="status" className="absolute bottom-6 left-1/2 z-30 -translate-x-1/2 rounded-sm border border-amber-500/50 bg-wood/95 px-4 py-2 font-body text-[15px] text-amber-50 shadow-lg">
-            {note}
-          </div>
-        )}
+        <div className="pointer-events-none absolute bottom-20 left-1/2 z-30 flex -translate-x-1/2 flex-col items-center gap-2">
+          {view && <SentLine view={view} sent={sent.sent} order={order} onDone={sent.clear} />}
+          {note && (
+            <div role="status" className="rounded-sm border border-amber-500/50 bg-wood/95 px-4 py-2 font-body text-[15px] text-amber-50 shadow-lg">
+              {note}
+            </div>
+          )}
+        </div>
       </main>
     </div>
   );

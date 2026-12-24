@@ -103,11 +103,15 @@ export function Field({ label, children }: { label: string; children: ReactNode 
 }
 
 /** A searchable list of the countries that are still free, each with its outline and flag. */
-export function NationPicker({ choice, onChoose, taken, map, full = false }: { /** the list is all there is on the screen: it is open on a phone too */ full?: boolean; choice: number; onChoose(nation: number): void; taken: ReadonlySet<number>; map?: MapId }) {
+export function NationPicker({ choice, onChoose, taken, map, full = false, folded = false }: { /** the chosen country stands alone on a desktop too */ folded?: boolean; /** the list is all there is on the screen: it is open on a phone too */ full?: boolean; choice: number; onChoose(nation: number): void; taken: ReadonlySet<number>; map?: MapId }) {
   const phone = useIsPhone();
   // on a phone the chosen country stands alone until another is wanted: a list in a list is hard to scroll
-  const [open, setOpen] = useState(full), closed = phone && !full && !open;
-  const list = useRef<HTMLUListElement>(null);
+  const [open, setOpen] = useState(full), closed = (phone || folded) && !full && !open;
+  const list = useRef<HTMLUListElement>(null), whole = useRef<HTMLDivElement>(null);
+  // opened by hand: the list is drawn into sight
+  useEffect(() => {
+    if (open && !full) whole.current?.scrollIntoView({ block: 'end' });
+  }, [open, full]);
   // the country already chosen is in view when the list opens
   useEffect(() => {
     const ul = list.current, on = ul?.querySelector<HTMLElement>('[aria-selected=true]');
@@ -131,7 +135,7 @@ export function NationPicker({ choice, onChoose, taken, map, full = false }: { /
       </button>
     );
   return (
-    <div className="flex shrink-0 flex-col gap-2">
+    <div ref={whole} className="flex shrink-0 flex-col gap-2">
       <label className="flex items-center gap-2 rounded-sm border border-ink/30 bg-parchment-light px-2">
         <Search className="h-4 w-4 text-ink/60" aria-hidden />
         <input

@@ -33,6 +33,7 @@ import { armyClicked, type Selection } from './input';
 import { SettingsButton, SettingsDialog } from './ui/SettingsDialog';
 import { useSounds } from './useSounds';
 import { useSurprise } from './useSurprise';
+import { SentLine, useSent } from './ui/SentLine';
 import { MobileShell } from './mobile/MobileShell';
 import { useIsPhone } from './mobile/useIsPhone';
 import { StartScreen } from './StartScreen';
@@ -277,6 +278,16 @@ export function App() {
   const closeSettings = useCallback(() => setSettingsOpen(false), []);
   const { order, dialog: surprise } = useSurprise(view, useSounds(view, send), false, () => setSelection(NONE));
 
+  /** lets go of what is chosen; with nothing chosen it closes the list that is open. A dialog on top takes its own Escape. */
+  const escape = useRef(() => {});
+  escape.current = () => {
+    if (selection.army !== null || selection.province !== null) return setSelection(NONE);
+    if (document.querySelector('[role=dialog], [role=alertdialog]')) return;
+    setToDoOpen(false);
+    setHeroesOpen(false);
+    setScoreOpen(false);
+  };
+
   // keys: space pauses and resumes, Escape lets go of what is selected
   useEffect(() => {
     if (phase !== 'play') return;
@@ -289,7 +300,7 @@ export function App() {
           if (g !== 0) lastGear.current = g;
           return g === 0 ? lastGear.current : 0;
         });
-      } else if (e.code === 'Escape' && !e.defaultPrevented) setSelection(NONE); // an open phone sheet takes Escape first
+      } else if (e.code === 'Escape' && !e.defaultPrevented) escape.current(); // an open phone sheet takes Escape first
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -341,13 +352,18 @@ export function App() {
     return () => window.removeEventListener('keydown', key);
   }, []);
 
+  const sent = useSent(view);
   const pick = usePick(view, selectedArmy, canOrder, order);
 
   const onProvince = (p: number | null) => {
     if (!view) return;
     if (grouped.length > 1) {
       // each goes its own way there; those in battle or already there stay
-      if (p !== null && canOrder) for (const a of grouped) if (!a.inBattle && !a.retreating && (a.at !== p || a.path.length)) void order(marchOrders(view.me, a, p, preferTracks)[0]);
+      if (p !== null && canOrder) {
+        const orders = grouped.filter((a) => !a.inBattle && !a.retreating && (a.at !== p || a.path.length)).map((a) => marchOrders(view.me, a, p, preferTracks)[0]);
+        sent.note(...orders);
+        for (const o of orders) void order(o);
+      }
       setGroup([]);
       return;
     }
@@ -359,7 +375,9 @@ export function App() {
     }
     if (p !== null && selectedArmy && selectedArmy.owner === view.me && canOrder) {
       // a march order given is done with: let go of the army, so the next click opens a country again
-      if (order(marchOrders(view.me, selectedArmy, p, preferTracks)[0])) setSelection(NONE);
+      const o = marchOrders(view.me, selectedArmy, p, preferTracks)[0];
+      sent.note(o);
+      if (order(o)) setSelection(NONE);
       return;
     }
     setSelection(p === null ? NONE : { army: null, province: p });
@@ -371,6 +389,7 @@ export function App() {
     if (pick.picking) return pick.end();
     if (!view || !selectedArmy || selectedArmy.owner !== view.me || !canOrder || selectedArmy.inBattle) return;
     const [move, route] = trackMarchOrders(view.me, selectedArmy, to, preferTracks);
+    sent.note(move);
     if (!order(move)) return;
     order(route);
     setSelection(NONE);
@@ -395,6 +414,7 @@ export function App() {
     pick.end();
     const r = armyClicked(view, selection, id, canOrder);
     if (r.order) {
+      sent.note(r.order);
       if (order(r.order)) setSelection(NONE);
     } else setSelection(r.selection);
   };
@@ -426,6 +446,7 @@ export function App() {
 
   const onArmyDrop = (o: Order) => {
     pick.end();
+    sent.note(o);
     if (order(o)) setSelection(NONE);
   };
 
@@ -723,9 +744,9 @@ export function App() {
         {toDoOpen && canOrder && selection.province === null && <ToDoPanel view={view} order={(o) => void order(o)} onProvince={onToDo} onArmy={onToDoArmy} onClose={() => setToDoOpen(false)} />}
         {heroesOpen && selection.province === null && <HeroesPanel view={view} order={canOrder ? order : () => undefined} onClose={() => setHeroesOpen(false)} />}
         {scoreOpen && selection.province === null && <ScorePanel view={view} onClose={() => setScoreOpen(false)} />}
-        {grouped.length > 1 && <div className="absolute bottom-4 left-20 z-20"><GroupCard view={view} armies={grouped} order={order} onClose={() => setGroup([])} onPick={(id) => setSelection({ army: id, province: null })} /></div>}
+        {grouped.length > 1 && <div className="absolute bottom-20 left-20 z-20"><GroupCard view={view} armies={grouped} order={order} onClose={() => setGroup([])} onPick={(id) => setSelection({ army: id, province: null })} /></div>}
         {selectedArmy && (
-          <div className="absolute bottom-4 left-20 z-20">
+          <div className="pointer-events-none absolute bottom-20 left-20 top-3 z-20 flex flex-col justify-end">
             <ArmyCard
               view={view}
               army={selectedArmy}
@@ -746,16 +767,19 @@ export function App() {
           </div>
         )}
         {ribbon}
-        {firstHint && (
-          <div className="parchment absolute bottom-6 left-1/2 z-20 w-[min(92vw,480px)] -translate-x-1/2 rounded-sm border border-amber-600/50 px-4 py-3 font-body text-[15px] text-ink shadow-xl">
+        <div className="pointer-events-none absolute bottom-20 left-1/2 z-30 flex -translate-x-1/2 flex-col items-center gap-2">
+        <SentLine view={view} sent={sent.sent} order={order} onDone={sent.clear} />
+        {firstHint && !sent.sent.length && !toDoOpen && !heroesOpen && !scoreOpen && (
+          <div className="parchment w-[min(92vw,480px)] rounded-sm border border-amber-600/50 px-4 py-3 font-body text-[15px] text-ink shadow-xl">
             {YOU_LEAD} <b>{me ? theNation(me.name) : ''}</b>. {hasHeroes(eraNow()) ? HINT_DESKTOP : HINT_DESKTOP.replace(HINT_HERO, '')}
           </div>
         )}
         {note && (
-          <div role="status" className="absolute bottom-6 left-1/2 z-30 -translate-x-1/2 rounded-sm border border-amber-500/50 bg-wood/95 px-4 py-2 font-body text-[15px] text-amber-50 shadow-lg">
+          <div role="status" className="rounded-sm border border-amber-500/50 bg-wood/95 px-4 py-2 font-body text-[15px] text-amber-50 shadow-lg">
             {note}
           </div>
         )}
+        </div>
         {paperDay !== null && paperProps && <PaperPage {...paperProps} onClose={closePaper} />}
         {awayDialog}
         {endDialog}

@@ -2,6 +2,7 @@ import { noUnits } from '../../src/sim';
 import { applyOrder, viewFor } from '../../src/sim';
 import { marchOdds } from '../../src/game/map/odds';
 import { armyButtonCount, armyPeekNeed, armyRows, armyStatus, homeProvince, mayChooseTarget, routeTap, sentBy, sentLine } from '../../src/game/mobile/shell';
+import { sentText } from '../../src/game/map/sent';
 import type { TargetMode } from '../../src/game/mobile/rules';
 import { tiny } from '../sim/helpers';
 
@@ -80,6 +81,16 @@ test('an army just sent can be called back, and the line about it goes when it i
   expect(applyOrder(g, sent.undo!).ok).toBe(true);
   expect(g.armies[0]).toMatchObject({ at: 0, path: [] });
   expect(sentLine(viewFor(g, 0), sent)).toBeNull();
+});
+test('several armies just sent are counted, and the line names where they go', () => {
+  const g = tiny();
+  g.armies.push({ id: 2, owner: 0, hp: { ...noUnits(), infantry: 20 }, at: 0, path: [], progressM: 0, inBattle: false });
+  const v = viewFor(g, 0), orders = [0, 2].map((army) => ({ type: 'move', nation: 0, army, to: 1 }) as const), sent = orders.map((o) => sentBy(v, o)!);
+  expect(sentText(v, sent)).toBeNull();
+  applyOrder(g, orders[0]);
+  expect(sentText(viewFor(g, 0), sent)).toMatch(/^To P1 · /);
+  applyOrder(g, orders[1]);
+  expect(sentText(viewFor(g, 0), sent)).toBe('2 armies to P1');
 });
 test('an army tap with target mode off selects the army and opens the card', () => {
   const r = routeTap(OFF, { kind: 'army', army: 0 }, mine());

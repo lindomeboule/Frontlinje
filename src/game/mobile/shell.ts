@@ -7,6 +7,7 @@ import { etaLabel, hoursLeft } from '../map/marks';
 import { marchOdds } from '../map/odds';
 import { marchOrders } from '../map/routeOrders';
 import type { ArmyAction } from '../map/armyActions';
+export { sentBy, sentLine, type Sent } from '../map/sent';
 import { canEnter, targetStep, type TargetMode } from './rules';
 
 /** The words for what an army is doing; the army list compares against these, so use the constants. */
@@ -71,26 +72,6 @@ export function routeTap(
   const { army: id, to } = r.mode, army = view.armies.find((a) => a.id === id);
   if (!army || marchOdds(view, army, to, tracks)?.odds === 'poor') return r;
   return { mode: { kind: 'off' }, order: marchOrders(view.me, army, to, tracks)[0], sheet: 'closed' };
-}
-
-/** A march just ordered by a tap: where to, and the way back if it was a slip. */
-export interface Sent { army: ArmyId; to: ProvinceId; undo: Order | null }
-
-export function sentBy(view: NationView, order: Order | undefined): Sent | null {
-  if (order?.type !== 'move') return null;
-  const a = view.armies.find((x) => x.id === order.army);
-  if (!a) return null;
-  // one that held a point on a road cannot be put back there with a plain march
-  const back = a.path.length ? a.path[a.path.length - 1] : a.at;
-  return { army: a.id, to: order.to, undo: a.stopM !== undefined || back === order.to ? null : { type: 'move', nation: view.me, army: a.id, to: back } };
-}
-
-/** what the line about a sent army says; null when it is not on that way (refused, not begun, or there already) */
-export function sentLine(view: NationView, sent: Sent): string | null {
-  const a = view.armies.find((x) => x.id === sent.army);
-  if (!a || a.path[a.path.length - 1] !== sent.to) return null;
-  const h = hoursLeft(view, a);
-  return `To ${view.provinces[sent.to].name}${h === null ? '' : ` · ${etaLabel(h)}`}`;
 }
 
 function tapped(
