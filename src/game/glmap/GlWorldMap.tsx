@@ -207,7 +207,7 @@ export function GlWorldMap(props: WorldMapProps & { onFail(): void }) {
         for (const poly of p.shape) for (const [x, y] of poly[0]) (x0 = Math.min(x0, x)), (x1 = Math.max(x1, x)), (y0 = Math.min(y0, y)), (y1 = Math.max(y1, y));
     if (x1 < x0) return;
     const { camera } = map;
-    flyTo((x0 + x1) / 2, (y0 + y1) / 2, Math.min(0.6, (touch ? 0.8 : 0.45) * Math.min(camera.vw / (x1 - x0 + 1), (camera.vh - covered.current) / (y1 - y0 + 1))), calm() ? 0 : 0.9);
+    flyTo((x0 + x1) / 2, (y0 + y1) / 2, Math.min(0.8, (touch ? 0.95 : 0.62) * Math.min(camera.vw / (x1 - x0 + 1), (camera.vh - covered.current) / (y1 - y0 + 1))), calm() ? 0 : 0.9);
     map.wake();
   };
   useEffect(() => {
@@ -252,6 +252,7 @@ export function GlWorldMap(props: WorldMapProps & { onFail(): void }) {
     };
     let moved = 0, when = 0;
     /** the own army under the pointer when it went down, and what letting go now would do */
+    let mates: number[] = []; // the others drawn as one with it: they go along
     let grabbed: number | null = null, plan: DragPlan | null = null;
     /** the corner a box was begun at, screen px */
     let corner: [number, number] | null = null;
@@ -276,6 +277,8 @@ export function GlWorldMap(props: WorldMapProps & { onFail(): void }) {
         camera.flyTo(hit.army.x, hit.army.y, Math.max(camera.s * 2.2, 1 / 2.4), calm() ? 0 : 0.6);
         return map.wake();
       }
+      // several at one place: all of them are chosen, and let go of with one more click
+      if (hit.army?.stack && hit.army.side === 'self' && p.onBox && (hit.army.chosen || !p.armies?.some((a) => a.chosen))) return p.onBox(hit.army.chosen ? [] : hit.army.stack);
       if (hit.army) return p.onArmyClick?.(hit.army.id);
       if (hit.track !== null) return p.onTrackClick?.(hit.track);
       if (hit.province !== null && latest.current.owners[hit.province] === layoutOf(p.map).nowhere) hit.province = null; // land outside the map is as good as sea
@@ -298,7 +301,7 @@ export function GlWorldMap(props: WorldMapProps & { onFail(): void }) {
       } else if (p.onBox && (box1.current.on || (e.shiftKey && e.pointerType === 'mouse'))) {
         corner = at(e);
         grabbed = null;
-      } else if (army?.movable && (e.pointerType === 'mouse' || army.id === p.selectedArmy)) grabbed = army.id;
+      } else if (army?.movable && (e.pointerType === 'mouse' || army.id === p.selectedArmy || army.chosen)) (grabbed = army.id), (mates = (army.stack ?? []).filter((id) => id !== army.id));
       camera.stop();
       moved = 0;
       when = e.timeStamp;
@@ -370,7 +373,8 @@ export function GlWorldMap(props: WorldMapProps & { onFail(): void }) {
       }
       const order = cancelled ? null : plan?.order;
       letGo();
-      if (order) latest.current.onArmyDrop?.(order);
+      if (order) for (const army of [null, ...mates]) latest.current.onArmyDrop?.(army !== null && 'army' in order ? ({ ...order, army } as typeof order) : order);
+      mates = [];
       map.held = down.size > 0;
       const tapped = taps.up(e.pointerId, e.clientX, e.clientY) && !cancelled;
       if (cancelled) taps.cancel();

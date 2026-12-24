@@ -509,7 +509,7 @@ export function MobileShell(p: MobileShellProps) {
           <BoxSelect className="h-5 w-5" aria-hidden />
         </button>
       )}
-      {many && shown === 'closed' && <div className="fixed inset-x-2 z-30" style={{ bottom: tabH + 8 }}><GroupCard touch view={view} armies={p.grouped} order={order} onClose={p.onUngroup} /></div>}
+      {many && shown === 'closed' && <div className="fixed inset-x-2 z-30" style={{ bottom: tabH + 8 }}><GroupCard touch view={view} armies={p.grouped} order={order} onClose={p.onUngroup} onPick={pickArmy} /></div>}
       {shown === 'closed' && !many && (
         <button
           type="button" aria-label={SHEET.mapMode} title={SHEET.mapMode} aria-expanded={modeMenu}

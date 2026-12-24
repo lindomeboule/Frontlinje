@@ -183,11 +183,13 @@ export const NEUTRAL_FROM_KM_PER_PX = 10;
 /** and it has a figure from here */
 const STRANGER_FIGURE_FROM = 3;
 
-/** a piece's size against its size close by: it shrinks a little toward the view of the whole world */
+/** a piece's size: the same however close the map is, so that coming closer gives room between them, and a little smaller toward the view of the whole world */
 export function pieceScale(kmPerPx: number): number {
-  return kmPerPx <= 4 ? closeBoost(kmPerPx) : Math.max(0.55, 1 - (kmPerPx - 4) * 0.045);
+  return kmPerPx <= 4 ? 0.82 : Math.max(0.52, 0.82 - (kmPerPx - 4) * 0.03);
 }
 
+/** the signs over the figures are to be read: a little bigger than the figures' own size gives */
+const SIGN = 1.2;
 /** time left and goal of every march, the selected one's always */
 const TAGS_FROM = 4.2;
 
@@ -231,6 +233,60 @@ function thinTags(pieces: Piece[], fixed: Item[], selected: number | null, kmPer
   };
 }
 
+/** armies on the same way are drawn as one when they are nearer than this on the screen */
+const COLUMN_PX = 64;
+
+/** one marker for several armies: the first is the biggest, and it is its place and figure that show */
+function asOne(all: readonly ArmyMarker[]): ArmyMarker {
+  const a = all[0], known = all.every((b) => b.units !== undefined);
+  const kinds = new Map<UnitType, number>(), stars: NonNullable<ArmyMarker['stars']> = {};
+  for (const b of all) for (const [t, n] of b.plate ?? []) kinds.set(t, (kinds.get(t) ?? 0) + n), (stars[t] = Math.max(stars[t] ?? 0, b.stars?.[t] ?? 0));
+  const units = all.reduce((n, b) => n + (b.units ?? 0), 0), plate = [...kinds].sort((x, y) => y[1] - x[1]);
+  return {
+    id: a.id, x: a.x, y: a.y, color: a.color, side: a.side, inBattle: false, anchor: a.anchor, lead: a.lead, hero: a.hero ?? all.find((b) => b.hero)?.hero, far: a.far, boat: a.boat, title: a.title,
+    ...(known ? { units, plate, power: all.reduce((n, b) => n + (b.power ?? 0), 0) } : { size: 'large' as const }),
+    ...(Object.values(stars).some(Boolean) ? { stars } : {}),
+  };
+}
+
+/**
+ * Armies of one country that stand in one province, or march the same way close after each other, are drawn as one at every
+ * zoom: a map full of figures for one unit each tells nobody anything. The chosen army and those in battle keep to themselves.
+ */
+export function stackArmies(armies: readonly ArmyMarker[], kmPerPx: number, selected: number | null): ArmyMarker[] {
+  const together = new Map<string, ArmyMarker[]>();
+  const keyOf = (a: ArmyMarker): string | null => {
+    // a hero by itself is a piece of its own, and so is a work under way
+    if (a.id === selected || a.inBattle || a.lead === 'hero' || a.digging !== undefined || a.pontoon) return null;
+    const who = `${a.color}|${a.side}|${a.boat}|${!!a.chosen}|${a.far}`;
+    if (!a.marching) return a.anchor === undefined ? null : `${who}|at${a.anchor}`;
+    const leg = a.legs?.[0];
+    return `${who}|to${a.marching}|${leg ? `${leg.a}|${leg.track}|${a.goal}` : ''}`;
+  };
+  for (const a of [...armies].sort((p, q) => (q.units ?? 0) - (p.units ?? 0) || p.id - q.id)) {
+    const key = keyOf(a);
+    if (key === null) continue;
+    const list = together.get(key);
+    if (list) list.push(a);
+    else together.set(key, [a]);
+  }
+  const stands = new Map<number, ArmyMarker>(), gone = new Set<number>();
+  for (const list of together.values()) {
+    const left = [...list];
+    while (left.length > 1) {
+      const a = left.shift()!, near = left.filter((b) => !a.marching || Math.hypot(a.x - b.x, a.y - b.y) <= COLUMN_PX * kmPerPx);
+      if (!near.length) continue;
+      for (const b of near) left.splice(left.indexOf(b), 1), gone.add(b.id);
+      const all = [a, ...near], units = all.reduce((n, b) => n + (b.units ?? 0), 0);
+      stands.set(a.id, {
+        ...a, ...asOne(all), marching: a.marching, legs: a.legs, goal: a.goal, eta: a.eta, chosen: a.chosen, movable: all.every((b) => b.movable) ? true : undefined,
+        stack: all.map((b) => b.id), title: `${all.length} armies${units ? `, ${units} units` : ''}`,
+      });
+    }
+  }
+  return armies.flatMap((a) => (gone.has(a.id) ? [] : (stands.get(a.id) ?? a)));
+}
+
 /** armies nearer each other than this on the screen would hide each other's badges */
 const GATHER_PX = 34;
 /** from here on every army is shown for itself, however tight they stand */
@@ -256,16 +312,8 @@ export function gatherArmies(armies: readonly ArmyMarker[], kmPerPx: number, sel
       continue;
     }
     for (const b of with_) taken.add(b.id);
-    const all = [a, ...with_], known = all.every((b) => b.units !== undefined);
-    const kinds = new Map<UnitType, number>();
-    for (const b of all) for (const [t, n] of b.plate ?? []) kinds.set(t, (kinds.get(t) ?? 0) + n);
-    const units = all.reduce((n, b) => n + (b.units ?? 0), 0);
-    stands.set(a.id, {
-      id: a.id, x: a.x, y: a.y, color: a.color, side: a.side, inBattle: false, anchor: a.anchor, lead: a.lead, hero: a.hero, far: a.far, boat: a.boat,
-      ...(known ? { units, plate: [...kinds].sort((x, y) => y[1] - x[1]), power: all.reduce((n, b) => n + (b.power ?? 0), 0) } : { size: 'large' as const }),
-      title: `${all.length} armies${known ? `, ${units} units` : ''}: click to come closer`,
-      gathered: all.length,
-    });
+    const all = [a, ...with_], one = asOne(all), many = all.reduce((n, b) => n + (b.stack?.length ?? 1), 0);
+    stands.set(a.id, { ...one, title: `${many} armies${one.units !== undefined ? `, ${one.units} units` : ''}: click to come closer`, gathered: many });
   }
   // in the order they came in, so that nothing changes place on the screen from one step to the next
   return armies.flatMap((a) => stands.get(a.id) ?? []);
@@ -281,9 +329,9 @@ function crowdedPlates(shown: readonly ArmyMarker[], spots: ReadonlyMap<string, 
   for (const a of shown) {
     const spot = spotOf(a), n = seen.get(spot) ?? 0;
     seen.set(spot, n + 1);
-    if (!a.plate?.length) continue;
+    if (!a.plate?.length || (a.plate.length < 2 && !a.stars && a.id !== selected)) continue; // of one kind: the figure and its number say it all
     const { w, h } = plateSize(a.plate.length, !!a.stars), x = a.x / kmPerPx + pieceX(n, spots.get(spot)!) * k, y = a.y / kmPerPx - PIECE_PX * k;
-    boxes.push({ a, x0: x - (w / 2) * k, x1: x + (w / 2) * k, y0: y - h * k, y1: y });
+    boxes.push({ a, x0: x - (w / 2) * k * SIGN, x1: x + (w / 2) * k * SIGN, y0: y - h * k * SIGN, y1: y });
   }
   boxes.sort((p, q) => Number(isFocus(q.a, selected)) - Number(isFocus(p.a, selected)) || (q.a.units ?? 0) - (p.a.units ?? 0) || p.a.id - q.a.id);
   const kept: typeof boxes = [], room = 4 * k; // a little on top of each other is still easy to read
@@ -295,7 +343,8 @@ function crowdedPlates(shown: readonly ArmyMarker[], spots: ReadonlyMap<string, 
 
 export function layoutArmies(armies: readonly ArmyMarker[], bucket: number, selected: number | null, touch = false, quiet = false, badges = false): ArmyLayout {
   const kmPerPx = kmPerPxOfBucket(bucket), k = pieceScale(kmPerPx);
-  const shown = gatherArmies(armies.filter((a) => a.side !== 'neutral' || a.inBattle || a.id === selected || (!quiet && kmPerPx <= NEUTRAL_FROM_KM_PER_PX)), kmPerPx, selected);
+  const stacked = stackArmies(armies.filter((a) => a.side !== 'neutral' || a.inBattle || a.id === selected || (!quiet && kmPerPx <= NEUTRAL_FROM_KM_PER_PX)), kmPerPx, selected);
+  const shown = gatherArmies(stacked, kmPerPx, selected);
   const spots = new Map<string, number>(), seen = new Map<string, number>();
   for (const a of shown) spots.set(spotOf(a), (spots.get(spotOf(a)) ?? 0) + 1);
   // an army is chosen: it stands out with its way, and the others stand back (but not the enemy's, for that is where it may be going)
@@ -306,7 +355,8 @@ export function layoutArmies(armies: readonly ArmyMarker[], bucket: number, sele
   const goalsOf = [...shown].sort((a, b) => Number(b.id === selected) - Number(a.id === selected) || Number(b.side === 'self') - Number(a.side === 'self'));
   for (const a of goalsOf)
     if (a.goal && !back(a) && (kmPerPx <= TAGS_FROM || a.id === selected)) fixed.push(item(a.goal[0], a.goal[1], { kind: 'goal', text: a.eta ? `Goal · ${a.eta}` : 'Goal', color: a.color }, 0, 0, 1, 0, 1));
-  if (kmPerPx <= HEADINGS_FROM) for (const a of armies) if (!back(a)) headings(fixed, a, kmPerPx, k);
+  const laid = new Set<string>(); // an arrow is laid once, however many go that way
+  if (kmPerPx <= HEADINGS_FROM) for (const a of stacked) if (!back(a)) headings(fixed, a, kmPerPx, k, laid);
   const pieces = shown.map((a): Piece => {
     if (a.pontoon) fixed.push(item(a.pontoon[0], a.pontoon[1], { kind: 'pontoon' }, 0, 0));
     const spot = spotOf(a), n = seen.get(spot) ?? 0, of = spots.get(spot)!;
@@ -321,14 +371,15 @@ export function layoutArmies(armies: readonly ArmyMarker[], bucket: number, sele
         items: [{ ...item(0, 0, { kind: 'badge', label, side: a.side, color: a.color }, at, 0, size, 0.5, 1) }],
       };
     }
-    const S = PIECE_PX * k, x = pieceX(n, of) * k, top = -(PIECE_PX + BADGE_TOP_GAP) * k;
+    const S = PIECE_PX * k, x = pieceX(n, of) * k, t = k * SIGN, top = -(PIECE_PX + BADGE_TOP_GAP + BADGE_H * (SIGN - 1)) * k;
     const items: Item[] = [];
     const add = (pic: Pic, dx: number, dy: number, scale: number, ax = 0.5, ay = 0.5, more: Partial<Item> = {}) => items.push({ ...item(0, 0, pic, dx, dy, scale, ax, ay), ...more });
     // on the march: a disc on the very spot of the road where it is, under the figure's feet
     if (a.legs?.length && !a.inBattle) add({ kind: 'here', color: SIDE_COLOR[a.side] }, 0, 0, k);
     if (a.id === selected || a.chosen) add({ kind: 'ring' }, x, -S * 0.04, S * 1.35, 0.5, 0.5, { squash: 0.46 });
     add({ kind: 'shadow' }, x + 2, -S * 0.04, S * 0.95, 0.5, 0.5, { squash: 0.36 });
-    if (a.marching) add({ kind: 'arrow' }, x, 0, k, 0, 0.5, { angle: (Math.atan2(a.marching[1] - a.y, a.marching[0] - a.x) * 180) / Math.PI });
+    // one's own have arrows along the whole way; of the others only the next step is known
+    if (a.marching && !a.legs?.length) add({ kind: 'arrow' }, x, 0, k, 0, 0.5, { angle: (Math.atan2(a.marching[1] - a.y, a.marching[0] - a.x) * 180) / Math.PI });
     // a boat at sea whoever it is (a distant army too); otherwise the figure, or the unknown one for a distant army
     add({ kind: 'sprite', name: a.lead === 'hero' && a.hero && !a.boat ? heroSprite(a.hero) : unitSprite(a.boat ? boatOf(a.lead) : a.far ? 'unknown' : a.lead) }, x, S * 0.02, S, 0.5, 1);
     if (a.hero && a.lead !== 'hero') add({ kind: 'sprite', name: heroSprite(a.hero) }, x + S * 0.52, S * 0.06, S * 0.62, 0.5, 1);
@@ -336,13 +387,13 @@ export function layoutArmies(armies: readonly ArmyMarker[], bucket: number, sele
     if (a.inBattle) add({ kind: 'sprite', name: 'battle' }, x, S * 0.05, S * 1.2, 0.5, 1);
     const label = pillLabel(a.units, a.size);
     // close by, or when chosen, the badge is a plate that tells what the army is made of
-    const plate = a.plate && a.plate.length > 0 && !back(a) && !crowded.has(a.id) && (kmPerPx <= PLATES_FROM || a.id === selected) ? plateSize(a.plate.length, !!a.stars) : null;
-    const lift = plate ? (plate.h - BADGE_H + 9) * k : 0; // the plate clears the head
-    if (plate) add({ kind: 'plate', rows: a.plate!, power: a.power ?? 0, ...(a.stars ? { stars: a.plate!.map(([t]) => a.stars![t] ?? 0) } : {}), side: a.side, color: a.color }, x, top - lift, k, 0.5, 0);
-    else add({ kind: 'badge', label, side: a.side, color: a.color }, x, top, k, 0.5, 0);
+    const plate = a.plate && a.plate.length > 0 && !back(a) && !crowded.has(a.id) && (a.id === selected || a.plate.length > 1 || !!a.stars) && (kmPerPx <= PLATES_FROM || a.id === selected) ? plateSize(a.plate.length, !!a.stars) : null;
+    const lift = plate ? (plate.h - BADGE_H) * t + 9 * k : 0; // the plate clears the head
+    if (plate) add({ kind: 'plate', rows: a.plate!, power: a.power ?? 0, ...(a.stars ? { stars: a.plate!.map(([t]) => a.stars![t] ?? 0) } : {}), side: a.side, color: a.color }, x, top - lift, t, 0.5, 0);
+    else add({ kind: 'badge', label, side: a.side, color: a.color }, x, top, t, 0.5, 0);
     const eta = a.eta !== undefined && !back(a) && !crowded.has(a.id) && (kmPerPx <= TAGS_FROM || a.id === selected);
-    if (eta) add({ kind: 'eta', text: a.eta! }, x, top - lift - 3 * k, k, 0.5, 1);
-    const half = Math.max(touch ? 24 : 0, (PIECE_PX / 2) * k, ((plate?.w ?? badgeWidth(label.length)) / 2) * k);
+    if (eta) add({ kind: 'eta', text: a.eta! }, x, top - lift - 3 * k, t, 0.5, 1);
+    const half = Math.max(touch ? 24 : 0, (PIECE_PX / 2) * k, ((plate?.w ?? badgeWidth(label.length)) / 2) * t);
     if (back(a)) for (const i of items) i.faint = true;
     return { army: a, items, dx: x, hit: { x0: x - half, x1: x + half, y0: top - lift - (touch ? 8 : 2), y1: touch ? 14 : 4 } };
   });
@@ -362,14 +413,19 @@ export function layoutFlights(flights: readonly FlightMark[], bucket: number): I
 const STARS_W = 22;
 /** arrows along the whole way of an own or allied army come in from here, so far apart on the screen */
 const HEADINGS_FROM = 9, HEADING_PX = 44;
-function headings(out: Item[], a: ArmyMarker, kmPerPx: number, k: number): void {
+function headings(out: Item[], a: ArmyMarker, kmPerPx: number, k: number, laid: Set<string>): void {
   for (const l of a.legs ?? []) {
-    const kind = l.track ? 'track' : 'road', end = l.to ?? 1, px = (Math.hypot(l.b[0] - l.a[0], l.b[1] - l.a[1]) * (end - l.from)) / kmPerPx;
-    // clear of the figure at its start and of the town at its end
-    const n = Math.floor((px - 26) / HEADING_PX);
-    for (let i = 0; i < Math.max(n, px > 34 ? 1 : 0); i++) {
-      const t = l.from + (end - l.from) * ((i + 0.6) / Math.max(1, n)), at = legPoint(l.a, l.b, t, kind), on = legPoint(l.a, l.b, Math.min(1, t + 0.02), kind);
-      out.push({ ...item(at[0], at[1], { kind: 'heading', side: a.side }, 0, 0, Math.max(0.8, k)), angle: (Math.atan2(on[1] - at[1], on[0] - at[0]) * 180) / Math.PI });
+    const kind = l.track ? 'track' : 'road', end = l.to ?? 1, px = Math.hypot(l.b[0] - l.a[0], l.b[1] - l.a[1]) / kmPerPx;
+    // at the same places of the road whoever marches there, clear of the towns at its ends and of the figure
+    const n = Math.max(1, Math.floor((px - 30) / HEADING_PX));
+    for (let i = 0; i < n; i++) {
+      const t = (i + 0.6) / n, key = `${a.side}|${kind}|${l.a}|${l.b}|${i}`;
+      if (t > end || (t - l.from) * px < 16 || px < 30 || laid.has(key)) continue;
+      laid.add(key);
+      const at = legPoint(l.a, l.b, t, kind), on = legPoint(l.a, l.b, Math.min(1, t + 0.02), kind);
+      // to the right of the road's middle, so that those who go the other way have the other side
+      const turn = Math.atan2(on[1] - at[1], on[0] - at[0]);
+      out.push({ ...item(at[0], at[1], { kind: 'heading', side: a.side }, 0, 0, Math.max(0.8, k)), dx: 0, dy: 5 * k, angle: (turn * 180) / Math.PI });
     }
   }
 }

@@ -214,7 +214,9 @@ describe('what stands on the map', () => {
   });
 
   test('armiesOnOneSpotStandSideBySide', () => {
-    const [a, b] = layoutArmies([army(1), army(2)], zoomBucket(2), null).pieces;
+    // of one country they are one piece; the chosen one stands beside it
+    expect(layoutArmies([army(1), army(2)], zoomBucket(2), null).pieces.map((p) => [p.army.stack, p.army.units])).toEqual([[[1, 2], 10]]);
+    const [a, b] = layoutArmies([army(1), army(2)], zoomBucket(2), 2).pieces;
     expect(a.hit.x1).toBeLessThanOrEqual(b.hit.x0);
   });
 
@@ -230,7 +232,7 @@ describe('what stands on the map', () => {
   });
 
   test('theChosenArmyStandsOutAndCrowdedPlatesGiveWay', () => {
-    const on = (id: number, x: number, units: number, over: Partial<ArmyMarker> = {}) => army(id, { x, y: 0, anchor: undefined, units, plate: [['infantry', units]], eta: '1 h', goal: [900, 900], ...over });
+    const on = (id: number, x: number, units: number, over: Partial<ArmyMarker> = {}) => army(id, { x, y: 0, anchor: undefined, units, plate: [['infantry', units], ['cavalry', 1]], eta: '1 h', goal: [900, 900], ...over });
     const list = [on(1, 0, 1), on(2, 12, 9), on(3, 24, 1, { side: 'enemy' }), on(4, 700, 1)];
     const show = (selected: number | null) => {
       const l = layoutArmies(list, zoomBucket(1.4), selected), of = (f: (items: Item[]) => boolean) => l.pieces.filter((p) => f(p.items)).map((p) => p.army.id);
@@ -238,6 +240,21 @@ describe('what stands on the map', () => {
     };
     expect(show(null)).toEqual({ plates: [2, 4], faint: [], etas: [2, 4], goals: 1 });
     expect(show(1)).toEqual({ plates: [1], faint: [2, 4], etas: [1], goals: 1 });
+  });
+
+  test('thoseWhoMarchTheSameWayAreOneAndTheirArrowsAreLaidOnce', () => {
+    const leg = { a: [0, 0] as [number, number], b: [900, 0] as [number, number], track: false, sail: false };
+    const go = (id: number, x: number, over: Partial<ArmyMarker> = {}) => army(id, { x, anchor: undefined, units: 1, plate: [['infantry', 1]], marching: [900, 0], legs: [{ ...leg, from: x / 900 }], goal: [900, 0], eta: '1 h', movable: true, ...over });
+    const show = (list: ArmyMarker[], selected: number | null = null) => layoutArmies(list, zoomBucket(1), selected);
+    const one = show([go(1, 100), go(2, 120), go(3, 140)]);
+    expect(one.pieces.map((p) => p.army)).toMatchObject([{ units: 3, stack: [1, 2, 3], movable: true }]);
+    expect(kinds(one.pieces[0].items, 'plate')).toEqual([]); // of one kind: a number is enough
+    expect(kinds(show([go(1, 100)], 1).pieces[0].items, 'plate')).toHaveLength(1);
+    const arrows = kinds(one.fixed, 'heading').length;
+    expect(arrows).toBeGreaterThan(5);
+    expect(kinds(show([go(1, 100), go(2, 700)]).fixed, 'heading').length).toBe(arrows);
+    // another goal, a battle or the chosen one: on its own
+    expect(show([go(1, 100), go(2, 120, { goal: [0, 900] }), go(3, 130, { inBattle: true }), go(4, 140)], 4).pieces).toHaveLength(4);
   });
 
   test('aPieceShowsWhatIsKnownOfTheArmy', () => {
@@ -253,7 +270,7 @@ describe('what stands on the map', () => {
   test('piecesAreSmallerFromAfar', () => {
     expect(pieceScale(26)).toBeLessThan(pieceScale(8));
     expect(pieceScale(8)).toBeLessThan(pieceScale(4));
-    expect(pieceScale(1)).toBeGreaterThan(1);
+    expect(pieceScale(1)).toBe(pieceScale(3)); // closer gives room, not bigger pieces
   });
 
   test('buildingsShowCloseUpAndAFortressIsARingBefore', () => {

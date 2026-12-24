@@ -23,7 +23,7 @@ import { Camera } from './camera';
 import { BorderField } from './field';
 import { borderEdges, boxesOf, distanceTo, provinceAt, pushLine, sample, shoresOf, triangulate, type Edge, type P } from './geom';
 import { settings } from '../settings';
-import { isFocus, layoutArmies, layoutFlights, layoutMarks, layoutTowns, pieceScale, type ArmyLayout, type Item } from './layout';
+import { isFocus, layoutArmies, layoutFlights, layoutMarks, layoutTowns, pieceScale, stackArmies, type ArmyLayout, type Item } from './layout';
 import * as S from './shaders';
 
 export interface Scene {
@@ -65,7 +65,7 @@ export interface Hit {
   track: number | null;
 }
 
-const MAX_SCALE_DESKTOP = 1.1, MAX_SCALE_TOUCH = 0.62; // px per km
+const MAX_SCALE_DESKTOP = 2.4, MAX_SCALE_TOUCH = 1.4; // px per km
 const ROUGH: Record<Terrain, number> = { mountain: 255, forest: 105, plain: 48, coast: 62 };
 /** a still map redraws its moving sea this often */
 const IDLE_MS = 50, BATTLE_MS = 33;
@@ -712,7 +712,7 @@ export class MapRenderer {
       }
       if (d.marks) {
         const data: number[] = [], counts = new Map<number, number>();
-        for (const a of s.armies) if (a.anchor !== undefined) counts.set(a.anchor, (counts.get(a.anchor) ?? 0) + 1);
+        for (const a of stackArmies(s.armies, bucket, s.selectedArmy)) if (a.anchor !== undefined) counts.set(a.anchor, (counts.get(a.anchor) ?? 0) + 1);
         if (s.marks) this.pack(data, layoutMarks(s.marks, bucket, this.cull, s.mode, counts));
         this.fill(this.meshes.marks, data);
       }

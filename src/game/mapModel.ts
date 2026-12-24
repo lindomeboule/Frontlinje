@@ -176,4 +176,6 @@ export interface ArmyMarker {
   title: string;
   /** it stands for so many armies of one country that lie too close to be told apart from here: a click comes closer */
   gathered?: number;
+  /** it stands for these armies, which are at one place or on one way together: a click chooses them all */
+  stack?: number[];
 }

@@ -803,7 +803,7 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
         {view && heroesOpen && selection.province === null && <HeroesPanel view={view} order={canOrder ? order : () => undefined} onClose={() => setHeroesOpen(false)} />}
         {view && letters.shown && selection.province === null && <LettersPanel view={view} players={match?.players ?? []} {...letters.props} onClose={() => letters.setShown(false)} />}
         {view && scoreOpen && selection.province === null && <ScorePanel view={view} onClose={() => setScoreOpen(false)} />}
-        {view && grouped.length > 1 && <div className="absolute bottom-4 left-20 z-20"><GroupCard view={view} armies={grouped} order={order} onClose={() => setGroup([])} /></div>}
+        {view && grouped.length > 1 && <div className="absolute bottom-4 left-20 z-20"><GroupCard view={view} armies={grouped} order={order} onClose={() => setGroup([])} onPick={(id) => setSelection({ army: id, province: null })} /></div>}
         {view && selectedArmy && (
           <div className="absolute bottom-4 left-20 z-20">
             <ArmyCard
