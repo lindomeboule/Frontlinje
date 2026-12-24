@@ -180,7 +180,7 @@ function ShortRows({ list, verb, line, more }: { list: Choice[]; verb: string; /
                 </span>
               </span>
             </button>
-            <button type="button" onClick={c.order} aria-label={orderLabel(c, verb)} className={`${orderClass(c)} w-[58px]`}>{c.lack.length ? `Buy & ${verb.toLowerCase()}` : verb}</button>
+            <button type="button" data-guide={`order-${c.key}`} onClick={c.order} aria-label={orderLabel(c, verb)} className={`${orderClass(c)} w-[58px]`}>{c.lack.length ? `Buy & ${verb.toLowerCase()}` : verb}</button>
           </div>
           {open === c.key && <div className="copy space-y-1 pb-1 pl-11 text-[15px] leading-snug text-ink/80">{more(c)}</div>}
           {open === c.key && c.lack.length > 0 && c.buy && <div className="copy pb-1 pl-11 text-[14px] font-semibold text-brass">{purchaseText(c.buy)}</div>}
@@ -245,7 +245,7 @@ function Choices({ list, verb, busy, done }: { list: Choice[]; verb: string; bus
                 {c.lack.length > 0 && c.buy && <div className="copy text-[13px] font-semibold text-brass">{purchaseText(c.buy)}</div>}
                 {c.lack.length > 0 && <SaveFor c={c} />}
               </div>
-              <button type="button" onClick={c.order} aria-label={orderLabel(c, verb)} className={`${orderClass(c)} w-[66px]`}>
+              <button type="button" data-guide={`order-${c.key}`} onClick={c.order} aria-label={orderLabel(c, verb)} className={`${orderClass(c)} w-[66px]`}>
                 {c.lack.length ? `Buy & ${verb.toLowerCase()}` : verb}
               </button>
             </li>
@@ -389,7 +389,7 @@ export function ProvinceSection({ rules, province: p, ownerName, isCapital, stoc
           <div className="flex items-center">
           <div role="tablist" aria-label="Orders" className="flex min-w-0 flex-1 overflow-hidden rounded-sm border border-ink/35 font-display text-[15px] font-semibold">
             {([['build', BUILD], ['upgrade', UPGRADE], ['recruit', RECRUIT]] as const).map(([id, label]) => (
-              <button key={id} type="button" role="tab" aria-selected={shown === id} onClick={() => setShown(id)} className={`flex h-9 min-w-0 flex-1 items-center justify-center text-[14px] leading-none ${shown === id ? 'chosen' : 'hover:bg-ink/10'}`}>
+              <button key={id} type="button" role="tab" data-guide={`tab-${id}`} aria-selected={shown === id} onClick={() => setShown(id)} className={`flex h-9 min-w-0 flex-1 items-center justify-center text-[14px] leading-none ${shown === id ? 'chosen' : 'hover:bg-ink/10'}`}>
                 {label}
               </button>
             ))}

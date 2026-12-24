@@ -79,6 +79,8 @@ export interface Db {
   isGoneKey(hash: string): boolean;
   /** consistent copy of the whole database via VACUUM INTO; the target must not exist */
   backup(toPath: string): void;
+  /** asked before a game is written: when it says no the write is refused, since another server has the games */
+  guard: (() => boolean) | null;
   close(): void;
 }
 
@@ -152,7 +154,7 @@ function migrate(raw: DatabaseSync): void {
 
 export function openDb(path: string): Db {
   const raw = new DatabaseSync(path);
-  raw.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL;');
+  raw.exec('PRAGMA busy_timeout = 5000; PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL;');
   raw.exec(SCHEMA);
   migrate(raw);
 
@@ -205,18 +207,27 @@ export function openDb(path: string): Db {
     for (const e of events) q.addEvent.run(code, e.tick, JSON.stringify(e));
   };
 
-  return {
+  const mayWrite = (): void => {
+    if (db.guard && !db.guard()) throw new Error('Another server has the games now');
+  };
+  const db: Db = {
     raw,
+    guard: null,
     createMatch(m) {
       const s = m.settings ?? DEFAULT_SETTINGS;
       q.createMatch.run(m.code, m.name, m.creator, m.status, serialize(m.state), m.created, m.papersFrom, s.stepMs, s.maxPlayers, s.open ? 1 : 0, s.fair ? 1 : 0);
     },
     saveState(code, state) {
-      q.saveState.run(serialize(state), code);
+      const text = serialize(state);
+      inTransaction(() => {
+        mayWrite();
+        q.saveState.run(text, code);
+      });
     },
     saveStep(code, state, events) {
       const text = serialize(state);
       inTransaction(() => {
+        mayWrite();
         q.saveState.run(text, code);
         addEvents(code, events);
       });
@@ -306,4 +317,5 @@ export function openDb(path: string): Db {
       raw.close();
     },
   };
+  return db;
 }

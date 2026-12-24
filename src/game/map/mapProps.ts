@@ -32,6 +32,7 @@ export interface GameMapParts {
   onArmyDrop: NonNullable<WorldMapProps['onArmyDrop']>;
   onBox?: WorldMapProps['onBox'];
   preferTracks: boolean;
+  guide?: WorldMapProps['guide'];
 }
 
 /** `view` is null before the match has a first view: the map then shows the land alone */
@@ -70,6 +71,7 @@ export function gameMapProps(view: NationView | null, p: GameMapParts): WorldMap
     },
     onArmyDrop: p.onArmyDrop,
     onBox: p.onBox,
+    guide: p.guide,
   };
 }
 

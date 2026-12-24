@@ -12,6 +12,7 @@ import { trackNeighbours } from '../map/routeOrders';
 import { SEA_COLOR } from '../map/staticLayer';
 import { nationCapitals as worldCapitals } from '../map/towns';
 import type { WorldMapProps } from '../map/worldMapProps';
+import { MapPointer } from '../ui/GuideRing';
 import { MAP_LABEL, TRACK_TITLE } from '../screenText';
 import { layoutOf } from '../../world/scenarios';
 import { REGIONS } from '../../world/regions';
@@ -78,6 +79,23 @@ function release(map: MapRenderer): void {
 }
 
 const calm = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
+/** A point of a province, near its town at x, y, where neither an army nor another province is hit; the town itself when there is none. Kept until the map is zoomed. */
+let freeAt: { key: string; dx: number; dy: number } | null = null;
+function freeLand(map: MapRenderer, province: number, x: number, y: number): [number, number] {
+  const key = `${province}:${map.camera.s.toFixed(4)}`;
+  if (freeAt?.key !== key) {
+    const free = (dx: number, dy: number) => { const h = map.look(x + dx, y + dy); return h.province === province && !h.army && h.track === null; };
+    // right and left first: the figures stand upwards from the town, its name lies under it
+    let best: [number, number] = [0, 0];
+    search: for (const r of [64, 50, 84, 38, 110]) for (const a of [0, 180, 20, 160, 40, 140, 60, 120, 90, -20, 200, -45, 225]) {
+      const dx = r * Math.cos((a * Math.PI) / 180), dy = r * Math.sin((a * Math.PI) / 180);
+      if (free(dx, dy) && free(dx + 10, dy) && free(dx - 10, dy) && free(dx, dy + 10) && free(dx, dy - 10)) { best = [dx, dy]; break search; }
+    }
+    freeAt = { key, dx: best[0], dy: best[1] };
+  }
+  return [x + freeAt!.dx, y + freeAt!.dy];
+}
+
 const typing = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName));
 
 /** the way an army being dragged would take, over the map */
@@ -476,6 +494,22 @@ export function GlWorldMap(props: WorldMapProps & { onFail(): void }) {
       {box && <div className="pointer-events-none absolute border-2 border-amber-300 bg-amber-300/20" style={{ left: box.x, top: box.y, width: box.w, height: box.h }} />}
       {boxing && !box && <BoxHint touch={touch} onStop={() => box1.current.set(false)} />}
       {drag && camera && <DragLine plan={drag} toPx={(p) => camera.toPx(...p)} />}
+      {props.guide && camera && (
+        <MapPointer
+          guide={props.guide}
+          place={() => {
+            const g = props.guide!, a = g.army === undefined ? undefined : props.armies?.find((m) => m.id === g.army);
+            const km: [number, number] | undefined = a ? [a.x, a.y] : g.province === undefined ? undefined : world.provinces[g.province].center;
+            if (!km) return null;
+            const [x, y] = camera.toPx(...km);
+            if (g.land) {
+              const p = freeLand(map!, g.province!, x, y);
+              return p[0] > 0 && p[1] > 0 && p[0] < camera.vw && p[1] < camera.vh ? p : null;
+            }
+            return x > 0 && y > 0 && x < camera.vw && y < camera.vh ? [x, a ? y - 16 : y] : null;
+          }}
+        />
+      )}
       {over && over.army && <MapTip x={over.x} y={over.y} title={over.army.title} />}
       {over && nation !== null && (
         <MapTip x={over.x} y={over.y} title={names[nation]} name={world.provinces[over.province!].name} text={over.track !== null ? TRACK_TITLE : props.describe?.(over.province!)} />

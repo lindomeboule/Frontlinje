@@ -1,4 +1,5 @@
 // What the game tells its map, whichever way the map is drawn.
+import type { MapGuide } from '../guide';
 import type { Aim } from '../input';
 import type { Terrain } from '../../sim/types';
 import type { World } from '../../world/world';
@@ -45,6 +46,8 @@ export interface WorldMapProps {
   focusPlayer?: number;
   /** a counter: when it changes the map flies to the selected army */
   focusArmy?: number;
+  /** the first steps: a spot to point at */
+  guide?: MapGuide;
   /** px at the bottom that something lies over */
   covered?: number;
   /** a place that was searched for: the map flies there, to the whole country or to the town */

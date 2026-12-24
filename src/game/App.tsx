@@ -34,6 +34,9 @@ import { SettingsButton, SettingsDialog } from './ui/SettingsDialog';
 import { useSounds } from './useSounds';
 import { useSurprise } from './useSurprise';
 import { TellUsButton } from './ui/TellUs';
+import { guideFor } from './guide';
+import { GuideRing } from './ui/GuideRing';
+import { LowStores } from './ui/LowStores';
 import { useSent } from './ui/SentLine';
 import { KeysDialog, useKeys, type KeyActions } from './ui/keys';
 import { BottomLine, LeftColumn } from './ui/DesktopFrame';
@@ -150,6 +153,19 @@ export function App() {
   /** the day of the paper on show */
   const [paperDay, setPaperDay] = useState<number | null>(null);
   const [missionSeen, setMissionSeen] = useState(false);
+  /** the first step that waits to be done, while the first steps are shown */
+  const [nextStep, setNextStep] = useState<Step | null>(null);
+  // on a phone the province's file lies over the army that is to be shown next: it is put away, once what was ordered has been seen
+  useEffect(() => {
+    if (nextStep !== 'march' || !phone) return;
+    const t = window.setTimeout(() => {
+      setSelection((s) => (s.province === null ? s : NONE));
+      setFocus((n) => n + 1);
+    }, 1200);
+    return () => window.clearTimeout(t);
+  }, [nextStep, phone]);
+  /** the phone: goes up to bring the stores forward */
+  const [showStores, setShowStores] = useState(0);
 
   const flash = useCallback((text: string) => {
     setNote(text);
@@ -588,9 +604,10 @@ export function App() {
     onFocusHome();
     setEconomy((n) => n + 1);
   };
+  const guide = guideFor(canOrder ? nextStep : null, view, selection, phone);
   const mapProps: WorldMapProps = gameMapProps(view, {
     world: worldOf(view.map), owners, colors, sides, marks: provMarks, harbours, terrain, fogged, selection, focus, place, markers, describe, candidates: pick.candidates,
-    onSelect: onProvince, onArmyClick: onArmy, onOrder, onArmyDrop, onBox, preferTracks,
+    onSelect: onProvince, onArmyClick: onArmy, onOrder, onArmyDrop, onBox, preferTracks, guide: guide.map,
   });
   // four real hours at the slow speed; paused it stands still
   const countdown = !over && <Countdown left={() => loopRef.current?.untilNewDay(UI_SPEEDS[gear === 0 ? 1 : gear]) ?? 0} />;
@@ -611,6 +628,7 @@ export function App() {
   const latest = papers.at(-1), paper = papers.find((p) => p.day === paperDay) ?? latest;
   const paperProps = paper && latest && { paper, nameOf, latestDay: latest.day, loading: false, distance: distanceFrom(view), onDay: (d: number) => (papers.some((p) => p.day === d) ? setPaperDay(d) : flash(NO_PAPER_THAT_DAY)) };
   const onStep = (s: Step) => {
+    if (s === 'time') return; // the ring stands on the button
     if (s === 'mission') setMissionSeen(true);
     if (s === 'march') setSelection(NONE), setFocus((f) => f + 1);
     else {
@@ -619,7 +637,7 @@ export function App() {
       setJump({ to: s, at: Date.now() });
     }
   };
-  const firstSteps = canOrder && <FirstSteps view={view} looked={missionSeen || scoreOpen} onStep={onStep} compact={phone} />;
+  const firstSteps = canOrder && <FirstSteps view={view} looked={missionSeen || scoreOpen} onStep={onStep} onNext={setNextStep} started={gear !== 0} compact={phone} />;
   const endDialog = finale ?? (over && !endSeen && !view.finale && (
     <div className="pointer-events-auto absolute inset-0 z-40 flex items-center justify-center bg-black/45 p-4">
       <section role="dialog" aria-label={END_LABEL} className="wood-frame max-h-full w-[min(92vw,420px)] overflow-y-auto rounded-sm border border-amber-500/50 p-1.5 shadow-2xl">
@@ -665,6 +683,7 @@ export function App() {
         onFind={onFind}
         onToDo={onToDo}
         leaveNote="It is saved"
+        showStores={showStores}
         jump={jump}
         onSettings={() => setSettingsOpen(true)}
         order={order}
@@ -696,7 +715,8 @@ export function App() {
           <>
             <div className="hidden group-data-[sheet=closed]:block">{ribbon}</div>
             <div className="absolute inset-x-0 top-10 z-20 flex flex-col items-center gap-2 px-3">
-              <div className="w-full max-w-[480px] group-data-[sheet=full]:hidden">{firstSteps}</div>
+              <div className="w-full max-w-[480px] space-y-2 group-data-[sheet=full]:hidden">{canOrder && <LowStores view={view} onMarket={onMarket} onStores={() => setShowStores((n) => n + 1)} />}{firstSteps}</div>
+              {guide.ring && <GuideRing ring={guide.ring} />}
               {firstHint && (
                 <div className="hidden parchment w-full group-data-[sheet=full]:hidden max-w-[480px] rounded-sm border border-amber-600/50 px-4 py-3 font-body text-[15px] text-ink shadow-xl">
                   {YOU_LEAD} <b>{me ? theNation(me.name) : ''}</b>. {hasHeroes(eraNow()) ? HINT_PHONE : HINT_PHONE.replace(HINT_HERO, '')}
@@ -767,7 +787,7 @@ export function App() {
         <WorldMap {...mapProps} />
         {searching && <div className="absolute left-1/2 top-3 z-30 w-[380px] -translate-x-1/2"><MapSearch view={view} onFind={onFind} onClose={() => setSearching(false)} /></div>}
         <LeftColumn>
-          <Inbox view={view} onRespond={(proposal, accept) => order({ type: 'respond', nation: view.me, proposal, accept })} top={firstSteps} />
+          <Inbox view={view} onRespond={(proposal, accept) => order({ type: 'respond', nation: view.me, proposal, accept })} top={<>{canOrder && <LowStores view={view} onMarket={onMarket} onStores={onStores} />}{firstSteps}</>} />
           {grouped.length > 1 && <GroupCard view={view} armies={grouped} order={order} onClose={() => setGroup([])} onPick={(id) => setSelection({ army: id, province: null })} />}
           {selectedArmy && (
             <ArmyCard
@@ -789,6 +809,7 @@ export function App() {
             />
           )}
         </LeftColumn>
+        {guide.ring && <GuideRing ring={guide.ring} />}
         <BottomLine view={view} sent={sent.sent} order={order} onDone={sent.clear} />
         <CountryPanel
           info={info}
@@ -804,7 +825,7 @@ export function App() {
         {scoreOpen && selection.province === null && <ScorePanel view={view} onClose={() => setScoreOpen(false)} />}
         {ribbon}
         <div className="pointer-events-none absolute bottom-20 left-1/2 z-30 flex -translate-x-1/2 flex-col items-center gap-2">
-        {firstHint && !sent.sent.length && !toDoOpen && !heroesOpen && !scoreOpen && (
+        {firstHint && !nextStep && !sent.sent.length && !toDoOpen && !heroesOpen && !scoreOpen && (
           <div className="parchment w-[min(92vw,480px)] rounded-sm border border-amber-600/50 px-4 py-3 font-body text-[15px] text-ink shadow-xl">
             {YOU_LEAD} <b>{me ? theNation(me.name) : ''}</b>. {hasHeroes(eraNow()) ? HINT_DESKTOP : HINT_DESKTOP.replace(HINT_HERO, '')}
           </div>

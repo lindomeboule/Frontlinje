@@ -127,6 +127,7 @@ export function MobileTopBar(p: MobileTopBarProps & { height: number }) {
             <div className="flex shrink-0 overflow-hidden rounded-sm border border-amber-500/40" role="group" aria-label={SHEET.gameSpeed}>
               <button
                 type="button"
+                data-guide="play"
                 onClick={() => p.onSpeed?.(p.speed === 0 ? 1 : 0)}
                 className={`${btn} rounded-none ${p.speed === 0 ? 'bg-amber-500 text-wood-dark' : ''}`}
                 aria-label={p.speed === 0 ? SHEET.startTime : SHEET.pause}

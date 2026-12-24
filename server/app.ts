@@ -746,6 +746,8 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
     if (!live || !p) return; // nothing before hello
     switch (msg.t) {
       case 'order': {
+        // the games are saved already: an order taken now would be lost, so it is left unanswered and the page says so
+        if (closing) return;
         const t = now();
         let w = live.windows.get(p.id);
         if (!w || t - w.start >= 1000) {

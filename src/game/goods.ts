@@ -66,3 +66,14 @@ export function goodsStatus(view: Pick<NationView, 'provinces' | 'me' | 'income'
     return { ...g, stock, used, net, ...how };
   });
 }
+
+export interface RunningOut { good: Resource | 'money'; /** whole days it still lasts; 0: not even today */ days: number }
+/** so many days ahead there is time to do something */
+const WARN_DAYS = 3;
+
+/** What the country uses more of than it gets and will be without in a few days, the first to go first. Food that is bought by itself is left out while there is money. */
+export function runningOut(view: Pick<NationView, 'provinces' | 'me' | 'income' | 'stock' | 'needs' | 'autoFood'>): RunningOut[] {
+  const out: RunningOut[] = goodsStatus(view).filter((g) => g.used > 0 && g.net < 0 && !(g.good === 'food' && view.autoFood && view.stock.money > 0)).map((g) => ({ good: g.good, days: Math.floor(g.stock / -g.net) }));
+  if (view.income.money < 0) out.push({ good: 'money', days: Math.floor(view.stock.money / -view.income.money) });
+  return out.filter((r) => r.days <= WARN_DAYS).sort((a, b) => a.days - b.days);
+}

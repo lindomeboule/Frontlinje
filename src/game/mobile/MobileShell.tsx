@@ -89,6 +89,8 @@ export interface MobileShellProps {
   onToDo(id: number, to: 'build' | 'recruit'): void;
   /** goes up to bring the Post tab forward */
   showPost?: number;
+  /** goes up to bring the stores forward */
+  showStores?: number;
 }
 
 function useViewport(): { w: number; h: number } {
@@ -214,6 +216,18 @@ export function MobileShell(p: MobileShellProps) {
     setTab(t);
     setStop(t === 'paper' && !p.extraTabs?.noPaper ? 'full' : 'half'); // the paper is read; over a list the map stays in view
   };
+
+  const openStores = () => {
+    setTarget(OFF);
+    setModeMenu(false);
+    setTab('realm');
+    setRealmTab('economy');
+    setToStores((n) => n + 1);
+    setStop('half');
+  };
+  useEffect(() => {
+    if (p.showStores) openStores();
+  }, [p.showStores]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // asked for from outside: a letter is to be written
   useEffect(() => {
@@ -412,6 +426,7 @@ export function MobileShell(p: MobileShellProps) {
       action = (
         <button
           type="button"
+          data-guide="move"
           onClick={() => {
             setTarget(targetStep(target, { kind: 'start', army: selectedArmy.id }, view).mode);
             setStop('peek');
@@ -481,14 +496,7 @@ export function MobileShell(p: MobileShellProps) {
         low={lowGoods(view)}
         goods={goodsStatus(view)}
         goldPerDay={view.income.money}
-        onEconomy={() => {
-          setTarget(OFF);
-          setModeMenu(false);
-          setTab('realm');
-          setRealmTab('economy');
-          setToStores((n) => n + 1);
-          setStop('half');
-        }}
+        onEconomy={openStores}
       />
       <main className="absolute inset-x-0" style={{ top: TOP_BAR_H, bottom: tabH }}>
         <WorldMap

@@ -23,6 +23,9 @@ import { SettingsButton, SettingsDialog } from './ui/SettingsDialog';
 import { useSounds } from './useSounds';
 import { useSurprise } from './useSurprise';
 import { TellUsButton } from './ui/TellUs';
+import { guideFor, type Guide } from './guide';
+import { GuideRing } from './ui/GuideRing';
+import { LowStores } from './ui/LowStores';
 import { useSent } from './ui/SentLine';
 import { KeysDialog, useKeys, type KeyActions } from './ui/keys';
 import { BottomLine, LeftColumn } from './ui/DesktopFrame';
@@ -132,9 +135,22 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
   const [finaleSeen, setFinaleSeen] = useState(false);
   const closeFinale = useCallback(() => setFinaleSeen(true), []);
   const [missionSeen, setMissionSeen] = useState(false);
+  /** the first step that waits to be done, while the first steps are shown */
+  const [nextStep, setNextStep] = useState<Step | null>(null);
+  /** the phone: goes up to bring the stores forward */
+  const [showStores, setShowStores] = useState(0);
   const [over, setOver] = useState<{ winner: NationId | null; allies: NationId[] } | null>(null);
   const [attempt, setAttempt] = useState(0);
   const phone = useIsPhone();
+  // on a phone the province's file lies over the army that is to be shown next: it is put away, once what was ordered has been seen
+  useEffect(() => {
+    if (nextStep !== 'march' || !phone) return;
+    const t = window.setTimeout(() => {
+      setSelection((s) => (s.province === null ? s : NONE));
+      setFocus((n) => n + 1);
+    }, 1200);
+    return () => window.clearTimeout(t);
+  }, [nextStep, phone]);
   /** read by the connection's callbacks, which are made once */
   const phoneRef = useRef(phone);
   phoneRef.current = phone;
@@ -646,6 +662,7 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
     setCountry(home);
   };
   const onStep = (s: Step) => {
+    if (s === 'time') return; // the ring stands on the button
     if (s === 'mission') setMissionSeen(true);
     if (s === 'march') setSelection(NONE), setFocus((f) => f + 1);
     else {
@@ -654,13 +671,14 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
       setJump({ to: s, at: Date.now() });
     }
   };
-  const firstSteps = view && canOrder && <FirstSteps view={view} looked={missionSeen || scoreOpen} onStep={onStep} compact={phone} />;
+  const firstSteps = view && canOrder && <FirstSteps view={view} looked={missionSeen || scoreOpen} onStep={onStep} onNext={setNextStep} compact={phone} />;
   const finale = view?.finale && !finaleSeen && <FinalePage view={view} finale={view.finale} names={new Map((match?.players ?? []).map((p) => [p.nation, p.name]))} onClose={closeFinale} />;
 
+  const guide: Guide = view && canOrder ? guideFor(nextStep, view, selection, phone) : {};
   if (phone && view) {
     const mapProps: WorldMapProps = gameMapProps(view, {
       signs, world, owners, colors, sides, marks: provMarks, harbours, terrain, fogged, selection, focus, place, markers, describe, candidates: pick.candidates,
-      onSelect: onProvince, onArmyClick: onArmy, onOrder, onArmyDrop, onBox, preferTracks,
+      onSelect: onProvince, onArmyClick: onArmy, onOrder, onArmyDrop, onBox, preferTracks, guide: guide.map,
     });
     const onFocusHome = goHome;
     const shownOrLatest = shownPaper ?? latestPaper;
@@ -702,6 +720,7 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
         onFind={onFind}
         onToDo={onToDo}
         leaveNote="It goes on"
+        showStores={showStores}
         jump={jump}
         onSettings={() => setSettingsOpen(true)}
         order={shellOrder}
@@ -774,7 +793,8 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
             {settingsOpen && <SettingsDialog onClose={closeSettings} />}
             {stoppedDialog}
             <div className={`absolute inset-x-0 z-30 flex flex-col items-center gap-2 px-3 ${out ? 'top-40' : 'top-14'}`}>
-              <div className="w-full max-w-[480px] group-data-[sheet=full]:hidden">{firstSteps}</div>
+              <div className="w-full max-w-[480px] space-y-2 group-data-[sheet=full]:hidden">{canOrder && <LowStores view={view} onMarket={(good, amount) => void order({ type: 'market', nation: view.me, good, amount })} onStores={() => setShowStores((n) => n + 1)} />}{firstSteps}</div>
+              {guide.ring && <GuideRing ring={guide.ring} />}
               {!stopped && status !== 'open' && connectionNotice}
               {note && (
                 <div role="status" className="rounded-sm border border-amber-500/50 bg-wood/95 px-4 py-2 font-body text-[15px] text-amber-50 shadow-lg">
@@ -850,13 +870,13 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
         <WorldMap
           {...gameMapProps(view, {
             signs, world, owners, colors, sides, marks: provMarks, harbours, terrain, fogged, selection, focus, place, markers, describe, candidates: pick.candidates,
-            onSelect: onProvince, onArmyClick: onArmy, onOrder, onArmyDrop, onBox, preferTracks,
+            onSelect: onProvince, onArmyClick: onArmy, onOrder, onArmyDrop, onBox, preferTracks, guide: guide.map,
           })}
         />
         {view && searching && <div className="absolute left-1/2 top-3 z-30 w-[380px] -translate-x-1/2"><MapSearch view={view} onFind={onFind} onClose={() => setSearching(false)} /></div>}
         {view && (<>
         <LeftColumn>
-          <Inbox view={view} onRespond={(proposal, accept) => void order({ type: 'respond', nation: view.me, proposal, accept })} top={firstSteps} />
+          <Inbox view={view} onRespond={(proposal, accept) => void order({ type: 'respond', nation: view.me, proposal, accept })} top={<>{canOrder && <LowStores view={view} onMarket={(good, amount) => void order({ type: 'market', nation: view.me, good, amount })} onStores={() => { goHome(); setEconomy((n) => n + 1); }} />}{firstSteps}</>} />
           {grouped.length > 1 && <GroupCard view={view} armies={grouped} order={order} onClose={() => setGroup([])} onPick={(id) => setSelection({ army: id, province: null })} />}
           {selectedArmy && (
             <ArmyCard
@@ -878,6 +898,7 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
             />
           )}
         </LeftColumn>
+        {guide.ring && <GuideRing ring={guide.ring} />}
         <BottomLine view={view} sent={sent.sent} order={order} onDone={sent.clear} />
         </>)}
         <CountryPanel

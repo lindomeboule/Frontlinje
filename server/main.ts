@@ -4,6 +4,7 @@ import { resendMail } from './accounts';
 import { positiveIntOr, startServer } from './app';
 import { openDb } from './db';
 import { OWNER_KEY_MIN } from './feedback';
+import { Holder } from './handover';
 import { configurePush, sendPush } from './push';
 
 const HOUR = 3600 * 1000;
@@ -41,6 +42,9 @@ if (ownerKey.length < OWNER_KEY_MIN) console.log(`The page /feedback is off (FEE
 const db = openDb(dbPath);
 const dist = resolve('dist');
 const staticDir = existsSync(join(dist, 'index.html')) ? dist : undefined;
+
+const holder = await Holder.take(db.raw, undefined, () => console.log('Waiting for the server before this one to save its games'));
+db.guard = () => holder.holds();
 
 const server = await startServer({
   db,
@@ -102,16 +106,24 @@ const hourly = setInterval(() => {
   cleanup();
 }, HOUR);
 
-let stopping = false;
 async function stop(): Promise<void> {
-  if (stopping) return;
-  stopping = true;
   clearInterval(hourly);
   // close() saves every running match before it returns
   await server.close();
+  holder.release();
   db.close();
   console.log('Server stopped, state saved');
-  process.exit(0);
 }
-process.on('SIGINT', () => void stop());
-process.on('SIGTERM', () => void stop());
+/** told to end: again and again is the same as once */
+let ended: Promise<void> | null = null;
+const end = (): Promise<void> => (ended ??= stop());
+const quit = (): void => void end().finally(() => process.exit(0));
+process.on('SIGINT', quit);
+process.on('SIGTERM', quit);
+// A newer server wants the games: they are saved and handed over. This one then waits to be told to quit; if it ended by itself
+// it might be started again, and ask for them back.
+holder.watch(() => {
+  console.log('A newer server takes over the games');
+  void end();
+  setInterval(() => undefined, HOUR);
+});

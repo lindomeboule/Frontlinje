@@ -110,3 +110,7 @@ input[type='search']::-webkit-search-cancel-button { -webkit-appearance: none; a
   .named .bar-name { display: block; font: 600 13px/1 'EB Garamond', Georgia, serif; white-space: nowrap; }
   .named .bar-badge { right: calc(50% - 24px); top: 0; }
 }
+
+/* the ring that shows a new player where to press */
+.guide-ring { border: 3px solid #ffcf5a; box-shadow: 0 0 0 2px rgba(20, 36, 47, 0.75), 0 0 16px 4px rgba(255, 207, 90, 0.6); animation: guide 1.4s ease-in-out infinite; }
+@keyframes guide { 50% { transform: scale(1.08); opacity: 0.65; } }

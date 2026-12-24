@@ -100,7 +100,9 @@ Servern håller alltid ett eget öppet spel väntande ("Open world" och datum: v
 
 Railway bygger från grenen `master` sedan 2026-12-23. En push dit kan publiceras direkt, så pusha bara det som ska ut. Första gången
 (2026-12-23) startade bygget inte av sig själv. Kontrollera därför alltid att den nya versionen syns, och starta den annars för hand i
-Railway (*Deploy Latest Commit*). Sidan är borta några sekunder vid varje ny version. GitHubs standardgren `main` har bara den första versionen
+Railway (*Deploy Latest Commit*). Sidan är borta några sekunder vid varje ny version. Den nya servern väntar
+på att den gamla sparar och lämnar över spelen (`server/handover.ts`), så ingen order som har fått svar går förlorad. Loggen skriver då
+"Waiting for the server before this one …" och "A newer server takes over the games". Kraschar en server väntar nästa i 8 sekunder. GitHubs standardgren `main` har bara den första versionen
 och används inte.
 
 ## Matcher från äldre kartor eller sparversioner
