@@ -96,6 +96,8 @@ export interface CountryInfo {
   books?: ReactNode;
   /** a way to write to the player who leads it, drawn by the caller */
   letter?: ReactNode;
+  /** signs on the map for allies, drawn by the caller */
+  signs?: ReactNode;
   /** the player's own secret mission, drawn by the caller */
   mission?: ReactNode;
   /** the name of the selected province */
@@ -273,6 +275,7 @@ function Overview({ info }: { info: CountryInfo }) {
         </Section>
       )}
       {/* what was clicked comes first */}
+      {info.signs}
       {info.province}
       {info.mission}
       {info.regions.length > 1 && (

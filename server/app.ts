@@ -23,8 +23,11 @@ import { originOf, pageFor } from './page';
 import { Club } from './club';
 import { History } from './history';
 import { theNation } from '../src/sim/names';
+import { relationOf } from '../src/sim/relations';
 import { Letters, type StoredLetter } from './letters';
 import type { Letter } from '../src/match/letters';
+import { Talks, type StoredTalk } from './talks';
+import type { TalkLetter } from '../src/match/talk';
 import { COUNTRY_COLORS, readLook } from '../src/sim/looks';
 import { isEarned, TIER_GIVES, TIER_NAME, TIERS, type Tier } from '../src/match/tiers';
 
@@ -80,6 +83,9 @@ const MAX_ORDERS_PER_SECOND = 20;
 /** letters a player may send in ten minutes; one to three allies counts as three */
 const LETTERS_PER_WINDOW = 30;
 const LETTER_WINDOW_MS = 10 * 60 * 1000;
+/** and what it may say among its allies in the same time */
+const TALKS_PER_WINDOW = 80;
+const ALLIES_CHANGED = 'Your alliance has changed. Look who is in it now, and send again.';
 const KEEP_FINISHED_MS = 7 * 24 * 3600 * 1000;
 const KEEP_WAITING_MS = 3 * 24 * 3600 * 1000;
 const MAX_WAITING = 200;
@@ -259,6 +265,8 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
   const letters = new Letters(db.raw);
   /** player id -> when its latest letters were sent */
   const lettersSent = new Map<number, number[]>();
+  const talks = new Talks(db.raw);
+  const talksSent = new Map<number, number[]>();
   const lives = new Map<string, Live>();
   const throttle = new Throttle();
   const pending = new Set<Promise<void>>();
@@ -626,7 +634,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
       const paper = db.paper(m.code, m.day - 1);
       if (paper) send(conn.ws, { t: 'paper', paper });
     }
-    if (!m.oldMap) sendLetters(conn);
+    if (!m.oldMap) sendLetters(conn), sendTalks(conn);
     if (m.status === 'over') sendOver(conn);
   }
 
@@ -648,12 +656,58 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
     });
   }
 
+  // ---- what allies say to each other all together ----
+
+  function talkFor(m: Match, l: StoredTalk, reader: number, opened: boolean | null): TalkLetter | null {
+    const from = m.player(l.sender), to = l.readers.flatMap((r) => m.player(r)?.nation ?? []);
+    return from && to.length ? { id: l.id, from: from.nation, to, text: l.text, at: l.at, ...(l.sign ? { sign: l.sign } : {}), ...(l.sender === reader || opened === null ? {} : { read: opened }) } : null;
+  }
+
+  function sendTalks(conn: Conn): void {
+    const m = conn.live?.match, id = conn.playerId;
+    if (m && id !== null) send(conn.ws, { t: 'talks', talks: talks.of(id).flatMap(({ talk, opened }) => talkFor(m, talk, id, opened) ?? []) });
+  }
+
+  /** tells the one who said it and those who heard it, where they have the game open */
+  function tellTalk(live: Live, l: StoredTalk): Set<number> {
+    const told = new Set<number>();
+    for (const id of [l.sender, ...talks.heardBy(l.id)]) {
+      const there = live.conns.get(id), talk = there && talkFor(live.match, l, id, talks.hasOpened(l.id, id));
+      if (there && talk) send(there.ws, { t: 'talk', talk }), told.add(id);
+    }
+    return told;
+  }
+
+  function onTalk(conn: Conn, live: Live, p: Player, msg: Extract<ClientMessage, { t: 'talk' }>): void {
+    const m = live.match, t = now(), refuse = (message: string) => send(conn.ws, { t: 'error', message });
+    const readers = m.players.filter((o) => o.id !== p.id && msg.to.includes(o.nation)), circle = [p, ...readers];
+    const alive = (o: Player) => m.state.nations[o.nation]?.alive === true;
+    // everyone in it must be everyone's ally at this moment: nothing reaches one who has just left
+    if (!readers.length || readers.length !== msg.to.length || !circle.every(alive) || circle.some((a, i) => circle.slice(i + 1).some((b) => relationOf(m.state, a.nation, b.nation) !== 'alliance'))) return refuse(ALLIES_CHANGED);
+    if (msg.sign && !m.state.provinces[msg.sign.province]) return refuse('There is no such province.');
+    const sent = (talksSent.get(p.id) ?? []).filter((at) => t - at < LETTER_WINDOW_MS);
+    if (sent.length >= TALKS_PER_WINDOW) return refuse('You have written a lot. Wait a few minutes.');
+    talksSent.set(p.id, [...sent, t]);
+    const deaf = readers.filter((o) => letters.blocked(o.id).includes(p.id)).map((o) => o.id);
+    // one sign of each player in a province: a new one takes the old one's place
+    const old = msg.sign ? talks.takeDown(p.id, { province: msg.sign.province }) : [];
+    const said = talks.add(m.code, p.id, readers.map((o) => o.id), deaf, msg.text, t, msg.sign && { ...msg.sign, until: m.state.tick + STEPS_PER_DAY });
+    for (const l of old) tellTalk(live, l);
+    const told = tellTalk(live, said), stored = db.playersOf(m.code);
+    for (const o of readers) {
+      if (told.has(o.id) || deaf.includes(o.id)) continue;
+      const push = stored.find((s) => s.id === o.id)?.push;
+      if (push && throttle.allow(o.id, 'letter', t)) sendNotice(o.id, push, { text: `New message from ${theNation(m.state.nations[p.nation].name)} in your ${m.state.rules.teams ? 'team' : 'alliance'}`, url: '/match/' + m.code });
+    }
+  }
+
   /** who plays what has changed: whoever has the game open is told, letters and all */
   function tellPlayers(live: Live): void {
     const players = live.match.roster();
     for (const conn of live.conns.values()) {
       send(conn.ws, { t: 'players', players });
       sendLetters(conn);
+      sendTalks(conn);
     }
   }
 
@@ -724,6 +778,16 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
       }
       case 'report':
         if (letters.report(p.id, msg.letter, now())) console.warn(`Match ${live.match.code}: letter ${msg.letter} was reported`);
+        return;
+      case 'talk':
+        return onTalk(conn, live, p, msg);
+      case 'talkOpened':
+        return talks.open(p.id, msg.ids);
+      case 'talkReport':
+        if (talks.report(p.id, msg.id, now())) console.warn(`Match ${live.match.code}: message ${msg.id} among allies was reported`);
+        return;
+      case 'takeDown':
+        for (const l of talks.takeDown(p.id, { id: msg.id })) tellTalk(live, l);
         return;
       case 'ping':
         return;
@@ -971,6 +1035,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
     club.forget(id);
     history.forget(id);
     letters.forget(players);
+    talks.forget(players);
     for (const live of lives.values()) for (const p of live.match.players) if (players.includes(p.id)) p.name = 'Former player';
     hangUp(players);
   }
@@ -1340,6 +1405,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
     removeOldMatches() {
       const t = now();
       letters.dropOldReports(t);
+      talks.dropOldReports(t);
       const codes = [...db.endedBefore(t - KEEP_FINISHED_MS), ...db.waitingCreatedBefore(t - KEEP_WAITING_MS)];
       for (const code of codes) {
         const live = lives.get(code);
@@ -1351,6 +1417,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
         db.deleteMatch(code, t);
         history.dropGame(code);
         letters.dropGame(code);
+        talks.dropGame(code);
       }
       return codes;
     },

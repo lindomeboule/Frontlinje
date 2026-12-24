@@ -23,6 +23,8 @@ export interface GameMapParts {
   focus: number;
   place?: WorldMapProps['place'];
   markers: ArmyMarker[];
+  /** what allies have marked for each other */
+  signs?: WorldMapProps['signs'];
   describe?: WorldMapProps['describe'];
   onSelect: WorldMapProps['onSelect'];
   onArmyClick: NonNullable<WorldMapProps['onArmyClick']>;
@@ -43,6 +45,7 @@ export function gameMapProps(view: NationView | null, p: GameMapParts): WorldMap
     sides: p.sides,
     marks: p.marks,
     flights: view ? flightMarks(view) : undefined,
+    signs: p.signs,
     terrain: p.terrain,
     fogged: p.fogged,
     paved: view?.paved,

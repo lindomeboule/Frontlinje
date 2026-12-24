@@ -3,6 +3,7 @@ import type { CompactView } from './compact';
 import type { MapId } from '../world/scenarios';
 import { cleanLetter, type Letter } from './letters';
 import type { Newspaper } from './newspaper';
+import { isSignKind, type SignKind, type TalkLetter } from './talk';
 
 export type ClientMessage =
   | { t: 'hello'; key: string }
@@ -14,6 +15,12 @@ export type ClientMessage =
   | { t: 'opened'; from: NationId }
   | { t: 'block'; nation: NationId; on: boolean }
   | { t: 'report'; letter: number }
+  /** to allies, all together: words, a sign on the map, or both; refused unless they are all each other's allies */
+  | { t: 'talk'; to: NationId[]; text: string; sign?: { province: number; kind: SignKind } }
+  | { t: 'talkOpened'; ids: number[] }
+  | { t: 'talkReport'; id: number }
+  /** takes down a sign of one's own */
+  | { t: 'takeDown'; id: number }
   | { t: 'ping' };
 
 export interface MatchInfo {
@@ -69,12 +76,16 @@ export type ServerMessage =
   /** every letter of this player, on hello and after a block has changed; `blocked`: the countries it hears nothing from */
   | { t: 'letters'; letters: Letter[]; blocked: NationId[] }
   | { t: 'letter'; letter: Letter }
+  /** all this player has said to its allies and heard from them, and one more (or one whose sign was taken down) */
+  | { t: 'talks'; talks: TalkLetter[] }
+  | { t: 'talk'; talk: TalkLetter }
   /** somebody has joined, or taken another country */
   | { t: 'players'; players: MatchInfo['players'] }
   | { t: 'error'; message: string };
 
 export const MAX_MESSAGE_CHARS = 16 * 1024;
 const LETTER_TO_MOST = 10;
+const TALK_TO_MOST = 60, TALK_IDS_MOST = 300;
 const isNat = (v: unknown): v is number => Number.isSafeInteger(v) && (v as number) >= 0;
 export const MAX_KEY_CHARS = 64;
 /** keys are base64url */
@@ -106,6 +117,19 @@ export function parseClientMessage(text: string): ClientMessage | null {
       if (text === null || !Array.isArray(to) || !to.length || to.length > LETTER_TO_MOST || !to.every(isNat)) return null;
       return { t: 'letter', to: [...new Set(to as number[])], text };
     }
+    case 'talk': {
+      const to = o.to, s = o.sign as { province?: unknown; kind?: unknown } | undefined, text = o.text === '' && s !== undefined ? '' : cleanLetter(o.text);
+      if (text === null || !Array.isArray(to) || !to.length || to.length > TALK_TO_MOST || !to.every(isNat)) return null;
+      if (s === undefined) return { t: 'talk', to: [...new Set(to as number[])], text };
+      if (typeof s !== 'object' || s === null || !isNat(s.province) || !isSignKind(s.kind)) return null;
+      return { t: 'talk', to: [...new Set(to as number[])], text, sign: { province: s.province, kind: s.kind } };
+    }
+    case 'talkOpened':
+      return Array.isArray(o.ids) && o.ids.length <= TALK_IDS_MOST && o.ids.every(isNat) ? { t: 'talkOpened', ids: o.ids as number[] } : null;
+    case 'talkReport':
+      return isNat(o.id) ? { t: 'talkReport', id: o.id } : null;
+    case 'takeDown':
+      return isNat(o.id) ? { t: 'takeDown', id: o.id } : null;
     case 'opened':
       return isNat(o.from) ? { t: 'opened', from: o.from } : null;
     case 'block':

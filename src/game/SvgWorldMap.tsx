@@ -445,6 +445,16 @@ export function SvgWorldMap(props: WorldMapProps) {
           )}
           {props.marks && <ProvinceMarks marks={props.marks} bucket={bucket} cull={cull} mode={mode} armyCounts={armyCounts} />}
           {props.armies && <ArmyPieces armies={props.armies} bucket={bucket} selected={props.selectedArmy ?? null} onClick={props.onArmyClick} touch={props.touch} />}
+          {props.signs?.map((s, i) => {
+            const [x, y] = world.provinces[s.province].center, above = props.signs!.slice(0, i).filter((o) => o.province === s.province).length;
+            return (
+              <g key={i} style={{ transform: `translate(${x}px, ${y}px) scale(var(--army-px, 1)) translate(12px, ${-above * 20}px)` }} pointerEvents="none">
+                <path d="M0 0V-17" stroke="#2a2118" strokeWidth={1.8} strokeLinecap="round" />
+                <path d="M0.5 -17L12 -13.2L0.5 -9.4Z" fill={s.color} stroke="#2a2118" strokeWidth={1} strokeLinejoin="round" />
+                <text x={15} y={-9.5} fontSize={11} fontWeight={700} fill="#2a2118" stroke="#f3e6c8" strokeWidth={3} strokeLinejoin="round" paintOrder="stroke" className="font-body">{s.text}</text>
+              </g>
+            );
+          })}
         </g>
       </svg>
 

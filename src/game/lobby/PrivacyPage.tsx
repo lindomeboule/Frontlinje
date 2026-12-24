@@ -11,7 +11,7 @@ const kept = (hostLogs: ReactNode, account: string): [string, string, string, Re
   ['Name, email address and password. The password is only kept in a form that cannot be read', 'So that you can have an account and log in', 'Contract: we cannot give you an account otherwise', account],
   ['Logins on your devices', 'So that you do not have to log in every time', 'Contract', 'Until you log out, or after 90 days without use'],
   ['Your games: country, orders, names of armies and when you were last there', 'For the game to work, and for the computer to take over while you are away', 'Contract', 'The game is deleted a week after it has ended'],
-  ['Letters you write to other players, and whom you have blocked', 'For the players of a game to talk to each other', 'Contract', 'Until the game or your account is deleted. A letter somebody has reported is kept for 90 days, so that we can look at it'],
+  ['Letters and messages you write to other players, signs you put on the map for allies, and whom you have blocked', 'For the players of a game to talk to each other', 'Contract', 'Until the game or your account is deleted. A letter or message somebody has reported is kept for 90 days, so that we can look at it'],
   ['Results of finished games, medals, memberships, the days you have played, and the colour and flag you have chosen', 'To show your history and give you what you have earned', 'Contract', account],
   ["Who invited you, if you came by a friend's link", 'To give your friend the reward', 'Legitimate interest: rewarding those who invite others, without cheating', 'Until you or your friend delete the account'],
   ["Your browser's address for notices", 'To send the notices you have switched on yourself', 'Consent, which you take back by switching them off', 'Until you switch them off or the game is deleted'],
@@ -62,7 +62,7 @@ export function PrivacyText({ facts = PRIVACY, shown = privacyShown(facts), mail
       </Sheet>
       <Sheet title="Who sees it">
         <div className={text}>
-          <p>Other players see your name and which country you lead. A letter is read only by the player you write to, and by us if it is reported. They never see your email address. Names of armies are seen only by you and your allies. Choose another name than your real one if you do not want to be recognised.</p>
+          <p>Other players see your name and which country you lead. A letter is read only by the player you write to, what you write to your alliance or team by the players in it at that time, and both by us if they are reported. They never see your email address. Names of armies are seen only by you and your allies. Choose another name than your real one if you do not want to be recognised.</p>
           <p>These companies help us:</p>
           <ul className={list}>
             <li><b>Railway</b> runs the server where everything is stored. The server is in the Netherlands.</li>

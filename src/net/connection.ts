@@ -1,6 +1,7 @@
 // The browser's line to a match on the server: a WebSocket that says hello with the player's key,
 // hands on what the server sends, sends orders, and comes back by itself after a lost connection.
 import type { Letter } from '../match/letters';
+import type { TalkLetter } from '../match/talk';
 import { expandView } from '../match/compact';
 import type { Newspaper } from '../match/newspaper';
 import type { AwaySummary, ClientMessage, Clock, MatchInfo, ServerMessage } from '../match/protocol';
@@ -20,6 +21,9 @@ export interface ConnectionHandlers {
   onLetters?(letters: Letter[], blocked: NationId[]): void;
   /** one more letter, written or received */
   onLetter?(letter: Letter): void;
+  /** all that was said among allies, and one more */
+  onTalks?(talks: TalkLetter[]): void;
+  onTalk?(talk: TalkLetter): void;
   onOver(winner: NationId | null, allies: NationId[]): void;
   /**
    * closeCode: null for a passing error from the server; otherwise the close code after which the
@@ -113,7 +117,7 @@ export class MatchConnection {
   }
 
   /** Sends anything that needs no answer; false when there is no line. */
-  tell(msg: Extract<ClientMessage, { t: 'letter' | 'opened' | 'block' | 'report' }>): boolean {
+  tell(msg: Extract<ClientMessage, { t: 'letter' | 'opened' | 'block' | 'report' | 'talk' | 'talkOpened' | 'talkReport' | 'takeDown' }>): boolean {
     if (this.ws?.readyState !== OPEN) return false;
     this.ws.send(JSON.stringify(msg));
     return true;
@@ -219,6 +223,12 @@ export class MatchConnection {
         return;
       case 'letter':
         h.onLetter?.(msg.letter);
+        return;
+      case 'talks':
+        h.onTalks?.(msg.talks);
+        return;
+      case 'talk':
+        h.onTalk?.(msg.talk);
         return;
       case 'over':
         h.onOver(msg.winner, msg.allies);

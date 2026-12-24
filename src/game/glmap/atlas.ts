@@ -108,6 +108,7 @@ const keyOf = (p: Pic): string => {
     case 'heading': return `h${p.side}`;
     case 'yield': return `y${p.extra ? 1 : 0}|${p.text}`;
     case 'goal': return `g${p.color}|${p.text}`;
+    case 'sign': return `S${p.color}|${p.text}`;
     case 'bar': return `r${p.width}|${p.share}`;
     case 'dot': return `d${p.color}`;
     case 'here': return `H${p.color}`;
@@ -391,6 +392,33 @@ export class Atlas {
             c.font = font;
             c.fillStyle = INK;
             c.fillText(p.text, 1 + w / 2, 1.4 + h / 2);
+          },
+        };
+      }
+      case 'sign': {
+        // its left bottom corner is the foot of the pole
+        const font = `700 11px ${BODY}`, w = measure(font, p.text) + 14, h = 26;
+        return {
+          w, h,
+          paint: (c) => {
+            c.strokeStyle = INK;
+            c.lineWidth = 2;
+            c.beginPath();
+            c.moveTo(3, h - 1);
+            c.lineTo(3, 10);
+            c.stroke();
+            c.beginPath();
+            c.roundRect(1, 1, w - 2, 16, 3);
+            c.fillStyle = p.color;
+            c.fill();
+            c.lineWidth = 1.2;
+            c.strokeStyle = '#fff3d6';
+            c.stroke();
+            c.font = font;
+            c.textAlign = 'left';
+            c.textBaseline = 'middle';
+            c.fillStyle = '#fffaf0';
+            c.fillText(p.text, 7, 9.5);
           },
         };
       }

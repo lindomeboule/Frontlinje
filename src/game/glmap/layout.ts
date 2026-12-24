@@ -16,6 +16,7 @@ import type { FlagDesign } from '../../sim/looks';
 import { PAPER } from '../art/palette';
 import { goodsPx, SIDE_COLOR, type MapMode, type Side } from '../map/relations';
 import type { Box } from '../map/TownLayer';
+import type { MapSign } from '../ui/Signs';
 import { capitalName, layoutNames, type NameBox, type NameItem } from '../map/towns';
 
 export type Pic =
@@ -29,6 +30,8 @@ export type Pic =
   /** what a province gives a day; `extra`: more than by itself */
   | { kind: 'yield'; text: string; extra: boolean }
   | { kind: 'goal'; text: string; color: string }
+  /** a board on a pole, that allies put up for each other */
+  | { kind: 'sign'; text: string; color: string }
   | { kind: 'bar'; width: number; share: number }
   | { kind: 'dot'; color: string }
   | { kind: 'here'; color: string }
@@ -424,6 +427,17 @@ export function layoutArmies(armies: readonly ArmyMarker[], bucket: number, sele
     return { army: a, items, dx: x, hit: { x0: x - half, x1: x + half, y0: top - lift - (touch ? 8 : 2), y1: touch ? 14 : 4 } };
   });
   return thinTags(pieces, fixed, selected, kmPerPx);
+}
+
+/** The signs of allies: a small flag beside the town at every zoom, several in one place above each other. */
+export function layoutSigns(signs: readonly MapSign[], world: World): Item[] {
+  const at = new Map<number, number>();
+  return signs.flatMap((s) => {
+    const p = world.provinces[s.province], n = at.get(s.province) ?? 0;
+    if (!p) return [];
+    at.set(s.province, n + 1);
+    return [item(p.center[0], p.center[1], { kind: 'sign', text: s.text, color: s.color }, 12, -1 - n * 25, 1.45, 0, 1)];
+  });
 }
 
 /** drones and planes in the air, with a ring in the colour of friend or foe */

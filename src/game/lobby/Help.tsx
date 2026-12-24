@@ -125,6 +125,7 @@ export function Help() {
         <div className="space-y-2 font-body text-[16px] leading-snug">
           <p>Two or three neighbouring countries form a region. Own every province of one and all of them give {regionPercent(1)}–{regionPercent(99)}% more goods and money, for as long as you hold them all.</p>
           <p>Click a country to propose peace, right of passage, an alliance or a trade. Breaking a treaty makes others trust you less.</p>
+          <p>Players write to each other under Letters. Players who are all allied to each other also have a talk of their own there, called Alliance, or Team in a game between teams. Whoever joins later sees only what is written from then on, and whoever leaves gets nothing more. In a province's file you can put up a sign for them on the map: attack, defend or gather here. It stands for one game day.</p>
         </div>
       </Sheet>
       <Sheet title="Medals and memberships">

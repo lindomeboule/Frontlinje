@@ -8,6 +8,7 @@ import type { MapId } from '../../world/scenarios';
 import type { ArmyMarker } from '../mapModel';
 import type { MapPlace } from '../mapSearch';
 import type { FlightMark, ProvinceMark } from './marks';
+import type { MapSign } from '../ui/Signs';
 import type { MapMode, Side } from './relations';
 
 export interface WorldMapProps {
@@ -25,6 +26,8 @@ export interface WorldMapProps {
   marks?: ProvinceMark[];
   /** drones in the air */
   flights?: FlightMark[];
+  /** what allies have marked for each other: a small flag with words by the town */
+  signs?: readonly MapSign[];
   /** the map mode, when the parent keeps it (otherwise the map does) */
   mapMode?: MapMode;
   onMapMode?(mode: MapMode): void;

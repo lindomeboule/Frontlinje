@@ -116,3 +116,6 @@ Spelare kan anmäla ett brev de har fått. Serverns logg skriver då "letter …
 `letter_reports` i databasen i 90 dagar och syns inte i loggen. Så här läser du de senaste (kör i en konsol på servern):
 
     node -e "const {DatabaseSync}=require('node:sqlite');console.table(new DatabaseSync('/data/frontlinje.db',{readOnly:true}).prepare('SELECT code, text, datetime(reported/1000,\'unixepoch\') AS reported FROM letter_reports ORDER BY reported DESC LIMIT 20').all())"
+
+Meddelanden i alliansens eller lagets samtal ligger på samma sätt i `talk_reports` (loggen skriver "message … among allies was reported"). Byt
+`letter_reports` mot `talk_reports` i kommandot för att läsa dem.

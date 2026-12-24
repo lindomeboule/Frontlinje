@@ -34,6 +34,8 @@ import { BattleReports } from './ui/BattleReport';
 import { GroupCard } from './ui/GroupCard';
 import { LettersBody, LettersButton, LettersPanel } from './ui/Letters';
 import { useLetters } from './useLetters';
+import { useTalks } from './useTalks';
+import { mapSigns, SignsHere } from './ui/Signs';
 import { usePick } from './map/usePick';
 import type { Found, MapPlace } from './mapSearch';
 import { MapSearch, SearchButton } from './ui/MapSearch';
@@ -56,6 +58,7 @@ import {
   CLICK_TO_MARCH, PICK_HERE, CONNECTING, CONNECTING_MATCH, CONNECTION_LOST, DISCONNECTED, FIRST_PAPER_COMES, KEEP_PLAYING, matchOverText, NO_PAPER_THAT_DAY, PLAY_HERE, provinceHint, relationText, SCOREBOARD, SOMETHING_WRONG, THE_PAPER, TO_START, UNKNOWN_NATION,
 } from './screenText';
 
+const NOBODY: { nation: number }[] = [];
 const NONE: Selection = { army: null, province: null };
 
 const NOT_SENT = Promise.resolve(false);
@@ -144,6 +147,10 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
   const letters = useLetters(connRef, view?.me ?? null, useCallback(() => flash(CONNECTION_LOST), [flash]));
   const lettersRef = useRef(letters);
   lettersRef.current = letters;
+  const talks = useTalks(connRef, view, match?.players ?? NOBODY, letters.shown, useCallback(() => flash(CONNECTION_LOST), [flash]));
+  const talksRef = useRef(talks);
+  talksRef.current = talks;
+  const signs = useMemo(() => (view ? mapSigns(talks.signs, view) : []), [talks.signs, view?.nations]); // eslint-disable-line react-hooks/exhaustive-deps
   const [showPost, setShowPost] = useState(0);
   const { setShown: showLetters } = letters;
   // another panel takes the letters' place
@@ -154,6 +161,7 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
   const writeTo = (nation: NationId) => {
     setSelection(NONE);
     letters.setOpen(nation);
+    talks.setOpen(null);
     if (phone) setShowPost((n) => n + 1);
     else letters.setShown(true);
   };
@@ -194,6 +202,8 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
       onPlayers: (players) => setMatch((m) => (m ? { ...m, players } : m)),
       onLetters: (l, b) => lettersRef.current.onLetters(l, b),
       onLetter: (l) => lettersRef.current.onLetter(l),
+      onTalks: (l) => talksRef.current.onTalks(l),
+      onTalk: (l) => talksRef.current.onTalk(l),
       onOver: (winner, allies) => setOver({ winner, allies }),
       onError: (message, code) => (code === null ? flash(message) : setStopped({ message, code })),
       onStatus: setStatus,
@@ -465,7 +475,9 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
   }, [code, playerKey, today, spying]);
   const playerKeyList = (match?.players ?? []).map((p) => p.nation).join();
   const infoFor = useCallback<typeof countryInfo>((v, p, can, give) => {
-    const i = countryInfo(v, p, can, give, reports);
+    const file = countryInfo(v, p, can, give, reports);
+    const t = talksRef.current;
+    const i = file && t.circles.length ? { ...file, signs: <SignsHere key={p} view={v} province={p} circles={t.circles} signs={t.signs} onSet={(c, kind) => void talksRef.current.setSign(c, p, kind)} onTakeDown={(id) => talksRef.current.takeDown(id)} /> } : file;
     if (!i || i.isPlayer || !playerKeyList.split(',').includes(String(i.id))) return i;
     const write = (
       <button type="button" onClick={() => writeRef.current(i.id)} className="flex h-11 w-full items-center justify-center gap-2 rounded-sm seal font-display text-[14px] font-semibold tracking-wide text-amber-50">
@@ -473,7 +485,7 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
       </button>
     );
     return { ...i, letter: write };
-  }, [reports, playerKeyList]);
+  }, [reports, playerKeyList, talks.circles, talks.signs]); // eslint-disable-line react-hooks/exhaustive-deps
   const info = useMemo<CountryInfo | null>(
     () => (view && selection.province !== null ? infoFor(view, selection.province, canOrder, order) : null),
     [view, selection.province, canOrder, order, infoFor, dayMs], // eslint-disable-line react-hooks/exhaustive-deps
@@ -572,7 +584,7 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
 
   if (phone && view) {
     const mapProps: WorldMapProps = gameMapProps(view, {
-      world, owners, colors, sides, marks: provMarks, harbours, terrain, fogged, selection, focus, place, markers, describe, candidates: pick.candidates,
+      signs, world, owners, colors, sides, marks: provMarks, harbours, terrain, fogged, selection, focus, place, markers, describe, candidates: pick.candidates,
       onSelect: onProvince, onArmyClick: onArmy, onTrackClick: onTrack, onArmyDrop, onBox, preferTracks,
     });
     const onFocusHome = goHome;
@@ -633,7 +645,7 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
         }}
         tabs={['map', 'armies', 'realm', 'paper', 'post']}
         awayPending={away !== null}
-        unread={letters.unread}
+        unread={letters.unread + talks.unread}
         showPost={showPost}
         extraTabs={{
           paper: paperTab, noPaper: !shownOrLatest,
@@ -657,7 +669,7 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
               <OnScreen onShow={() => letters.setShown(true)} onHide={() => letters.setShown(false)}>
                 <section className="border-t border-ink/25 pt-3">
                   <h3 className="mb-2 font-display text-[17px] font-semibold">Letters<InfoDot about="letters" /></h3>
-                  <LettersBody view={view} players={match?.players ?? []} {...letters.props} />
+                  <LettersBody view={view} players={match?.players ?? []} {...letters.props} talk={{ ...talks.props, onShow: onToDo }} />
                 </section>
               </OnScreen>
             </>
@@ -762,7 +774,7 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
               <PaperIcon className="h-5 w-5" aria-hidden />
             </button>
             <LettersButton
-              unread={letters.unread}
+              unread={letters.unread + talks.unread}
               open={letters.shown}
               onClick={() => {
                 letters.setShown(!letters.shown);
@@ -783,7 +795,7 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
       <main className="relative min-h-0 flex-1 overflow-hidden">
         <WorldMap
           {...gameMapProps(view, {
-            world, owners, colors, sides, marks: provMarks, harbours, terrain, fogged, selection, focus, place, markers, describe, candidates: pick.candidates,
+            signs, world, owners, colors, sides, marks: provMarks, harbours, terrain, fogged, selection, focus, place, markers, describe, candidates: pick.candidates,
             onSelect: onProvince, onArmyClick: onArmy, onTrackClick: onTrack, onArmyDrop, onBox, preferTracks,
           })}
         />
@@ -801,7 +813,7 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
         />
         {view && toDoOpen && canOrder && selection.province === null && <ToDoPanel view={view} order={(o) => void order(o)} onProvince={onToDo} onArmy={onToDoArmy} onClose={() => setToDoOpen(false)} />}
         {view && heroesOpen && selection.province === null && <HeroesPanel view={view} order={canOrder ? order : () => undefined} onClose={() => setHeroesOpen(false)} />}
-        {view && letters.shown && selection.province === null && <LettersPanel view={view} players={match?.players ?? []} {...letters.props} onClose={() => letters.setShown(false)} />}
+        {view && letters.shown && selection.province === null && <LettersPanel view={view} players={match?.players ?? []} {...letters.props} talk={{ ...talks.props, onShow: onToDo }} onClose={() => letters.setShown(false)} />}
         {view && scoreOpen && selection.province === null && <ScorePanel view={view} onClose={() => setScoreOpen(false)} />}
         {view && grouped.length > 1 && <div className="absolute bottom-4 left-20 z-20"><GroupCard view={view} armies={grouped} order={order} onClose={() => setGroup([])} onPick={(id) => setSelection({ army: id, province: null })} /></div>}
         {view && selectedArmy && (

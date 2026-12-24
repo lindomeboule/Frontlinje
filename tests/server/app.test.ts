@@ -733,6 +733,38 @@ test('players write letters to each other: read, blocked, reported, and nobody e
   expect((await a.next('error')).message).toContain('Wait');
 });
 
+test('allies talk all together, with signs on the map; whoever is not in it hears nothing', async () => {
+  const { base } = await serve({ stepMs: 60_000 });
+  const { code, key } = (await api(base, 'POST', '/api/matches', { name: 'T', playerName: 'Anna', nation: 0, open: true, teams: 2 })).json as { code: string; key: string };
+  const keys = [key];
+  for (const [i, team] of [[1, 1], [2, 2], [3, 2]]) keys.push((await api(base, 'POST', `/api/matches/${code}/join`, { playerName: 'P' + i, nation: i, team })).json.key);
+  expect((await api(base, 'POST', `/api/matches/${code}/start`, {}, key)).status).toBe(200);
+  const [a, b, c] = [await hello(base, keys[0]), await hello(base, keys[1]), await hello(base, keys[2])];
+  expect(await a.next('talks')).toEqual({ t: 'talks', talks: [] });
+  a.send({ t: 'talk', to: [1], text: 'North first', sign: { province: 4, kind: 'attack' } });
+  expect((await a.next('talk')).talk.read).toBeUndefined();
+  const heard = (await b.next('talk')).talk;
+  expect(heard).toMatchObject({ from: 0, to: [1], text: 'North first', read: false, sign: { province: 4, kind: 'attack' } });
+  // a new sign of the same player there takes the first one's place
+  a.send({ t: 'talk', to: [1], text: '', sign: { province: 4, kind: 'defend' } });
+  expect((await b.next('talk', (m) => m.talk.id === heard.id && m.talk.sign!.until === 0)).talk.id).toBe(heard.id);
+  const second = (await b.next('talk', (m) => m.talk.sign?.kind === 'defend')).talk;
+  b.send({ t: 'talkOpened', ids: [heard.id, second.id] });
+  b.send({ t: 'takeDown', id: second.id }); // not theirs
+  a.send({ t: 'takeDown', id: second.id });
+  expect((await b.next('talk', (m) => m.talk.id === second.id && m.talk.sign!.until === 0)).talk.read).toBe(true);
+  // the other team, both at once, a province that is not there
+  a.send({ t: 'talk', to: [2], text: 'Psst' });
+  expect((await a.next('error')).message).toContain('alliance has changed');
+  a.send({ t: 'talk', to: [1, 2], text: 'Psst' });
+  expect((await a.next('error')).message).toContain('alliance has changed');
+  a.send({ t: 'talk', to: [1], text: '', sign: { province: 99999, kind: 'attack' } });
+  expect((await a.next('error')).message).toContain('no such province');
+  const again = await hello(base, keys[1]);
+  expect((await again.next('talks')).talks.map((l) => l.read)).toEqual([true, true]);
+  expect(c.all.filter((m) => m.t === 'talk')).toEqual([]);
+});
+
 test('a letter nobody is there to get is told of in a notice without its words', async () => {
   const sent: string[] = [];
   const { base, db } = await serve({ stepMs: 60_000, push: async (_s: string, p: { text: string }) => (sent.push(p.text), 'ok' as const) });
