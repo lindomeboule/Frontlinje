@@ -2,6 +2,7 @@
 import { Settings as Gear, Volume2, VolumeX, X } from 'lucide-react';
 import { useEffect } from 'react';
 import { CHOICES, setSettings, useSettings, type Settings } from '../settings';
+import { openTellUs } from './TellUs';
 import { playMarch } from '../sound';
 
 const LABEL = 'Settings';
@@ -50,6 +51,7 @@ export function SettingsDialog({ onClose, onKeys }: { onClose(): void; /** a des
             <input id="volume" type="range" min={0} max={100} step={5} value={s.volume} onChange={(e) => setSettings({ volume: Number(e.target.value) })} onPointerUp={playMarch} onKeyUp={playMarch} className="ledger-range w-full" />
             <p className="text-[13px] text-ink/70">You hear your armies set out, and your battles.</p>
           </div>
+          <button type="button" onClick={() => { onClose(); openTellUs(); }} className="h-10 w-full rounded-sm border border-ink/40 text-[16px] font-semibold hover:bg-ink/10">Tell us what is wrong or hard</button>
           {onKeys && <button type="button" onClick={onKeys} className="h-10 w-full rounded-sm border border-ink/40 text-[16px] font-semibold hover:bg-ink/10">Keyboard shortcuts</button>}
         </div>
       </section>

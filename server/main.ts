@@ -3,6 +3,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { resendMail } from './accounts';
 import { positiveIntOr, startServer } from './app';
 import { openDb } from './db';
+import { OWNER_KEY_MIN } from './feedback';
 import { configurePush, sendPush } from './push';
 
 const HOUR = 3600 * 1000;
@@ -34,6 +35,9 @@ const mailKey = process.env.RESEND_API_KEY ?? '', mailFrom = process.env.MAIL_FR
 const mailOn = mailKey !== '' && mailFrom !== '' && siteUrl.startsWith('http');
 if (!mailOn) console.log('New passwords by email are off (RESEND_API_KEY, MAIL_FROM and SITE_URL are not all set)');
 
+const ownerKey = process.env.FEEDBACK_KEY?.trim() ?? '';
+if (ownerKey.length < OWNER_KEY_MIN) console.log(`The page /feedback is off (FEEDBACK_KEY is not set, or shorter than ${OWNER_KEY_MIN} characters)`);
+
 const db = openDb(dbPath);
 const dist = resolve('dist');
 const staticDir = existsSync(join(dist, 'index.html')) ? dist : undefined;
@@ -48,6 +52,7 @@ const server = await startServer({
   ownMatch: true,
   mail: mailOn ? resendMail(mailKey, mailFrom) : null,
   siteUrl,
+  ownerKey,
   push: (subscription, payload) => sendPush(subscription, payload),
   pushKey: pushOn ? vapid.publicKey : null,
 });

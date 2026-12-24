@@ -110,6 +110,12 @@ går att läsa (t.ex. för att kartan eller sparformatet ändrats i en ny versio
 hoppas över: servern loggar `Match <kod> could not be loaded` och startar ändå.
 Den matchen finns kvar i databasen men går inte att spela i den nya versionen.
 
+## Läsa det spelare skriver under "Tell us"
+
+Gå till `/feedback` på sidan och skriv lösenordet. Lösenordet är variabeln `FEEDBACK_KEY` i Railway: hitta på minst 12 tecken, och använd
+det inte någon annanstans. Utan variabeln är sidan avstängd, men meddelandena sparas ändå. De ligger kvar i ett halvår (tabellen `feedback`,
+högst 5000). Loggen skriver bara "Feedback … was written", aldrig vad det stod.
+
 ## Anmälda brev
 
 Spelare kan anmäla ett brev de har fått. Serverns logg skriver då "letter … was reported". Själva brevet ligger i tabellen

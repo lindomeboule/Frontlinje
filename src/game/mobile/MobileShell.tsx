@@ -2,7 +2,7 @@
 // It owns only what is on screen (tab, sheet stop, target mode); the game, the selection and orders stay with the caller.
 import { CHOOSE_SEVERAL } from '../screenText';
 import { GroupCard } from '../ui/GroupCard';
-import { BoxSelect, Crosshair, DoorOpen, Eye, Home, Layers, Search, Settings } from 'lucide-react';
+import { BoxSelect, Crosshair, DoorOpen, Eye, Home, Layers, MessageCircle, Search, Settings } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { ArmyId, ArmyView, NationView, Order, Trade } from '../../sim';
 import type { World } from '../../world/world';
@@ -29,6 +29,7 @@ import { marchOrders, trackMarchOrders } from '../map/routeOrders';
 import { PREFER_TRACKS } from '../screenText';
 import { WorldMap, type WorldMapProps } from '../WorldMap';
 import { BottomSheet } from './BottomSheet';
+import { openTellUs, TELL_US } from '../ui/TellUs';
 import { RoomContext } from './room';
 import { wholeCountry } from '../ui/WholeCountry';
 import { goodsStatus } from '../goods';
@@ -519,6 +520,7 @@ export function MobileShell(p: MobileShellProps) {
         <div className="fixed inset-0 z-50" style={{ top: TOP_BAR_H }} onClick={() => setGameMenu(false)}>
           <div role="group" aria-label={SHEET.menu} className="wood-bar absolute right-2 top-1 flex min-w-[200px] flex-col rounded-sm border border-amber-500/50 font-display text-[15px] text-amber-100 shadow-lg">
             <button type="button" onClick={p.onSettings} className="flex h-11 items-center gap-2.5 px-4 text-left hover:bg-white/10"><Settings className="h-4 w-4" aria-hidden /> {SHEET.settings}</button>
+            <button type="button" onClick={openTellUs} className="flex h-11 items-center gap-2.5 border-t border-amber-500/40 px-4 text-left hover:bg-white/10"><MessageCircle className="h-4 w-4" aria-hidden /> {TELL_US}</button>
             <button type="button" onClick={p.topBar.onMenu} className="flex min-h-12 items-center gap-2.5 border-t border-amber-500/40 px-4 py-1.5 text-left hover:bg-white/10"><DoorOpen className="h-4 w-4" aria-hidden /> <span className="leading-tight">{SHEET.leave}<span className="block font-body text-[13px] text-amber-100/75">{p.leaveNote}</span></span></button>
           </div>
         </div>

@@ -5,6 +5,7 @@ import { useSession } from '../../net/account';
 import { ACCOUNT_PATH, CREATE_PATH, HELP_PATH, PRIVACY_PATH, SOLO_PATH } from '../../net/routes';
 import { privacyShown } from './privacy';
 import { ACCOUNT, SITE } from './text';
+import { openTellUs, TELL_US } from '../ui/TellUs';
 import { worldPicture } from './worldPicture';
 
 const PLACES = [
@@ -14,7 +15,7 @@ const PLACES = [
   { id: 'help', href: HELP_PATH, name: SITE.help, Icon: CircleHelp },
 ] as const;
 
-const TITLE = { games: null, help: SITE.help, account: ACCOUNT.title, privacy: SITE.privacy };
+const TITLE = { games: null, help: SITE.help, account: ACCOUNT.title, privacy: SITE.privacy, feedback: 'Messages' };
 
 export function SitePage({ here, children }: { here: keyof typeof TITLE; children: ReactNode }) {
   const session = useSession();
@@ -50,9 +51,10 @@ export function SitePage({ here, children }: { here: keyof typeof TITLE; childre
       </header>
       <main className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto flex max-w-[1120px] flex-col gap-4 p-3 sm:p-5">{children}</div>
-        {privacyShown() && here !== 'privacy' && (
+        {here !== 'feedback' && (
           <footer className="pb-3 text-center font-body text-[15px]">
-            <a href={PRIVACY_PATH} className="inline-flex min-h-11 items-center px-3 text-amber-50 underline [text-shadow:0_1px_3px_#000]">{SITE.privacy}</a>
+            <button type="button" onClick={openTellUs} className="inline-flex min-h-11 items-center px-3 text-amber-50 underline [text-shadow:0_1px_3px_#000]">{TELL_US}</button>
+            {privacyShown() && here !== 'privacy' && <a href={PRIVACY_PATH} className="inline-flex min-h-11 items-center px-3 text-amber-50 underline [text-shadow:0_1px_3px_#000]">{SITE.privacy}</a>}
           </footer>
         )}
       </main>

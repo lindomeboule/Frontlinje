@@ -22,6 +22,7 @@ import { eliminatedText, rejoinChoices } from './rejoin';
 import { SettingsButton, SettingsDialog } from './ui/SettingsDialog';
 import { useSounds } from './useSounds';
 import { useSurprise } from './useSurprise';
+import { TellUsButton } from './ui/TellUs';
 import { useSent } from './ui/SentLine';
 import { KeysDialog, useKeys, type KeyActions } from './ui/keys';
 import { BottomLine, LeftColumn } from './ui/DesktopFrame';
@@ -837,6 +838,7 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
               onClick={() => show('letters')}
             />
             <NoticeButton code={code} playerKey={playerKey} onMessage={flash} />
+            <TellUsButton />
             <SettingsButton onClick={() => setSettingsOpen(true)} />
             <a href="/" aria-label={TO_START} title={TO_START} className="flex h-11 w-11 items-center justify-center rounded-sm text-amber-100/90 hover:bg-wood-light">
               <Home className="h-5 w-5" aria-hidden /><span className="bar-name" aria-hidden>Leave</span>

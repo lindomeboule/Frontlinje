@@ -5,12 +5,14 @@ import { App } from './App';
 import { enterMatch } from '../net/account';
 import { AccountPage } from './lobby/AccountPage';
 import { CreateMatch } from './lobby/CreateMatch';
+import { FeedbackPage } from './lobby/FeedbackPage';
 import { Help } from './lobby/Help';
 import { Home } from './lobby/Home';
 import { JoinMatch } from './lobby/JoinMatch';
 import { ErrorText, LobbyMap, LobbyPanel, secondaryButton } from './lobby/LobbyParts';
 import { PrivacyPage } from './lobby/PrivacyPage';
 import { WaitingRoom } from './lobby/WaitingRoom';
+import { TellUsHost } from './ui/TellUs';
 import { MatchApp } from './MatchApp';
 import { ACCOUNT, NO_KEY } from './lobby/text';
 import './fonts/fonts.css';
@@ -70,6 +72,7 @@ function Root() {
   if (route.kind === 'single') return <App />;
   if (route.kind === 'help') return <Help />;
   if (route.kind === 'privacy') return <PrivacyPage />;
+  if (route.kind === 'feedback') return <FeedbackPage />;
   if (route.kind === 'account') return <AccountPage resetToken={route.reset} />;
   return <Home />;
 }
@@ -77,5 +80,6 @@ function Root() {
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <Root />
+    <TellUsHost />
   </StrictMode>,
 );

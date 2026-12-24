@@ -33,6 +33,7 @@ import { marchToArmy, type Aim, type Selection } from './input';
 import { SettingsButton, SettingsDialog } from './ui/SettingsDialog';
 import { useSounds } from './useSounds';
 import { useSurprise } from './useSurprise';
+import { TellUsButton } from './ui/TellUs';
 import { useSent } from './ui/SentLine';
 import { KeysDialog, useKeys, type KeyActions } from './ui/keys';
 import { BottomLine, LeftColumn } from './ui/DesktopFrame';
@@ -754,6 +755,7 @@ export function App() {
             <button type="button" onClick={openPaper} aria-label={THE_PAPER} title={THE_PAPER} aria-pressed={paperDay !== null} className={`flex h-11 w-11 items-center justify-center rounded-sm hover:bg-wood-light ${paperDay !== null ? 'text-amber-400' : 'text-amber-100/90'}`}>
               <PaperIcon className="h-5 w-5" aria-hidden /><span className="bar-name" aria-hidden>Paper</span>
             </button>
+            <TellUsButton />
             <SettingsButton onClick={() => setSettingsOpen(true)} />
             <button type="button" onClick={toMenu} aria-label={MENU} title={MENU} className="flex h-11 w-11 items-center justify-center rounded-sm text-amber-100/90 hover:bg-wood-light">
               <Menu className="h-5 w-5" aria-hidden /><span className="bar-name" aria-hidden>Leave</span>

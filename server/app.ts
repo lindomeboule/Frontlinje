@@ -25,6 +25,8 @@ import { History } from './history';
 import { theNation } from '../src/sim/names';
 import { relationOf } from '../src/sim/relations';
 import { Letters, type StoredLetter } from './letters';
+import { FeedbackBox, OWNER_KEY_MIN, ownerKeyOk } from './feedback';
+import { cleanFeedback, FEEDBACK_MAX } from '../src/match/feedback';
 import type { Letter } from '../src/match/letters';
 import { Talks, type StoredTalk } from './talks';
 import type { TalkLetter } from '../src/match/talk';
@@ -60,6 +62,8 @@ export interface ServerOptions {
   mail?: MailSender | null;
   /** the site's own address, for the links in emails (never taken from a request) */
   siteUrl?: string;
+  /** the password of the page where the owner reads what players write; without it (or with a short one) the page is switched off */
+  ownerKey?: string | null;
   /** keep one open match of the server's own waiting, so that there is always one to join */
   ownMatch?: boolean;
   /** how often silent connections are looked for, in real ms (default 15 s) */
@@ -100,7 +104,8 @@ const JOINS_PER_HOUR = 20;
 const LOGINS_PER_HOUR = 40;
 const ACCOUNTS_PER_HOUR = 5;
 const RESETS_PER_HOUR = 5;
-const LIMITS = { creates: CREATES_PER_HOUR, joins: JOINS_PER_HOUR, logins: LOGINS_PER_HOUR, accounts: ACCOUNTS_PER_HOUR, resets: RESETS_PER_HOUR } as const;
+const FEEDBACK_PER_HOUR = 20;
+const LIMITS = { creates: CREATES_PER_HOUR, joins: JOINS_PER_HOUR, logins: LOGINS_PER_HOUR, accounts: ACCOUNTS_PER_HOUR, resets: RESETS_PER_HOUR, feedback: FEEDBACK_PER_HOUR } as const;
 type Kind = keyof typeof LIMITS;
 const SIGN_IN = 'Log in first.';
 const SESSION_COOKIE = 'frontlinje_session';
@@ -266,6 +271,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
   /** player id -> when its latest letters were sent */
   const lettersSent = new Map<number, number[]>();
   const talks = new Talks(db.raw);
+  const feedback = new FeedbackBox(db.raw);
   const talksSent = new Map<number, number[]>();
   const lives = new Map<string, Live>();
   const throttle = new Throttle();
@@ -825,7 +831,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
           addresses.delete(a);
         }
       }
-      c = { start: t, creates: 0, joins: 0, logins: 0, accounts: 0, resets: 0 };
+      c = { start: t, creates: 0, joins: 0, logins: 0, accounts: 0, resets: 0, feedback: 0 };
       addresses.set(address, c);
     }
     c[kind]++;
@@ -1030,9 +1036,29 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
     json(res, 404, { error: 'Not found.' });
   }
 
+  /** what players tell us: anyone may write, only the owner's password reads and deletes */
+  async function feedbackRoute(req: IncomingMessage, res: ServerResponse, action: string | undefined): Promise<void> {
+    if (req.method !== 'POST') return json(res, 405, { error: 'Wrong method.' });
+    if (!allowRequest(req, action ? 'logins' : 'feedback')) return json(res, 429, { error: TOO_MANY_TRIES });
+    const body = await readJson(req, res);
+    if (body === FAILED) return;
+    if (!action) {
+      const f = cleanFeedback(body);
+      if (!f) return json(res, 400, { error: `Write something, at most ${FEEDBACK_MAX} characters.` });
+      const id = feedback.add(f, accounts.bySession(sessionToken(req))?.id ?? null, req.headers['user-agent'], now());
+      console.log(`Feedback ${id} was written`);
+      return json(res, 200, { ok: true });
+    }
+    if (!opts.ownerKey || opts.ownerKey.length < OWNER_KEY_MIN) return json(res, 503, { error: 'This page has not been switched on yet.' });
+    if (!ownerKeyOk(opts.ownerKey, body.key)) return json(res, 403, { error: 'Wrong password.' });
+    if (action === 'read') return json(res, 200, { messages: feedback.list() });
+    return typeof body.id === 'number' && Number.isSafeInteger(body.id) && feedback.remove(body.id) ? json(res, 200, { ok: true }) : json(res, 404, { error: 'That message is gone already.' });
+  }
+
   /** what is left of an account when its own rows are gone */
   function forgetAccount(id: number, players: number[]): void {
     club.forget(id);
+    feedback.forget(id);
     history.forget(id);
     letters.forget(players);
     talks.forget(players);
@@ -1311,6 +1337,8 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
     if (hm) return accountRoute(req, res, 'history', hm[1].toUpperCase());
     const am = /^\/api\/account(?:\/([a-z]+))?$/.exec(path);
     if (am) return accountRoute(req, res, am[1] ?? '');
+    const fm = /^\/api\/feedback(?:\/(read|remove))?$/.exec(path);
+    if (fm) return feedbackRoute(req, res, fm[1]);
     if (path === '/api/matches' && req.method === 'POST') return createRoute(req, res);
     if (path === '/api/matches' && req.method === 'GET') return json(res, 200, { matches: openMatches() });
     const mm = /^\/api\/matches\/([A-Za-z0-9]{1,16})(?:\/(join|start|rejoin|enter|reports))?$/.exec(path);
@@ -1406,6 +1434,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
       const t = now();
       letters.dropOldReports(t);
       talks.dropOldReports(t);
+      feedback.dropOld(t);
       const codes = [...db.endedBefore(t - KEEP_FINISHED_MS), ...db.waitingCreatedBefore(t - KEEP_WAITING_MS)];
       for (const code of codes) {
         const live = lives.get(code);
