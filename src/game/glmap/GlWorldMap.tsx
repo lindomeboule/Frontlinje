@@ -207,7 +207,7 @@ export function GlWorldMap(props: WorldMapProps & { onFail(): void }) {
         for (const poly of p.shape) for (const [x, y] of poly[0]) (x0 = Math.min(x0, x)), (x1 = Math.max(x1, x)), (y0 = Math.min(y0, y)), (y1 = Math.max(y1, y));
     if (x1 < x0) return;
     const { camera } = map;
-    flyTo((x0 + x1) / 2, (y0 + y1) / 2, Math.min(0.8, (touch ? 0.95 : 0.62) * Math.min(camera.vw / (x1 - x0 + 1), (camera.vh - covered.current) / (y1 - y0 + 1))), calm() ? 0 : 0.9);
+    flyTo((x0 + x1) / 2, (y0 + y1) / 2, Math.min(0.9, (touch ? 1 : 0.8) * Math.min(camera.vw / (x1 - x0 + 1), (camera.vh - covered.current) / (y1 - y0 + 1))), calm() ? 0 : 0.9);
     map.wake();
   };
   useEffect(() => {

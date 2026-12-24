@@ -189,7 +189,7 @@ export function pieceScale(kmPerPx: number): number {
 }
 
 /** the signs over the figures are to be read: a little bigger than the figures' own size gives */
-const SIGN = 1.2;
+const SIGN = 1.45;
 /** time left and goal of every march, the selected one's always */
 const TAGS_FROM = 4.2;
 
@@ -393,7 +393,7 @@ export function layoutArmies(armies: readonly ArmyMarker[], bucket: number, sele
     else add({ kind: 'badge', label, side: a.side, color: a.color }, x, top, t, 0.5, 0);
     const eta = a.eta !== undefined && !back(a) && !crowded.has(a.id) && (kmPerPx <= TAGS_FROM || a.id === selected);
     if (eta) add({ kind: 'eta', text: a.eta! }, x, top - lift - 3 * k, t, 0.5, 1);
-    const half = Math.max(touch ? 24 : 0, (PIECE_PX / 2) * k, ((plate?.w ?? badgeWidth(label.length)) / 2) * t);
+    const half = Math.max(touch ? 27 : 0, (PIECE_PX / 2) * k, ((plate?.w ?? badgeWidth(label.length)) / 2) * t);
     if (back(a)) for (const i of items) i.faint = true;
     return { army: a, items, dx: x, hit: { x0: x - half, x1: x + half, y0: top - lift - (touch ? 8 : 2), y1: touch ? 14 : 4 } };
   });
@@ -434,6 +434,6 @@ function headings(out: Item[], a: ArmyMarker, kmPerPx: number, k: number, laid: 
 export const PLATE_ROWS = 4;
 export const plateSize = (kinds: number, stars = false): { w: number; h: number } => ({ w: 44 + (stars ? STARS_W : 0), h: 8 + Math.min(PLATE_ROWS, kinds) * 13 + 15 });
 /** plates come in from here */
-const PLATES_FROM = 2.8;
+const PLATES_FROM = 1.15;
 
 export const BADGE = { height: BADGE_H, width: badgeWidth, etaHeight: ETA_H };

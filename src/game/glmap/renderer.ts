@@ -11,7 +11,7 @@ import { visibleLabels, type ArmyMarker } from '../mapModel';
 import { regionStandings } from '../../sim/regions';
 import { layoutOf, type MapId } from '../../world/scenarios';
 import { legPoint, type LegKind } from '../map/roads';
-import { zoomBucket } from '../map/lod';
+import { kmPerPxOfBucket, zoomBucket } from '../map/lod';
 import { LAND_BASE, landColor, SEA_COLOR, staticLayerSpec } from '../map/staticLayer';
 import { nationFillOpacity, provinceFills, SIDE_COLOR, type MapMode, type Side } from '../map/relations';
 import type { NationLabel } from '../map/nationLabels';
@@ -65,7 +65,12 @@ export interface Hit {
   track: number | null;
 }
 
-const MAX_SCALE_DESKTOP = 2.4, MAX_SCALE_TOUCH = 1.4; // px per km
+const MAX_SCALE_DESKTOP = 3, MAX_SCALE_TOUCH = 1.8;
+/**
+ * How big everything that stands on the map is (towns, flags, goods, buildings, armies) against its own size. The land is
+ * laid out as if the screen had so many more px: smaller figures and more room between them, which is a bigger map.
+ */
+const SMALL_DESKTOP = 0.76, SMALL_TOUCH = 0.84; // px per km
 const ROUGH: Record<Terrain, number> = { mountain: 255, forest: 105, plain: 48, coast: 62 };
 /** a still map redraws its moving sea this often */
 const IDLE_MS = 50, BATTLE_MS = 33;
@@ -129,6 +134,9 @@ export class MapRenderer {
   private get lively(): boolean {
     const { graphics } = settings();
     return !this.calm && graphics !== 'light' && (!this.touch || graphics === 'high');
+  }
+  private get small(): number {
+    return this.touch ? SMALL_TOUCH : SMALL_DESKTOP;
   }
   /** the person wants no movement */
   private readonly calm: boolean;
@@ -336,7 +344,7 @@ export class MapRenderer {
     let army: ArmyMarker | null = null;
     for (const { army: a, hit } of this.drawOrder()) {
       const [x, y] = this.camera.toPx(...this.placeOf(a));
-      if (px >= x + hit.x0 && px <= x + hit.x1 && py >= y + hit.y0 && py <= y + hit.y1) army = a; // the last one drawn is in front
+      if (px >= x + hit.x0 * this.small && px <= x + hit.x1 * this.small && py >= y + hit.y0 * this.small && py <= y + hit.y1 * this.small) army = a; // the last one drawn is in front
     }
     const [kx, ky] = this.camera.toKm(px, py);
     const id = provinceAt(this.world, this.boxes, kx, ky);
@@ -647,8 +655,9 @@ export class MapRenderer {
     for (const i of items) {
       const p = this.atlas.place(i.pic);
       if (!p) continue;
-      const w = p.w * i.scale, h = p.h * i.scale * (i.squash ?? 1);
-      out.push(x ?? i.x, y ?? i.y, i.dx + (0.5 - i.ax) * w, i.dy + (0.5 - i.ay) * h, w, h, p.u0, p.v0, p.u1, p.v1, i.angle ? (i.angle * Math.PI) / 180 : 0, 0, (i.pic.kind === 'text' ? 1 : 0) + (i.faint ? 2 : 0));
+      // names are to be read: they shrink less than the pictures
+      const f = this.small, size = i.scale * (i.pic.kind === 'text' ? Math.sqrt(f) : f), w = p.w * size, h = p.h * size * (i.squash ?? 1);
+      out.push(x ?? i.x, y ?? i.y, i.dx * f + (0.5 - i.ax) * w, i.dy * f + (0.5 - i.ay) * h, w, h, p.u0, p.v0, p.u1, p.v1, i.angle ? (i.angle * Math.PI) / 180 : 0, 0, (i.pic.kind === 'text' ? 1 : 0) + (i.faint ? 2 : 0));
     }
   }
 
@@ -673,9 +682,10 @@ export class MapRenderer {
       this.pack(data, items, x, y);
       if (!army.inBattle || this.calm) continue;
       const own = (army.id * 0.618) % 1;
-      fire.push(x, y, dx, 0, 0, own);
-      for (let i = 0; i < FLASHES; i++) fire.push(x, y, dx, 0, 1, (own + i / FLASHES) % 1);
-      for (let i = 0; i < PUFFS; i++) smoke.push(x, y, dx, 0, 2, (own + i / PUFFS) % 1);
+      const at = dx * this.small;
+      fire.push(x, y, at, 0, 0, own);
+      for (let i = 0; i < FLASHES; i++) fire.push(x, y, at, 0, 1, (own + i / FLASHES) % 1);
+      for (let i = 0; i < PUFFS; i++) smoke.push(x, y, at, 0, 2, (own + i / PUFFS) % 1);
     }
     this.battles = fire.length > 0;
     this.fill(this.meshes.armies, data);
@@ -685,7 +695,7 @@ export class MapRenderer {
 
   /** lay out again what the zoom, the view or the scene has changed; twice when the atlas had to start over on the way */
   private layOut(s: Scene): void {
-    const { camera } = this, bucket = zoomBucket(1 / camera.s), hw = camera.vw / 2 / camera.s, hh = camera.vh / 2 / camera.s;
+    const { camera } = this, bucket = zoomBucket(this.small / camera.s), hw = camera.vw / 2 / camera.s, hh = camera.vh / 2 / camera.s;
     const c = this.cull;
     const outside = !c || camera.x - hw < c.x0 || camera.x + hw > c.x1 || camera.y - hh < c.y0 || camera.y + hh > c.y1;
     const zoomed = bucket !== this.bucket;
@@ -712,7 +722,7 @@ export class MapRenderer {
       }
       if (d.marks) {
         const data: number[] = [], counts = new Map<number, number>();
-        for (const a of stackArmies(s.armies, bucket, s.selectedArmy)) if (a.anchor !== undefined) counts.set(a.anchor, (counts.get(a.anchor) ?? 0) + 1);
+        for (const a of stackArmies(s.armies, kmPerPxOfBucket(bucket), s.selectedArmy)) if (a.anchor !== undefined) counts.set(a.anchor, (counts.get(a.anchor) ?? 0) + 1);
         if (s.marks) this.pack(data, layoutMarks(s.marks, bucket, this.cull, s.mode, counts));
         this.fill(this.meshes.marks, data);
       }
@@ -905,7 +915,7 @@ export class MapRenderer {
       if (!mesh.count) return;
       begin(programs.battle);
       gl.uniform1i(programs.battle.u('noiseTex'), 3);
-      gl.uniform1f(programs.battle.u('size'), PIECE_PX * pieceScale(1 / z));
+      gl.uniform1f(programs.battle.u('size'), PIECE_PX * pieceScale(this.small / z) * this.small);
       this.instances(mesh);
     };
     battle(m.fire);

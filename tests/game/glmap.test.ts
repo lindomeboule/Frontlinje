@@ -235,7 +235,7 @@ describe('what stands on the map', () => {
     const on = (id: number, x: number, units: number, over: Partial<ArmyMarker> = {}) => army(id, { x, y: 0, anchor: undefined, units, plate: [['infantry', units], ['cavalry', 1]], eta: '1 h', goal: [900, 900], ...over });
     const list = [on(1, 0, 1), on(2, 12, 9), on(3, 24, 1, { side: 'enemy' }), on(4, 700, 1)];
     const show = (selected: number | null) => {
-      const l = layoutArmies(list, zoomBucket(1.4), selected), of = (f: (items: Item[]) => boolean) => l.pieces.filter((p) => f(p.items)).map((p) => p.army.id);
+      const l = layoutArmies(list, zoomBucket(1), selected), of = (f: (items: Item[]) => boolean) => l.pieces.filter((p) => f(p.items)).map((p) => p.army.id);
       return { plates: of((i) => kinds(i, 'plate').length > 0), faint: of((i) => i.some((x) => x.faint)), etas: of((i) => kinds(i, 'eta').length > 0), goals: kinds(l.fixed, 'goal').length };
     };
     expect(show(null)).toEqual({ plates: [2, 4], faint: [], etas: [2, 4], goals: 1 });
