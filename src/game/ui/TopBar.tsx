@@ -128,7 +128,7 @@ export function TopBar(p: TopBarProps) {
             ))}
           </div>
         )}
-        {p.right && <div className="-ml-1 flex items-center min-[1400px]:gap-1">{p.right}</div>}
+        {p.right && <div className="named -ml-1 flex items-center min-[1400px]:gap-1">{p.right}</div>}
       </div>
     </header>
   );

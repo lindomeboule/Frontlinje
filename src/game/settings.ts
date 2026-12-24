@@ -10,16 +10,19 @@ export interface Settings {
   armies: 'figures' | 'badges';
   /** the names of all towns, or of the capitals only */
   towns: 'all' | 'capitals';
+  /** how big the panels are on a desktop */
+  text: 'normal' | 'large' | 'largest';
   /** 0–100; 0 is silent */
   volume: number;
 }
 
-export const DEFAULTS: Settings = { graphics: 'standard', look: 'classic', armies: 'figures', towns: 'all', volume: 50 };
+export const DEFAULTS: Settings = { graphics: 'standard', look: 'classic', armies: 'figures', towns: 'all', text: 'normal', volume: 50 };
 export const CHOICES = {
   graphics: ['light', 'standard', 'high'],
   look: ['classic', 'parchment', 'winter', 'night'],
   armies: ['figures', 'badges'],
   towns: ['all', 'capitals'],
+  text: ['normal', 'large', 'largest'],
 } as const satisfies { [K in Exclude<keyof Settings, 'volume'>]: readonly Settings[K][] };
 
 /** the look as a filter over the drawn map */
@@ -43,7 +46,7 @@ export function readSettings(text: string | null): Settings {
   }
   const one = <K extends keyof typeof CHOICES>(k: K): Settings[K] => ((CHOICES[k] as readonly unknown[]).includes(v[k]) ? (v[k] as Settings[K]) : DEFAULTS[k]);
   const volume = typeof v.volume === 'number' && v.volume >= 0 && v.volume <= 100 ? Math.round(v.volume) : DEFAULTS.volume;
-  return { graphics: one('graphics'), look: one('look'), armies: one('armies'), towns: one('towns'), volume };
+  return { graphics: one('graphics'), look: one('look'), armies: one('armies'), towns: one('towns'), text: one('text'), volume };
 }
 
 const load = (): Settings => {
@@ -54,6 +57,9 @@ const load = (): Settings => {
   }
 };
 let current = load();
+/** the size of the panels is a style on the page (see `.sized`) */
+const showText = () => typeof document !== 'undefined' && (document.documentElement.dataset.text = current.text);
+showText();
 const listeners = new Set<() => void>();
 
 export const settings = (): Settings => current;
@@ -64,6 +70,7 @@ export function setSettings(change: Partial<Settings>): void {
   } catch {
     // they last until the page is closed
   }
+  showText();
   for (const l of listeners) l();
 }
 export const onSettings = (l: () => void): (() => void) => (listeners.add(l), () => listeners.delete(l));

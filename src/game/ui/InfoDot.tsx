@@ -51,8 +51,10 @@ export function InfoDot({ about, dark = false }: { about: InfoKey; dark?: boolea
       </button>
       {at && createPortal(
         <div ref={note} id={id} role="note" style={{ ...at, width: Math.min(WIDTH, window.innerWidth - 2 * EDGE) }} className="fixed z-[60] rounded-sm border border-amber-500/70 bg-wood-dark px-3 py-2 font-body text-amber-50 shadow-[0_6px_18px_rgba(0,0,0,0.55)]">
-          <div className="font-display text-[15px] font-semibold tracking-wide text-amber-200">{title}</div>
-          <p className="copy text-[14px] leading-snug">{text}</p>
+          <div className="sized">
+            <div className="font-display text-[15px] font-semibold tracking-wide text-amber-200">{title}</div>
+            <p className="copy text-[14px] leading-snug">{text}</p>
+          </div>
         </div>,
         document.body,
       )}

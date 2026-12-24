@@ -9,7 +9,7 @@ import { SentLine } from './SentLine';
 
 /** The left column: first steps and proposals on top, the chosen army or armies under them. Never higher than the map. */
 export function LeftColumn({ children }: { children: ReactNode }) {
-  return <div className="pointer-events-none absolute bottom-32 left-4 top-3 z-20 flex w-[340px] flex-col gap-2 min-[1340px]:bottom-20">{children}</div>;
+  return <div className="pointer-events-none absolute bottom-32 left-4 top-3 z-20 flex min-[1340px]:bottom-20"><div className="sized flex min-h-0 w-[340px] flex-col gap-2">{children}</div></div>;
 }
 
 /** The end of the bottom row: the armies just sent and the way back, else the latest news, which opens into the last ones. */
@@ -24,7 +24,7 @@ export function BottomLine({ view, sent, order, onDone }: { view: NationView; se
   }, [open]);
   const going = SentLine({ view, sent, order, onDone });
   return (
-    <div ref={box} className="absolute bottom-[4.5rem] left-4 z-20 w-[340px] min-[1340px]:bottom-4 min-[1340px]:left-[40rem] min-[1340px]:right-[29rem] min-[1340px]:w-auto min-[1340px]:max-w-[420px]">
+    <div ref={box} className="absolute bottom-[4.5rem] left-4 z-20 w-[340px] min-[1340px]:bottom-4 min-[1340px]:left-[40rem] min-[1340px]:right-[calc(28rem*var(--ui)+1rem)] min-[1340px]:w-auto min-[1340px]:max-w-[420px]">
       {going ?? (last && (
         <>
           {open && (

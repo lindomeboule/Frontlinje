@@ -164,8 +164,8 @@ export function HeroesButton({ view, open, onClick }: { view: NationView; open: 
   const free = view.heroes.slots - heroesOut(view.heroes.posts), label = free > 0 ? `${HEROES}: you can send ${free} more` : HEROES;
   return (
     <button type="button" onClick={onClick} aria-label={label} title={label} aria-pressed={open} className={`relative flex h-11 w-11 items-center justify-center rounded-sm hover:bg-wood-light ${open ? 'text-amber-400' : 'text-amber-100/90'}`}>
-      <UserRound className="h-5 w-5" aria-hidden />
-      {free > 0 && <span className="absolute right-2 top-2 h-2.5 w-2.5 rounded-full border border-wood-dark bg-amber-400" aria-hidden />}
+      <UserRound className="h-5 w-5" aria-hidden /><span className="bar-name" aria-hidden>{HEROES}</span>
+      {free > 0 && <span className="bar-badge absolute right-2 top-2 h-2.5 w-2.5 rounded-full border border-wood-dark bg-amber-400" aria-hidden />}
     </button>
   );
 }
@@ -173,7 +173,7 @@ export function HeroesButton({ view, open, onClick }: { view: NationView; open: 
 /** The list in its desktop frame. */
 export function HeroesPanel({ view, order, onClose }: { view: NationView; order(o: Order): unknown; onClose(): void }) {
   return (
-    <aside aria-label={HEROES} className="absolute bottom-0 right-0 top-0 z-20 flex w-full max-w-[440px] flex-col p-2 sm:p-3">
+    <aside aria-label={HEROES} className="sized absolute bottom-0 right-0 top-0 z-20 flex w-full max-w-[440px] flex-col p-2 sm:p-3">
       <div className="wood-frame flex min-h-0 flex-1 flex-col rounded-sm border border-amber-500/50 p-1.5 shadow-[0_10px_40px_rgba(0,0,0,0.6)]">
         <div className="parchment flex min-h-0 flex-1 flex-col rounded-[2px] border border-amber-600/40 text-ink">
           <header className="flex items-center gap-3 border-b border-ink/20 px-4 py-3">

@@ -237,7 +237,7 @@ export function CountryPanel({ info, onClose, onDiplomacy, onMarket, onAutoFood,
     <aside
       aria-hidden={!open}
       aria-label={info ? countryFile(info.name) : undefined}
-      className={`absolute bottom-0 right-0 top-0 z-20 flex w-full max-w-[440px] transform flex-col p-2 transition-transform duration-300 ease-out sm:p-3 ${open ? 'translate-x-0' : 'pointer-events-none translate-x-full'}`}
+      className={`sized absolute bottom-0 right-0 top-0 z-20 flex w-full max-w-[440px] transform flex-col p-2 transition-transform duration-300 ease-out sm:p-3 ${open ? 'translate-x-0' : 'pointer-events-none translate-x-full'}`}
     >
       {info && (
         <div className="wood-frame flex min-h-0 flex-1 flex-col rounded-sm border border-amber-500/50 p-1.5 shadow-[0_10px_40px_rgba(0,0,0,0.6)]">

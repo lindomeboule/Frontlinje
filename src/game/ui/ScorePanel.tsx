@@ -1,14 +1,14 @@
 import { Trophy, X } from 'lucide-react';
-import { ALLIANCE_WIN, SCORE_PART_MAX, SOLO_WIN, TEAM_WIN_EACH, type NationView } from '../../sim';
+import { ALLIANCE_WIN, SCORE_PART_MAX, SOLO_WIN, STEPS_PER_DAY, STEPS_PER_HOUR, TEAM_WIN_EACH, type NationView } from '../../sim';
 import { leadersOf } from '../../sim/bounty';
 import { teamLine } from '../../sim/teams';
 import { UNKNOWN_NATION } from '../screenText';
+import { inTime } from '../realTime';
 import { InfoDot } from './InfoDot';
 import { MissionCard } from './MissionCard';
-import { PART_NAMES, PARTS, rankGroups, rankNations, rankTeams, toGoal } from '../scoreText';
+import { PART_NAMES, PARTS, rankGroups, rankNations, rankTeams, toGoal, type ScorePart } from '../scoreText';
 
 const YOU = '(you)';
-const NO_SCORES = 'Scores are first counted when the day ends.';
 const YOUR_NATION = 'Your nation';
 const MISSION = 'Secret mission';
 const BOUNTY = "The leader's land";
@@ -35,6 +35,25 @@ function Bar({ value, of, tone = 'gold' }: { value: number; of: number; tone?: '
   );
 }
 
+/** what gives points, in the words of what the player can do */
+const GIVES: Record<ScorePart, string> = { land: 'provinces you hold', building: 'buildings, and their levels', army: 'units in your armies', morale: 'content provinces', economy: 'money and goods a day' };
+
+/** Before the first points there is nothing to compare: how the game is won, instead of a list of noughts. */
+function FirstDay({ view }: { view: NationView }) {
+  const left = (STEPS_PER_DAY - (view.tick % STEPS_PER_DAY)) / STEPS_PER_HOUR;
+  return (
+    <section className="space-y-2 text-[16px] leading-snug">
+      <h3 className="border-b border-ink/25 pb-1 font-display text-[15px] font-semibold tracking-wide text-ink/85">How you win</h3>
+      <p>{winLine(view.rules.teams)}{view.rules.lastDay ? ` If nobody has done it by day ${view.rules.lastDay}, whoever has come closest wins.` : ''}</p>
+      <p>Every day these give points, at most {SCORE_PART_MAX} each:</p>
+      <ul className="divide-y divide-ink/15">
+        {PARTS.map((p) => <li key={p} className="flex gap-3 py-1"><b className="w-24 shrink-0">{PART_NAMES[p]}</b><span className="text-ink/85">{GIVES[p]}</span></li>)}
+      </ul>
+      <p className="rounded-sm bg-ink/10 px-3 py-2">The first points are counted in {inTime(left)}. Then you see how you stand against the others.</p>
+    </section>
+  );
+}
+
 /** The scoreboard content: the player's six parts, then every nation and alliance ranked. No frame. */
 export function ScoreBody({ view }: { view: NationView }) {
   const mine = view.myScore;
@@ -49,7 +68,7 @@ export function ScoreBody({ view }: { view: NationView }) {
 
   return (
     <>
-      {noScores && <p className="text-[15px] italic text-ink/75">{NO_SCORES}</p>}
+      {noScores && <FirstDay view={view} />}
 
       {size && (
         <section className="space-y-2">
@@ -64,7 +83,7 @@ export function ScoreBody({ view }: { view: NationView }) {
         </section>
       )}
 
-      <section className="space-y-2">
+      {!noScores && <><section className="space-y-2">
         <h3 className="border-b border-ink/25 pb-1 font-display text-[15px] font-semibold tracking-wide text-ink/85">{YOUR_NATION}<InfoDot about="points" /></h3>
         <div className="flex items-baseline justify-between text-[15px]">
           <span className="font-semibold">{TOTAL}<InfoDot about="scoreParts" /></span>
@@ -139,7 +158,7 @@ export function ScoreBody({ view }: { view: NationView }) {
             ))}
           </ol>
         )}
-      </section>}
+      </section>}</>}
     </>
   );
 }
@@ -147,7 +166,7 @@ export function ScoreBody({ view }: { view: NationView }) {
 /** The scoreboard in its desktop frame. Public data only. */
 export function ScorePanel({ view, onClose }: { view: NationView; onClose(): void }) {
   return (
-    <aside aria-label={SCOREBOARD} className="absolute bottom-0 right-0 top-0 z-20 flex w-full max-w-[440px] flex-col p-2 sm:p-3">
+    <aside aria-label={SCOREBOARD} className="sized absolute bottom-0 right-0 top-0 z-20 flex w-full max-w-[440px] flex-col p-2 sm:p-3">
       <div className="wood-frame flex min-h-0 flex-1 flex-col rounded-sm border border-amber-500/50 p-1.5 shadow-[0_10px_40px_rgba(0,0,0,0.6)]">
         <div className="parchment flex min-h-0 flex-1 flex-col rounded-[2px] border border-amber-600/40 text-ink">
           <header className="flex items-start gap-3 border-b border-ink/20 px-4 pb-3 pt-4">

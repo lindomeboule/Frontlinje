@@ -6,7 +6,9 @@ import { readyCount } from '../../src/game/toDo';
 import { needsYes } from '../../src/game/ui/CountryPanel';
 import { Provinces } from '../../src/game/ui/ToDo';
 import { countryInfo } from '../../src/game/countryInfo';
-import { createWorldGame, viewFor } from '../../src/sim';
+import { ScoreBody } from '../../src/game/ui/ScorePanel';
+import { SCORE_RULES } from '../../src/sim/balance';
+import { createWorldGame, step, STEPS_PER_DAY, viewFor } from '../../src/sim';
 import { WORLD } from '../../src/world/world';
 import { tiny } from '../sim/helpers';
 
@@ -56,4 +58,13 @@ test('another country knows what the player has to trade with, and its own books
   const there = v.provinces.find((p) => p.owner !== 0 && !p.out)!, here = v.provinces.find((p) => p.owner === 0)!;
   expect(countryInfo(v, there.id, true, () => {})).toMatchObject({ purse: v.stock, own: null });
   expect(countryInfo(v, here.id, true, () => {})!.purse).toBeUndefined();
+});
+
+test('before the first points the scoreboard tells how to win, and shows no list of noughts', () => {
+  const g = createWorldGame(WORLD, { seed: 1, human: 0, rules: SCORE_RULES }), html = () => renderToStaticMarkup(h(ScoreBody, { view: viewFor(g, 0) }));
+  expect(html()).toContain('How you win');
+  expect(html()).not.toContain('Nations');
+  for (let i = 0; i <= STEPS_PER_DAY; i++) step(g);
+  expect(html()).toContain('Nations');
+  expect(html()).not.toContain('How you win');
 });

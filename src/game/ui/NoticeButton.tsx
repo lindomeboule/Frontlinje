@@ -157,7 +157,7 @@ export function NoticeButton({ code, playerKey, onMessage }: { code: string; pla
         aria-pressed={on}
         className={`flex h-11 w-11 items-center justify-center rounded-sm hover:bg-wood-light disabled:opacity-50 ${on ? 'text-amber-400' : 'text-amber-100/90'}`}
       >
-        {on ? <BellRing className="h-5 w-5" aria-hidden /> : <Bell className="h-5 w-5" aria-hidden />}
+        {on ? <BellRing className="h-5 w-5" aria-hidden /> : <Bell className="h-5 w-5" aria-hidden />}<span className="bar-name" aria-hidden>Notices</span>
       </button>
       {guide && (
         <HomeScreenGuide

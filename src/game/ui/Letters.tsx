@@ -187,7 +187,7 @@ function Write({ onSend, label = 'Your letter' }: { onSend(text: string): boolea
 /** The letters in their desktop frame. */
 export function LettersPanel({ onClose, ...body }: LettersProps & { onClose(): void }) {
   return (
-    <aside aria-label={LETTERS} className="absolute bottom-0 right-0 top-0 z-20 flex w-full max-w-[440px] flex-col p-2 sm:p-3">
+    <aside aria-label={LETTERS} className="sized absolute bottom-0 right-0 top-0 z-20 flex w-full max-w-[440px] flex-col p-2 sm:p-3">
       <div className="wood-frame flex min-h-0 flex-1 flex-col rounded-sm border border-amber-500/50 p-1.5 shadow-[0_10px_40px_rgba(0,0,0,0.6)]">
         <div className="paper flex min-h-0 flex-1 flex-col rounded-[2px] border border-amber-600/40 text-ink">
           <header className="flex items-center gap-3 border-b border-ink/20 px-4 py-3">
@@ -205,8 +205,8 @@ export function LettersButton({ unread, open, onClick }: { unread: number; open:
   const label = unread ? `${LETTERS}, ${unread} new` : LETTERS;
   return (
     <button type="button" onClick={onClick} aria-label={label} title={label} aria-pressed={open} className={`relative flex h-11 w-11 items-center justify-center rounded-sm hover:bg-wood-light ${open ? 'text-amber-400' : 'text-amber-100/90'}`}>
-      <Mail className="h-5 w-5" aria-hidden />
-      {unread > 0 && <span aria-hidden className="absolute right-0.5 top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#9b2a20] px-1 font-body text-[12px] font-bold text-amber-50">{unread}</span>}
+      <Mail className="h-5 w-5" aria-hidden /><span className="bar-name" aria-hidden>{LETTERS}</span>
+      {unread > 0 && <span aria-hidden className="bar-badge absolute right-0.5 top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#9b2a20] px-1 font-body text-[12px] font-bold text-amber-50">{unread}</span>}
     </button>
   );
 }

@@ -12,7 +12,7 @@ const NOTHING = 'No country or town goes by that name.';
 export function SearchButton({ open, onClick }: { open: boolean; onClick(): void }) {
   return (
     <button type="button" onClick={onClick} aria-label={FIND} title={FIND} aria-expanded={open} className={`flex h-11 w-11 items-center justify-center rounded-sm hover:bg-wood-light ${open ? 'text-amber-400' : 'text-amber-100/90'}`}>
-      <Search className="h-5 w-5" aria-hidden />
+      <Search className="h-5 w-5" aria-hidden /><span className="bar-name" aria-hidden>Find</span>
     </button>
   );
 }

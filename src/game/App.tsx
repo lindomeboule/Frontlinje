@@ -34,6 +34,7 @@ import { SettingsButton, SettingsDialog } from './ui/SettingsDialog';
 import { useSounds } from './useSounds';
 import { useSurprise } from './useSurprise';
 import { useSent } from './ui/SentLine';
+import { KeysDialog, useKeys, type KeyActions } from './ui/keys';
 import { BottomLine, LeftColumn } from './ui/DesktopFrame';
 import { wholeCountry } from './ui/WholeCountry';
 import { MobileShell } from './mobile/MobileShell';
@@ -357,6 +358,27 @@ export function App() {
   }, []);
 
   const sent = useSent(view);
+  /** opens a list at the right, or closes it when it is the one in sight; a country open over it is put aside */
+  const show = (what: 'toDo' | 'heroes' | 'score') => {
+    const behind = selection.province !== null;
+    setToDoOpen((o) => what === 'toDo' && (!o || behind));
+    setHeroesOpen((o) => what === 'heroes' && (!o || behind));
+    setScoreOpen((o) => what === 'score' && (!o || behind));
+    setSelection(NONE);
+  };
+  const [keysOpen, setKeysOpen] = useState(false);
+  const closeKeys = useCallback(() => setKeysOpen(false), []);
+  const keys: KeyActions = {
+    c: () => onFocusHome(),
+    ...(canOrder ? { t: () => show('toDo') } : {}),
+    ...(hasHeroes(eraNow()) ? { h: () => show('heroes') } : {}),
+    p: () => show('score'),
+    n: () => openPaper(),
+    1: () => onSpeed(1), 2: () => onSpeed(2), 3: () => onSpeed(3), 4: () => onSpeed(4),
+    f: () => setSearching(true),
+    '?': () => setKeysOpen(true),
+  };
+  useKeys(keys, !phone && phase === 'play');
   const pick = usePick(view, selectedArmy, canOrder, order);
 
   /** the chosen army, or armies, are to go to a province; with nobody chosen it is opened */
@@ -584,6 +606,7 @@ export function App() {
   const firstHint = gear === 0 && view.tick === 0 && selection.province === null && selection.army === null;
   const finale = view.finale && !endSeen ? <FinalePage view={view} finale={view.finale} onClose={() => setEndSeen(true)} /> : null;
   const nameOf = (id: number) => view.nations[id]?.name ?? UNKNOWN_NATION;
+  const openPaper = () => (view.finale ? setEndSeen(false) : latest ? setPaperDay((d) => (d === null ? latest.day : null)) : flash(FIRST_PAPER_COMES));
   const latest = papers.at(-1), paper = papers.find((p) => p.day === paperDay) ?? latest;
   const paperProps = paper && latest && { paper, nameOf, latestDay: latest.day, loading: false, distance: distanceFrom(view), onDay: (d: number) => (papers.some((p) => p.day === d) ? setPaperDay(d) : flash(NO_PAPER_THAT_DAY)) };
   const onStep = (s: Step) => {
@@ -712,43 +735,28 @@ export function App() {
         right={
           <>
             <SearchButton open={searching} onClick={() => setSearching((o) => !o)} />
-            {canOrder && <ToDoButton view={view} open={toDoOpen} onClick={() => {
-              setToDoOpen((o) => !o || selection.province !== null);
-              setScoreOpen(false);
-              setHeroesOpen(false);
-              setSelection(NONE);
-            }} />}
+            {canOrder && <ToDoButton view={view} open={toDoOpen} onClick={() => show('toDo')} />}
             {hasHeroes(eraNow()) && <HeroesButton
               view={view}
               open={heroesOpen}
-              onClick={() => {
-                setHeroesOpen((o) => !o);
-                setToDoOpen(false);
-                setScoreOpen(false);
-                setSelection(NONE);
-              }}
+              onClick={() => show('heroes')}
             />}
             <button
               type="button"
-              onClick={() => {
-                setScoreOpen((o) => !o);
-                setToDoOpen(false);
-                setHeroesOpen(false);
-                setSelection(NONE);
-              }}
+              onClick={() => show('score')}
               aria-label={SCOREBOARD}
               title={SCOREBOARD}
               aria-pressed={scoreOpen}
               className={`flex h-11 w-11 items-center justify-center rounded-sm hover:bg-wood-light ${scoreOpen ? 'text-amber-400' : 'text-amber-100/90'}`}
             >
-              <Trophy className="h-5 w-5" aria-hidden />
+              <Trophy className="h-5 w-5" aria-hidden /><span className="bar-name" aria-hidden>Points</span>
             </button>
-            <button type="button" onClick={() => (view.finale ? setEndSeen(false) : latest ? setPaperDay((d) => (d === null ? latest.day : null)) : flash(FIRST_PAPER_COMES))} aria-label={THE_PAPER} title={THE_PAPER} aria-pressed={paperDay !== null} className={`flex h-11 w-11 items-center justify-center rounded-sm hover:bg-wood-light ${paperDay !== null ? 'text-amber-400' : 'text-amber-100/90'}`}>
-              <PaperIcon className="h-5 w-5" aria-hidden />
+            <button type="button" onClick={openPaper} aria-label={THE_PAPER} title={THE_PAPER} aria-pressed={paperDay !== null} className={`flex h-11 w-11 items-center justify-center rounded-sm hover:bg-wood-light ${paperDay !== null ? 'text-amber-400' : 'text-amber-100/90'}`}>
+              <PaperIcon className="h-5 w-5" aria-hidden /><span className="bar-name" aria-hidden>Paper</span>
             </button>
             <SettingsButton onClick={() => setSettingsOpen(true)} />
             <button type="button" onClick={toMenu} aria-label={MENU} title={MENU} className="flex h-11 w-11 items-center justify-center rounded-sm text-amber-100/90 hover:bg-wood-light">
-              <Menu className="h-5 w-5" aria-hidden />
+              <Menu className="h-5 w-5" aria-hidden /><span className="bar-name" aria-hidden>Leave</span>
             </button>
           </>
         }
@@ -810,7 +818,8 @@ export function App() {
         {endDialog}
         {surprise}
         <BattleReports view={view} />
-        {settingsOpen && <SettingsDialog onClose={closeSettings} />}
+        {settingsOpen && <SettingsDialog onClose={closeSettings} onKeys={() => { closeSettings(); setKeysOpen(true); }} />}
+        {keysOpen && <KeysDialog actions={keys} onClose={closeKeys} />}
       </main>
     </div>
   );

@@ -95,3 +95,18 @@ svg.zooming [data-candidates] {
 
 /* our search fields have their own way to be emptied or closed */
 input[type='search']::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
+
+/* the panels of the desktop grow on a big screen, and by the player's own choice; each one marked .sized */
+:root { --text: 1; --screen: 1; --ui: calc(var(--text) * var(--screen)); }
+:root[data-text='large'] { --text: 1.15; }
+:root[data-text='largest'] { --text: 1.3; }
+@media (min-width: 1700px) and (min-height: 850px) { :root { --screen: 1.15; } }
+.sized { zoom: var(--ui); }
+
+/* the names under the buttons of the top bar, where there is room for them */
+.bar-name { display: none; }
+@media (min-width: 1700px) {
+  .named > :is(button, a) { width: auto; min-width: 60px; height: 48px; padding: 0 6px; flex-direction: column; gap: 2px; }
+  .named .bar-name { display: block; font: 600 13px/1 'EB Garamond', Georgia, serif; white-space: nowrap; }
+  .named .bar-badge { right: calc(50% - 24px); top: 0; }
+}

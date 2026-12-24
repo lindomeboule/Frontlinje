@@ -9,10 +9,11 @@ const ROWS: { key: keyof typeof CHOICES; name: string; note: string; names: Reco
   { key: 'graphics', name: 'Graphics', note: 'Choose Light if the map is slow, or to save the battery.', names: { light: 'Light', standard: 'Standard', high: 'High' } },
   { key: 'look', name: 'Look of the map', note: 'Only you see it.', names: { classic: 'Classic', parchment: 'Old map', winter: 'Winter', night: 'Night' } },
   { key: 'armies', name: 'Armies', note: 'Badges give a calmer map.', names: { figures: 'Soldiers', badges: 'Badges only' } },
+  { key: 'text', name: 'Size of the panels', note: 'They are a little bigger on a big screen from the start.', names: { normal: 'Normal', large: 'Large', largest: 'Largest' } },
   { key: 'towns', name: 'Town names', note: 'Shown when you come close.', names: { all: 'All towns', capitals: 'Capitals only' } },
 ];
 
-export function SettingsDialog({ onClose }: { onClose(): void }) {
+export function SettingsDialog({ onClose, onKeys }: { onClose(): void; /** a desktop: opens the list of keys */ onKeys?(): void }) {
   const s = useSettings();
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -33,7 +34,7 @@ export function SettingsDialog({ onClose }: { onClose(): void }) {
             <h2 className="flex-1 font-display text-[24px] font-bold">{LABEL}</h2>
             <button type="button" onClick={onClose} aria-label="Close" className="-mr-2 flex h-11 w-11 items-center justify-center rounded-sm hover:bg-ink/10"><X className="h-5 w-5" aria-hidden /></button>
           </header>
-          {ROWS.map((r) => (
+          {ROWS.filter((r) => onKeys || r.key !== 'text').map((r) => (
             <fieldset key={r.key}>
               <legend className="text-[16px] font-semibold">{r.name}</legend>
               <div className="mt-1 flex overflow-hidden rounded-sm border border-ink/35">
@@ -49,6 +50,7 @@ export function SettingsDialog({ onClose }: { onClose(): void }) {
             <input id="volume" type="range" min={0} max={100} step={5} value={s.volume} onChange={(e) => setSettings({ volume: Number(e.target.value) })} onPointerUp={playMarch} onKeyUp={playMarch} className="ledger-range w-full" />
             <p className="text-[13px] text-ink/70">You hear your armies set out, and your battles.</p>
           </div>
+          {onKeys && <button type="button" onClick={onKeys} className="h-10 w-full rounded-sm border border-ink/40 text-[16px] font-semibold hover:bg-ink/10">Keyboard shortcuts</button>}
         </div>
       </section>
     </div>
@@ -58,7 +60,7 @@ export function SettingsDialog({ onClose }: { onClose(): void }) {
 export function SettingsButton({ onClick }: { onClick(): void }) {
   return (
     <button type="button" onClick={onClick} aria-label={LABEL} title={LABEL} className="flex h-11 w-11 items-center justify-center rounded-sm text-amber-100/90 hover:bg-wood-light">
-      <Gear className="h-5 w-5" aria-hidden />
+      <Gear className="h-5 w-5" aria-hidden /><span className="bar-name" aria-hidden>{LABEL}</span>
     </button>
   );
 }

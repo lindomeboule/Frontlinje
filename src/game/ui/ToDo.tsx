@@ -157,8 +157,8 @@ export function ToDoButton({ view, open, onClick }: { view: NationView; open: bo
   const n = readyCount(view), label = n ? `${TO_DO}: ${n} ${n === 1 ? 'province' : 'provinces'} can build now` : `${TO_DO}, and your provinces`;
   return (
     <button type="button" onClick={onClick} aria-label={label} title={label} aria-pressed={open} className={`relative flex h-11 w-11 items-center justify-center rounded-sm hover:bg-wood-light ${open ? 'text-amber-400' : 'text-amber-100/90'}`}>
-      <ListChecks className="h-5 w-5" aria-hidden />
-      <ReadyBadge n={n} className="right-0 top-0.5" />
+      <ListChecks className="h-5 w-5" aria-hidden /><span className="bar-name" aria-hidden>{TO_DO}</span>
+      <ReadyBadge n={n} className="bar-badge right-0 top-0.5" />
     </button>
   );
 }
@@ -166,7 +166,7 @@ export function ToDoButton({ view, open, onClick }: { view: NationView; open: bo
 /** The list in its desktop frame. */
 export function ToDoPanel({ onClose, ...body }: Parameters<typeof ToDoBody>[0] & { onClose(): void }) {
   return (
-    <aside aria-label={TO_DO} className="absolute bottom-0 right-0 top-0 z-20 flex w-full max-w-[440px] flex-col p-2 sm:p-3">
+    <aside aria-label={TO_DO} className="sized absolute bottom-0 right-0 top-0 z-20 flex w-full max-w-[440px] flex-col p-2 sm:p-3">
       <div className="wood-frame flex min-h-0 flex-1 flex-col rounded-sm border border-amber-500/50 p-1.5 shadow-[0_10px_40px_rgba(0,0,0,0.6)]">
         <div className="parchment flex min-h-0 flex-1 flex-col rounded-[2px] border border-amber-600/40 text-ink">
           <header className="flex items-center gap-3 border-b border-ink/20 px-4 py-3">

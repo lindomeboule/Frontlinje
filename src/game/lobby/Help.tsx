@@ -44,6 +44,7 @@ const QUESTIONS: [string, string][] = [
   ['What does the small "i" do?', 'Press it and you get a short explanation of what stands beside it.'],
   ['Why can I not choose every country?', 'The smallest countries always belong to the computer. Two neighbours of every player do too, so that whoever is quick has land to take from the first day.'],
   ['Where is that town?', 'Press the magnifying glass and write the name of a country or a town. The map goes there.'],
+  ['Are there keyboard shortcuts?', 'Yes, on a computer. Press ? in a game to see them all. The space bar pauses a game against the computer, W, A, S and D move the map, and T opens what there is to do.'],
   ['Do I have to be online all the time?', 'No. Orders are carried out while you are away. If you are away for a whole day and night, or six game days in a quicker game, the computer looks after your country until you come back.'],
   ['How fast does a game go?', `Whoever creates it chooses a speed, and it can never be changed: ${PACE_NAMES.map((p) => `${paceLabel(p)} (a game day is ${dayLength(PACES[p])})`).join(', ')}.`],
   ['Can I be attacked from the start?', "Whoever creates the game chooses: at once, or after 2 or 5 game days of peace. In that time nobody can go to war with a player's country, but players may go to war with the computer's. The terms of a game tell which it is."],
