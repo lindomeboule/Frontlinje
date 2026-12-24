@@ -8,7 +8,8 @@ export function useRoom(open: boolean, el: RefObject<HTMLElement>): void {
   const room = useContext(RoomContext);
   useEffect(() => {
     if (!open) return;
-    if (!room) return el.current?.scrollIntoView({ block: 'nearest' });
+    // scrolling answers with a promise in newer browsers, and an effect may only give back a function
+    if (!room) return void el.current?.scrollIntoView({ block: 'nearest' });
     room(true);
     // once the sheet has grown (160 ms) what was opened is brought to its top
     const t = window.setTimeout(() => el.current?.scrollIntoView({ block: 'start' }), 200);

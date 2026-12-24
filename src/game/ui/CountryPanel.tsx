@@ -362,7 +362,7 @@ function Economy({ info, onMarket, onAutoFood }: { info: CountryInfo; onMarket?:
 }
 
 /** a question that opens at the lower edge is brought into sight */
-const showWhole = (el: HTMLElement | null) => el?.scrollIntoView({ block: 'nearest' });
+const showWhole = (el: HTMLElement | null) => void el?.scrollIntoView({ block: 'nearest' });
 
 /** what cannot be taken back is asked about once more */
 export const needsYes = (a: DiplomacyAction): boolean => a === 'declareWar' || a === 'cancelTreaty';
