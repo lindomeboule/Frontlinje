@@ -11,11 +11,11 @@ export function GroupCard({ view, armies, order, onClose, onPick, touch }: { vie
   for (const a of armies) if (!a.path.length && !a.inBattle) byPlace.set(a.at, [...(byPlace.get(a.at) ?? []), a].sort((p, q) => (q.units ?? 0) - (p.units ?? 0) || p.id - q.id));
   const joins = [...byPlace.values()].flatMap(([into, ...rest]) => rest.map((a) => ({ army: a.id, into: into.id })));
   return (
-    <section aria-label="Selected armies" className={`wood-frame ${touch ? 'w-full' : 'w-[340px]'} rounded-sm border border-amber-500/50 p-3 font-body text-amber-50 shadow-[0_10px_30px_rgba(0,0,0,0.55)]`}>
+    <section aria-label="Selected armies" className={`wood-frame ${touch ? '' : 'pointer-events-auto min-h-0 overflow-y-auto'} w-full rounded-sm border border-amber-500/50 p-3 font-body text-amber-50 shadow-[0_10px_30px_rgba(0,0,0,0.55)]`}>
       <header className="flex items-start">
         <div className="min-w-0 flex-1">
           <h3 className="font-display text-[16px] font-semibold text-amber-200">{armies.length} armies · {unitsText(armies.reduce((n, a) => n + (a.units ?? 0), 0))}</h3>
-          <p className="text-[14px] text-amber-50/80">{touch ? 'Tap' : 'Click'} a province to send them all there.</p>
+          <p className="text-[14px] text-amber-50/80">{touch ? 'Tap' : 'Right-click'} a province to send them all there.</p>
         </div>
         <button type="button" onClick={onClose} aria-label="Let them go" className="-mr-1 -mt-1 flex h-11 w-11 items-center justify-center rounded-sm hover:bg-wood-light"><X className="h-5 w-5" aria-hidden /></button>
       </header>

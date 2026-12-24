@@ -382,6 +382,13 @@ export function SvgWorldMap(props: WorldMapProps) {
         }}
         onPointerLeave={props.touch ? () => taps().cancel() : () => setHover(null)}
         onClick={props.touch ? undefined : (e) => onSelect(provinceAt(e.target))}
+        onContextMenu={(e) => {
+          e.preventDefault();
+          if (props.touch) return;
+          const army = armyAt(e.target), p = provinceAt(e.target);
+          if (army !== null) props.onOrder?.({ army });
+          else if (p !== null) props.onOrder?.({ province: p });
+        }}
       >
         <g ref={groupRef}>
           <ProvinceLayer paths={provincePaths} />
@@ -406,7 +413,7 @@ export function SvgWorldMap(props: WorldMapProps) {
           <NationLabels labels={labels} names={names} gref={labelsRef} />
           <TownLayer world={world} nationCaps={nationCaps} bucket={bucket} cull={cull} touch={props.touch} harbours={props.harbours} />
           {trackTargets.length > 0 && !props.touch && (
-            // the tracks that leave the selected army: hover a neighbour or a line and both ways light up; a click on the track line is the order
+            // the tracks that leave the selected army: hover a neighbour or a line and both ways light up; the right button on the track line is the order
             <g>
               {trackTargets.map((to) => {
                 const a = world.provinces[orderFrom!].center, b = world.provinces[to].center;
@@ -430,10 +437,11 @@ export function SvgWorldMap(props: WorldMapProps) {
                       className="cursor-pointer"
                       onPointerEnter={() => setTrackHover(to)}
                       onPointerLeave={() => setTrackHover((h) => (h === to ? null : h))}
-                      onClick={(e) => {
+                      onContextMenu={(e) => {
+                        e.preventDefault();
                         e.stopPropagation();
                         setTrackHover(null);
-                        props.onTrackClick?.(to);
+                        props.onOrder?.({ track: to });
                       }}
                     >
                       <title>{TRACK_TITLE}</title>

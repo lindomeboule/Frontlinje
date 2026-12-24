@@ -5,24 +5,17 @@ export interface Selection {
   province: ProvinceId | null;
 }
 
+/** What was pointed at when an order was given: the right mouse button, or a finger on a screen without one. */
+export interface Aim { army?: ArmyId; track?: ProvinceId; province?: ProvinceId }
+
 /**
- * What a click on an army means. Your own army is selected. With your own army already
- * selected, a click on an army of a nation you are at war with is an order to march to where
- * that army is (or is heading); otherwise the other army is selected so it can be inspected.
+ * An order aimed at an army, with an own army chosen: it marches to where that army is, or is heading. That joins an own one
+ * and meets an enemy; a country at peace is asked about by the order itself. Null when there is nobody to send, or no way to go.
  */
-export function armyClicked(
-  view: NationView,
-  selection: Selection,
-  clicked: ArmyId,
-  canOrder: boolean,
-): { selection: Selection; order?: Order } {
-  const target = view.armies.find((a) => a.id === clicked);
-  if (!target) return { selection };
-  const select = { selection: { army: clicked, province: null } };
-  if (target.owner === view.me || view.nations[target.owner]?.relation !== 'war' || !canOrder) return select;
-  const mine = selection.army === null ? undefined : view.armies.find((a) => a.id === selection.army);
-  if (!mine || mine.owner !== view.me || mine.inBattle) return select;
+export function marchToArmy(view: NationView, selection: Selection, aimed: ArmyId, canOrder: boolean): Order | null {
+  const target = view.armies.find((a) => a.id === aimed);
+  const mine = selection.army === null || selection.army === aimed ? undefined : view.armies.find((a) => a.id === selection.army);
+  if (!target || !mine || !canOrder || mine.owner !== view.me || mine.inBattle) return null;
   const to = target.path.length ? target.path[0] : target.at;
-  if (!mine.path.length && mine.at === to) return select;
-  return { selection, order: { type: 'move', nation: view.me, army: mine.id, to } };
+  return !mine.path.length && mine.at === to ? null : { type: 'move', nation: view.me, army: mine.id, to };
 }

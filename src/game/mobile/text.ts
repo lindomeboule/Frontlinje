@@ -25,7 +25,6 @@ export const SHEET = {
   menu: 'Menu',
   settings: 'Settings',
   leave: 'Leave the game',
-  buildIn: 'Build and recruit in',
   matchClock: "The match's clock",
   gameSpeed: 'Game speed',
   startTime: 'Start time',

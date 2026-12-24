@@ -1,7 +1,6 @@
 import { applyOrder, viewFor } from '../../src/sim';
 import { setRelation } from '../../src/sim/relations';
 import { actionsFor, attitude, diplomacyKey, proposalText } from '../../src/game/diplomacy';
-import { armyClicked } from '../../src/game/input';
 import { place, tiny } from '../sim/helpers';
 
 const kinds = (g: ReturnType<typeof tiny>, other = 1) => actionsFor(viewFor(g, 0), other).map((a) => a.action);
@@ -69,12 +68,4 @@ test('the diplomacy key changes with relations, proposals and feelings, not with
   expect(k2).not.toBe(key);
   g.opinion[1][0] = 50;
   expect(diplomacyKey(viewFor(g, 0))).not.toBe(k2);
-});
-
-test('clicking an army of a nation you are not at war with only selects it', () => {
-  const g = tiny();
-  setRelation(g, 0, 1, 'alliance');
-  place(g, 1, 1);
-  const sel = { army: 0, province: null };
-  expect(armyClicked(viewFor(g, 0), sel, 1, true)).toEqual({ selection: { army: 1, province: null } });
 });

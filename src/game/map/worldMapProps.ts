@@ -1,4 +1,5 @@
 // What the game tells its map, whichever way the map is drawn.
+import type { Aim } from '../input';
 import type { Terrain } from '../../sim/types';
 import type { World } from '../../world/world';
 import type { Order } from '../../sim';
@@ -77,5 +78,6 @@ export interface WorldMapProps {
   /** provinces an order being aimed (sail, bombard, build road) can end on: lit with a gold wash and edge */
   candidates?: ReadonlySet<number>;
   /** desktop: a click on a track line leaving the selected army's province, with the province it leads to */
-  onTrackClick?(to: number): void;
+  /** the right mouse button (or a finger, on a screen without one, with an army chosen): where the chosen army is to go */
+  onOrder?(aim: Aim): void;
 }

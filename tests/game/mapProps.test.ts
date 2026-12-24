@@ -15,7 +15,7 @@ const parts = (view: ReturnType<typeof viewFor>) => ({
   markers: [],
   onSelect: () => {},
   onArmyClick: () => {},
-  onArmyDrop: () => undefined, preferTracks: false, onTrackClick: () => {},
+  onArmyDrop: () => undefined, preferTracks: false, onOrder: () => {},
 });
 
 test('the map of a game gets the terrain of the land (both apps build it here)', () => {

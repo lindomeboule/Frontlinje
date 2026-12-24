@@ -13,10 +13,10 @@ export const SOMETHING_WRONG = 'Something went wrong. Try again.';
 export const SOMETHING_WRONG_SHORT = 'Something went wrong.';
 export const GAME_BROKE = 'The game ran into an error and could not go on. Start a new one.';
 export const TO_START = 'To the start screen';
-export const CLICK_TO_MARCH = 'Click to march here.';
+export const CLICK_TO_MARCH = 'Right-click to march here.';
 export const PICK_HERE = 'Click to give the order here.';
 /** hover text on a track line leaving the selected army (desktop) */
-export const TRACK_TITLE = 'Click to march by the track.';
+export const TRACK_TITLE = 'Right-click to march by the track.';
 
 /** "A small army" — how a distant army is described when its exact size is not known */
 export const sizeText = (size: ArmySize): string => `A ${size} army`;
@@ -106,7 +106,7 @@ export const provincesShort = (n: number): string => `${n} prov.`;
 export const YOU_LEAD = 'You lead';
 /** the part of the hints that is left out where there are no heroes */
 export const HINT_HERO = 'You may send out one hero, to an army or a province. ';
-export const HINT_DESKTOP = 'Drag your army along a road or to a town to march, or click it and then a province. Click a country to open its file. You may send out one hero, to an army or a province. Start time with ▶ or the space bar.';
+export const HINT_DESKTOP = 'Click your army, then right-click where it should go. You can also drag it there. Click a country to open its file. You may send out one hero, to an army or a province. Start time with ▶ or the space bar.';
 export const HINT_PHONE = 'Tap your army, then the place it should go to. Tap a country to open its file. You may send out one hero, to an army or a province. Start time with ▶.';
 
 // ---- the map ----

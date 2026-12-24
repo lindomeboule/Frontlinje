@@ -25,8 +25,8 @@ export function SentLine({ view, sent, order, onDone }: { view: NationView; sent
   const text = sentText(view, sent), back = sent.flatMap((s) => (s.undo ? [s.undo] : []));
   if (!text) return null;
   return (
-    <div role="status" className="wood-bar pointer-events-auto flex h-11 items-center gap-4 rounded-sm border border-amber-500/60 pl-4 pr-1 font-body text-[16px] text-amber-50 shadow-lg">
-      {text}
+    <div role="status" className="wood-bar pointer-events-auto flex h-11 items-center gap-3 rounded-sm border border-amber-500/60 pl-4 pr-1 font-body text-[16px] text-amber-50 shadow-lg">
+      <span className="min-w-0 flex-1 truncate">{text}</span>
       {back.length > 0 && <button type="button" onClick={() => { back.forEach(order); onDone(); }} className="h-9 rounded-sm border border-amber-500/60 px-4 font-semibold text-amber-200 hover:bg-white/10">Undo</button>}
     </div>
   );

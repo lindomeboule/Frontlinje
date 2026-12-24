@@ -29,7 +29,7 @@ test('a province hover line puts the relation first, then terrain and resource',
   expect(relationText(false, 'peace')).toBeNull();
   expect(provinceHint(null, 'Plain', 'food')).toBe('Plain · food');
   expect(provinceHint('Allied', 'Forest', 'timber')).toBe('Allied · Forest · timber');
-  expect(CLICK_TO_MARCH).toBe('Click to march here.');
+  expect(CLICK_TO_MARCH).toBe('Right-click to march here.');
 });
 
 test('province counts agree in number', () => {

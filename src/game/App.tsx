@@ -29,11 +29,13 @@ import { layoutOf, leadOf, OUTSIDE_COLOR, playableOn, startOwners, worldOf, type
 import { OLD_MAP_TEXT, WORLD } from '../world/world';
 import { countryInfo, diplomacyOrder } from './countryInfo';
 import { type DiplomacyAction } from './diplomacy';
-import { armyClicked, type Selection } from './input';
+import { marchToArmy, type Aim, type Selection } from './input';
 import { SettingsButton, SettingsDialog } from './ui/SettingsDialog';
 import { useSounds } from './useSounds';
 import { useSurprise } from './useSurprise';
-import { SentLine, useSent } from './ui/SentLine';
+import { useSent } from './ui/SentLine';
+import { BottomLine, LeftColumn } from './ui/DesktopFrame';
+import { wholeCountry } from './ui/WholeCountry';
 import { MobileShell } from './mobile/MobileShell';
 import { useIsPhone } from './mobile/useIsPhone';
 import { StartScreen } from './StartScreen';
@@ -124,6 +126,8 @@ export function App() {
     saveClock(gearRef.current);
   }, []);
   const [selection, setSelection] = useState<Selection>(NONE);
+  /** the choice that means the whole country, not the capital it points at; any other choice ends it */
+  const [country, setCountry] = useState<Selection | null>(null), whole = country !== null && country === selection;
   const [focus, setFocus] = useState(0);
   const [searching, setSearching] = useState(false);
   const [place, setPlace] = useState<MapPlace | null>(null);
@@ -355,7 +359,8 @@ export function App() {
   const sent = useSent(view);
   const pick = usePick(view, selectedArmy, canOrder, order);
 
-  const onProvince = (p: number | null) => {
+  /** the chosen army, or armies, are to go to a province; with nobody chosen it is opened */
+  const goTo = (p: number | null) => {
     if (!view) return;
     if (grouped.length > 1) {
       // each goes its own way there; those in battle or already there stay
@@ -395,10 +400,10 @@ export function App() {
     setSelection(NONE);
   };
 
-  const onArmy = (id: number) => {
+  const goToArmy = (id: number) => {
     if (!view) return;
     // several are chosen: the place this one stands at is where they are to go
-    if (grouped.length > 1) return onProvince(view.armies.find((a) => a.id === id)?.at ?? null);
+    if (grouped.length > 1) return goTo(view.armies.find((a) => a.id === id)?.at ?? null);
     // aiming: an enemy army is a click on its coast, never a march; an own army only ends the aim and is selected
     const clicked = view.armies.find((a) => a.id === id);
     if (pick.picking && clicked && clicked.owner !== view.me) {
@@ -412,11 +417,24 @@ export function App() {
       return;
     }
     pick.end();
-    const r = armyClicked(view, selection, id, canOrder);
-    if (r.order) {
-      sent.note(r.order);
-      if (order(r.order)) setSelection(NONE);
-    } else setSelection(r.selection);
+    const o = marchToArmy(view, selection, id, canOrder);
+    if (!o) return setSelection({ army: id, province: null });
+    sent.note(o);
+    if (order(o)) setSelection(NONE);
+  };
+
+  /** the right mouse button gives the order; the left one only chooses, unless a special order is being aimed */
+  const onOrder = (aim: Aim) => (aim.army !== undefined ? goToArmy(aim.army) : aim.track !== undefined ? onTrack(aim.track) : goTo(aim.province ?? null));
+  const onProvince = (p: number | null) => {
+    if (pick.picking) return goTo(p);
+    setGroup([]);
+    setSelection(p === null ? NONE : { army: null, province: p });
+    if (p !== null) setScoreOpen(false), setHeroesOpen(false), setToDoOpen(false);
+  };
+  const onArmy = (id: number) => {
+    if (pick.picking) return goToArmy(id);
+    setGroup([]);
+    setSelection({ army: id, province: null });
   };
 
   /** a place from the search: the map goes there, and its country is opened */
@@ -461,8 +479,11 @@ export function App() {
 
   // ---- the country panel ----
   const info = useMemo<CountryInfo | null>(
-    () => (view && selection.province !== null ? countryInfo(view, selection.province, canOrder, order) : null),
-    [view, selection.province, canOrder, order, dayMs], // eslint-disable-line react-hooks/exhaustive-deps
+    () => {
+      const one = view && selection.province !== null ? countryInfo(view, selection.province, canOrder, order) : null;
+      return one && whole ? wholeCountry(one, view!.provinces[selection.province!].name, () => onToDo(selection.province!, 'build')) : one;
+    },
+    [view, selection.province, whole, canOrder, order, dayMs], // eslint-disable-line react-hooks/exhaustive-deps
   );
 
   const onDiplomacy = (action: DiplomacyAction, target: number, trade?: Trade, days?: number) => {
@@ -533,7 +554,10 @@ export function App() {
   const onFocusHome = () => {
     setFocus((f) => f + 1);
     setScoreOpen(false);
-    if (me) setSelection({ army: null, province: me.capital });
+    if (!me) return;
+    const home = { army: null, province: me.capital };
+    setSelection(home);
+    setCountry(home);
   };
   const onMarket: OnMarket = (good, amount) => order({ type: 'market', nation: view.me, good, amount });
   const onAutoFood = (on: boolean) => order({ type: 'autoFood', nation: view.me, on });
@@ -543,7 +567,7 @@ export function App() {
   };
   const mapProps: WorldMapProps = gameMapProps(view, {
     world: worldOf(view.map), owners, colors, sides, marks: provMarks, harbours, terrain, fogged, selection, focus, place, markers, describe, candidates: pick.candidates,
-    onSelect: onProvince, onArmyClick: onArmy, onTrackClick: onTrack, onArmyDrop, onBox, preferTracks,
+    onSelect: onProvince, onArmyClick: onArmy, onOrder, onArmyDrop, onBox, preferTracks,
   });
   // four real hours at the slow speed; paused it stands still
   const countdown = !over && <Countdown left={() => loopRef.current?.untilNewDay(UI_SPEEDS[gear === 0 ? 1 : gear]) ?? 0} />;
@@ -567,6 +591,7 @@ export function App() {
     if (s === 'march') setSelection(NONE), setFocus((f) => f + 1);
     else {
       onFocusHome();
+      setCountry(null); // the capital itself
       setJump({ to: s, at: Date.now() });
     }
   };
@@ -731,22 +756,10 @@ export function App() {
       <main className="relative min-h-0 flex-1 overflow-hidden">
         <WorldMap {...mapProps} />
         {searching && <div className="absolute left-1/2 top-3 z-30 w-[380px] -translate-x-1/2"><MapSearch view={view} onFind={onFind} onClose={() => setSearching(false)} /></div>}
-        <Inbox view={view} onRespond={(proposal, accept) => order({ type: 'respond', nation: view.me, proposal, accept })} top={firstSteps} />
-        <CountryPanel
-          info={info}
-          onClose={() => setSelection(NONE)}
-          onMarket={onMarket}
-          onAutoFood={onAutoFood}
-          showEconomy={economy}
-          jump={jump}
-          onDiplomacy={onDiplomacy}
-        />
-        {toDoOpen && canOrder && selection.province === null && <ToDoPanel view={view} order={(o) => void order(o)} onProvince={onToDo} onArmy={onToDoArmy} onClose={() => setToDoOpen(false)} />}
-        {heroesOpen && selection.province === null && <HeroesPanel view={view} order={canOrder ? order : () => undefined} onClose={() => setHeroesOpen(false)} />}
-        {scoreOpen && selection.province === null && <ScorePanel view={view} onClose={() => setScoreOpen(false)} />}
-        {grouped.length > 1 && <div className="absolute bottom-20 left-20 z-20"><GroupCard view={view} armies={grouped} order={order} onClose={() => setGroup([])} onPick={(id) => setSelection({ army: id, province: null })} /></div>}
-        {selectedArmy && (
-          <div className="pointer-events-none absolute bottom-20 left-20 top-3 z-20 flex flex-col justify-end">
+        <LeftColumn>
+          <Inbox view={view} onRespond={(proposal, accept) => order({ type: 'respond', nation: view.me, proposal, accept })} top={firstSteps} />
+          {grouped.length > 1 && <GroupCard view={view} armies={grouped} order={order} onClose={() => setGroup([])} onPick={(id) => setSelection({ army: id, province: null })} />}
+          {selectedArmy && (
             <ArmyCard
               view={view}
               army={selectedArmy}
@@ -764,11 +777,23 @@ export function App() {
               }}
               onClose={() => setSelection(NONE)}
             />
-          </div>
-        )}
+          )}
+        </LeftColumn>
+        <BottomLine view={view} sent={sent.sent} order={order} onDone={sent.clear} />
+        <CountryPanel
+          info={info}
+          onClose={() => setSelection(NONE)}
+          onMarket={onMarket}
+          onAutoFood={onAutoFood}
+          showEconomy={economy}
+          jump={jump}
+          onDiplomacy={onDiplomacy}
+        />
+        {toDoOpen && canOrder && selection.province === null && <ToDoPanel view={view} order={(o) => void order(o)} onProvince={onToDo} onArmy={onToDoArmy} onClose={() => setToDoOpen(false)} />}
+        {heroesOpen && selection.province === null && <HeroesPanel view={view} order={canOrder ? order : () => undefined} onClose={() => setHeroesOpen(false)} />}
+        {scoreOpen && selection.province === null && <ScorePanel view={view} onClose={() => setScoreOpen(false)} />}
         {ribbon}
         <div className="pointer-events-none absolute bottom-20 left-1/2 z-30 flex -translate-x-1/2 flex-col items-center gap-2">
-        <SentLine view={view} sent={sent.sent} order={order} onDone={sent.clear} />
         {firstHint && !sent.sent.length && !toDoOpen && !heroesOpen && !scoreOpen && (
           <div className="parchment w-[min(92vw,480px)] rounded-sm border border-amber-600/50 px-4 py-3 font-body text-[15px] text-ink shadow-xl">
             {YOU_LEAD} <b>{me ? theNation(me.name) : ''}</b>. {hasHeroes(eraNow()) ? HINT_DESKTOP : HINT_DESKTOP.replace(HINT_HERO, '')}

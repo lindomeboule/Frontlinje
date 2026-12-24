@@ -4,10 +4,10 @@ import { useEffect, useState } from 'react';
 import type { NationView } from '../../sim';
 
 export type Step = 'build' | 'recruit' | 'march' | 'mission';
-const STEPS: { key: Step; text: string; how: string }[] = [
+const STEPS: { key: Step; text: string; how: string; /** said instead where there is a mouse */ mouse?: string }[] = [
   { key: 'build', text: 'Build something', how: 'Your capital opens. Choose a building under Build.' },
   { key: 'recruit', text: 'Recruit a unit', how: 'In your capital, under Recruit.' },
-  { key: 'march', text: 'Move your army', how: 'Choose it, and then the place it should go to.' },
+  { key: 'march', text: 'Move your army', how: 'Choose it, and then the place it should go to.', mouse: 'Click it, then right-click the place it should go to.' },
   { key: 'mission', text: 'Look at your secret mission', how: 'It is worth points, and only you know it.' },
 ];
 const KEY = 'frontlinje.firstSteps';
@@ -77,7 +77,7 @@ export function FirstSteps({ view, looked, onStep, compact = false }: { view: Na
             <li key={s.key}>
               <button type="button" disabled={done.includes(s.key)} onClick={() => { take(s.key); if (compact) setOpen(false); }} className="flex min-h-10 w-full items-center gap-2.5 rounded-sm px-1.5 py-1 text-left text-[15px] leading-tight enabled:hover:bg-ink/10">
                 <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${done.includes(s.key) ? 'border-good bg-[#4b5a22] text-amber-50' : 'border-ink/50'}`}>{done.includes(s.key) && <Check className="h-3.5 w-3.5" aria-hidden />}</span>
-                <span className={done.includes(s.key) ? 'text-ink/60 line-through' : ''}>{s.text}{hint === s.key && !done.includes(s.key) && <span className="block text-[13px] italic text-ink/75">{s.how}</span>}</span>
+                <span className={done.includes(s.key) ? 'text-ink/60 line-through' : ''}>{s.text}{hint === s.key && !done.includes(s.key) && <span className="block text-[13px] italic text-ink/75">{(!compact && s.mouse) || s.how}</span>}</span>
               </button>
             </li>
           ))}

@@ -19,8 +19,8 @@ import { HERO_NAME, unitNamed, unitsText } from '../words';
 
 const YOUR_ARMY = 'Your army', YOUR_FLEET = 'Your fleet';
 const HINT_BATTLE = "The army can't take orders in the middle of a battle.";
-const HINT_FLEET = 'Click a coast to sail there.';
-const HINT_ORDERS = 'Drag it along a road or to a town, or click a province to march there.';
+const HINT_FLEET = 'Right-click a coast to sail there.';
+const HINT_ORDERS = 'Right-click a place to march there, or drag it along a road or to a town.';
 const CHOOSE_TARGET = 'Choose target';
 const HALT = 'Halt at next province';
 const SPLIT = 'Split';

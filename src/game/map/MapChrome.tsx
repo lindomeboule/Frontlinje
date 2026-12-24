@@ -21,7 +21,7 @@ export function MapTip({ x, y, title, name, text }: { x: number; y: number; titl
 /** on a phone the choice sits in the Map tab menu (MobileShell), clear of the sheet */
 export function MapModes({ mode, onMode }: { mode: MapMode; onMode(m: MapMode): void }) {
   return (
-    <div role="group" aria-label="Map mode" className="absolute bottom-4 left-[4.5rem] z-20 flex overflow-hidden rounded-sm border border-amber-500/40 bg-wood/90 shadow-lg">
+    <div role="group" aria-label="Map mode" className="absolute bottom-4 left-[12.75rem] z-20 flex overflow-hidden rounded-sm border border-amber-500/40 bg-wood/90 shadow-lg">
       {MAP_MODES.map((m) => (
         <button
           key={m}
@@ -38,7 +38,7 @@ export function MapModes({ mode, onMode }: { mode: MapMode; onMode(m: MapMode): 
   );
 }
 
-/** `right`: before a game the panel stands to the left, so the buttons go to the other side */
+/** `right`: before a game the panel stands to the left, so the buttons go to the other side, one above the other */
 export function ZoomButtons({ onZoom, onReset, right, boxing, onBoxing }: { onZoom(factor: number): void; onReset(): void; right?: boolean; boxing?: boolean; onBoxing?(on: boolean): void }) {
   const buttons: [string, string, () => void][] = [
     ['+', ZOOM_IN, () => onZoom(1.6)],
@@ -46,7 +46,7 @@ export function ZoomButtons({ onZoom, onReset, right, boxing, onBoxing }: { onZo
     ['⤢', ZOOM_RESET, onReset],
   ];
   return (
-    <div className={`absolute bottom-4 ${right ? 'right-4' : 'left-4'} z-20 flex flex-col overflow-hidden rounded-sm border border-amber-500/40 bg-wood/90 shadow-lg`}>
+    <div className={`absolute bottom-4 ${right ? 'right-4 flex-col' : 'left-4'} z-20 flex overflow-hidden rounded-sm border border-amber-500/40 bg-wood/90 shadow-lg`}>
       {buttons.map(([label, title, onClick]) => (
         <button
           key={title}
@@ -62,7 +62,7 @@ export function ZoomButtons({ onZoom, onReset, right, boxing, onBoxing }: { onZo
       {onBoxing && (
         <button
           type="button" title={`${CHOOSE_SEVERAL} (or hold Shift and drag)`} aria-label={CHOOSE_SEVERAL} aria-pressed={!!boxing} onClick={() => onBoxing(!boxing)}
-          className={`flex h-11 w-11 items-center justify-center border-t border-amber-500/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400 ${boxing ? 'bg-amber-500 text-wood-dark' : 'text-amber-100/90 hover:bg-wood-light'}`}
+          className={`flex h-11 w-11 items-center justify-center border-l border-amber-500/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400 ${boxing ? 'bg-amber-500 text-wood-dark' : 'text-amber-100/90 hover:bg-wood-light'}`}
         >
           <BoxSelect className="h-5 w-5" aria-hidden />
         </button>

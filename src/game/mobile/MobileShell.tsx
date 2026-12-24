@@ -2,7 +2,7 @@
 // It owns only what is on screen (tab, sheet stop, target mode); the game, the selection and orders stay with the caller.
 import { CHOOSE_SEVERAL } from '../screenText';
 import { GroupCard } from '../ui/GroupCard';
-import { BoxSelect, ChevronRight, Crosshair, DoorOpen, Eye, Home, Layers, Search, Settings } from 'lucide-react';
+import { BoxSelect, Crosshair, DoorOpen, Eye, Home, Layers, Search, Settings } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { ArmyId, ArmyView, NationView, Order, Trade } from '../../sim';
 import type { World } from '../../world/world';
@@ -30,6 +30,7 @@ import { PREFER_TRACKS } from '../screenText';
 import { WorldMap, type WorldMapProps } from '../WorldMap';
 import { BottomSheet } from './BottomSheet';
 import { RoomContext } from './room';
+import { wholeCountry } from '../ui/WholeCountry';
 import { goodsStatus } from '../goods';
 import { MobileTopBar, topBarHeight, type MobileTopBarProps } from './MobileTopBar';
 import { hasTrack, lowGoods, preferTracksChoice, routeChoices, targetStep, type TargetMode } from './rules';
@@ -182,7 +183,7 @@ export function MobileShell(p: MobileShellProps) {
 
   const tap = (t: MapTap) => {
     setModeMenu(false);
-    if (many) return t.kind === 'sea' ? p.onUngroup() : t.kind === 'army' ? p.mapProps.onArmyClick?.(t.army) : p.mapProps.onSelect(t.province);
+    if (many) return t.kind === 'sea' ? p.onUngroup() : p.mapProps.onOrder?.(t.kind === 'army' ? { army: t.army } : { province: t.province });
     const r = routeTap(target, t, view, selectedArmy && mayChooseTarget(view, selectedArmy, canOrder) ? selectedArmy : null, preferTracks);
     setTarget(r.mode);
     if (r.order) {
@@ -267,14 +268,7 @@ export function MobileShell(p: MobileShellProps) {
     () => {
       const home = homeProvince(view), info = tab === 'realm' ? p.countryInfo(view, home, canOrder, order) : null;
       // the whole country: a place in it is opened from the map, and the capital from here
-      return info && {
-        ...info, province: undefined, signs: undefined,
-        home: (
-          <button type="button" onClick={() => p.onToDo(home, 'build')} className="flex min-h-11 w-full items-center gap-2 rounded-sm border border-ink/35 px-3 text-left text-[16px] font-semibold hover:bg-ink/10">
-            <span className="min-w-0 flex-1">{SHEET.buildIn} {view.provinces[home].name}</span><ChevronRight className="h-5 w-5 shrink-0" aria-hidden />
-          </button>
-        ),
-      };
+      return info && wholeCountry(info, view.provinces[home].name, () => p.onToDo(home, 'build'));
     },
     [p.countryInfo, tab, view, canOrder, order], // eslint-disable-line react-hooks/exhaustive-deps
   );

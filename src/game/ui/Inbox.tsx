@@ -13,17 +13,35 @@ const YES = 'Yes';
 const NO = 'No';
 const CHRONICLE = 'Chronicle';
 
+export interface NewsLine { key: string; when: string; text: string; report?: ReportEvent }
+
+/** the latest that has happened to the player and the neighbours, the newest first */
+export function newsLines(view: NationView): NewsLine[] {
+  const lines: NewsLine[] = [], near = nearbyNations(view);
+  for (let i = view.events.length - 1; i >= 0 && lines.length < LOG_LINES; i--) {
+    const e = view.events[i];
+    if (!concernsMe(view, e, near)) continue;
+    const text = describeEvent(view, e);
+    if (text) lines.push({ key: `${i}-${e.tick}`, when: calendarDate(e.tick, view.map), text, ...(e.type === 'report' ? { report: e as ReportEvent } : {}) });
+  }
+  return lines;
+}
+
+/** a line of news; a battle opens its report */
+export function NewsText({ line: l, dated }: { line: NewsLine; dated?: boolean }) {
+  return (
+    <>
+      {dated && <span className="text-[12px] text-amber-50/55">{l.when} · </span>}
+      {l.report ? <button type="button" onClick={() => showReport(l.report!)} className="py-1 text-left font-semibold underline underline-offset-2">{l.text}</button> : l.text}
+    </>
+  );
+}
+
 /** The inbox content: proposals waiting for an answer, and a short chronicle. No frame or positioning. */
 export function InboxList({ view, onRespond, part }: { view: NationView; onRespond(proposal: number, accept: boolean): void; /** only the one of them */ part?: 'waiting' | 'chronicle' }) {
   const [chronicle, setChronicle] = useState(true);
   const waiting = waitingProposals(view);
-  const lines: { key: string; when: string; text: string; report?: ReportEvent }[] = [];
-  const near = nearbyNations(view);
-  for (let i = view.events.length - 1; i >= 0 && lines.length < LOG_LINES; i--) {
-    if (!concernsMe(view, view.events[i], near)) continue;
-    const text = describeEvent(view, view.events[i]);
-    if (text) lines.push({ key: `${i}-${view.events[i].tick}`, when: calendarDate(view.events[i].tick, view.map), text, ...(view.events[i].type === 'report' ? { report: view.events[i] as ReportEvent } : {}) });
-  }
+  const lines = newsLines(view);
   return (
     <>
       {part !== 'chronicle' && waiting.map((p) => (
@@ -49,8 +67,7 @@ export function InboxList({ view, onRespond, part }: { view: NationView; onRespo
             <ol className="copy max-h-52 space-y-1 overflow-y-auto px-3 pb-2 text-[14px] leading-snug" aria-live="polite">
               {lines.map((l) => (
                 <li key={l.key}>
-                  <span className="text-[12px] text-amber-50/55">{l.when} · </span>
-                  {l.report ? <button type="button" onClick={() => showReport(l.report!)} className="py-1 text-left font-semibold underline underline-offset-2">{l.text}</button> : l.text}
+                  <NewsText line={l} dated />
                 </li>
               ))}
             </ol>
@@ -61,12 +78,12 @@ export function InboxList({ view, onRespond, part }: { view: NationView; onRespo
   );
 }
 
-/** Proposals waiting for the player's answer, and a short chronicle of what has happened. */
+/** The top of the left column: the first steps, and proposals waiting for the player's answer. */
 export function Inbox({ view, onRespond, top }: { view: NationView; onRespond(proposal: number, accept: boolean): void; /** stands above it all */ top?: ReactNode }) {
   return (
-    <div className="pointer-events-none absolute left-3 top-3 z-10 flex w-[min(88vw,340px)] flex-col gap-2">
+    <div className="flex max-h-[60%] shrink-0 flex-col gap-2 overflow-y-auto empty:hidden">
       {top}
-      <InboxList view={view} onRespond={onRespond} />
+      <InboxList part="waiting" view={view} onRespond={onRespond} />
     </div>
   );
 }

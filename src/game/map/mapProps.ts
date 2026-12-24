@@ -28,7 +28,7 @@ export interface GameMapParts {
   describe?: WorldMapProps['describe'];
   onSelect: WorldMapProps['onSelect'];
   onArmyClick: NonNullable<WorldMapProps['onArmyClick']>;
-  onTrackClick: NonNullable<WorldMapProps['onTrackClick']>;
+  onOrder: NonNullable<WorldMapProps['onOrder']>;
   onArmyDrop: NonNullable<WorldMapProps['onArmyDrop']>;
   onBox?: WorldMapProps['onBox'];
   preferTracks: boolean;
@@ -63,7 +63,7 @@ export function gameMapProps(view: NationView | null, p: GameMapParts): WorldMap
     selectedArmy: p.selection.army,
     onArmyClick: p.onArmyClick,
     nationCapitals: view?.nations.map((n) => n.capital),
-    onTrackClick: p.onTrackClick,
+    onOrder: p.onOrder,
     onArmyDrag: (id, at, kmPerPx, province) => {
       const army = view?.armies.find((a) => a.id === id);
       return view && army ? dragPlan(view, army, at, kmPerPx, province, p.preferTracks) : null;

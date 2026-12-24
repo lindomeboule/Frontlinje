@@ -280,11 +280,27 @@ export function GlWorldMap(props: WorldMapProps & { onFail(): void }) {
       // several at one place: all of them are chosen, and let go of with one more click
       if (hit.army?.stack && hit.army.side === 'self' && p.onBox && (hit.army.chosen || !p.armies?.some((a) => a.chosen))) return p.onBox(hit.army.chosen ? [] : hit.army.stack);
       if (hit.army) return p.onArmyClick?.(hit.army.id);
-      if (hit.track !== null) return p.onTrackClick?.(hit.track);
       if (hit.province !== null && latest.current.owners[hit.province] === layoutOf(p.map).nowhere) hit.province = null; // land outside the map is as good as sea
       if (hit.province === null && touch && p.onTapEmpty) return p.onTapEmpty();
       p.onSelect(hit.province);
     };
+    /** the right button: where the chosen army is to go. A pile of armies counts as the place it stands at. */
+    const aim = (x: number, y: number) => {
+      const p = latest.current, { army, track, province } = map.look(x, y);
+      if (army && !army.gathered && !army.stack) return p.onOrder?.({ army: army.id });
+      if (track !== null) return p.onOrder?.({ track });
+      if (province !== null && p.owners[province] !== layoutOf(p.map).nowhere) p.onOrder?.({ province });
+    };
+    on<MouseEvent>(canvas, 'contextmenu', (e) => {
+      e.preventDefault();
+      if (touch || (e as PointerEvent).pointerType === 'touch') return; // a finger held down is on its way to drag
+      // ctrl and a click on a Mac: what the first button had begun is let go
+      down.clear();
+      taps.cancel();
+      letGo();
+      map.held = false;
+      aim(...at(e));
+    });
 
     on<PointerEvent>(canvas, 'pointerdown', (e) => {
       if (e.pointerType === 'mouse' && e.button !== 0) return;
@@ -381,7 +397,12 @@ export function GlWorldMap(props: WorldMapProps & { onFail(): void }) {
       // held still before it was let go, or the last finger of a pinch: the map stays where it is
       if (e.timeStamp - when > 60 || down.size || tapped) camera.stop();
       if (e.pointerType === 'mouse') canvas.style.cursor = 'grab';
-      if (tapped && (e.pointerType !== 'mouse' || moved <= CLICK_SLOP)) click(...at(e));
+      if (tapped && (e.pointerType !== 'mouse' || moved <= CLICK_SLOP)) {
+        // a finger on a big screen has no right button: with an army chosen it says where to go, except on an own army
+        const p = latest.current, own = p.armies?.find((m) => m.id === map.look(...at(e)).army?.id)?.side === 'self';
+        if (e.pointerType === 'touch' && !touch && p.selectedArmy != null && !own) aim(...at(e));
+        else click(...at(e));
+      }
       map.wake();
     };
     on<PointerEvent>(canvas, 'pointerup', (e) => lift(e, false));
