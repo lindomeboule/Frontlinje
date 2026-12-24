@@ -3,6 +3,8 @@ import { LogIn, UserPlus } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { ApiError } from '../../net/api';
 import { createAccount, forgotPassword, logIn } from '../../net/account';
+import { NameIdeas } from './NameIdeas';
+import { playerNames } from './funnyNames';
 import { ErrorText, Field, inputClass, primaryButton } from './LobbyParts';
 import { PRIVACY_PATH } from '../../net/routes';
 import { PRIVACY, privacyShown } from './privacy';
@@ -55,9 +57,12 @@ export function AccountForm({ start = 'create', mail, onDone }: { start?: 'creat
       )}
       <form onSubmit={submit} className="flex flex-col gap-3">
         {way === 'create' && (
+          <>
           <Field label={ACCOUNT.name}>
             <input value={name} onChange={(e) => setName(e.target.value)} minLength={3} maxLength={20} required autoComplete="nickname" className={inputClass} />
           </Field>
+          <NameIdeas make={playerNames} chosen={name} onPick={setName} />
+          </>
         )}
         <Field label={ACCOUNT.email}>
           <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} maxLength={254} required autoComplete="email" className={inputClass} />

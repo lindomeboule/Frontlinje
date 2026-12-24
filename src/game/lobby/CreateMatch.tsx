@@ -8,6 +8,8 @@ import { layoutOf, type MapId } from '../../world/scenarios';
 import { Flag as NationFlag } from '../art/flags';
 import { useSession } from '../../net/account';
 import { AccountForm } from './AccountForm';
+import { gameNames } from './funnyNames';
+import { NameIdeas } from './NameIdeas';
 import { MapPicker } from './MapPicker';
 import { ACCOUNT, mapTitle, CREATE, BACK, SENDING_ERROR } from './text';
 import { InfoDot } from '../ui/InfoDot';
@@ -106,6 +108,7 @@ export function CreateMatch() {
                 <Field label={CREATE.matchName}>
                   <input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} required className={inputClass} placeholder={CREATE.placeholder} />
                 </Field>
+                <NameIdeas make={gameNames} chosen={name} onPick={setName} />
                 <Pick<Pace> label={CREATE.pace} info="pace" value={pace} onChange={setPace} options={PACE_NAMES.map((p) => ({ value: p, name: paceLabel(p), detail: dayLength(PACES[p]) }))} note={CREATE.paceNote(dayLength(PACES[pace]), matchDays(PACES[pace]))} />
                 <Pick<PeaceDays> label={CREATE.peace} info="peace" value={peace} onChange={setPeace} options={PEACE_DAYS.map((d) => ({ value: d, name: d ? CREATE.peaceDays(d) : CREATE.noPeace, detail: d ? dayLength(d * PACES[pace]) : CREATE.noPeaceDetail }))} note={CREATE.peaceNote} />
                 <Pick<TeamChoice> label={CREATE.teams} info="teams" value={teams} onChange={setTeams} options={TEAM_SIZES.map((n) => ({ value: n, ...(n ? CREATE.teamsOf(n) : CREATE.noTeams) }))} note={teams ? CREATE.teamsNote(teams) : undefined} />

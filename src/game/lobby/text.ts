@@ -46,6 +46,8 @@ export const ACCOUNT = {
   need: 'You need an account to play with others.',
 };
 
+export const NAME_IDEAS = { label: 'Ideas for a name', more: 'Other names' };
+
 export const CREATE = {
   label: 'New game',
   title: 'New game',
