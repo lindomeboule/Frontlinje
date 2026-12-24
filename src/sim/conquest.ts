@@ -1,6 +1,7 @@
 import {
   CAPITAL_BACK_MORALE, CAPITAL_LOST_MORALE, CAPITAL_MORALE_FLOOR, CONQUERED_MORALE, VICTORY_OWN_PERCENT, VICTORY_PERCENT,
 } from './balance';
+import { strikeProvince } from './plan';
 import { giveBounty } from './bounty';
 import { earnSlots } from './heroes';
 import { pushEvent } from './movement';
@@ -79,6 +80,7 @@ export function resolveConquest(state: GameState): void {
     province.recruiting = null;
     delete province.buildQueue;
     delete province.recruitQueue;
+    strikeProvince(state.nations[from], province.id);
     delete province.drones;
     delete province.planes; // what stands on the field is lost
     delete province.airPatrol;

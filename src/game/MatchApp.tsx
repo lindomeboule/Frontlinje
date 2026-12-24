@@ -799,7 +799,7 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
           onPolicy={(p) => view && void order({ type: 'setPolicy', nation: view.me, ...p })}
           onDiplomacy={onDiplomacy}
         />
-        {view && toDoOpen && canOrder && selection.province === null && <ToDoPanel view={view} onProvince={onToDo} onArmy={onToDoArmy} onClose={() => setToDoOpen(false)} />}
+        {view && toDoOpen && canOrder && selection.province === null && <ToDoPanel view={view} order={(o) => void order(o)} onProvince={onToDo} onArmy={onToDoArmy} onClose={() => setToDoOpen(false)} />}
         {view && heroesOpen && selection.province === null && <HeroesPanel view={view} order={canOrder ? order : () => undefined} onClose={() => setHeroesOpen(false)} />}
         {view && letters.shown && selection.province === null && <LettersPanel view={view} players={match?.players ?? []} {...letters.props} onClose={() => letters.setShown(false)} />}
         {view && scoreOpen && selection.province === null && <ScorePanel view={view} onClose={() => setScoreOpen(false)} />}

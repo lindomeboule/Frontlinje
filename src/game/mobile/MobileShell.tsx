@@ -344,7 +344,7 @@ export function MobileShell(p: MobileShellProps) {
     );
   } else if (tab === 'armies') {
     title = TITLE.armies;
-    body = <ToDoBody view={view} onProvince={p.onToDo} onArmy={pickArmy} />;
+    body = <ToDoBody view={view} order={(o) => void order(o)} onProvince={p.onToDo} onArmy={pickArmy} />;
   } else if (tab === 'realm') {
     title = view.nations[view.me]?.name ?? TITLE.realm;
     head = realmInfo;

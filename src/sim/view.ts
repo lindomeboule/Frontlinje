@@ -20,7 +20,7 @@ import { dailyProjection } from './score';
 import { armyPosition, atSea, onPatrol, submerged, within } from './sea';
 import { type ArmyWork } from './types';
 import { type Projection, type Statecraft } from './statecraft';
-import { noUnits, STOCK_KEYS, UNIT_TYPES, unitCount, type Stock, type UnitType, type ArmyId, type Flight, type HeroId, type HeroPost, type Perks, type Spy, type Building, type DayEvent, type Mission, type Recruit, type GameEvent, type GameState, type MatchRules, type NationId, type Proposal, type Province, type ProvinceId, type Relation, type Resource, type ScoreCard, type Team } from './types';
+import { noUnits, STOCK_KEYS, UNIT_TYPES, unitCount, type Stock, type UnitType, type ArmyId, type Flight, type HeroId, type HeroPost, type Perks, type PlanItem, type Spy, type Building, type DayEvent, type Mission, type Recruit, type GameEvent, type GameState, type MatchRules, type NationId, type Proposal, type Province, type ProvinceId, type Relation, type Resource, type ScoreCard, type Team } from './types';
 import type { UnitXp } from './veterans';
 import { countedUnits } from './levy';
 import { retreatTo } from './retreat';
@@ -171,6 +171,8 @@ export interface NationView {
   naming?: true;
   /** what the viewer's membership gives in this game; missing: the usual */
   perks?: Perks;
+  /** the viewer's own production list, the first most of all (see plan.ts) */
+  plan?: PlanItem[];
   /** its heroes that are out or away, and how many may be out */
   heroes: { posts: HeroPost[]; slots: number };
   /** its own drones in the air, and those on their way to its land */
@@ -435,6 +437,7 @@ export function viewFor(state: GameState, nation: NationId, readOnly = false): N
     books: [...new Set(atWork.filter((s) => s.mission === 'books').map((s) => s.at))].map((n) => bookOf(state, n)),
     ...(self?.look ? { naming: true as const } : {}),
     ...(self?.perks ? { perks: { ...self.perks } } : {}),
+    ...(self?.plan ? { plan: self.plan.map((i) => ({ ...i })) } : {}),
     heroes: { posts: (self?.heroes ?? []).map((p) => ({ ...p })), slots: self ? heroSlots(self) : 1 },
     // its own drones, and those on their way to its land
     flights: (state.flights ?? []).filter((f) => f.owner === nation || (state.provinces[f.target].owner === nation && relationOf(state, f.owner, nation) === 'war')).map((f) => ({ ...f, ...(f.planes ? { planes: { ...f.planes } } : {}) })),

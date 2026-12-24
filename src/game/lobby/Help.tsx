@@ -85,7 +85,7 @@ export function Help() {
         <div className="space-y-3 font-body text-[16px] leading-snug">
           <Pictured items={BUILDINGS.map((b) => ({ sprite: buildingSprite(b, false), name: cap(BUILDING_NAME[b]), text: buildingHelp(b, 1) }))} />
           <p>Every building can be upgraded to level {MAX_LEVEL}. Each level costs more and gives more. The levels open as the war goes on: 2 from day {LEVEL_DAYS[0]}, 3 from day {LEVEL_DAYS[1]} and 4 from day {LEVEL_DAYS[2]}, the same for everyone.</p>
-          <p>While a province builds or recruits, {QUEUE_PLACES} more buildings and {QUEUE_PLACES} more units can wait their turn there. You pay when you order, and get it all back if you take something off the list. If the province is lost, so is what waits.</p>
+          <p>While a province builds or recruits, {QUEUE_PLACES} more buildings and {QUEUE_PLACES} more units can wait their turn there. They stand on one list for the whole country: Production, under To do. Drag a line to change the order. You pay when something starts, and the top of the list gets the goods first: if it cannot be paid yet, the country saves for it. If a province is lost, so is what waits there.</p>
           <p>The list called To do shows which provinces build nothing, which armies wait for orders and what is under way. Choose a line to go there. The number beside it is how many provinces can build something you can pay for now. Beside it, Provinces lists all your land by what it makes, with the amount a day.</p>
         </div>
       </Sheet>

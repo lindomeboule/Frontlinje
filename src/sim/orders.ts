@@ -11,6 +11,7 @@ import { cleanArmyName } from './looks';
 import { MSG } from './messages';
 import { isHostile, MISSIONS, placeSpy, setSpies } from './spies';
 import { plannedLevel, queuePlaces, takeOff } from './queue';
+import { addToPlan, changePlan } from './plan';
 import { routeAt, stepM } from './movement';
 import { findPath } from './path';
 import { areAtWar, canEnter, mayStrike, startPeace, trainMayEnter } from './relations';
@@ -157,6 +158,14 @@ export function applyOrder(state: GameState, order: Order): OrderResult {
     if (province.owner !== nation.id) return no(MSG.notYourProvince);
     if ((order.list !== 'build' && order.list !== 'recruit') || !isId(order.index)) return no(MSG.invalidOrder);
     return takeOff(nation, province, order.list, order.index) ? OK : no(MSG.notInQueue);
+  }
+  if (order.type === 'plan') {
+    const why = isId(order.province) ? addToPlan(state, nation, order.province, order.building, order.unit) : MSG.invalidOrder;
+    return why === null ? OK : no(why);
+  }
+  if (order.type === 'planChange') {
+    if (!isId(order.id) || (order.to !== null && !isId(order.to))) return no(MSG.invalidOrder);
+    return changePlan(nation, order.id, order.to) ? OK : no(MSG.notInQueue);
   }
   if (order.type === 'launchDrone') {
     if (!isId(order.province) || !isId(order.target)) return no(MSG.invalidOrder);

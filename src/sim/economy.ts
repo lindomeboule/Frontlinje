@@ -13,6 +13,7 @@ import { dailyNeeds, dailyPay } from './upkeep';
 import { placeRecruit } from './rally';
 import { DRONES_MAX } from './drones';
 import { startNext } from './queue';
+import { runPlan } from './plan';
 import { addPlanes, isPlane, mendPlanes } from './planes';
 import { countryBonuses, goodsPercent, levelOf, MAX_LEVEL, moneyPercent, moraleCap, setLevel, type Built } from './buildings';
 import { BUILDINGS, landUnits, WARSHIPS, noUnits, RESOURCES, STOCK_KEYS, TROOP_TYPES, UNIT_TYPES, type GameState, type NationId, type Resource, type Stock } from './types';
@@ -57,6 +58,7 @@ export function finishWork(state: GameState): void {
     }
   }
   for (const p of waiting) startNext(state, p);
+  for (const n of state.nations) if (n.plan) runPlan(state, n);
 }
 
 /** What a province yields in a day at its present morale: [of its resource, money]. `region`: percent more for a region held whole (see regions.ts); it is added to what the buildings give.

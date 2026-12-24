@@ -2,13 +2,14 @@
 import { inTime } from '../realTime';
 import { ChevronRight, ListChecks, X } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
-import { MORALE_CAP, type ArmyId, type NationView, type ProvinceId } from '../../sim';
+import { MORALE_CAP, type ArmyId, type NationView, type Order, type ProvinceId } from '../../sim';
 import { buildingSprite, Sprite, unitSprite } from '../art/sprites';
 import { ArmyList } from '../mobile/ArmyList';
 import { idleArmies, idleProvinces, moraleTrend, provincesByGood, readyCount, underWay, type Work } from '../toDo';
 import { buildingName, STOCK_NAME, UNIT_NAME } from '../words';
 import { InfoDot } from './InfoDot';
 import { Section } from './parts';
+import { Production } from './Production';
 
 export const TO_DO = 'To do';
 /** the rows shown before the rest is asked for */
@@ -27,8 +28,8 @@ function Rows({ children }: { children: ReactNode[] }) {
   );
 }
 
-interface ListProps { view: NationView; onProvince(id: ProvinceId, to: 'build' | 'recruit'): void; onArmy(id: ArmyId): void }
-type List = 'toDo' | 'provinces';
+interface ListProps { view: NationView; order(o: Order): void; onProvince(id: ProvinceId, to: 'build' | 'recruit'): void; onArmy(id: ArmyId): void }
+type List = 'toDo' | 'plan' | 'provinces';
 /** the list looked at last: it is still there when a province opened from it is closed */
 let last: List = 'toDo';
 
@@ -39,11 +40,11 @@ export function ToDoBody(p: ListProps) {
   return (
     <div className="space-y-4">
       <div role="tablist" aria-label="Lists" className="mt-1 flex overflow-hidden rounded-sm border border-ink/35 font-display text-[15px] font-semibold">
-        {([['toDo', TO_DO], ['provinces', 'Provinces']] as const).map(([id, label]) => (
+        {([['toDo', TO_DO], ['plan', 'Production'], ['provinces', 'Provinces']] as const).map(([id, label]) => (
           <button key={id} type="button" role="tab" aria-selected={list === id} onClick={() => setList((last = id))} className={`h-11 flex-1 ${list === id ? 'bg-wood text-amber-50' : 'hover:bg-ink/10'}`}>{label}</button>
         ))}
       </div>
-      {list === 'toDo' ? <Waiting {...p} /> : <Provinces {...p} />}
+      {list === 'toDo' ? <Waiting {...p} /> : list === 'plan' ? <Production view={p.view} order={p.order} onProvince={p.onProvince} /> : <Provinces {...p} />}
     </div>
   );
 }

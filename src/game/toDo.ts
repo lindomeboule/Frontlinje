@@ -1,6 +1,6 @@
 // What waits for the player: provinces that build nothing, armies that stand still, and what is being made. No React.
 import {
-  BUILDINGS, buildCost, canAfford, dailyYield, dayPercent, goodsPercent, levelOf, MAX_LEVEL, moraleCap, opensOn, plannedLevel, project, regionBonuses, RESOURCES, SHORTAGE_MORALE_FLOOR, SHORTAGE_MORALE_LOSS, STEPS_PER_HOUR,
+  BUILDINGS, buildCost, canAfford, dailyYield, dayPercent, goodsPercent, levelOf, MAX_LEVEL, moraleCap, opensOn, plannedLevel, project, regionBonuses, RESOURCES, SHORTAGE_MORALE_FLOOR, SHORTAGE_MORALE_LOSS, STEPS_PER_HOUR, waitingIn,
   type ArmyId, type Building, type NationView, type ProvinceId, type ProvinceView, type Recruit, type Resource,
 } from '../sim';
 import { stateContext } from './text';
@@ -32,7 +32,7 @@ const buildable = (view: NationView, p: ProvinceView): { b: Building; level: num
 export function idleProvinces(view: NationView): IdleProvince[] {
   const capital = view.nations[view.me]?.capital, rows: IdleProvince[] = [];
   for (const p of view.provinces) {
-    if (p.owner !== view.me || p.construction) continue;
+    if (p.owner !== view.me || p.construction || waitingIn(p, view.plan, 'build')) continue; // what is on the production list is seen to
     const list = buildable(view, p);
     if (list.length) rows.push({ id: p.id, name: p.name, ready: list.some(({ b, level }) => canAfford(view.stock, buildCost(b, level))) });
   }

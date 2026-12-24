@@ -712,7 +712,7 @@ export function App() {
           jump={jump}
           onDiplomacy={onDiplomacy}
         />
-        {toDoOpen && canOrder && selection.province === null && <ToDoPanel view={view} onProvince={onToDo} onArmy={onToDoArmy} onClose={() => setToDoOpen(false)} />}
+        {toDoOpen && canOrder && selection.province === null && <ToDoPanel view={view} order={(o) => void order(o)} onProvince={onToDo} onArmy={onToDoArmy} onClose={() => setToDoOpen(false)} />}
         {heroesOpen && selection.province === null && <HeroesPanel view={view} order={canOrder ? order : () => undefined} onClose={() => setHeroesOpen(false)} />}
         {scoreOpen && selection.province === null && <ScorePanel view={view} onClose={() => setScoreOpen(false)} />}
         {grouped.length > 1 && <div className="absolute bottom-4 left-20 z-20"><GroupCard view={view} armies={grouped} order={order} onClose={() => setGroup([])} onPick={(id) => setSelection({ army: id, province: null })} /></div>}

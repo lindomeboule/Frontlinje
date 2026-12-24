@@ -189,6 +189,9 @@ export interface Nation {
   look?: NationLook;
   /** what its player's membership gives here: places in the queues, and percent less time for buildings */
   perks?: Perks;
+  /** what its player means to build and recruit, the first most of all (see plan.ts), and how many lines the list has ever had */
+  plan?: PlanItem[];
+  planned?: number;
   /** its player's secret mission (see missions.ts), and the tick it was done */
   mission?: Mission;
   missionDone?: number;
@@ -198,6 +201,14 @@ export interface Nation {
   bounty?: number;
   /** the capital it has lost and not taken back; it is ruled from another town meanwhile */
   lostCapital?: ProvinceId;
+}
+
+/** a line of a country's production list: a building or a unit in one of its provinces */
+export interface PlanItem {
+  id: number;
+  province: ProvinceId;
+  building?: Building;
+  unit?: Recruit;
 }
 
 /** a standing work order of engineers: dig in where they stand, or pave the track to a neighbour; `done` is the tick it is finished */
@@ -444,6 +455,10 @@ export type Order =
   | { type: 'recruit'; nation: NationId; province: ProvinceId; unit: Recruit; buyMissing?: boolean }
   /** takes a waiting building or unit off its list, and pays it back */
   | { type: 'unqueue'; nation: NationId; province: ProvinceId; list: 'build' | 'recruit'; index: number }
+  /** puts a building or a unit at the end of the country's production list; it is paid for when it starts */
+  | { type: 'plan'; nation: NationId; province: ProvinceId; building?: Building; unit?: Recruit }
+  /** moves a line of that list to a place in it (0: the top), or strikes it (null) */
+  | { type: 'planChange'; nation: NationId; id: number; to: number | null }
   | { type: 'launchDrone'; nation: NationId; province: ProvinceId; target: ProvinceId }
   | { type: 'fly'; nation: NationId; province: ProvinceId; target: ProvinceId; planes: Partial<Record<PlaneType, number>> }
   /** the fighters of an airfield meet enemy planes and drones in reach, or rest */

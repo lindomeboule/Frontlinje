@@ -7,6 +7,7 @@ import { layoutOf } from '../world/scenarios';
 import { worldOf } from '../world/scenarios';
 import { actionsFor, dayOf, type DiplomacyAction } from './diplomacy';
 import { goodsMade, goodsStatus } from './goods';
+import { planRows } from './plan';
 import { sizesText } from './screenText';
 import { averageMorale, stateContext } from './text';
 import type { CountryInfo, DiplomacyRow, Relation } from './ui/CountryPanel';
@@ -115,6 +116,7 @@ export function countryInfo(view: NationView, province: number, canOrder: boolea
         airBases={canOrder ? airBasesFor(view, pv) : []}
         onFly={(from, planes) => void order({ type: 'fly', nation: view.me, province: from, target: pv.id, planes })}
         onAirPatrol={(on) => void order({ type: 'airPatrol', nation: view.me, province: pv.id, on })}
+        plan={isPlayer && canOrder ? { items: view.plan, rows: planRows(view).filter((r) => r.province === pv.id), add: (what) => void order({ type: 'plan', nation: view.me, province: pv.id, ...what }), strike: (id) => void order({ type: 'planChange', nation: view.me, id, to: null }) } : undefined}
         onUnqueue={(list, index) => void order({ type: 'unqueue', nation: view.me, province: pv.id, list, index })}
         onBuild={(building, buyMissing) => void order({ type: 'build', nation: view.me, province: pv.id, building, ...(buyMissing ? { buyMissing } : {}) })}
         onRecruit={(unit, buyMissing) => void order({ type: 'recruit', nation: view.me, province: pv.id, unit, ...(buyMissing ? { buyMissing } : {}) })}
