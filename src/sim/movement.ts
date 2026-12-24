@@ -103,6 +103,7 @@ export function moveArmies(state: GameState): void {
     delete army.surprise; // it has moved on
     delete army.work; // and left its work
     delete army.dugIn; // and its cover
+    delete army.apart;
     delete army.patrol;
     delete army.riverRounds;
     const route = routeAt(army, 0);

@@ -1,6 +1,7 @@
+import { joinArmies } from './join';
 import { buildCost, workSteps, canRecruit, levelOf, MAX_LEVEL, opensOn, recruitCost, recruitSteps } from './buildings';
 import { airfieldRoom, flightRange, isPlane, planeCount, planesOf, sendPlanes } from './planes';
-import { heroAlone, heroAt, ARMY_HEROES, HERO_IDS, heroesOut, heroFollows, heroSlots, isAway, postHero, PROVINCE_HEROES } from './heroes';
+import { heroAlone, heroAt, ARMY_HEROES, HERO_IDS, heroesOut, heroSlots, isAway, postHero, PROVINCE_HEROES } from './heroes';
 import { flightKm, DRONE_RANGE_KM, DRONES_MAX, inDroneRange, launch } from './drones';
 import { SPIES_FROM_DAY, SPIES_MOST, SPY_COST, HERO_PERCENT, DIG_STEPS, ENTRENCH_STEPS, PAVE_STEPS, STEPS_PER_DAY, UNIT_HP } from './balance';
 import { applyDiplomacy } from './diplomacy';
@@ -13,13 +14,13 @@ import { plannedLevel, queuePlaces, takeOff } from './queue';
 import { routeAt, stepM } from './movement';
 import { findPath } from './path';
 import { areAtWar, canEnter, mayStrike, startPeace, trainMayEnter } from './relations';
-import { bombardReason, canCarry, mayPatrol, onPatrol } from './sea';
+import { bombardReason, canCarry, mayPatrol } from './sea';
 import { planMarch } from './march';
 import { checkPolicy } from './statecraft';
 import { hasTrack, isPaved, type Route } from './tracks';
 import { RECRUIT_TYPES } from './types';
 import { retreat, retreatTo } from './retreat';
-import { takeIn } from './veterans';
+
 import { isFriendlyLand } from './works';
 import { PLANE_TYPES, BUILDINGS, landUnits, noUnits, RESOURCES, UNIT_TYPES, unitCount, type Army, type GameState, type Nation, type Order, type OrderResult, type Stock, type UnitType } from './types';
 
@@ -375,16 +376,9 @@ export function applyOrder(state: GameState, order: Order): OrderResult {
         return no(MSG.mergeApart);
       const hasHero = (id: number) => nation.heroes?.some((p) => p.army === id) === true;
       if ((army.hp.hero > 0 || into.hp.hero > 0) && hasHero(army.id) && hasHero(into.id)) return no(MSG.heroTaken);
-      if (!army.surprise) delete into.surprise; // a surprise is kept only if both had it
-      delete into.riverRounds;
       // cover is kept only if both had it
       if (!army.dugIn) delete into.dugIn;
-      takeIn(into, army.hp, army.xp);
-      into.hp.hero = 0; // among troops a hero is no unit of its own
-      if (!onPatrol(state, into)) delete into.patrol;
-      heroFollows(state, nation.id, army.id, into.id);
-      if (!into.name && army.name) into.name = army.name;
-      state.armies.splice(state.armies.indexOf(army), 1);
+      joinArmies(state, army, into);
       return OK;
     }
     case 'split': {
@@ -396,6 +390,7 @@ export function applyOrder(state: GameState, order: Order): OrderResult {
         owner: army.owner,
         hp: noUnits(),
         at: army.at,
+        apart: true, // or it would go together with the others again at once
         path: [],
         progressM: 0,
         inBattle: false,

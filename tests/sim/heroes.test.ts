@@ -101,7 +101,7 @@ describe('sending heroes', () => {
   test('goes along when armies join; the second hero goes home', () => {
     const g = game();
     g.nations[0].heroSlots = 2;
-    g.armies.push(army(7, 0, 0, { infantry: 2 }), army(8, 0, 0, { infantry: 2 }));
+    g.armies.push({ ...army(7, 0, 0, { infantry: 2 }), apart: true }, { ...army(8, 0, 0, { infantry: 2 }), apart: true });
     applyOrder(g, send('falk', { army: 7 }));
     wait(g);
     applyOrder(g, { type: 'merge', nation: 0, army: 7, into: 8 });

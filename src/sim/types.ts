@@ -249,6 +249,8 @@ export interface Army {
   retreating?: true;
   /** new troops on their way to the gathering place, where they join the army that stands there */
   rallying?: true;
+  /** parted from another army on purpose: it does not go together with those who stand there until it has marched */
+  apart?: true;
   /** the most enemy units met in the battle it is in */
   met?: number;
 }

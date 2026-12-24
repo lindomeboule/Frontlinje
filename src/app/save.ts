@@ -167,7 +167,7 @@ function read(json: string, versions: number[]): GameState {
     check(a.bombard === undefined || isProvince(a.bombard), 'army bombard');
     check(a.stopM === undefined || (isNat(a.stopM) && a.stopM > 0), 'army stop');
     check(a.sneak === undefined || (Array.isArray(a.sneak) && a.sneak.length > 0 && a.sneak.every(isNation)), 'army attacking');
-    check([a.returning, a.retreating, a.rallying].every((v) => v === undefined || v === true), 'army turning back');
+    check([a.returning, a.retreating, a.rallying, a.apart].every((v) => v === undefined || v === true), 'army turning back');
     check(
       a.work === undefined ||
         (isObj(a.work) && isNat(a.work.done) && (a.work.kind === 'dig' || a.work.kind === 'entrench' || (a.work.kind === 'pave' && isProvince(a.work.to)))),
