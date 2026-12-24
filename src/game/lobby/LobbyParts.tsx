@@ -121,7 +121,7 @@ export function NationPicker({ choice, onChoose, taken, map, full = false }: { /
   if (closed && mine)
     return (
       <button type="button" onClick={() => setOpen(true)} className="flex w-full shrink-0 items-center gap-3 rounded-sm border-2 border-[#c98f2b] bg-wood p-1.5 text-left font-body text-amber-50">
-        <CountryShape nation={mine.id} map={map} color={colors[mine.id]} />
+        <span className="shrink-0 max-[359px]:hidden"><CountryShape nation={mine.id} map={map} color={colors[mine.id]} /></span>
         <span className="min-w-0 flex-1 leading-tight">
           <span className="block truncate text-[17px] font-semibold">{mine.name}</span>
           <span className="text-[14px] text-amber-50/80">{sizes[mine.id]} provinces</span>

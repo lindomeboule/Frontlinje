@@ -105,7 +105,7 @@ export function JoinMatch({ code }: { code: string }) {
           {choosing && (
             <button type="button" onClick={() => setChoosing(false)} className={secondaryButton}><ArrowLeft className="h-4 w-4" aria-hidden /> {BACK}</button>
           )}
-          <a href="/" className="text-center font-body text-[14px] text-ink/70 underline">
+          <a href="/" className="flex min-h-11 items-center justify-center font-body text-[14px] text-ink/70 underline">
             {TO_START}
           </a>
         </LobbyPanel>

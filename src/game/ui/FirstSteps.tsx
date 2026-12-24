@@ -7,7 +7,7 @@ export type Step = 'build' | 'recruit' | 'march' | 'mission';
 const STEPS: { key: Step; text: string; how: string }[] = [
   { key: 'build', text: 'Build something', how: 'Your capital opens. Choose a building under Build.' },
   { key: 'recruit', text: 'Recruit a unit', how: 'In your capital, under Recruit.' },
-  { key: 'march', text: 'Move your army', how: 'Drag it to a town, or choose it and then a province.' },
+  { key: 'march', text: 'Move your army', how: 'Choose it, and then the place it should go to.' },
   { key: 'mission', text: 'Look at your secret mission', how: 'It is worth points, and only you know it.' },
 ];
 const KEY = 'frontlinje.firstSteps';

@@ -107,7 +107,7 @@ export function WaitingRoom({ code, playerKey, onStarted }: { code: string; play
           <LobbyMap choice={null} />
           <LobbyPanel label={WAITING.badKeyLabel} title={`Match ${code}`}>
             <ErrorText>{WAITING.badKey}</ErrorText>
-            <a href="/" className="text-center font-body text-[14px] text-ink/70 underline">
+            <a href="/" className="flex min-h-11 items-center justify-center font-body text-[14px] text-ink/70 underline">
               {TO_START}
             </a>
           </LobbyPanel>

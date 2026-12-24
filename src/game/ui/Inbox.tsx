@@ -14,7 +14,7 @@ const NO = 'No';
 const CHRONICLE = 'Chronicle';
 
 /** The inbox content: proposals waiting for an answer, and a short chronicle. No frame or positioning. */
-export function InboxList({ view, onRespond }: { view: NationView; onRespond(proposal: number, accept: boolean): void }) {
+export function InboxList({ view, onRespond, part }: { view: NationView; onRespond(proposal: number, accept: boolean): void; /** only the one of them */ part?: 'waiting' | 'chronicle' }) {
   const [chronicle, setChronicle] = useState(true);
   const waiting = waitingProposals(view);
   const lines: { key: string; when: string; text: string; report?: ReportEvent }[] = [];
@@ -26,7 +26,7 @@ export function InboxList({ view, onRespond }: { view: NationView; onRespond(pro
   }
   return (
     <>
-      {waiting.map((p) => (
+      {part !== 'chronicle' && waiting.map((p) => (
         <section key={p.id} role="alert" className="parchment pointer-events-auto rounded-sm border border-amber-600/60 px-3 py-2 font-body text-ink shadow-xl">
           <p className="text-[15px]">{proposalText(view, p)}</p>
           <div className="mt-2 flex gap-2">
@@ -39,7 +39,7 @@ export function InboxList({ view, onRespond }: { view: NationView; onRespond(pro
           </div>
         </section>
       ))}
-      {lines.length > 0 && (
+      {part !== 'waiting' && lines.length > 0 && (
         <section className="pointer-events-auto rounded-sm border border-amber-500/40 bg-wood-dark/85 font-body text-amber-50 shadow-lg">
           <button type="button" onClick={() => setChronicle((c) => !c)} aria-expanded={chronicle} className="flex h-10 w-full items-center gap-2 px-3 font-display text-[13px] font-semibold tracking-wider text-amber-200">
             <ScrollText className="h-4 w-4" aria-hidden /> {CHRONICLE}

@@ -35,15 +35,15 @@ function Pictured({ items }: { items: { sprite: SpriteName; name: string; text: 
 
 const STEPS = [
   ['Join or create a game', 'Pick a country. The computer leads every country without a player, and always the smallest ones.'],
-  ['Build in your capital', 'Click one of your provinces to build, upgrade and recruit. A farm or mine is a good first building.'],
-  ['Move your army', 'Drag your army to a town, or to a point on a road where it should stop and hold. You can also click it and then a province, or split it and choose which units go. It keeps marching while you are away. If there are enemies there, you see your odds first.'],
+  ['Build in your capital', 'Choose one of your provinces to build, upgrade and recruit. A farm or mine is a good first building.'],
+  ['Move your army', 'Choose your army and then the place it should go to. On a phone, press Move first to send it to a place where you already have troops; Undo calls it back. You can also drag it, to a town or to a point on a road where it should stop and hold, or split it and choose which units go. It keeps marching while you are away.'],
   ['Look in now and then', 'The game goes on day and night. A few visits a day are enough.'],
 ];
 
 const QUESTIONS: [string, string][] = [
-  ['What does the small "i" do?', 'Click it and you get a short explanation of what stands beside it.'],
+  ['What does the small "i" do?', 'Press it and you get a short explanation of what stands beside it.'],
   ['Why can I not choose every country?', 'The smallest countries always belong to the computer. Two neighbours of every player do too, so that whoever is quick has land to take from the first day.'],
-  ['Where is that town?', 'Click the magnifying glass and write the name of a country or a town. The map goes there.'],
+  ['Where is that town?', 'Press the magnifying glass and write the name of a country or a town. The map goes there.'],
   ['Do I have to be online all the time?', 'No. Orders are carried out while you are away. If you are away for a whole day and night, or six game days in a quicker game, the computer looks after your country until you come back.'],
   ['How fast does a game go?', `Whoever creates it chooses a speed, and it can never be changed: ${PACE_NAMES.map((p) => `${paceLabel(p)} (a game day is ${dayLength(PACES[p])})`).join(', ')}.`],
   ['Can I be attacked from the start?', "Whoever creates the game chooses: at once, or after 2 or 5 game days of peace. In that time nobody can go to war with a player's country, but players may go to war with the computer's. The terms of a game tell which it is."],
@@ -109,7 +109,7 @@ export function Help() {
           <p>An army that stands still can dig in and then takes {ENTRENCH_PERCENT}% less damage until it moves. A forced march is {FORCED_PACE_PERCENT - 100}% faster but costs {FORCED_LOSS_PERCENT}% hp for every quarter of a game day.</p>
           <p>Ships sail between coasts. Troops aboard hardly fight, and go down with their transports, so send warships along: they are hit first. Ships without troops turn for home when they reach an enemy port. Guard your harbours: if an enemy army marches in, the ships there are lost.</p>
           <p>Warships in port can patrol, and then meet every enemy at sea within {PATROL_KM} km. Submarines are not seen until they are close, but a destroyer finds {SUBMARINES_FOUND} of them, and those can hardly fight back. Battleships shell coasts within {BOMBARD_KM} km.</p>
-          <p>Planes live at an airfield, fly to one province and come home again. Click the province to send them. Bombers hit the troops and buildings there; fighters sent along protect them and attack the planes on the ground. Scouts show the land within {SCOUTED_KM} km for a game day, also over countries at peace with you. Planes reach another airfield of your own the same way.</p>
+          <p>Planes live at an airfield, fly to one province and come home again. Choose the province to send them. Bombers hit the troops and buildings there; fighters sent along protect them and attack the planes on the ground. Scouts show the land within {SCOUTED_KM} km for a game day, also over countries at peace with you. Planes reach another airfield of your own the same way.</p>
           <p>Fighters on patrol meet enemy planes and drones on their way to any province within {PLANES.fighter.km} km. Air defence shoots at planes too. If an enemy takes the province, the planes on the ground are lost.</p>
           <p>You see your own provinces and those next to them. What lies further off is hidden.</p>
         </div>
@@ -130,7 +130,7 @@ export function Help() {
       <Sheet title="Regions and diplomacy">
         <div className="space-y-2 font-body text-[16px] leading-snug">
           <p>Two or three neighbouring countries form a region. Own every province of one and all of them give {regionPercent(1)}–{regionPercent(99)}% more goods and money, for as long as you hold them all.</p>
-          <p>Click a country to propose peace, right of passage, an alliance or a trade. Breaking a treaty makes others trust you less.</p>
+          <p>Choose a country to propose peace, right of passage, an alliance or a trade. Breaking a treaty makes others trust you less.</p>
           <p>Players write to each other under Letters. Players who are all allied to each other also have a talk of their own there, called Alliance, or Team in a game between teams. Whoever joins later sees only what is written from then on, and whoever leaves gets nothing more. In a province's file you can put up a sign for them on the map: attack, defend or gather here. It stands for one game day.</p>
         </div>
       </Sheet>

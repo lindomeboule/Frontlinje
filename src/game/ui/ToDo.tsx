@@ -39,7 +39,7 @@ export function ToDoBody(p: ListProps) {
   const [list, setList] = useState<List>(last);
   return (
     <div className="space-y-3">
-      <div role="tablist" aria-label="Lists" className="mt-1 flex overflow-hidden rounded-sm border border-ink/35 font-display text-[15px] font-semibold">
+      <div role="tablist" aria-label="Lists" className="mt-1 flex overflow-hidden rounded-sm border border-ink/35 font-display text-[15px] font-semibold max-[379px]:text-[13px]">
         {([['toDo', TO_DO], ['plan', 'Production'], ['provinces', 'Provinces']] as const).map(([id, label]) => (
           <button key={id} type="button" role="tab" aria-selected={list === id} onClick={() => setList((last = id))} className={`h-9 flex-1 ${list === id ? 'chosen' : 'hover:bg-ink/10'}`}>{label}</button>
         ))}
@@ -50,9 +50,9 @@ export function ToDoBody(p: ListProps) {
 }
 
 /** Every province under the good it makes: how much a day, its morale, and what is being built or recruited there. */
-function Provinces({ view, onProvince }: ListProps) {
+export function Provinces({ view, onProvince }: ListProps) {
   const groups = provincesByGood(view), none = groups.filter((g) => !g.provinces.length), trend = moraleTrend(view);
-  const held = trend.wars && `−${trend.wars} for your wars`;
+  const held = trend.wars > 0 ? `−${trend.wars} for your wars` : null;
   return (
     <div className="space-y-3 font-body">
       <p className="text-[15px] text-ink/80">Sorted by what they make<InfoDot about="production" /></p>

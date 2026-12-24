@@ -86,7 +86,7 @@ export function SpiesHome({ view, order }: { view: NationView; order(o: Order): 
         <div className="flex items-center gap-2.5">
           <Sprite name="spy" size={44} />
           <p className="copy flex-1 text-[14px] leading-snug">
-            {guards ? `${guards} on guard at home: the risk for enemy spies here is ${guards * GUARD_RISK} points higher.` : `A spy at home stands guard, and makes it ${GUARD_RISK} points likelier that enemy spies here are caught.`} To send one abroad, click another country.
+            {guards ? `${guards} on guard at home: the risk for enemy spies here is ${guards * GUARD_RISK} points higher.` : `A spy at home stands guard, and makes it ${GUARD_RISK} points likelier that enemy spies here are caught.`} To send one abroad, choose another country.
           </p>
         </div>
         {away.length > 0 && (

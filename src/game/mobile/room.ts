@@ -1,0 +1,19 @@
+// A part of a card that needs more height than the phone's sheet gives it at a glance asks for it here while it is open.
+import { createContext, useContext, useEffect, type RefObject } from 'react';
+
+/** true: more height is needed; false: no longer. Without a phone sheet around it nothing happens. */
+export const RoomContext = createContext<((more: boolean) => void) | null>(null);
+
+export function useRoom(open: boolean, el: RefObject<HTMLElement>): void {
+  const room = useContext(RoomContext);
+  useEffect(() => {
+    if (!open || !room) return;
+    room(true);
+    // once the sheet has grown (160 ms) what was opened is brought to its top
+    const t = window.setTimeout(() => el.current?.scrollIntoView({ block: 'start' }), 200);
+    return () => {
+      window.clearTimeout(t);
+      room(false);
+    };
+  }, [open, room, el]);
+}

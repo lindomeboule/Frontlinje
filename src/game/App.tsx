@@ -64,6 +64,8 @@ import { STOCK_NAME } from './words';
 const SWEDEN = Math.max(0, WORLD.nations.findIndex((n) => n.name === 'Sweden'));
 /** the screen is redrawn at most this often while time runs; orders and clicks redraw at once */
 const VIEW_EVERY_MS = 150;
+/** time a frame may give to playing the game, ms */
+const STEP_BUDGET_MS = 12;
 const NONE: Selection = { army: null, province: null };
 
 const isWorldGame = (s: GameState) => s.provinces.length === worldOf(s.map).provinces.length && s.nations.length === worldOf(s.map).nations.length;
@@ -201,12 +203,15 @@ export function App() {
     if (phase !== 'play') return;
     let raf = 0, prev = performance.now();
     const throttle = new ViewThrottle(VIEW_EVERY_MS);
+    let drew = false;
     const frame = (now: number) => {
       const loop = loopRef.current;
+      if (drew) throttle.took(now - prev);
+      drew = false;
       try {
         if (loop) {
           const behind = loop.behind > 0;
-          const ran = behind ? loop.catchUp(30) : loop.advance(now - prev);
+          const ran = behind ? loop.catchUp(30) : loop.advance(now - prev, STEP_BUDGET_MS);
           if (behind) {
             setCatching(loop.behind);
             if (loop.behind === 0) {
@@ -219,6 +224,7 @@ export function App() {
           }
           if (throttle.due(now, ran, dirty.current)) {
             dirty.current = false;
+            drew = true;
             setView(viewFor(loop.state, meRef.current));
             setDayProgress((loop.state.tick % STEPS_PER_DAY) / STEPS_PER_DAY);
           }
@@ -483,7 +489,7 @@ export function App() {
               setMessage(null);
               start(createWorldGame(worldOf(mapId), { seed: Date.now() >>> 0, human: choice, rules: challenge ? CHALLENGE_RULES : SOLO_RULES, map: mapId }));
             }}
-            saved={savedNation && saved ? { nation: savedNation.name, date: calendarDate(saved.tick, saved.map) } : null}
+            saved={savedNation && saved ? { nation: savedNation.name, date: calendarDate(saved.tick, saved.map), begun: saved.tick > 0 } : null}
             onContinue={() => {
               if (!saved) return;
               setMessage(null);
@@ -521,8 +527,8 @@ export function App() {
   // four real hours at the slow speed; paused it stands still
   const countdown = !over && <Countdown left={() => loopRef.current?.untilNewDay(UI_SPEEDS[gear === 0 ? 1 : gear]) ?? 0} />;
   const ribbon = gear === 0 && !over && (
-    <div className="pointer-events-none absolute left-1/2 top-3 z-20 -translate-x-1/2" role="status">
-      <div className="pause-ribbon px-10 py-1 font-display text-[17px] font-semibold tracking-[0.2em] text-amber-50">{PAUSED}</div>
+    <div className={`pointer-events-none absolute left-1/2 z-20 -translate-x-1/2 ${phone ? 'top-2' : 'top-3'}`} role="status">
+      <div className={`pause-ribbon font-display font-semibold tracking-[0.2em] text-amber-50 ${phone ? 'px-7 py-0.5 text-[13px]' : 'px-10 py-1 text-[17px]'}`}>{PAUSED}</div>
     </div>
   );
   const awayDialog = catching > 0 ? (
@@ -588,6 +594,7 @@ export function App() {
         onUngroup={() => setGroup([])}
         onFind={onFind}
         onToDo={onToDo}
+        leaveNote="It is saved"
         jump={jump}
         onSettings={() => setSettingsOpen(true)}
         order={order}
@@ -617,8 +624,8 @@ export function App() {
         }}
         overlay={
           <>
-            <div className="group-data-[sheet=full]:hidden">{ribbon}</div>
-            <div className="absolute inset-x-0 top-14 z-20 flex flex-col items-center gap-2 px-3">
+            <div className="hidden group-data-[sheet=closed]:block">{ribbon}</div>
+            <div className="absolute inset-x-0 top-10 z-20 flex flex-col items-center gap-2 px-3">
               <div className="w-full max-w-[480px] group-data-[sheet=full]:hidden">{firstSteps}</div>
               {firstHint && (
                 <div className="hidden parchment w-full group-data-[sheet=full]:hidden max-w-[480px] rounded-sm border border-amber-600/50 px-4 py-3 font-body text-[15px] text-ink shadow-xl">

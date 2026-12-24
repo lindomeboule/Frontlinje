@@ -1,6 +1,7 @@
 // Which units go to the new army when one is split: minus and plus for every kind, with half of it as a shortcut.
 import { Minus, Plus } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { useRoom } from '../mobile/room';
 import { LAND_UNIT_TYPES, noUnits, UNIT_TYPES, WARSHIPS, type UnitType } from '../../sim';
 import { ATTACK_PER_UNIT, DEFENSE_PER_UNIT } from '../../sim/balance';
 import { armyDefence, armyPower } from '../../sim/power';
@@ -57,7 +58,8 @@ function Worth({ name, units, most }: { name: string; units: Record<UnitType, nu
 }
 
 export function SplitPicker({ units, onSplit, onCancel }: { units: Record<UnitType, number>; onSplit(pick: UnitPick): void; onCancel(): void }) {
-  const [chosen, setChosen] = useState<UnitPick>({});
+  const [chosen, setChosen] = useState<UnitPick>({}), box = useRef<HTMLDivElement>(null);
+  useRoom(true, box);
   // the army may have lost units since they were chosen
   const pick: UnitPick = Object.fromEntries(UNIT_TYPES.filter((t) => units[t] > 0).map((t) => [t, Math.min(chosen[t] ?? 0, units[t])]));
   const n = total(pick), all = total(units);
@@ -68,7 +70,7 @@ export function SplitPicker({ units, onSplit, onCancel }: { units: Record<UnitTy
   const step = 'flex h-11 w-11 items-center justify-center rounded-sm border border-amber-500/40 hover:bg-wood-light disabled:opacity-35';
   const btn = 'flex h-11 items-center justify-center rounded-sm border border-amber-500/40 px-3 font-display text-[13px] font-semibold tracking-wide text-amber-50 hover:bg-wood-light disabled:cursor-not-allowed disabled:opacity-50';
   return (
-    <div className="rounded-sm bg-black/25 p-2" role="group" aria-label="Choose units for the new army">
+    <div ref={box} className="rounded-sm bg-black/25 p-2" role="group" aria-label="Choose units for the new army">
       <p className="copy mb-1 text-[14px] text-amber-50/85">Choose units for the new army.</p>
       <div className="mb-1 grid grid-cols-3 gap-1.5">
         {presets.map(([label, make]) => (

@@ -2,7 +2,7 @@
 import { hasBuilding } from '../world/eras';
 import { eraOf } from '../world/scenarios';
 import {
-  BUILDINGS, buildCost, canAfford, dailyYield, dayPercent, goodsPercent, levelOf, MAX_LEVEL, moraleCap, opensOn, plannedLevel, project, regionBonuses, RESOURCES, SHORTAGE_MORALE_FLOOR, SHORTAGE_MORALE_LOSS, STEPS_PER_HOUR, waitingIn,
+  BUILDINGS, buildCost, canAfford, dailyYield, dayPercent, goodsPercent, levelOf, MAX_LEVEL, moraleCap, opensOn, plannedLevel, project, regionBonuses, RESOURCES, SHORTAGE_MORALE_FLOOR, SHORTAGE_MORALE_LOSS, STEPS_PER_HOUR, STOCK_KEYS, waitingIn,
   type ArmyId, type Building, type NationView, type ProvinceId, type ProvinceView, type Recruit, type Resource,
 } from '../sim';
 import { stateContext } from './text';
@@ -53,8 +53,18 @@ export function idleProvinces(view: NationView): IdleProvince[] {
   return rows.sort((a, b) => Number(b.ready) - Number(a.ready) || Number(b.id === capital) - Number(a.id === capital) || a.name.localeCompare(b.name, 'en'));
 }
 
-/** the number on the button: provinces where something can be built and paid for at once */
-export const readyCount = (view: NationView): number => idleProvinces(view).filter((r) => r.ready).length;
+/** The number on the button: how many of them the stores can pay for together, each building what is suggested there. */
+export function readyCount(view: NationView): number {
+  const left = { ...view.stock };
+  let n = 0;
+  for (const { ready, next } of idleProvinces(view)) {
+    const cost = ready && next ? buildCost(next.building, next.level) : null;
+    if (!cost || !canAfford(left, cost)) continue;
+    for (const k of STOCK_KEYS) left[k] -= cost[k] ?? 0;
+    n++;
+  }
+  return n;
+}
 
 /** Own armies nothing has been asked of. One that has dug in stands guard on purpose. */
 export const idleArmies = (view: NationView): ArmyId[] =>

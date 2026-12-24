@@ -77,7 +77,7 @@ const doneIn = (hours: number): string => `done in ${inTime(hours)}`;
 /** "Buys 10 iron and 20 coal for 105 money" */
 const purchaseText = (deals: Purchase[]): string => `Buys ${deals.map((d) => `${d.amount} ${STOCK_NAME[d.good]}`).join(' and ')} for ${deals.reduce((s, d) => s + d.money, 0)} money`;
 const SEND_DRONE = 'Send a drone here';
-const dronesReady = (n: number): string => `${n} ${n === 1 ? 'drone' : 'drones'} ready. Click a province of a country you are at war with to send one.`;
+const dronesReady = (n: number): string => `${n} ${n === 1 ? 'drone' : 'drones'} ready. Choose a province of a country you are at war with to send one.`;
 const droneNote = (ready: number, hours: number): string => `${ready} ready in reach · arrives in ${inTime(hours)}`;
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const hoursFor = (steps: number): number => steps / STEPS_PER_HOUR;

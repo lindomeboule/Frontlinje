@@ -1,4 +1,5 @@
 import { InfoDot } from './ui/InfoDot';
+import { useState } from 'react';
 import { ArrowLeft, Play, RotateCcw } from 'lucide-react';
 import { COMPUTER_WINS_FROM_DAY } from '../sim/balance';
 import { layoutOf, type MapId } from '../world/scenarios';
@@ -6,7 +7,7 @@ import { NationPicker } from './lobby/LobbyParts';
 import { MapPicker } from './lobby/MapPicker';
 import { useIsPhone } from './mobile/useIsPhone';
 import {
-  HOW_TO_WIN, NEW_GAME, playAs, REPLACES_SAVE, savedGameText, START_LEAD, TO_START,
+  HOW_TO_WIN, NEW_GAME, playAs, savedGameText, START_LEAD, TO_START,
 } from './screenText';
 
 const NOBODY: ReadonlySet<number> = new Set();
@@ -21,7 +22,7 @@ export interface StartScreenProps {
   onChallenge(on: boolean): void;
   onStart(): void;
   /** a saved game to continue, if any */
-  saved: { nation: string; date: string } | null;
+  saved: { nation: string; date: string; /** played, so that something would be lost */ begun: boolean } | null;
   onContinue(): void;
   /** shown above the choice, e.g. why a save could not be read */
   message?: string | null;
@@ -29,7 +30,7 @@ export interface StartScreenProps {
 
 /** Pick a country to lead. The map behind follows the choice, and clicking a country on it picks it too. */
 export function StartScreen({ map, onMap, choice, onChoose, challenge, onChallenge, onStart, saved, onContinue, message }: StartScreenProps) {
-  const { names } = layoutOf(map), phone = useIsPhone();
+  const { names } = layoutOf(map), phone = useIsPhone(), [asking, setAsking] = useState(false);
   return (
     <div className="pointer-events-none absolute inset-0 z-20 flex items-center p-3 sm:p-6">
       <section aria-label={NEW_GAME} className="wood-frame pointer-events-auto flex max-h-full w-[min(94vw,440px)] flex-col rounded-sm border border-amber-500/50 p-1.5 shadow-[0_10px_40px_rgba(0,0,0,0.6)]">
@@ -58,18 +59,28 @@ export function StartScreen({ map, onMap, choice, onChoose, challenge, onChallen
           </fieldset>
           <NationPicker map={map} choice={choice} onChoose={onChoose} taken={NOBODY} />
           <p className="shrink-0 font-body text-[13px] italic text-ink/65">
-            {saved ? REPLACES_SAVE : ''}{HOW_TO_WIN}
+            {HOW_TO_WIN}
           </p>
           </div>
           {/* always in sight, however long the list above is */}
+          {asking && saved ? (
+            <footer role="alertdialog" aria-label="Replace the saved game?" className="shrink-0 border-t border-ink/20 p-3 font-body">
+              <p className="text-[16px] leading-snug">Your game as <b>{saved.nation}</b> ({saved.date}) will be lost if you start a new one.</p>
+              <div className="mt-2 flex gap-2">
+                <button type="button" autoFocus onClick={() => setAsking(false)} className="min-h-11 flex-1 rounded-sm border border-ink/40 font-display text-[15px] font-semibold hover:bg-ink/10">Keep it</button>
+                <button type="button" onClick={onStart} className="seal min-h-11 flex-1 rounded-sm font-display text-[15px] font-semibold text-amber-50">Start a new one</button>
+              </div>
+            </footer>
+          ) : (
           <footer className="flex shrink-0 gap-2 border-t border-ink/20 p-3">
-          <button type="button" onClick={onStart} className="order-2 flex min-h-12 min-w-0 flex-1 items-center justify-center gap-2 rounded-sm seal px-3 py-2 text-center font-display text-[16px] font-semibold tracking-wide text-amber-50">
+          <button type="button" onClick={() => (saved?.begun ? setAsking(true) : onStart())} className="order-2 flex min-h-12 min-w-0 flex-1 items-center justify-center gap-2 rounded-sm seal px-3 py-2 text-center font-display text-[16px] font-semibold tracking-wide text-amber-50">
             <Play className="h-5 w-5" aria-hidden /> {playAs(names[choice])}
           </button>
           <a href="/" aria-label={TO_START} title={TO_START} className="flex min-h-12 w-12 shrink-0 items-center justify-center rounded-sm border border-ink/40 hover:bg-ink/10">
             <ArrowLeft className="h-5 w-5" aria-hidden />
           </a>
           </footer>
+          )}
         </div>
       </section>
     </div>

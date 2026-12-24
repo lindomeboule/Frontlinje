@@ -2,7 +2,7 @@
 // It owns only what is on screen (tab, sheet stop, target mode); the game, the selection and orders stay with the caller.
 import { CHOOSE_SEVERAL } from '../screenText';
 import { GroupCard } from '../ui/GroupCard';
-import { BoxSelect, Crosshair, Eye, Home, Layers, Search, Settings } from 'lucide-react';
+import { BoxSelect, ChevronRight, Crosshair, DoorOpen, Eye, Home, Layers, Search, Settings } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { ArmyId, ArmyView, NationView, Order, Trade } from '../../sim';
 import type { World } from '../../world/world';
@@ -29,6 +29,7 @@ import { marchOrders, trackMarchOrders } from '../map/routeOrders';
 import { PREFER_TRACKS } from '../screenText';
 import { WorldMap, type WorldMapProps } from '../WorldMap';
 import { BottomSheet } from './BottomSheet';
+import { RoomContext } from './room';
 import { goodsStatus } from '../goods';
 import { MobileTopBar, topBarHeight, type MobileTopBarProps } from './MobileTopBar';
 import { hasTrack, lowGoods, preferTracksChoice, routeChoices, targetStep, type TargetMode } from './rules';
@@ -58,6 +59,8 @@ export interface MobileShellProps {
   /** a country or town chosen in the search */
   onFind(place: Found): void;
   onSettings(): void;
+  /** what becomes of the game when it is left */
+  leaveNote: string;
   order(o: Order): boolean;
   canOrder: boolean;
   countryInfo(view: NationView, province: number, canOrder: boolean, order: (o: Order) => unknown): CountryInfo | null;
@@ -121,6 +124,17 @@ export function MobileShell(p: MobileShellProps) {
   const [mapMode, setMapMode] = useState<MapMode>('nations');
   const [modeMenu, setModeMenu] = useState(false);
   const [boxing, setBoxing] = useState(false);
+  const [gameMenu, setGameMenu] = useState(false);
+  // a part of a card that was opened takes the whole height, and gives it back
+  const before = useRef<SheetStop | null>(null);
+  const room = useCallback((more: boolean) => {
+    if (more) setStop((s) => (s === 'full' ? s : ((before.current = s), 'full')));
+    else if (before.current) {
+      const back = before.current;
+      before.current = null;
+      setStop((s) => (s === 'full' ? back : s));
+    }
+  }, []);
   const many = p.grouped.length > 1;
   const [searching, setSearching] = useState(false);
   const { w: viewportW, h: viewportH } = useViewport();
@@ -250,7 +264,18 @@ export function MobileShell(p: MobileShellProps) {
     [p.countryInfo, view, selection.province, canOrder, order], // eslint-disable-line react-hooks/exhaustive-deps
   );
   const realmInfo = useMemo(
-    () => (tab === 'realm' ? p.countryInfo(view, homeProvince(view), canOrder, order) : null),
+    () => {
+      const home = homeProvince(view), info = tab === 'realm' ? p.countryInfo(view, home, canOrder, order) : null;
+      // the whole country: a place in it is opened from the map, and the capital from here
+      return info && {
+        ...info, province: undefined, signs: undefined,
+        home: (
+          <button type="button" onClick={() => p.onToDo(home, 'build')} className="flex min-h-11 w-full items-center gap-2 rounded-sm border border-ink/35 px-3 text-left text-[16px] font-semibold hover:bg-ink/10">
+            <span className="min-w-0 flex-1">{SHEET.buildIn} {view.provinces[home].name}</span><ChevronRight className="h-5 w-5 shrink-0" aria-hidden />
+          </button>
+        ),
+      };
+    },
     [p.countryInfo, tab, view, canOrder, order], // eslint-disable-line react-hooks/exhaustive-deps
   );
 
@@ -374,9 +399,10 @@ export function MobileShell(p: MobileShellProps) {
     body = (
       <div className="flex flex-col gap-2 pt-1">
         {p.extraTabs?.postTop}
-        {inboxCount(view) === 0 && !p.awayPending && <p className="text-[15px] italic text-ink/75">{SHEET.noProposals}</p>}
-        <InboxList view={view} onRespond={(proposal, accept) => order({ type: 'respond', nation: view.me, proposal, accept })} />
+        {inboxCount(view) === 0 && !p.awayPending && !p.extraTabs?.postExtra && <p className="text-[15px] italic text-ink/75">{SHEET.noProposals}</p>}
+        <InboxList part="waiting" view={view} onRespond={(proposal, accept) => order({ type: 'respond', nation: view.me, proposal, accept })} />
         {p.extraTabs?.postExtra}
+        <InboxList part="chronicle" view={view} onRespond={() => undefined} />
       </div>
     );
   } else if (tab === 'paper') {
@@ -437,7 +463,7 @@ export function MobileShell(p: MobileShellProps) {
   }
   const sentText = sent && sentLine(view, sent);
   const heights = sheetHeights(viewportH, TOP_BAR_H, tabH);
-  useBackCloses(body !== null && stop !== 'closed' || modeMenu || searching, () => (searching ? setSearching(false) : (setModeMenu(false), close())));
+  useBackCloses(body !== null && stop !== 'closed' || modeMenu || gameMenu || searching, () => (searching ? setSearching(false) : gameMenu ? setGameMenu(false) : (setModeMenu(false), close())));
   // a phone on its side has no half way
   const shown: SheetStop = body === null ? 'closed' : stop === 'half' && heights.half === undefined ? 'full' : stop;
 
@@ -454,6 +480,7 @@ export function MobileShell(p: MobileShellProps) {
     <div className="relative h-full overflow-hidden" style={{ touchAction: 'manipulation' }}>
       <MobileTopBar
         {...p.topBar}
+        onMenu={() => { setModeMenu(false); setGameMenu((o) => !o); }}
         height={TOP_BAR_H}
         stock={view.stock}
         low={lowGoods(view)}
@@ -492,14 +519,22 @@ export function MobileShell(p: MobileShellProps) {
         icon={head && <span className="flex shrink-0 items-center gap-1"><Flag nation={head.flag} own={head.banner} width={30} /><span className="h-5 w-1 rounded-full border border-ink/50" style={{ background: head.color }} aria-hidden /></span>}
         sub={head ? [head.place === title ? head.name : '', countrySubtitle({ ...head, place: undefined })].filter(Boolean).join(' · ') : undefined}
         bottomOffset={tabH} topOffset={TOP_BAR_H} minPeek={minPeek} action={action}>
-        {body}
+        <RoomContext.Provider value={room}>{body}</RoomContext.Provider>
       </BottomSheet>
+      {gameMenu && (
+        <div className="fixed inset-0 z-50" style={{ top: TOP_BAR_H }} onClick={() => setGameMenu(false)}>
+          <div role="group" aria-label={SHEET.menu} className="wood-bar absolute right-2 top-1 flex min-w-[200px] flex-col rounded-sm border border-amber-500/50 font-display text-[15px] text-amber-100 shadow-lg">
+            <button type="button" onClick={p.onSettings} className="flex h-11 items-center gap-2.5 px-4 text-left hover:bg-white/10"><Settings className="h-4 w-4" aria-hidden /> {SHEET.settings}</button>
+            <button type="button" onClick={p.topBar.onMenu} className="flex min-h-12 items-center gap-2.5 border-t border-amber-500/40 px-4 py-1.5 text-left hover:bg-white/10"><DoorOpen className="h-4 w-4" aria-hidden /> <span className="leading-tight">{SHEET.leave}<span className="block font-body text-[13px] text-amber-100/75">{p.leaveNote}</span></span></button>
+          </div>
+        </div>
+      )}
       {modeMenu && shown === 'closed' && tab === 'map' && (
         <div
           role="group"
           aria-label={SHEET.mapMode}
-          className="wood-bar fixed right-[62px] z-30 flex flex-col overflow-hidden rounded-sm border border-amber-500/50 shadow-lg"
-          style={{ bottom: tabH + 8 }}
+          className="wood-bar fixed right-[62px] z-30 flex flex-col overflow-y-auto rounded-sm border border-amber-500/50 shadow-lg"
+          style={{ bottom: tabH + 8, maxHeight: viewportH - TOP_BAR_H - tabH - 16 }}
         >
           {MAP_MODES.map((m) => (
             <button
@@ -516,7 +551,6 @@ export function MobileShell(p: MobileShellProps) {
             </button>
           ))}
           <div className="flex h-9 items-center px-4 text-[14px] text-amber-100/80">What is this?<InfoDot about="mapModes" dark /></div>
-          <button type="button" onClick={() => { setModeMenu(false); p.onSettings(); }} className="flex h-11 items-center gap-2 border-t border-amber-500/40 px-4 text-left font-display text-[15px] text-amber-100 hover:bg-white/10"><Settings className="h-4 w-4" aria-hidden /> Settings</button>
         </div>
       )}
       {sent && sentText && shown !== 'full' && !many && (

@@ -630,6 +630,7 @@ export function MatchApp({ code, playerKey }: { code: string; playerKey: string 
         onUngroup={() => setGroup([])}
         onFind={onFind}
         onToDo={onToDo}
+        leaveNote="It goes on"
         jump={jump}
         onSettings={() => setSettingsOpen(true)}
         order={shellOrder}

@@ -103,6 +103,8 @@ export interface CountryInfo {
   place?: string;
   /** the selected province, drawn by the caller */
   province?: ReactNode;
+  /** the whole country rather than a place in it: the way to the capital stands last, and the state of the realm first */
+  home?: ReactNode;
 }
 
 export interface CountryPanelProps {
@@ -263,6 +265,9 @@ export function CountryPanel({ info, onClose, onDiplomacy, onMarket, onAutoFood,
 
 function Overview({ info }: { info: CountryInfo }) {
   const p = info.own ? project(info.own.context) : null;
+  const realm = info.own && p && <Section title="State of the realm" info="morale">
+    <Meter label="Morale" value={info.own.morale} target={p.moraleLimit} tone="good" hint={moraleNote(p)} />
+  </Section>;
   return (
     <>
       {!info.own && (
@@ -270,6 +275,7 @@ function Overview({ info }: { info: CountryInfo }) {
           <GoodsMade goods={info.goods} />
         </Section>
       )}
+      {info.home && realm}
       {/* what was clicked comes first */}
       {info.signs}
       {info.province}
@@ -287,9 +293,7 @@ function Overview({ info }: { info: CountryInfo }) {
           {info.units === null ? `${info.armies} (sizes: ${info.sizes})` : `${info.armies} (${unitsText(info.units)})`}
         </Stat>
       </div>
-      {info.own && p && <Section title="State of the realm" info="morale">
-        <Meter label="Morale" value={info.own.morale} target={p.moraleLimit} tone="good" hint={moraleNote(p)} />
-      </Section>}
+      {info.home ?? realm}
     </>
   );
 }
@@ -355,8 +359,14 @@ function Economy({ info, onMarket, onAutoFood }: { info: CountryInfo; onMarket?:
   );
 }
 
+/** a question that opens at the lower edge is brought into sight */
+const showWhole = (el: HTMLElement | null) => el?.scrollIntoView({ block: 'nearest' });
+
+/** what cannot be taken back is asked about once more */
+export const needsYes = (a: DiplomacyAction): boolean => a === 'declareWar' || a === 'cancelTreaty';
+
 function Diplomacy({ info, onDiplomacy }: { info: CountryInfo; onDiplomacy: CountryPanelProps['onDiplomacy'] }) {
-  const [trading, setTrading] = useState(false), [promising, setPromising] = useState(false);
+  const [trading, setTrading] = useState(false), [promising, setPromising] = useState(false), [sure, setSure] = useState<DiplomacyAction | null>(null);
   if (!info.isPlayer && info.relationToPlayer) {
     const r = info.relationToPlayer;
     return (
@@ -381,13 +391,22 @@ function Diplomacy({ info, onDiplomacy }: { info: CountryInfo; onDiplomacy: Coun
                   type="button"
                   disabled={a.disabled !== null}
                   title={a.help}
-                  onClick={() => (a.action === 'trade' ? setTrading((t) => !t) : a.action === 'pact' ? setPromising((t) => !t) : onDiplomacy(a.action, info.id))}
+                  onClick={() => (a.action === 'trade' ? setTrading((t) => !t) : a.action === 'pact' ? setPromising((t) => !t) : needsYes(a.action) ? setSure((s) => (s === a.action ? null : a.action)) : onDiplomacy(a.action, info.id))}
                   className={`flex h-9 w-full items-center justify-center gap-2 rounded-sm font-display text-[14px] font-semibold tracking-wide disabled:cursor-not-allowed disabled:opacity-50 ${a.action === 'declareWar' || a.action === 'cancelTreaty' ? 'seal text-amber-50' : 'border border-ink/40 hover:bg-ink/10'}`}
                 >
                   {ACTION_ICON[a.action]}
                   {a.label}
                 </button>
                 <p className="copy mt-0.5 font-body text-[13px] italic text-ink/65">{a.disabled ?? a.help}</p>
+                {sure === a.action && a.disabled === null && (
+                  <div ref={showWhole} role="alertdialog" aria-label={`${a.label}?`} className="mt-1 rounded-sm border border-bad/60 bg-bad/10 p-2 font-body text-[15px]">
+                    <p className="font-semibold">{a.action === 'declareWar' ? `Go to war with ${theNation(info.name)}?` : `End the treaty with ${theNation(info.name)}?`}</p>
+                    <div className="mt-1.5 flex gap-2">
+                      <button type="button" onClick={() => setSure(null)} className="h-9 flex-1 rounded-sm border border-ink/40 font-display text-[14px] font-semibold hover:bg-ink/10">No</button>
+                      <button type="button" onClick={() => { setSure(null); onDiplomacy(a.action, info.id); }} className="seal h-9 flex-1 rounded-sm font-display text-[14px] font-semibold text-amber-50">{a.action === 'declareWar' ? 'Yes, war' : 'Yes, end it'}</button>
+                    </div>
+                  </div>
+                )}
                 {a.action === 'pact' && promising && a.disabled === null && (
                   <div className="mt-1 flex gap-2" role="group" aria-label="For how long">
                     {PACT_DAYS.map((d) => <button key={d} type="button" onClick={() => { onDiplomacy('pact', info.id, undefined, d); setPromising(false); }} className="h-9 flex-1 rounded-sm seal font-display text-[14px] font-semibold text-amber-50">{d} days</button>)}

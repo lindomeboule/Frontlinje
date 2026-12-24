@@ -74,8 +74,11 @@ export class GameLoop {
     return ((STEPS_PER_DAY - (this.state.tick % STEPS_PER_DAY) - Math.min(this.owed, 1)) * REAL_MS_PER_STEP_AT_1X) / speed;
   }
 
-  /** Tell the loop how much real time has passed. Returns the number of steps it ran. */
-  advance(realMs: number): number {
+  /**
+   * Tell the loop how much real time has passed. Returns the number of steps it ran. With `budgetMs` it stops when that
+   * much time is spent, and what it did not reach is let go: on a slow machine a day takes longer, but the page answers.
+   */
+  advance(realMs: number, budgetMs = Infinity, clock: () => number = () => performance.now()): number {
     if (this.speed === 0 || this.state.winner !== null) {
       this.owed = 0;
       return 0;
@@ -90,8 +93,16 @@ export class GameLoop {
     } else {
       this.owed -= steps;
     }
+    const end = budgetMs === Infinity ? Infinity : clock() + budgetMs;
     let ran = 0;
-    for (; ran < steps && this.state.winner === null; ran++) this.runStep();
+    while (ran < steps && this.state.winner === null) {
+      this.runStep();
+      ran++;
+      if (ran < steps && end !== Infinity && clock() >= end) {
+        this.owed = 0;
+        break;
+      }
+    }
     return ran;
   }
 

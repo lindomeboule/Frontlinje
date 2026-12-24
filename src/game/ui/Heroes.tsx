@@ -2,13 +2,15 @@
 import { hasHeroes } from '../../world/eras';
 import { eraOf } from '../../world/scenarios';
 import { inTime } from '../realTime';
-import { UserRound, X } from 'lucide-react';
+import { ChevronRight, UserRound, X } from 'lucide-react';
 import { InfoDot } from './InfoDot';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { useRoom } from '../mobile/room';
 import { ARMY_HEROES, HERO_IDS, heroesOut, HEROES_MOST, isAway, PROVINCE_HEROES, STEPS_PER_DAY, STEPS_PER_HOUR, type HeroId, type HeroPost, type NationView, type Order } from '../../sim';
 import { DAYS_HERO_AWAY, HERO_TRAVEL_STEPS } from '../../sim/balance';
 import { heroSprite, Sprite } from '../art/sprites';
 import { HERO_BONUS, HERO_NAME } from '../words';
+import { OpensHero } from './HeroCard';
 
 const HEROES = 'Heroes';
 const TRAVEL_HOURS = HERO_TRAVEL_STEPS / STEPS_PER_HOUR;
@@ -37,7 +39,7 @@ function Portrait({ hero, size }: { hero: HeroId; size: number }) {
 export function HeroHere({ hero }: { hero: HeroId }) {
   return (
     <div className="flex items-center gap-2 text-[14px]">
-      <Portrait hero={hero} size={40} />
+      <OpensHero hero={hero}><Portrait hero={hero} size={40} /></OpensHero>
       <span className="leading-tight"><b>{HERO_NAME[hero]}</b><span className="block opacity-80">{HERO_BONUS[hero]}</span></span>
     </div>
   );
@@ -45,7 +47,8 @@ export function HeroHere({ hero }: { hero: HeroId }) {
 
 /** The hero with one of the player's armies or provinces, or the choice of one to send. */
 export function HeroSpot({ view, target, order, dark = false, tile = false }: { view: NationView; target: { army: number } | { province: number }; order(o: Order): unknown; dark?: boolean; /** a small square among the army's other buttons, on a phone; opened, or with a hero, it takes the whole row */ tile?: boolean }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(false), box = useRef<HTMLDivElement>(null);
+  useRoom(open, box);
   if (!hasHeroes(eraOf(view.map))) return null;
   const { posts, slots } = view.heroes;
   const here = posts.find((p) => ('army' in target ? p.army === target.army : p.province === target.province));
@@ -57,7 +60,7 @@ export function HeroSpot({ view, target, order, dark = false, tile = false }: { 
   if (here)
     return (
       <div className={`${tile ? 'col-span-full ' : ''}flex items-center gap-2.5 rounded-sm border px-2 py-1.5 font-body ${dark ? 'border-amber-500/40 bg-black/25' : 'border-ink/20 bg-parchment-light/60'}`}>
-        <Portrait hero={here.hero} size={tile ? 42 : 52} />
+        <OpensHero hero={here.hero}><Portrait hero={here.hero} size={tile ? 42 : 52} /></OpensHero>
         <div className="min-w-0 flex-1 leading-tight">
           <div className="text-[16px] font-bold">{HERO_NAME[here.hero]}</div>
           <div className="copy text-[13px] opacity-80">{here.ready > view.tick ? `There in ${inTime(hoursTo(view, here.ready))}` : HERO_BONUS[here.hero]}</div>
@@ -76,9 +79,9 @@ export function HeroSpot({ view, target, order, dark = false, tile = false }: { 
       </button>
     );
   return (
-    <div className={`${tile ? 'col-span-full ' : ''}rounded-sm border px-2 py-1.5 font-body ${dark ? 'border-amber-500/40 bg-black/25' : 'border-ink/20 bg-parchment-light/60'}`}>
+    <div ref={box} className={`${tile ? 'col-span-full ' : ''}rounded-sm border px-2 py-1.5 font-body ${dark ? 'border-amber-500/40 bg-black/25' : 'border-ink/20 bg-parchment-light/60'}`}>
       <div className="flex items-center justify-between gap-2">
-        <p className="copy text-[13px] opacity-80">{free ? `Choose a hero. It takes ${inTime(TRAVEL_HOURS)} to get here.` : `You have ${slots} out, as many as you may. You can move one here, or call one home first.`}</p>
+        <p className="copy text-[13px] opacity-80">{free ? `Choose a hero. It takes ${inTime(TRAVEL_HOURS)} to get here. The picture tells who it is.` : `You have ${slots} out, as many as you may. You can move one here, or call one home first.`}</p>
         <button type="button" aria-label="Close" className="flex h-11 w-11 shrink-0 items-center justify-center" onClick={() => setOpen(false)}><X className="h-4 w-4" aria-hidden /></button>
       </div>
       <ul className="max-h-72 space-y-1 overflow-y-auto">
@@ -86,17 +89,17 @@ export function HeroSpot({ view, target, order, dark = false, tile = false }: { 
           const alone = 'province' in target && !PROVINCE_HEROES.includes(hero);
           const post = posts.find((p) => p.hero === hero), away = !!post && isAway(post);
           return (
-            <li key={hero}>
+            <li key={hero} className="flex items-center gap-1">
+              <OpensHero hero={hero}><Portrait hero={hero} size={48} /></OpensHero>
               <button
                 type="button"
                 disabled={away || (!post && !free)}
-                className={`flex w-full items-center gap-2.5 rounded-sm px-1 py-1 text-left disabled:opacity-45 ${dark ? 'hover:bg-wood-light' : 'hover:bg-ink/10'}`}
+                className={`flex min-h-12 min-w-0 flex-1 items-center gap-2.5 rounded-sm px-1.5 py-1 text-left disabled:opacity-45 ${dark ? 'hover:bg-wood-light' : 'hover:bg-ink/10'}`}
                 onClick={() => {
                   setOpen(false);
                   order({ type: 'hero', nation: view.me, hero, ...target, ...(alone ? { alone: true as const } : {}) });
                 }}
               >
-                <Portrait hero={hero} size={48} />
                 <span className="min-w-0 flex-1 leading-tight">
                   <span className="block text-[15px] font-bold">{HERO_NAME[hero]}</span>
                   <span className="copy block text-[13px] opacity-85">{HERO_BONUS[hero]}</span>
@@ -124,12 +127,15 @@ export function HeroesBody({ view, order }: { view: NationView; order?(o: Order)
           const post = posts.find((p) => p.hero === hero);
           return (
             <li key={hero} className={`flex items-center gap-2.5 py-1.5 ${post && !isAway(post) ? 'bg-lit' : ''}`}>
-              <Portrait hero={hero} size={44} />
-              <div className="min-w-0 flex-1 leading-tight">
-                <div className="text-[16px] font-bold">{HERO_NAME[hero]}</div>
-                <div className="copy text-[14px] text-ink/80">{HERO_BONUS[hero]}</div>
-                {post && <div className="text-[13px] font-semibold text-brass">{whereIs(view, post)}</div>}
-              </div>
+              <OpensHero hero={hero} className="flex min-w-0 !shrink flex-1 items-center gap-2.5 hover:bg-ink/10">
+                <Portrait hero={hero} size={44} />
+                <span className="min-w-0 flex-1 leading-tight">
+                  <span className="block text-[16px] font-bold">{HERO_NAME[hero]}</span>
+                  <span className="copy block text-[14px] text-ink/80">{HERO_BONUS[hero]}</span>
+                  {post && <span className="block text-[13px] font-semibold text-brass">{whereIs(view, post)}</span>}
+                </span>
+                <ChevronRight className="h-4 w-4 shrink-0 text-ink/60" aria-hidden />
+              </OpensHero>
               {post && !isAway(post) && order && (
                 <button type="button" className="min-h-9 shrink-0 rounded-sm border border-ink/40 px-2 text-[14px] font-semibold hover:bg-ink/10" onClick={() => order({ type: 'hero', nation: view.me, hero })}>Call home</button>
               )}
@@ -146,7 +152,7 @@ export function HeroesBody({ view, order }: { view: NationView; order?(o: Order)
         {slots < HEROES_MOST ? `Hold ${slots === 1 ? 'a whole region' : 'two whole regions'} and you may have ${slots + 1}. ` : ''}
         A hero lost with an army or a province is back after {DAYS_HERO_AWAY} days.
       </div>
-      <p className="copy px-1 text-[14px] text-ink/80">A hero can also go alone: it marches, fights and takes towns as a small, strong troop of its own. Merge it with an army to join it.</p>
+      <p className="copy px-1 text-[14px] text-ink/80">A hero can also go alone: it marches, fights and takes towns as a small, strong troop of its own. Merge it with an army to join it. Choose a hero to read who it is.</p>
       {list('With an army or a fleet', 'Choose one of your armies and send a hero to it.', ARMY_HEROES)}
       {list('In a province', 'Choose one of your provinces and send a hero to it.', PROVINCE_HEROES)}
     </div>

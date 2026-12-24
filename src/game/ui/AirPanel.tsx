@@ -30,7 +30,7 @@ export function PlanesHere({ planes, patrol, onPatrol }: { planes: PlaneHp; patr
           <span className="leading-tight">Fighters on patrol<span className="block text-[13px] text-ink/70">Meet enemy planes and drones within {PLANES.fighter.km} km</span></span>
         </label>
       )}
-      {onPatrol && <p className="copy text-[13px] text-ink/70">Click another province to send planes there.</p>}
+      {onPatrol && <p className="copy text-[13px] text-ink/70">Choose another province to send planes there.</p>}
     </div>
   );
 }

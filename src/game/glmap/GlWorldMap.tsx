@@ -231,7 +231,7 @@ export function GlWorldMap(props: WorldMapProps & { onFail(): void }) {
     const a = props.armies?.find((m) => m.id === props.selectedArmy);
     if (!map || props.focusArmy === undefined || !a) return;
     return soon(() => {
-      flyTo(a.x, a.y, Math.max(map.camera.s, touch ? 0.2 : 0.3), calm() ? 0 : 0.7);
+      flyTo(a.x, a.y, Math.max(map.camera.s, touch ? 0.4 : 0.3), calm() ? 0 : 0.7);
       map.wake();
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps

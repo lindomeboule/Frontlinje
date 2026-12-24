@@ -95,7 +95,6 @@ export const SEARCH_COUNTRIES = 'Search countries…';
 export const SEARCH_LABEL = 'Search countries';
 export const COUNTRIES_LABEL = 'Countries';
 export const NO_SUCH_COUNTRY = 'No country goes by that name.';
-export const REPLACES_SAVE = 'A new game replaces the saved one. ';
 export const HOW_TO_WIN = `Win by reaching ${SOLO_WIN} points alone, or ${ALLIANCE_WIN} together with allies.`;
 export const playAs = (name: string): string => `Play as ${theNation(name)}`;
 /** a small country cannot be chosen */
