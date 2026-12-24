@@ -32,9 +32,9 @@ export function GameRow({ game: g, tier }: { game: FinishedGame; tier: Tier }) {
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <Flag nation={layoutOf(g.map).flags[g.nation]} width={36} />
         <div className="min-w-0 flex-1 font-body leading-snug">
-          <div className="flex items-center gap-1.5 text-[16px] font-bold">{g.won && <Trophy className="h-4 w-4 shrink-0 text-[#7a5a1d]" aria-hidden />}<span className="truncate">{g.name}</span></div>
+          <div className="flex items-center gap-1.5 text-[16px] font-bold">{g.won && <Trophy className="h-4 w-4 shrink-0 text-brass" aria-hidden />}<span className="truncate">{g.name}</span></div>
           <div className="text-[14px] text-ink/75">{nationName(g.nation, g.map)} · {mapTitle(g.map)} · {new Date(g.ended).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</div>
-          <div className="text-[15px]">{resultText(g)} · {g.points} points · {g.days} days{g.medals > 0 && <span className="whitespace-nowrap"> · <Medal className="inline h-4 w-4 text-[#7a5a1d]" aria-hidden /> {g.medals}</span>}</div>
+          <div className="text-[15px]">{resultText(g)} · {g.points} points · {g.days} days{g.medals > 0 && <span className="whitespace-nowrap"> · <Medal className="inline h-4 w-4 text-brass" aria-hidden /> {g.medals}</span>}</div>
         </div>
         {TIER_GIVES[tier].curves && <button type="button" aria-expanded={open} onClick={show} className="min-h-11 rounded-sm border border-ink/40 px-3 font-display text-[14px] font-semibold hover:bg-ink/10">{open ? 'Hide' : 'Day by day'}</button>}
       </div>

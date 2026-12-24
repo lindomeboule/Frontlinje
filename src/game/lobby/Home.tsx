@@ -65,7 +65,7 @@ function Card({ code, name, tag, line, news, nation, map, action }: { code: stri
       </div>
       {news && (
         <ul aria-label={HOME.news} className="flex flex-wrap gap-x-3 gap-y-1 border-t border-ink/20 px-3 py-1.5 font-body text-[14px]">
-          {newsLines(news).map((n) => <li key={n.text} className={n.now ? 'font-semibold text-[#8e2a22]' : 'text-ink/70'}>{n.text}</li>)}
+          {newsLines(news).map((n) => <li key={n.text} className={n.now ? 'font-semibold text-bad' : 'text-ink/70'}>{n.text}</li>)}
         </ul>
       )}
     </li>

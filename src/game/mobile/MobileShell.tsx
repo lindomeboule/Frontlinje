@@ -42,7 +42,7 @@ export type { MobileTab } from './TabBar';
 
 const NONE: Selection = { army: null, province: null };
 /** the colour of the odds, on parchment */
-const ODDS_TONE: Record<Odds, string> = { free: 'text-[#4b5a22]', good: 'text-[#4b5a22]', even: 'text-[#7a5a1d]', poor: 'text-[#8a2a22]', unknown: 'text-ink/70' };
+const ODDS_TONE: Record<Odds, string> = { free: 'text-good', good: 'text-good', even: 'text-brass', poor: 'text-bad', unknown: 'text-ink/70' };
 const OFF: TargetMode = { kind: 'off' };
 const TITLE: Record<Exclude<MobileTab, 'map'>, string> = { armies: TAB_LABEL.armies, realm: TAB_LABEL.realm, paper: TAB_LABEL.paper, post: TAB_LABEL.post };
 
@@ -324,7 +324,7 @@ export function MobileShell(p: MobileShellProps) {
                     if (r.order) order(r.order);
                   }
                 }}
-                className={`${btn} h-12 flex-col leading-tight ${i === 0 ? 'seal text-amber-50' : 'bg-wood text-amber-50 hover:bg-wood-light'}`}
+                className={`${btn} h-12 flex-col leading-tight ${i === 0 ? 'seal text-amber-50' : 'border border-ink/30 bg-wood-light text-amber-50'}`}
               >
                 <span>{choices.length === 1 ? SHEET.march : c.label}</span>
                 <span className="text-[13px] font-normal opacity-90">{etaLabel(c.hours)}</span>
@@ -465,7 +465,7 @@ export function MobileShell(p: MobileShellProps) {
         />
       </main>
       <BottomSheet
-        content={tab}
+        content={tab} reading={tab === 'paper' || tab === 'post'}
         stop={shown === 'half' && target.kind !== 'off' ? 'peek' : shown} onStop={onStop} title={title} exactPeek={exactPeek}
         icon={head && <span className="flex shrink-0 items-center gap-1"><Flag nation={head.flag} own={head.banner} width={30} /><span className="h-5 w-1 rounded-full border border-ink/50" style={{ background: head.color }} aria-hidden /></span>}
         sub={head ? [head.place === title ? head.name : '', countrySubtitle({ ...head, place: undefined })].filter(Boolean).join(' · ') : undefined}

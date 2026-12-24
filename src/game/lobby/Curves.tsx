@@ -2,7 +2,7 @@
 import { useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { CURVES, type Curve, type CurveKind } from '../../match/history';
 
-/** own country first; checked against the parchment for contrast and for colour-blind readers */
+/** own country first; checked against the paper for contrast and for colour-blind readers */
 export const CURVE_COLOR = ['#b23a2b', '#2a6fa8', '#8a6a00', '#6b4fa0'] as const;
 const TITLE: Record<CurveKind, string> = { points: 'Points', provinces: 'Provinces', units: 'Units in the armies' };
 const W = 300, H = 150, LEFT = 38, RIGHT = 10, TOP = 10, BOTTOM = 22;
@@ -30,7 +30,7 @@ function LineChart({ curves, kind, names, first, last, day, onDay }: { curves: C
     e.preventDefault();
     onDay(Math.max(first, Math.min(last, (day ?? last) + step)));
   };
-  const text = { fontSize: 11, fill: '#2a1d12', fillOpacity: 0.75 };
+  const text = { fontSize: 11, fill: 'rgb(var(--ink))', fillOpacity: 0.75 };
   return (
     <figure className="min-w-0">
       <figcaption className="font-display text-[14px] font-semibold">{TITLE[kind]}</figcaption>
@@ -40,20 +40,20 @@ function LineChart({ curves, kind, names, first, last, day, onDay }: { curves: C
       >
         {scale.map((v) => (
           <g key={v}>
-            <line x1={LEFT} x2={W - RIGHT} y1={y(v)} y2={y(v)} stroke="#2a1d12" strokeOpacity={v === 0 ? 0.45 : 0.14} />
+            <line x1={LEFT} x2={W - RIGHT} y1={y(v)} y2={y(v)} stroke="rgb(var(--ink))" strokeOpacity={v === 0 ? 0.45 : 0.14} />
             <text x={LEFT - 6} y={y(v) + 4} textAnchor="end" {...text}>{v.toLocaleString('en-GB')}</text>
           </g>
         ))}
         <text x={x(first)} y={H - 6} {...text}>Day {first}</text>
         {last > first && <text x={x(last)} y={H - 6} textAnchor="end" {...text}>Day {last}</text>}
-        {day !== null && <line x1={x(day)} x2={x(day)} y1={TOP} y2={H - BOTTOM} stroke="#2a1d12" strokeOpacity={0.5} />}
+        {day !== null && <line x1={x(day)} x2={x(day)} y1={TOP} y2={H - BOTTOM} stroke="rgb(var(--ink))" strokeOpacity={0.5} />}
         {/* own country last, on top of the others */}
         {curves.map((c, i) => ({ c, i })).reverse().map(({ c, i }) => {
           const d = day ?? c.from + c[kind].length - 1, v = at(c, kind, d);
           return (
             <g key={c.nation}>
               <polyline points={c[kind].map((n, k) => `${x(c.from + k)},${y(n)}`).join(' ')} fill="none" stroke={CURVE_COLOR[i]} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
-              {v !== null && <circle cx={x(d)} cy={y(v)} r={4} fill={CURVE_COLOR[i]} stroke="#f4ead2" strokeWidth={2} />}
+              {v !== null && <circle cx={x(d)} cy={y(v)} r={4} fill={CURVE_COLOR[i]} stroke="#f1f6f8" strokeWidth={2} />}
             </g>
           );
         })}

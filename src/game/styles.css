@@ -3,7 +3,7 @@
 @tailwind utilities;
 
 html, body, #root { height: 100%; margin: 0; }
-body { background: #0f1c26; color: #2a1d12; overflow: hidden; font-variant-numeric: lining-nums tabular-nums; }
+body { background: #0f1c26; color: rgb(var(--ink)); overflow: hidden; font-variant-numeric: lining-nums tabular-nums; }
 
 /* paper grain: a still noise image, laid over the map with plain opacity */
 .paper-grain {
@@ -20,14 +20,28 @@ body { background: #0f1c26; color: #2a1d12; overflow: hidden; font-variant-numer
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300' fill='none' stroke='%239cc7d6' stroke-opacity='0.08'%3E%3Cpath d='M-10 60C40 20 90 90 150 50S260 40 310 70M-10 78C44 40 92 108 152 68S262 58 310 88M-10 98C48 62 96 124 154 88S264 78 310 106M60 170c30-26 84-22 96 6s-22 48-58 44-66-26-38-50zM76 176c22-16 58-14 66 4s-14 32-40 30-46-18-26-34zM92 182c12-8 32-8 36 2s-8 16-22 14-24-8-14-16zM210 150c26-14 60-4 100 10M206 170c30-14 62-4 104 12M204 192c32-14 64-2 106 12M-10 250C50 224 100 280 170 250S270 236 310 262M-10 270C52 246 102 298 172 270S272 256 310 280'/%3E%3C/svg%3E"), linear-gradient(145deg, #2d4a5c, #15262f);
   box-shadow: 0 14px 40px rgba(8, 20, 28, 0.55), inset 0 1px 0 rgba(200, 230, 240, 0.18);
 }
-.parchment {
-  background:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300' fill='none' stroke='%237a5a2e' stroke-opacity='0.09'%3E%3Cpath d='M-10 60C40 20 90 90 150 50S260 40 310 70M-10 78C44 40 92 108 152 68S262 58 310 88M-10 98C48 62 96 124 154 88S264 78 310 106M60 170c30-26 84-22 96 6s-22 48-58 44-66-26-38-50zM76 176c22-16 58-14 66 4s-14 32-40 30-46-18-26-34zM92 182c12-8 32-8 36 2s-8 16-22 14-24-8-14-16zM210 150c26-14 60-4 100 10M206 170c30-14 62-4 104 12M204 192c32-14 64-2 106 12M-10 250C50 224 100 280 170 250S270 236 310 262M-10 270C52 246 102 298 172 270S272 256 310 280'/%3E%3C/svg%3E"),
-    radial-gradient(ellipse at 20% 5%, rgba(255, 252, 238, 0.75), transparent 60%),
-    radial-gradient(ellipse at 95% 100%, rgba(176, 134, 84, 0.22), transparent 60%),
-    #ecdfc2;
-  box-shadow: inset 0 0 28px rgba(122, 90, 46, 0.22);
+/* The two grounds of the panels. `paper`: pale mist, for what is read (the paper, letters, help and the pages outside the game).
+   `parchment`: night blue, for everything else in the game. Colours of text and lines are named, so that they follow the ground. */
+:root, .paper {
+  --ink: 21 38 50; --ground: 219 230 234; --card: 255 255 255;
+  --good: 66 88 28; --bad: 150 42 34; --brass: 118 82 20; --mark: 150 42 34;
+  --lit: rgba(226, 176, 79, 0.28); --chosen: #1d3241; --chosen-ink: #fdf6e3;
 }
+.parchment {
+  --ink: 240 236 224; --ground: 32 56 72; --card: 52 80 98;
+  --good: 190 214 128; --bad: 255 160 142; --brass: 240 198 104; --mark: 226 176 79;
+  --lit: rgba(226, 176, 79, 0.2); --chosen: #e2b04f; --chosen-ink: #101f2a;
+  color-scheme: dark;
+}
+.paper {
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300' fill='none' stroke='%23406478' stroke-opacity='0.07'%3E%3Cpath d='M-10 60C40 20 90 90 150 50S260 40 310 70M-10 78C44 40 92 108 152 68S262 58 310 88M-10 98C48 62 96 124 154 88S264 78 310 106M60 170c30-26 84-22 96 6s-22 48-58 44-66-26-38-50zM76 176c22-16 58-14 66 4s-14 32-40 30-46-18-26-34zM92 182c12-8 32-8 36 2s-8 16-22 14-24-8-14-16zM210 150c26-14 60-4 100 10M206 170c30-14 62-4 104 12M204 192c32-14 64-2 106 12M-10 250C50 224 100 280 170 250S270 236 310 262M-10 270C52 246 102 298 172 270S272 256 310 280'/%3E%3C/svg%3E"), linear-gradient(170deg, #f1f6f8, #dde8ec);
+}
+.parchment {
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300' fill='none' stroke='%239cc7d6' stroke-opacity='0.06'%3E%3Cpath d='M-10 60C40 20 90 90 150 50S260 40 310 70M-10 78C44 40 92 108 152 68S262 58 310 88M-10 98C48 62 96 124 154 88S264 78 310 106M60 170c30-26 84-22 96 6s-22 48-58 44-66-26-38-50zM76 176c22-16 58-14 66 4s-14 32-40 30-46-18-26-34zM92 182c12-8 32-8 36 2s-8 16-22 14-24-8-14-16zM210 150c26-14 60-4 100 10M206 170c30-14 62-4 104 12M204 192c32-14 64-2 106 12M-10 250C50 224 100 280 170 250S270 236 310 262M-10 270C52 246 102 298 172 270S272 256 310 280'/%3E%3C/svg%3E"), linear-gradient(170deg, #203949, #182c39);
+}
+.parchment option, .parchment optgroup { background: #203949; color: #f0ece0; }
+/* the one of several that is chosen */
+.chosen { background: var(--chosen); color: var(--chosen-ink); }
 
 /* the buttons that matter: sealing wax and field green, lit from the north-west like the land on the map */
 .seal, .seal-green, .seal-gold {
@@ -73,8 +87,8 @@ svg.zooming [data-candidates] {
   visibility: hidden;
 }
 
-/* scroll bars in the colours of the paper instead of the browser's white ones */
-* { scrollbar-width: thin; scrollbar-color: rgba(122, 90, 46, 0.55) transparent; }
+/* scroll bars that go with both grounds instead of the browser's white ones */
+* { scrollbar-width: thin; scrollbar-color: rgba(120, 150, 165, 0.6) transparent; }
 
 /* our search fields have their own way to be emptied or closed */
 input[type='search']::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }

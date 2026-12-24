@@ -33,13 +33,13 @@ export function StartScreen({ map, onMap, choice, onChoose, challenge, onChallen
   return (
     <div className="pointer-events-none absolute inset-0 z-20 flex items-center p-3 sm:p-6">
       <section aria-label={NEW_GAME} className="wood-frame pointer-events-auto flex max-h-full w-[min(94vw,440px)] flex-col rounded-sm border border-amber-500/50 p-1.5 shadow-[0_10px_40px_rgba(0,0,0,0.6)]">
-        <div className="parchment flex min-h-0 flex-1 flex-col rounded-[2px] border border-amber-600/40 text-ink">
+        <div className="paper flex min-h-0 flex-1 flex-col rounded-[2px] border border-amber-600/40 text-ink">
           <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
           <header className="shrink-0">
             <h1 className="font-display text-[34px] font-bold leading-none tracking-wide">Frontlinje</h1>
             <p className="mt-1 font-body text-[16px] italic text-ink/75">{START_LEAD}</p>
           </header>
-          {message && <p className="shrink-0 rounded-sm bg-[#7a231d]/15 px-3 py-2 font-body text-[14px]">{message}</p>}
+          {message && <p className="shrink-0 rounded-sm bg-bad/15 px-3 py-2 font-body text-[14px]">{message}</p>}
           {saved && (
             <button type="button" onClick={onContinue} className="flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-sm seal-green px-3 py-2 font-display text-[14px] font-semibold tracking-wide text-amber-50">
               <RotateCcw className="h-4 w-4" aria-hidden /> {savedGameText(saved.nation, saved.date)}

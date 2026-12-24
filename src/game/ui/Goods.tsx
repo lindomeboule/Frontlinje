@@ -12,7 +12,7 @@ const NOTHING = 'Not made here';
 
 /** green, amber, red: the same three on paper and on the dark bar */
 export const TONE_BAR: Record<Tone, string> = { good: 'bg-[#8fa84e]', tight: 'bg-amber-500', short: 'bg-[#d2503f]' };
-const TONE_CHIP: Record<Tone, string> = { good: 'bg-[#55602f] text-amber-50', tight: 'bg-amber-500 text-ink', short: 'bg-[#a63c31] text-amber-50' };
+const TONE_CHIP: Record<Tone, string> = { good: 'bg-[#55602f] text-amber-50', tight: 'bg-amber-500 text-wood-dark', short: 'bg-[#a63c31] text-amber-50' };
 const TONE_WORD: Record<Tone, string> = { good: 'Enough', tight: 'Tight', short: 'Short' };
 
 /** What a country's land makes: the goods it has first and large, the others pale. */

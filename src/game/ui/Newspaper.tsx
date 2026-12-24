@@ -46,7 +46,7 @@ const Quiet = ({ children }: { children: ReactNode }) => <p className="italic te
 
 function Progress({ share }: { share: number }) {
   return (
-    <div className="h-1.5 overflow-hidden rounded-full border border-ink/30 bg-[#cdb98d]">
+    <div className="h-1.5 overflow-hidden rounded-full border border-ink/30 bg-ink/15">
       <div className="h-full bg-ink/70" style={{ width: `${Math.max(0, Math.min(100, share / 10))}%` }} />
     </div>
   );
@@ -159,12 +159,12 @@ export function NewspaperBody({ paper, nameOf, latestDay, loading, onDay, traili
             {paper.risers.length === 0 && paper.fallers.length === 0 && <Quiet>{NO_CHANGE}</Quiet>}
             {paper.risers.map((r) => (
               <p key={`r${r.nation}`}>
-                <span className="text-[#3f5a1f]">▲</span> {nameOf(r.nation)} <span className="text-ink/70">+{points(r.change)}</span>
+                <span className="text-good">▲</span> {nameOf(r.nation)} <span className="text-ink/70">+{points(r.change)}</span>
               </p>
             ))}
             {paper.fallers.map((f) => (
               <p key={`f${f.nation}`}>
-                <span className="text-[#7a231d]">▼</span> {nameOf(f.nation)} <span className="text-ink/70">{points(f.change)}</span>
+                <span className="text-bad">▼</span> {nameOf(f.nation)} <span className="text-ink/70">{points(f.change)}</span>
               </p>
             ))}
           </Column>
@@ -174,7 +174,7 @@ export function NewspaperBody({ paper, nameOf, latestDay, loading, onDay, traili
   );
 }
 
-/** The daily paper as a parchment front page in its desktop frame. */
+/** The daily paper as a paper front page in its desktop frame. */
 export function Newspaper({ onClose, ...body }: NewspaperBodyProps & { onClose(): void }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -190,7 +190,7 @@ export function Newspaper({ onClose, ...body }: NewspaperBodyProps & { onClose()
         onClick={(e) => e.stopPropagation()}
         className="wood-frame flex max-h-full w-[min(96vw,760px)] flex-col rounded-sm border border-amber-500/50 p-1.5 shadow-2xl"
       >
-        <div className="parchment flex min-h-0 flex-1 flex-col rounded-[2px] text-ink">
+        <div className="paper flex min-h-0 flex-1 flex-col rounded-[2px] text-ink">
           <NewspaperBody
             {...body}
             trailing={

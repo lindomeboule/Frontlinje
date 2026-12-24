@@ -63,7 +63,7 @@ export function SitePage({ here, children }: { here: keyof typeof TITLE; childre
 export function Sheet({ title, aside, children }: { title: string; aside?: ReactNode; children: ReactNode }) {
   return (
     <section aria-label={title} className="wood-frame rounded-sm border border-amber-500/50 p-1.5 shadow-[0_8px_28px_rgba(0,0,0,0.45)]">
-      <div className="parchment flex flex-col gap-3 rounded-[2px] border border-amber-600/40 p-3 text-ink sm:p-5">
+      <div className="paper flex flex-col gap-3 rounded-[2px] border border-amber-600/40 p-3 text-ink sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-display text-[22px] font-bold tracking-wide">{title}</h2>
           {aside}

@@ -25,7 +25,7 @@ function whereIs(view: NationView, post: HeroPost): string {
 
 function Portrait({ hero, size }: { hero: HeroId; size: number }) {
   return (
-    <span className="flex shrink-0 items-end justify-center overflow-hidden rounded-md border border-[#7a5a1d]/60 bg-[#d8c79c]" style={{ width: size, height: size }}>
+    <span className="flex shrink-0 items-end justify-center overflow-hidden rounded-md border border-brass/60 bg-ink/10" style={{ width: size, height: size }}>
       <Sprite name={heroSprite(hero)} size={size - 4} />
     </span>
   );
@@ -120,12 +120,12 @@ export function HeroesBody({ view, order }: { view: NationView; order?(o: Order)
         {ids.map((hero) => {
           const post = posts.find((p) => p.hero === hero);
           return (
-            <li key={hero} className={`flex items-center gap-2.5 py-1.5 ${post && !isAway(post) ? 'bg-amber-200/40' : ''}`}>
+            <li key={hero} className={`flex items-center gap-2.5 py-1.5 ${post && !isAway(post) ? 'bg-lit' : ''}`}>
               <Portrait hero={hero} size={56} />
               <div className="min-w-0 flex-1 leading-tight">
                 <div className="text-[16px] font-bold">{HERO_NAME[hero]}</div>
                 <div className="copy text-[14px] text-ink/80">{HERO_BONUS[hero]}</div>
-                {post && <div className="text-[13px] font-semibold text-[#7a5a1d]">{whereIs(view, post)}</div>}
+                {post && <div className="text-[13px] font-semibold text-brass">{whereIs(view, post)}</div>}
               </div>
               {post && !isAway(post) && order && (
                 <button type="button" className="min-h-11 shrink-0 rounded-sm border border-ink/40 px-2 text-[14px] font-semibold hover:bg-ink/10" onClick={() => order({ type: 'hero', nation: view.me, hero })}>Call home</button>

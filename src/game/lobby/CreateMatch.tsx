@@ -24,7 +24,7 @@ export function Pick<T extends string | number>({ label, options, value, onChang
       <legend className="mb-1 font-display text-[13px] font-semibold tracking-wide text-ink/80">{label}{info && <InfoDot about={info} />}</legend>
       <div className="flex overflow-hidden rounded-sm border border-ink/35">
         {options.map((o) => (
-          <label key={o.value} className={`flex min-h-12 flex-1 cursor-pointer flex-col items-center justify-center border-l border-ink/20 px-1 py-1 text-center leading-tight first:border-l-0 focus-within:outline focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-amber-500 ${o.value === value ? 'bg-wood text-amber-50' : 'hover:bg-ink/10'} ${o.disabled ? 'pointer-events-none opacity-50' : ''}`}>
+          <label key={o.value} className={`flex min-h-12 flex-1 cursor-pointer flex-col items-center justify-center border-l border-ink/20 px-1 py-1 text-center leading-tight first:border-l-0 focus-within:outline focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-amber-500 ${o.value === value ? 'chosen' : 'hover:bg-ink/10'} ${o.disabled ? 'pointer-events-none opacity-50' : ''}`}>
             <input type="radio" name={label} disabled={o.disabled} className="sr-only" checked={o.value === value} onChange={() => onChange(o.value)} />
             <span className="font-display text-[15px] font-semibold">{o.name}</span>
             <span className="font-body text-[13px] opacity-80">{o.detail}</span>
@@ -73,7 +73,7 @@ export function CreateMatch() {
           <ol className="flex shrink-0 overflow-hidden rounded-sm border border-ink/35">
             {STEPS.map((s, i) => (
               <li key={s} className="flex-1 border-l border-ink/20 first:border-l-0">
-                <button type="button" aria-current={i === step ? 'step' : undefined} onClick={() => setStep(i)} className={`flex h-11 w-full items-center justify-center gap-1.5 font-display text-[14px] font-semibold ${i === step ? 'bg-wood text-amber-50' : 'hover:bg-ink/10'}`}>
+                <button type="button" aria-current={i === step ? 'step' : undefined} onClick={() => setStep(i)} className={`flex h-11 w-full items-center justify-center gap-1.5 font-display text-[14px] font-semibold ${i === step ? 'chosen' : 'hover:bg-ink/10'}`}>
                   <span className={`flex h-5 w-5 items-center justify-center rounded-full text-[12px] ${i === step ? 'bg-amber-500 text-wood-dark' : 'bg-ink/15'}`}>{i + 1}</span>
                   {s}
                 </button>

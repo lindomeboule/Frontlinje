@@ -19,7 +19,7 @@ export interface RegionProgress {
 export function RegionRow({ r, mine, info = false }: { r: RegionProgress; mine: boolean; info?: boolean }) {
   const whole = r.owned === r.size;
   return (
-    <div className={`rounded-sm border px-2.5 py-1.5 font-body ${whole ? 'border-amber-600 bg-amber-200/45' : 'border-ink/20 bg-parchment-light/60'}`}>
+    <div className={`rounded-sm border px-2.5 py-1.5 font-body ${whole ? 'border-amber-600 bg-lit' : 'border-ink/20 bg-parchment-light/60'}`}>
       <div className="flex items-baseline justify-between gap-2 leading-tight">
         <span className="min-w-0 truncate text-[15px] font-semibold">{regionName(r.region)}{info && <InfoDot about="regions" />}</span>
         <span className="shrink-0 text-[15px] font-bold">{r.owned} of {r.size}</span>

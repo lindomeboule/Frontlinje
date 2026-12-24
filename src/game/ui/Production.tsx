@@ -92,7 +92,7 @@ export function Production({ view, order, onProvince }: Props) {
                 <Sprite name={r.building ? buildingSprite(r.building, false) : unitSprite(r.unit!)} size={34} />
                 <span className="min-w-0 flex-1 leading-tight">
                   <span className="block text-[16px] font-semibold">{r.name}<span className="font-normal text-ink/70"> · {r.place}</span></span>
-                  <span className={`block text-[14px] ${r.lacks ? 'text-[#8e2a22]' : 'text-ink/75'}`}>{r.again && 'Over and over · '}{r.note}</span>
+                  <span className={`block text-[14px] ${r.lacks ? 'text-bad' : 'text-ink/75'}`}>{r.again && 'Over and over · '}{r.note}</span>
                 </span>
               </button>
               {r.unit && (

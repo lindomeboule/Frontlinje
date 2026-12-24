@@ -8,7 +8,7 @@ const ICONS: LucideIcon[] = [Globe2, Hourglass, CalendarClock];
 export function Welcome({ play }: { /** where "Play now" leads: a game one can join, or a new one */ play: string }) {
   return (
     <section aria-label={WELCOME.title} className="wood-frame rounded-sm border border-amber-500/50 p-1.5 shadow-[0_8px_28px_rgba(0,0,0,0.45)]">
-      <div className="parchment overflow-hidden rounded-[2px] border border-amber-600/40 text-ink">
+      <div className="paper overflow-hidden rounded-[2px] border border-amber-600/40 text-ink">
         <div className="relative">
           <img src="/welcome.jpg" alt={WELCOME.picture} width={1600} height={640} className="block h-[250px] w-full object-cover sm:h-[300px]" />
           <div className="absolute inset-0 bg-gradient-to-t from-[#14242f] via-[#14242f]/75 to-transparent sm:from-[#14242f]/90 sm:via-[#14242f]/35" aria-hidden />
@@ -27,7 +27,7 @@ export function Welcome({ play }: { /** where "Play now" leads: a game one can j
               const Icon = ICONS[i];
               return (
                 <li key={name} className="flex gap-3">
-                  <Icon className="mt-0.5 h-6 w-6 shrink-0 text-[#7a5a2e]" aria-hidden />
+                  <Icon className="mt-0.5 h-6 w-6 shrink-0 text-brass" aria-hidden />
                   <div className="font-body text-[16px] leading-snug"><h2 className="font-display text-[16px] font-bold">{name}</h2><p className="text-ink/80">{text}</p></div>
                 </li>
               );

@@ -434,7 +434,7 @@ export class MapRenderer {
       let c = cache.get(k);
       if (!c) {
         // a little more of the nation's own colour than flat pastel: the relief needs something to work on
-        let hex = mix(landColor(color), color, 0.28);
+        let hex = mix(landColor(color), color, side === 'self' ? 0.66 : 0.28); // and the player's own land glows
         if (s.mode !== 'relations' && (side === 'enemy' || side === 'ally')) hex = mix(hex, SIDE_COLOR[side], side === 'enemy' ? 0.2 : 0.18);
         c = rgb(mix(LAND_BASE, hex, strength));
         cache.set(k, c);

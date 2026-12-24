@@ -38,7 +38,7 @@ export function SettingsDialog({ onClose }: { onClose(): void }) {
               <legend className="text-[16px] font-semibold">{r.name}</legend>
               <div className="mt-1 flex overflow-hidden rounded-sm border border-ink/35">
                 {CHOICES[r.key].map((v) => (
-                  <button key={v} type="button" aria-pressed={s[r.key] === v} onClick={() => setSettings({ [r.key]: v } as Partial<Settings>)} className={`min-h-11 flex-1 border-l border-ink/25 px-1 text-[15px] first:border-l-0 ${s[r.key] === v ? 'bg-wood font-semibold text-amber-50' : 'hover:bg-ink/10'}`}>{r.names[v]}</button>
+                  <button key={v} type="button" aria-pressed={s[r.key] === v} onClick={() => setSettings({ [r.key]: v } as Partial<Settings>)} className={`min-h-11 flex-1 border-l border-ink/25 px-1 text-[15px] first:border-l-0 ${s[r.key] === v ? 'chosen font-bold' : 'hover:bg-ink/10'}`}>{r.names[v]}</button>
                 ))}
               </div>
               <p className="mt-0.5 text-[13px] text-ink/70">{r.note}</p>

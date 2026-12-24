@@ -23,7 +23,7 @@ export function Meter(props: { label: string; value: number; target?: number; to
           )}
         </span>
       </div>
-      <div className="relative h-3 overflow-hidden rounded-full border border-ink/40 bg-[#cdb98d] shadow-inner">
+      <div className="relative h-3 overflow-hidden rounded-full border border-ink/40 bg-ink/15 shadow-inner">
         <div className={`h-full bg-gradient-to-r ${fill} transition-[width] duration-500`} style={{ width: `${value}%` }} />
         {[25, 50, 75].map((t) => (
           <span key={t} className="absolute top-0 h-full w-px bg-ink/25" style={{ left: `${t}%` }} />
@@ -79,7 +79,7 @@ export function Slider(props: {
 
 /** A number with a sign and colour: +12 green, −4 red. */
 export function Delta({ value, suffix = '' }: { value: number; suffix?: string }) {
-  const color = value > 0 ? 'text-[#4b5a22]' : value < 0 ? 'text-[#8a2a22]' : 'text-ink/60';
+  const color = value > 0 ? 'text-good' : value < 0 ? 'text-bad' : 'text-ink/60';
   return (
     <span className={`font-semibold ${color}`}>
       {value > 0 ? '+' : value < 0 ? '−' : '±'}

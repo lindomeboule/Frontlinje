@@ -116,7 +116,7 @@ function Fact({ picture, value, label }: { picture: ReactNode; value: ReactNode;
 function Level({ level }: { level: number }) {
   return (
     <span role="img" aria-label={`level ${level} of ${MAX_LEVEL}`} className="inline-flex shrink-0 gap-[3px]">
-      {Array.from({ length: MAX_LEVEL }, (_, i) => <span key={i} className={`h-2 w-2 rounded-full border border-[#7a5a1d] ${i < level ? 'bg-amber-500' : ''}`} />)}
+      {Array.from({ length: MAX_LEVEL }, (_, i) => <span key={i} className={`h-2 w-2 rounded-full border border-brass ${i < level ? 'bg-amber-500' : ''}`} />)}
     </span>
   );
 }
@@ -124,7 +124,7 @@ function Level({ level }: { level: number }) {
 /** What is being made now, and how far it has come. */
 function UnderWay({ sprite, name, hours, share }: { sprite: SpriteName; name: string; hours: number; share: number }) {
   return (
-    <div className="flex items-center gap-2.5 rounded-sm border border-amber-600/60 bg-amber-200/35 px-2 py-1.5 font-body">
+    <div className="flex items-center gap-2.5 rounded-sm border border-amber-600/60 bg-lit px-2 py-1.5 font-body">
       <Sprite name={sprite} size={36} />
       <div className="min-w-0 flex-1 space-y-1">
         <div className="flex justify-between text-[15px] leading-tight">
@@ -156,7 +156,7 @@ function Waiting({ list, onOff, off = 'Take off the list and get the price back'
   );
 }
 
-const orderClass = (c: Choice): string => `${c.lack.length ? 'seal-gold text-ink' : 'seal-green text-amber-50'} min-h-11 shrink-0 rounded-sm px-1 text-[14px] font-semibold leading-tight`;
+const orderClass = (c: Choice): string => `${c.lack.length ? 'seal-gold text-wood-dark' : 'seal-green text-amber-50'} min-h-11 shrink-0 rounded-sm px-1 text-[14px] font-semibold leading-tight`;
 const orderLabel = (c: Choice, verb: string): string => `${c.lack.length ? `Buy and ${verb.toLowerCase()}` : verb}: ${c.name}`;
 
 /** The phone's list: a short row each. A tap on it tells more, the button orders. */
@@ -180,7 +180,7 @@ function ShortRows({ list, verb, line, more }: { list: Choice[]; verb: string; /
             <button type="button" onClick={c.order} aria-label={orderLabel(c, verb)} className={`${orderClass(c)} w-[66px]`}>{c.lack.length ? `Buy & ${verb.toLowerCase()}` : verb}</button>
           </div>
           {open === c.key && <div className="copy space-y-1 pb-1 pl-11 text-[15px] leading-snug text-ink/80">{more(c)}</div>}
-          {open === c.key && c.lack.length > 0 && c.buy && <div className="copy pb-1 pl-11 text-[14px] font-semibold text-[#7a5a1d]">{purchaseText(c.buy)}</div>}
+          {open === c.key && c.lack.length > 0 && c.buy && <div className="copy pb-1 pl-11 text-[14px] font-semibold text-brass">{purchaseText(c.buy)}</div>}
           {open === c.key && c.lack.length > 0 && <div className="pl-11"><SaveFor c={c} /></div>}
         </li>
       ))}
@@ -206,7 +206,7 @@ function NotYet({ list, open }: { list: Choice[]; open: boolean }) {
             <span className="opacity-50 grayscale"><Sprite name={c.sprite} size={32} /></span>
             <span className="min-w-0 flex-1 text-[15px] leading-tight text-ink/80">
               {c.name}
-              <span className="block text-[13px] text-[#8e2a22]">{c.first ?? cap(missingText(c.lack))}</span>
+              <span className="block text-[13px] text-bad">{c.first ?? cap(missingText(c.lack))}</span>
               {!c.first && <SaveFor c={c} />}
             </span>
             <span className="text-[13px] text-ink/75"><GoodsCost cost={c.cost} lacking={c.lack.map((m) => m.good)} size={14} /></span>
@@ -239,7 +239,7 @@ function Choices({ list, verb, busy, done }: { list: Choice[]; verb: string; bus
                   <GoodsCost cost={c.cost} lacking={c.lack.map((m) => m.good)} size={18} />
                   <span className="text-ink/60">{inTime(c.hours)}</span>
                 </div>
-                {c.lack.length > 0 && c.buy && <div className="copy text-[13px] font-semibold text-[#7a5a1d]">{purchaseText(c.buy)}</div>}
+                {c.lack.length > 0 && c.buy && <div className="copy text-[13px] font-semibold text-brass">{purchaseText(c.buy)}</div>}
                 {c.lack.length > 0 && <SaveFor c={c} />}
               </div>
               <button type="button" onClick={c.order} aria-label={orderLabel(c, verb)} className={`${orderClass(c)} w-[78px]`}>
@@ -295,7 +295,7 @@ function Units({ list, verb, busy, free }: { /** what costs nothing to keep in t
               <span className="ml-auto flex flex-wrap items-center gap-x-2 text-[14px]">
                 <GoodsCost cost={c.cost} lacking={c.lack.map((m) => m.good)} size={18} />
                 <span className="text-ink/60">{inTime(c.hours)}</span>
-                {can(c) && c.lack.length > 0 && c.buy && <span className="copy w-full text-[13px] font-semibold text-[#7a5a1d]">{purchaseText(c.buy)}</span>}
+                {can(c) && c.lack.length > 0 && c.buy && <span className="copy w-full text-[13px] font-semibold text-brass">{purchaseText(c.buy)}</span>}
                 {!c.first && !busy && c.lack.length > 0 && <SaveFor c={c} />}
               </span>
             }
@@ -373,7 +373,7 @@ export function ProvinceSection({ rules, province: p, ownerName, isCapital, stoc
           <p className="text-[15px] font-semibold leading-tight">{extras.length ? 'What it gives extra' : 'Nothing extra yet'}<InfoDot about="extra" /></p>
           {extras.length ? (
             <ul className="text-[15px] leading-snug">
-              {extras.map((x) => <li key={x.from + x.of} className="flex justify-between gap-2"><span>{x.from}</span><span className={`shrink-0 font-semibold ${x.percent > 0 ? 'text-[#4b5a22]' : 'text-[#8e2a22]'}`}>{x.percent > 0 ? '+' : '−'}{Math.abs(x.percent)}% {x.of}</span></li>)}
+              {extras.map((x) => <li key={x.from + x.of} className="flex justify-between gap-2"><span>{x.from}</span><span className={`shrink-0 font-semibold ${x.percent > 0 ? 'text-good' : 'text-bad'}`}>{x.percent > 0 ? '+' : '−'}{Math.abs(x.percent)}% {x.of}</span></li>)}
             </ul>
           ) : <p className="copy text-[14px] text-ink/75">Build a {buildingName('works', p.resource)} here for {WORKS_PERCENT[0]}% more {STOCK_NAME[p.resource]}.</p>}
         </div>
@@ -422,7 +422,7 @@ export function ProvinceSection({ rules, province: p, ownerName, isCapital, stoc
           <div className="flex items-center">
           <div role="tablist" aria-label="Orders" className="flex min-w-0 flex-1 overflow-hidden rounded-sm border border-ink/35 font-display text-[15px] font-semibold">
             {([['build', BUILD, 'barracks'], ['upgrade', UPGRADE, 'factory'], ['recruit', RECRUIT, 'soldier']] as const).map(([id, label, sprite]) => (
-              <button key={id} type="button" role="tab" aria-selected={shown === id} onClick={() => setShown(id)} className={`flex h-11 flex-1 items-center justify-center gap-2 ${shown === id ? 'bg-wood text-amber-50' : 'hover:bg-ink/10'}`}>
+              <button key={id} type="button" role="tab" aria-selected={shown === id} onClick={() => setShown(id)} className={`flex h-11 flex-1 items-center justify-center gap-2 ${shown === id ? 'chosen' : 'hover:bg-ink/10'}`}>
                 <Sprite name={sprite} size={26} /> {label}
               </button>
             ))}

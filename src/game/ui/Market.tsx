@@ -27,9 +27,9 @@ export function PriceLine({ days, now }: { days: number[]; now: number }) {
   const x = (i: number) => Math.round((2 + (i / (all.length - 1)) * (w - 4)) * 10) / 10;
   return (
     <svg width={w} height={h} role="img" aria-label={`Price over ${days.length} days`} className="shrink-0">
-      <path d={`M0 ${y(MARKET_NORMAL)}H${w}`} stroke="#2a1d12" strokeOpacity={0.3} strokeDasharray="2 3" />
-      <path d={all.map((v, i) => `${i ? 'L' : 'M'}${x(i)} ${y(v)}`).join('')} fill="none" stroke="#1d3241" strokeWidth={1.8} strokeLinejoin="round" strokeLinecap="round" />
-      <circle cx={x(all.length - 1)} cy={y(now)} r={2.4} fill={now > MARKET_NORMAL * 1.1 ? '#a63c31' : now < MARKET_NORMAL * 0.9 ? '#55602f' : '#1d3241'} />
+      <path d={`M0 ${y(MARKET_NORMAL)}H${w}`} stroke="rgb(var(--ink))" strokeOpacity={0.3} strokeDasharray="2 3" />
+      <path d={all.map((v, i) => `${i ? 'L' : 'M'}${x(i)} ${y(v)}`).join('')} fill="none" stroke="rgb(var(--ink))" strokeWidth={1.8} strokeLinejoin="round" strokeLinecap="round" />
+      <circle cx={x(all.length - 1)} cy={y(now)} r={2.4} fill={now > MARKET_NORMAL * 1.1 ? 'rgb(var(--bad))' : now < MARKET_NORMAL * 0.9 ? 'rgb(var(--good))' : 'rgb(var(--ink))'} />
     </svg>
   );
 }
@@ -52,7 +52,7 @@ export function Market({ goods, stock, prices, step, days, autoFood, onMarket, o
         <span className="text-[15px] font-semibold">Amount</span>
         <div className="flex overflow-hidden rounded-sm border border-ink/35">
           {AMOUNTS.map((n) => (
-            <button key={n} type="button" aria-pressed={amount === n} onClick={() => setAmount(n)} className={`h-11 min-w-12 px-3 text-[15px] font-semibold ${amount === n ? 'bg-wood text-amber-50' : 'hover:bg-ink/10'}`}>
+            <button key={n} type="button" aria-pressed={amount === n} onClick={() => setAmount(n)} className={`h-11 min-w-12 px-3 text-[15px] font-semibold ${amount === n ? 'chosen' : 'hover:bg-ink/10'}`}>
               {n}
             </button>
           ))}
@@ -76,7 +76,7 @@ export function Market({ goods, stock, prices, step, days, autoFood, onMarket, o
                   <span className="font-semibold">{cap(STOCK_NAME[g.good])}</span> <span className="font-bold">{g.stock.toLocaleString('en-GB')}</span>
                 </div>
                 {days && <PriceLine days={days[g.good]} now={prices[g.good]} />}
-                <div className={`copy text-[13px] ${prices[g.good] > MARKET_NORMAL * 1.1 ? 'text-[#8e2a22]' : 'text-ink/65'}`}>{levelText(prices[g.good])}</div>
+                <div className={`copy text-[13px] ${prices[g.good] > MARKET_NORMAL * 1.1 ? 'text-bad' : 'text-ink/65'}`}>{levelText(prices[g.good])}</div>
               </div>
               <button type="button" disabled={poor} title={poor ? `You need ${buy - stock.money} more money.` : undefined} onClick={() => onMarket(g.good, amount)} className={`seal-green ${button}`}>
                 Buy {amount}

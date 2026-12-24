@@ -83,7 +83,7 @@ export function FinalePage({ view, finale, names, onClose }: { view: NationView;
   return (
     <div className="pointer-events-auto absolute inset-0 z-[42] flex items-center justify-center bg-black/50 p-2 sm:p-4" onClick={onClose}>
       <article role="dialog" aria-label="The end of the game" onClick={(e) => e.stopPropagation()} className="wood-frame flex max-h-full w-[min(96vw,760px)] flex-col rounded-sm border border-amber-500/50 p-1.5 shadow-2xl">
-        <div className="parchment relative min-h-0 flex-1 overflow-y-auto rounded-[2px] px-4 pb-5 pt-4 font-body text-ink sm:px-7">
+        <div className="paper relative min-h-0 flex-1 overflow-y-auto rounded-[2px] px-4 pb-5 pt-4 font-body text-ink sm:px-7">
           <button type="button" onClick={onClose} aria-label="Close" className="absolute right-1 top-1 flex h-11 w-11 items-center justify-center rounded-sm hover:bg-ink/10"><X className="h-5 w-5" aria-hidden /></button>
           <p className="px-9 text-center text-[13px] uppercase tracking-[0.12em] text-ink/70 sm:text-[14px] sm:tracking-[0.2em]">The Frontlinje Gazette · Last edition</p>
           <h1 className="mt-1 text-center font-display text-[28px] font-bold leading-tight sm:text-[36px]">{iWon ? 'Victory!' : 'The war is over'}</h1>
@@ -104,7 +104,7 @@ export function FinalePage({ view, finale, names, onClose }: { view: NationView;
                 <ul className="space-y-1.5">
                   {finale.missions.map((m) => (
                     <li key={m.nation} className="flex gap-2">
-                      {m.done ? <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#3f5a1f]" aria-label="Done" /> : <X className="mt-0.5 h-4 w-4 shrink-0 text-[#7a231d]" aria-label="Not done" />}
+                      {m.done ? <Check className="mt-0.5 h-4 w-4 shrink-0 text-good" aria-label="Done" /> : <X className="mt-0.5 h-4 w-4 shrink-0 text-bad" aria-label="Not done" />}
                       <span><b>{m.nation === view.me ? 'You' : (names?.get(m.nation) ?? view.nations[m.nation]?.name)}</b>: {missionText(m.mission, (id) => view.provinces[id]?.name ?? '')}</span>
                     </li>
                   ))}

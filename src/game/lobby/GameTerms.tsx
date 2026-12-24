@@ -39,7 +39,7 @@ export function GameTerms({ game }: { game: Terms }) {
     <dl className="divide-y divide-ink/15 rounded-sm border border-ink/20 bg-parchment-light/60 font-body text-[15px] leading-snug">
       {gameTerms(game).map(({ Icon, name, value }) => (
         <div key={name} className="flex items-center gap-2.5 px-3 py-1.5">
-          <Icon className="h-4 w-4 shrink-0 text-[#7a5a2e]" aria-hidden />
+          <Icon className="h-4 w-4 shrink-0 text-brass" aria-hidden />
           <dt className="shrink-0 font-semibold">{name}</dt>
           <dd className="min-w-0 flex-1 text-right text-ink/80">{value}</dd>
         </div>

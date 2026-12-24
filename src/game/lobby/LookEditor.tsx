@@ -36,7 +36,7 @@ function Tiles<T extends string>({ label, options, value, flag, onChange }: { la
       <legend className="mb-1 font-display text-[13px] font-semibold text-ink/80">{label}</legend>
       <div className="flex flex-wrap gap-1.5">
         {options.map(([v, name]) => (
-          <label key={v} title={name} className={`relative cursor-pointer rounded-sm border-2 p-0.5 focus-within:outline focus-within:outline-2 focus-within:outline-amber-600 ${v === value ? 'border-ink bg-amber-200/60' : 'border-transparent hover:bg-ink/10'}`}>
+          <label key={v} title={name} className={`relative cursor-pointer rounded-sm border-2 p-0.5 focus-within:outline focus-within:outline-2 focus-within:outline-amber-600 ${v === value ? 'border-ink bg-lit' : 'border-transparent hover:bg-ink/10'}`}>
             <input type="radio" name={label} className="sr-only" checked={v === value} onChange={() => onChange(v)} aria-label={name} />
             <OwnFlag design={flag(v)} width={54} className="block" />
           </label>
@@ -76,7 +76,7 @@ export function LookEditor({ look, tier }: { look: Look; tier: Tier }) {
   return (
     <Sheet title="Colour and flag">
       <div className="flex flex-wrap items-center gap-4">
-        <span className="flex h-[92px] w-[150px] items-center justify-center rounded-sm border border-ink/40" style={{ background: color === undefined ? '#d7c39a' : COUNTRY_COLORS[color] }}>
+        <span className="flex h-[92px] w-[150px] items-center justify-center rounded-sm border border-ink/40" style={{ background: color === undefined ? '#c9d6dc' : COUNTRY_COLORS[color] }}>
           {own ? <OwnFlag design={flag} width={96} /> : <span className="font-body text-[14px] text-ink/80">The country's flag</span>}
         </span>
         <p className="min-w-[200px] flex-1 font-body text-[15px]">Your country looks like this in all your games. If two players in a game have the same colour, the one who came first has it there. You can also give your armies names of up to {ARMY_NAME_MAX} letters, on the army's card; only you and your allies see them.</p>

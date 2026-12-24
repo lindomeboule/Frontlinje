@@ -75,7 +75,7 @@ export function LettersBody(p: LettersProps) {
         const last = talkIn(c, p.talk!.talks).at(-1), news = p.talk!.unreadIn(c);
         return (
           <li key={circleKey(c)}>
-            <button type="button" onClick={() => p.talk!.onOpen(c)} className="flex min-h-12 w-full items-center gap-2.5 bg-[#4b5a22]/10 px-1 py-1.5 text-left hover:bg-[#4b5a22]/20">
+            <button type="button" onClick={() => p.talk!.onOpen(c)} className="flex min-h-12 w-full items-center gap-2.5 bg-good/10 px-1 py-1.5 text-left hover:bg-good/20">
               <Users className="h-4 w-4 shrink-0" aria-hidden />
               <span className="min-w-0 flex-1 leading-tight">
                 <span className="block truncate text-[16px]"><b>{circleName(view)}</b> <span className="text-ink/70">· {joinNames(c.filter((n) => n !== me).map(country))}</span></span>
@@ -147,7 +147,7 @@ function Talk({ talk, me, onReport, nameOf, signOf }: { talk: Said[]; me: Nation
         const mine = l.from === me;
         return (
           <li key={l.id} ref={i === talk.length - 1 ? end : undefined} className={`flex ${mine ? 'justify-end' : ''}`}>
-            <div className={`max-w-[85%] rounded-sm border px-2.5 py-1.5 ${mine ? 'border-amber-700/40 bg-amber-200/50' : 'border-ink/20 bg-parchment-light'}`}>
+            <div className={`max-w-[85%] rounded-sm border px-2.5 py-1.5 ${mine ? 'border-amber-700/40 bg-lit' : 'border-ink/20 bg-parchment-light'}`}>
               {nameOf && !mine && <p className="text-[13px] font-semibold text-ink/75">{nameOf(l.from)}</p>}
               {signOf?.(l)}
               {l.text && <p className="whitespace-pre-wrap break-words text-[15px] leading-snug">{l.text}</p>}
@@ -189,7 +189,7 @@ export function LettersPanel({ onClose, ...body }: LettersProps & { onClose(): v
   return (
     <aside aria-label={LETTERS} className="absolute bottom-0 right-0 top-0 z-20 flex w-full max-w-[440px] flex-col p-2 sm:p-3">
       <div className="wood-frame flex min-h-0 flex-1 flex-col rounded-sm border border-amber-500/50 p-1.5 shadow-[0_10px_40px_rgba(0,0,0,0.6)]">
-        <div className="parchment flex min-h-0 flex-1 flex-col rounded-[2px] border border-amber-600/40 text-ink">
+        <div className="paper flex min-h-0 flex-1 flex-col rounded-[2px] border border-amber-600/40 text-ink">
           <header className="flex items-center gap-3 border-b border-ink/20 px-4 py-3">
             <h2 className="min-w-0 flex-1 font-display text-[26px] font-bold leading-[1.05] tracking-wide">{LETTERS}<InfoDot about="letters" /></h2>
             <button type="button" onClick={onClose} aria-label="Close" className="-mr-1 flex h-11 w-11 items-center justify-center rounded-sm hover:bg-ink/10"><X className="h-5 w-5" aria-hidden /></button>

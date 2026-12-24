@@ -29,7 +29,7 @@ const pct = (value: number, of: number): string => `${Math.max(0, Math.min(100, 
 function Bar({ value, of, tone = 'gold' }: { value: number; of: number; tone?: 'gold' | 'green' }) {
   const fill = tone === 'green' ? 'from-[#55602f] to-[#8c9a52]' : 'from-[#8a6a3a] to-[#c9a35d]';
   return (
-    <div className="h-2.5 overflow-hidden rounded-full border border-ink/35 bg-[#cdb98d] shadow-inner">
+    <div className="h-2.5 overflow-hidden rounded-full border border-ink/35 bg-ink/15 shadow-inner">
       <div className={`h-full bg-gradient-to-r ${fill} transition-[width] duration-500`} style={{ width: pct(value, of) }} />
     </div>
   );
@@ -55,7 +55,7 @@ export function ScoreBody({ view }: { view: NationView }) {
         <section className="space-y-2">
           <h3 className="border-b border-ink/25 pb-1 font-display text-[15px] font-semibold tracking-wide text-ink/85">{TEAMS}<InfoDot about="teams" /></h3>
           {rankTeams(view.nations, view.scores).map((t) => (
-            <div key={t.team} className={view.nations[view.me]?.team === t.team ? 'rounded-sm bg-amber-200/40 px-1' : 'px-1'}>
+            <div key={t.team} className={view.nations[view.me]?.team === t.team ? 'rounded-sm bg-lit px-1' : 'px-1'}>
               <div className="flex items-baseline justify-between gap-2 text-[15px]"><b>Team {t.team}</b><span className="text-[13px] text-ink/75">{toGoal(t.total, teamLine(size))}</span></div>
               <div className="break-words text-[14px]">{t.members.map(nameOf).join(' · ')}</div>
               <Bar value={t.total} of={teamLine(size)} tone={view.nations[view.me]?.team === t.team ? 'green' : 'gold'} />
@@ -98,7 +98,7 @@ export function ScoreBody({ view }: { view: NationView }) {
           {nations.map((r, i) => {
             const n = view.nations[r.nation];
             return (
-              <li key={r.nation} className={r.nation === view.me ? 'rounded-sm bg-amber-200/40 px-1' : 'px-1'}>
+              <li key={r.nation} className={r.nation === view.me ? 'rounded-sm bg-lit px-1' : 'px-1'}>
                 <div className="flex items-center gap-2 text-[15px]">
                   <span className="w-6 text-right text-ink/60">{i + 1}.</span>
                   <span className="h-3 w-3 shrink-0 rounded-full border border-ink/50" style={{ background: n?.color }} aria-hidden />
@@ -148,7 +148,7 @@ export function ScorePanel({ view, onClose }: { view: NationView; onClose(): voi
       <div className="wood-frame flex min-h-0 flex-1 flex-col rounded-sm border border-amber-500/50 p-1.5 shadow-[0_10px_40px_rgba(0,0,0,0.6)]">
         <div className="parchment flex min-h-0 flex-1 flex-col rounded-[2px] border border-amber-600/40 text-ink">
           <header className="flex items-start gap-3 border-b border-ink/20 px-4 pb-3 pt-4">
-            <Trophy className="mt-1 h-7 w-7 shrink-0 text-[#7a5a1d]" aria-hidden />
+            <Trophy className="mt-1 h-7 w-7 shrink-0 text-brass" aria-hidden />
             <div className="min-w-0 flex-1">
               <h2 className="font-display text-[26px] font-bold leading-[1.05] tracking-wide">{SCOREBOARD}</h2>
               <p className="font-body text-[15px] italic text-ink/75">

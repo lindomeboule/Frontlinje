@@ -63,7 +63,7 @@ export function MapSearch({ view, onFind, onClose, start = '' }: { view: NationV
         <ul className="mt-1 max-h-[45vh] overflow-y-auto">
           {found.map((f, i) => (
             <li key={`${f.kind}${f.province}`}>
-              <button type="button" onClick={() => go(f)} aria-current={i === on ? 'true' : undefined} className={`flex min-h-11 w-full items-center gap-3 rounded-sm px-2 text-left font-body ${i === on ? 'bg-wood text-amber-50' : 'hover:bg-ink/10'}`}>
+              <button type="button" onClick={() => go(f)} aria-current={i === on ? 'true' : undefined} className={`flex min-h-11 w-full items-center gap-3 rounded-sm px-2 text-left font-body ${i === on ? 'chosen' : 'hover:bg-ink/10'}`}>
                 <Flag nation={flags[f.nation]} own={view.nations[f.nation].flag} width={30} />
                 <span className="min-w-0 flex-1 truncate text-[16px] font-semibold">{f.name}</span>
                 <span className="max-w-[45%] shrink-0 truncate text-[14px] opacity-75">{f.kind === 'country' ? 'Country' : view.nations[f.nation].name}</span>

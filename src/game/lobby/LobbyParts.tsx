@@ -1,4 +1,4 @@
-// Shared pieces of the lobby screens: the parchment panel over the map, a nation picker and inputs.
+// Shared pieces of the lobby screens: the paper panel over the map, a nation picker and inputs.
 import { Search } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { colorNations } from '../../sim';
@@ -68,12 +68,12 @@ export function LobbyMap({ choice, onChoose, taken, map }: { choice: number | nu
   );
 }
 
-/** The wooden frame with parchment that every lobby screen sits in, like the start screen. */
+/** The wooden frame with paper that every lobby screen sits in, like the start screen. */
 export function LobbyPanel({ label, title, lead, children }: { label: string; title: string; lead?: ReactNode; children: ReactNode }) {
   return (
     <div className="pointer-events-none absolute inset-0 z-20 flex items-center p-3 sm:p-6">
       <section aria-label={label} className="wood-frame pointer-events-auto flex max-h-full w-[min(94vw,440px)] flex-col rounded-sm border border-amber-500/50 p-1.5 shadow-[0_10px_40px_rgba(0,0,0,0.6)]">
-        <div className="parchment flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto rounded-[2px] border border-amber-600/40 p-4 text-ink">
+        <div className="paper flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto rounded-[2px] border border-amber-600/40 p-4 text-ink">
           <header className="shrink-0">
             <h1 className="font-display text-[30px] font-bold leading-none tracking-wide">{title}</h1>
             {lead && <p className="mt-1 font-body text-[16px] italic text-ink/75">{lead}</p>}
@@ -87,7 +87,7 @@ export function LobbyPanel({ label, title, lead, children }: { label: string; ti
 
 export function ErrorText({ children }: { children: ReactNode }) {
   return (
-    <p role="alert" className="rounded-sm bg-[#7a231d]/15 px-3 py-2 font-body text-[14px]">
+    <p role="alert" className="rounded-sm bg-bad/15 px-3 py-2 font-body text-[14px]">
       {children}
     </p>
   );

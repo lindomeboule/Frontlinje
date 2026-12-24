@@ -13,11 +13,11 @@ const NOTHING = 'Nothing much happened.';
 const CONTINUE = 'Continue playing';
 const since = (date: string): string => `Since ${date}`;
 const PART: Record<AwayPart, { title: string; icon: LucideIcon; tone: string }> = {
-  urgent: { title: 'Needs your attention', icon: AlertTriangle, tone: 'text-[#8e2a22]' },
-  lost: { title: 'Land lost', icon: TrendingDown, tone: 'text-[#8e2a22]' },
-  won: { title: 'Land won', icon: TrendingUp, tone: 'text-[#4b5a22]' },
-  battles: { title: 'Your battles', icon: Swords, tone: 'text-[#7a5a1d]' },
-  work: { title: 'Finished', icon: Hammer, tone: 'text-[#7a5a1d]' },
+  urgent: { title: 'Needs your attention', icon: AlertTriangle, tone: 'text-bad' },
+  lost: { title: 'Land lost', icon: TrendingDown, tone: 'text-bad' },
+  won: { title: 'Land won', icon: TrendingUp, tone: 'text-good' },
+  battles: { title: 'Your battles', icon: Swords, tone: 'text-brass' },
+  work: { title: 'Finished', icon: Hammer, tone: 'text-brass' },
 };
 
 /** a piece of news was chosen: the map goes to `province`, with its orders in view when `to` is given */
@@ -60,13 +60,13 @@ export function AwaySummaryBody({ view, away, onGo }: { view: NationView; away: 
   return (
     <>
       <h2 className="flex items-center gap-2 font-display text-[22px] font-bold leading-tight">
-        <Hourglass className="h-5 w-5 shrink-0 text-[#7a5a1d]" aria-hidden /> {TITLE}
+        <Hourglass className="h-5 w-5 shrink-0 text-brass" aria-hidden /> {TITLE}
       </h2>
       <p className="font-body text-[15px] italic text-ink/75">{since(calendarDate(away.since, view.map))}</p>
       <div className="mt-2 min-h-0 flex-1 space-y-4 overflow-y-auto font-body">
         {figures.length > 0 && (
           <ul className="flex flex-wrap gap-x-4 gap-y-1 rounded-sm border border-ink/20 bg-parchment-light/60 px-3 py-1.5 text-[15px]">
-            {figures.map((f) => <li key={f.label}><b className={`text-[19px] ${f.bad ? 'text-[#8e2a22]' : ''}`}>{f.n}</b> {f.label}</li>)}
+            {figures.map((f) => <li key={f.label}><b className={`text-[19px] ${f.bad ? 'text-bad' : ''}`}>{f.n}</b> {f.label}</li>)}
           </ul>
         )}
         {report.parts.map((p) => <Part key={p.part} {...p} onGo={onGo} />)}

@@ -23,7 +23,7 @@ const ROWS: [string, (t: Tier) => string][] = [
 ];
 
 export function TierTable({ mine }: { mine?: Tier }) {
-  const cell = (t: Tier) => `px-1.5 py-2 text-center ${t === mine ? 'bg-amber-200/60 font-bold' : ''}`;
+  const cell = (t: Tier) => `px-1.5 py-2 text-center ${t === mine ? 'bg-lit font-bold' : ''}`;
   return (
     <div className="overflow-x-auto">
       <table className="w-full border-collapse font-body text-[15px]">
@@ -80,7 +80,7 @@ export function Membership({ standing }: { standing: Standing }) {
       <Sheet title="Membership">
         <div className="flex flex-wrap items-center gap-x-6 gap-y-1 rounded-sm bg-ink/[0.07] px-3 py-2 font-body text-[17px]">
           <span><b>{TIER_NAME[standing.tier]}</b>{standing.until !== null && <span className="text-[15px] text-ink/75"> until {date(standing.until)}</span>}</span>
-          <span className="flex items-center gap-1.5"><Medal className="h-5 w-5 text-[#7a5a1d]" aria-hidden /> <b>{standing.medals}</b> medals</span>
+          <span className="flex items-center gap-1.5"><Medal className="h-5 w-5 text-brass" aria-hidden /> <b>{standing.medals}</b> medals</span>
         </div>
         <TierTable mine={standing.tier} />
         <div className="flex gap-2">

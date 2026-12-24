@@ -35,9 +35,9 @@ export function UnitValues({ unit }: { unit: Recruit }) {
   const [attack, defence, hp] = plane ? [PLANES[unit].attack, PLANES[unit].defence, PLANES[unit].hp] : [ATTACK_PER_UNIT[unit], DEFENSE_PER_UNIT[unit], UNIT_HP[unit]];
   return (
     <div className="flex gap-3">
-      <Value icon={Swords} label="Attack" value={attack} of={of.power} color="#b23a2b" />
-      <Value icon={Shield} label="Defence" value={defence} of={of.power} color="#35688c" />
-      <Value icon={Heart} label="HP" value={hp} of={of.hp} color="#55752f" />
+      <Value icon={Swords} label="Attack" value={attack} of={of.power} color="#cf4f3f" />
+      <Value icon={Shield} label="Defence" value={defence} of={of.power} color="#4f8dbb" />
+      <Value icon={Heart} label="HP" value={hp} of={of.hp} color="#6f9440" />
     </div>
   );
 }
@@ -72,7 +72,7 @@ export function UnitLine({ unit }: { unit: Recruit }) {
   const v = isPlane(unit) ? [PLANES[unit].attack, PLANES[unit].defence, PLANES[unit].hp] : [ATTACK_PER_UNIT[unit], DEFENSE_PER_UNIT[unit], UNIT_HP[unit]];
   return (
     <span className="flex items-center gap-2 text-[15px] font-bold leading-none" role="img" aria-label={`Attack ${v[0]}, defence ${v[1]}, HP ${v[2]}`}>
-      {([[Swords, '#b23a2b'], [Shield, '#35688c'], [Heart, '#55752f']] as const).map(([Icon, color], i) => <span key={color} className="flex items-center gap-0.5"><Icon className="h-3.5 w-3.5" style={{ color }} aria-hidden />{v[i]}</span>)}
+      {([[Swords, '#cf4f3f'], [Shield, '#4f8dbb'], [Heart, '#6f9440']] as const).map(([Icon, color], i) => <span key={color} className="flex items-center gap-0.5"><Icon className="h-3.5 w-3.5" style={{ color }} aria-hidden />{v[i]}</span>)}
     </span>
   );
 }
@@ -98,7 +98,7 @@ export function UnitCard({ unit, locked, action, foot, free = false }: { unit: R
         {foot}
       </div>
       {unit !== 'drone' && <div className="mt-1.5 border-t border-ink/10 pt-1.5">{free ? <span className="text-[13px] text-ink/75">Costs nothing to keep</span> : <DailyKeep unit={unit} />}</div>}
-      {locked && <div className="mt-1.5 flex items-center gap-1.5 text-[14px] font-semibold text-[#8e2a22]"><Lock className="h-4 w-4" aria-hidden />{locked}</div>}
+      {locked && <div className="mt-1.5 flex items-center gap-1.5 text-[14px] font-semibold text-bad"><Lock className="h-4 w-4" aria-hidden />{locked}</div>}
     </li>
   );
 }

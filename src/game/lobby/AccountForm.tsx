@@ -47,7 +47,7 @@ export function AccountForm({ start = 'create', mail, onDone }: { start?: 'creat
       {way !== 'forgot' && (
         <div className="flex overflow-hidden rounded-sm border border-ink/35" role="tablist" aria-label={ACCOUNT.title}>
           {(['create', 'login'] as const).map((w) => (
-            <button key={w} type="button" role="tab" aria-selected={w === way} onClick={() => go(w)} className={`h-11 flex-1 font-display text-[15px] font-semibold ${w === way ? 'bg-wood text-amber-50' : 'hover:bg-ink/10'}`}>
+            <button key={w} type="button" role="tab" aria-selected={w === way} onClick={() => go(w)} className={`h-11 flex-1 font-display text-[15px] font-semibold ${w === way ? 'chosen' : 'hover:bg-ink/10'}`}>
               {ACCOUNT[w]}
             </button>
           ))}
@@ -84,7 +84,7 @@ export function AccountForm({ start = 'create', mail, onDone }: { start?: 'creat
           </p>
         )}
         {error && <ErrorText>{error}</ErrorText>}
-        {note && <p role="status" className="rounded-sm bg-[#55602f]/15 px-3 py-2 font-body text-[15px]">{note}</p>}
+        {note && <p role="status" className="rounded-sm bg-good/15 px-3 py-2 font-body text-[15px]">{note}</p>}
         <button type="submit" disabled={busy} className={primaryButton}>
           {way === 'create' ? <UserPlus className="h-5 w-5" aria-hidden /> : <LogIn className="h-5 w-5" aria-hidden />} {way === 'forgot' ? ACCOUNT.send : ACCOUNT[way]}
         </button>

@@ -41,7 +41,7 @@ export function ToDoBody(p: ListProps) {
     <div className="space-y-4">
       <div role="tablist" aria-label="Lists" className="mt-1 flex overflow-hidden rounded-sm border border-ink/35 font-display text-[15px] font-semibold">
         {([['toDo', TO_DO], ['plan', 'Production'], ['provinces', 'Provinces']] as const).map(([id, label]) => (
-          <button key={id} type="button" role="tab" aria-selected={list === id} onClick={() => setList((last = id))} className={`h-11 flex-1 ${list === id ? 'bg-wood text-amber-50' : 'hover:bg-ink/10'}`}>{label}</button>
+          <button key={id} type="button" role="tab" aria-selected={list === id} onClick={() => setList((last = id))} className={`h-11 flex-1 ${list === id ? 'chosen' : 'hover:bg-ink/10'}`}>{label}</button>
         ))}
       </div>
       {list === 'toDo' ? <Waiting {...p} /> : list === 'plan' ? <Production view={p.view} order={p.order} onProvince={p.onProvince} /> : <Provinces {...p} />}
@@ -56,7 +56,7 @@ function Provinces({ view, onProvince }: ListProps) {
   return (
     <div className="space-y-4 font-body">
       <p className="text-[15px] text-ink/80">Sorted by what they make<InfoDot about="production" /></p>
-      {trend.lost > 0 ? <p className="copy text-[15px] font-semibold text-[#8e2a22]">Goods or pay are missing: morale falls by {trend.lost} a day in every province.</p>
+      {trend.lost > 0 ? <p className="copy text-[15px] font-semibold text-bad">Goods or pay are missing: morale falls by {trend.lost} a day in every province.</p>
         : held && <p className="copy text-[15px] text-ink/75">Morale can rise to {Math.max(0, MORALE_CAP - trend.tax - trend.wars)}% at most: {held}. A hospital raises it.</p>}
       {groups.filter((g) => g.provinces.length).map((g) => (
         <section key={g.good}>
@@ -75,8 +75,8 @@ function Provinces({ view, onProvince }: ListProps) {
                   </span>
                   <span className="shrink-0 text-right leading-tight">
                     <span className="block font-bold">{p.extra > 0 && <span className="mr-1.5 rounded-sm bg-[#4b5a22] px-1 text-[13px] font-semibold text-amber-50">+{p.extra}%</span>}+{p.perDay}</span>
-                    <span className={`block text-[13px] ${p.morale < 35 ? 'font-semibold text-[#8e2a22]' : 'text-ink/70'}`}>{p.morale}% morale</span>
-                    {p.towards !== p.morale && <span className={`block text-[13px] font-semibold ${p.towards > p.morale ? 'text-[#4b5a22]' : 'text-[#8e2a22]'}`}>{p.towards > p.morale ? 'rises' : 'falls'} to {p.towards}%</span>}
+                    <span className={`block text-[13px] ${p.morale < 35 ? 'font-semibold text-bad' : 'text-ink/70'}`}>{p.morale}% morale</span>
+                    {p.towards !== p.morale && <span className={`block text-[13px] font-semibold ${p.towards > p.morale ? 'text-good' : 'text-bad'}`}>{p.towards > p.morale ? 'rises' : 'falls'} to {p.towards}%</span>}
                   </span>
                   <ChevronRight className="h-4 w-4 shrink-0 text-ink/60" aria-hidden />
                 </button>
@@ -112,7 +112,7 @@ function Waiting({ view, order, onProvince, onArmy }: ListProps) {
                 <button type="button" onClick={() => onProvince(p.id, 'build')} className={row}>
                   <span className="min-w-0 flex-1 leading-tight">
                     <span className="block truncate font-semibold">{p.name}</span>
-                    <span className={`block text-[14px] ${p.ready ? 'font-semibold text-[#4b5a22]' : 'italic text-ink/70'}`}>{p.ready ? 'Can build now' : 'Too little in store'}</span>
+                    <span className={`block text-[14px] ${p.ready ? 'font-semibold text-good' : 'italic text-ink/70'}`}>{p.ready ? 'Can build now' : 'Too little in store'}</span>
                   </span>
                   <ChevronRight className="h-4 w-4 shrink-0 text-ink/60" aria-hidden />
                 </button>

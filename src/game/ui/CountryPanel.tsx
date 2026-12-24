@@ -192,7 +192,7 @@ export function CountryPanelBody({ info, onPolicy, onDiplomacy, onMarket, onAuto
             role="tab"
             aria-selected={tab === t.id}
             onClick={() => setTab(t.id)}
-            className={`-mb-px flex min-h-11 min-w-0 flex-col items-center gap-0 border-b-2 font-semibold transition-colors ${compact ? 'flex-auto justify-center px-1 font-body text-[15px]' : 'flex-1 justify-end pt-0.5 font-display text-[13px]'} ${tab === t.id ? 'border-[#7a231d] text-ink' : 'border-transparent text-ink/55 hover:text-ink'}`}
+            className={`-mb-px flex min-h-11 min-w-0 flex-col items-center gap-0 border-b-2 font-semibold transition-colors ${compact ? 'flex-auto justify-center px-1 font-body text-[15px]' : 'flex-1 justify-end pt-0.5 font-display text-[13px]'} ${tab === t.id ? 'border-mark text-ink' : 'border-transparent text-ink/55 hover:text-ink'}`}
           >
             {!compact && t.sprite && (
               <span className={tab === t.id ? '' : 'opacity-70'}>
@@ -340,7 +340,7 @@ function Economy({ info, onPolicy, onMarket, onAutoFood }: { info: CountryInfo; 
           <div className="flex justify-between"><dt>Pay to armies and spies</dt><dd className="font-semibold">−{info.own.pay}</dd></div>
           <div className="flex justify-between border-t border-ink/20 pt-1 font-bold"><dt>Left</dt><dd><Delta value={now.net - info.own.pay} suffix=" money" /></dd></div>
         </dl>
-        {now.net < info.own.pay && <p className="copy font-body text-[14px] font-semibold text-[#8e2a22]">{stock.money > 0 ? `The treasury lasts ${Math.max(1, Math.floor(stock.money / (info.own.pay - now.net)))} more days.` : 'The armies cannot be paid.'} Unpaid armies cost morale.</p>}
+        {now.net < info.own.pay && <p className="copy font-body text-[14px] font-semibold text-bad">{stock.money > 0 ? `The treasury lasts ${Math.max(1, Math.floor(stock.money / (info.own.pay - now.net)))} more days.` : 'The armies cannot be paid.'} Unpaid armies cost morale.</p>}
       </Section>
 
       <div id={STORES_ID}><Section title="Stores" info="stores">
@@ -389,7 +389,7 @@ function Diplomacy({ info, onDiplomacy }: { info: CountryInfo; onDiplomacy: Coun
               </span>
             )}
           </p>
-          {info.promisedUntil !== undefined && <p className="rounded-sm bg-[#4b5a22]/15 px-2.5 py-1.5 font-body text-[15px]">You have promised each other peace until day {info.promisedUntil}.</p>}
+          {info.promisedUntil !== undefined && <p className="rounded-sm bg-good/15 px-2.5 py-1.5 font-body text-[15px]">You have promised each other peace until day {info.promisedUntil}.</p>}
           {info.letter}
           {!info.actions.length && <p className="copy font-body text-[14px] italic text-ink/70">Nothing to do just now.</p>}
           <div className="grid gap-2">
@@ -460,7 +460,7 @@ function TradeForm({ stock, onSend }: { stock: Stock; onSend(t: Trade): void }) 
           {STOCK_KEYS.map((k) => <option key={k} value={k}>{STOCK_NAME[k]}</option>)}
         </select>
       </div>
-      {giveAmount > stock[give] && <p className="copy text-[13px] italic text-[#7a231d]">You only have {stock[give]} {STOCK_NAME[give]}.</p>}
+      {giveAmount > stock[give] && <p className="copy text-[13px] italic text-bad">You only have {stock[give]} {STOCK_NAME[give]}.</p>}
       <button type="submit" disabled={!ok} className="h-11 w-full rounded-sm border border-ink/40 font-display text-[14px] font-semibold hover:bg-ink/10 disabled:opacity-50">
         Send the proposal
       </button>

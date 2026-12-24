@@ -18,6 +18,8 @@ export interface BottomSheetProps {
   exactPeek?: number;
   /** what is in it: when it changes, the reading starts from the top */
   content?: string;
+  /** something to read lies in it: the light ground */
+  reading?: boolean;
   /** a small picture before the title, and a line under it */
   icon?: ReactNode;
   sub?: string;
@@ -28,7 +30,7 @@ export interface BottomSheetProps {
 interface Drag { pointerId: number; startY: number; startH: number; samples: DragSample[] }
 
 /** A card that slides up from the tab bar: drag the handle to resize, flick to move one stop. */
-export function BottomSheet({ stop, onStop, title, children, bottomOffset, topOffset = 0, minPeek, exactPeek, content, icon, sub, action }: BottomSheetProps) {
+export function BottomSheet({ stop, onStop, title, children, bottomOffset, topOffset = 0, minPeek, exactPeek, content, reading, icon, sub, action }: BottomSheetProps) {
   const [viewportH, setViewportH] = useState(() => window.innerHeight);
   const [dragH, setDragH] = useState<number | null>(null);
   const drag = useRef<Drag | null>(null);
@@ -90,7 +92,7 @@ export function BottomSheet({ stop, onStop, title, children, bottomOffset, topOf
       className="wood-frame fixed overflow-hidden inset-x-0 z-30 flex flex-col rounded-t-md border border-b-0 border-amber-500/50 p-1.5 pb-0 shadow-[0_-8px_30px_rgba(0,0,0,0.55)]"
       style={{ bottom: bottomOffset, left: 'env(safe-area-inset-left)', right: 'env(safe-area-inset-right)', height, transition: dragH === null ? 'height 160ms ease-out' : 'none' }}
     >
-      <div className="parchment flex min-h-0 flex-1 flex-col rounded-t-[3px] border border-b-0 border-amber-600/40 text-ink">
+      <div className={`${reading ? 'paper' : 'parchment'} flex min-h-0 flex-1 flex-col rounded-t-[3px] border border-b-0 border-amber-600/40 text-ink`}>
         <div className="flex shrink-0 items-center">
           <div
             data-testid="sheet-handle"

@@ -68,7 +68,7 @@ function Report({ view, e, onClose }: { view: NationView; e: ReportEvent; onClos
       <section role="dialog" aria-modal="true" aria-label="Battle report" onClick={(k) => k.stopPropagation()} className="wood-frame flex max-h-full w-[min(94vw,460px)] flex-col rounded-sm border border-amber-500/50 p-1.5 shadow-2xl">
         <div className="parchment min-h-0 flex-1 overflow-y-auto rounded-[2px] p-4 font-body text-ink">
           <div className="flex items-start gap-2">
-            <Swords className="mt-1 h-5 w-5 shrink-0 text-[#7a5a1d]" aria-hidden />
+            <Swords className="mt-1 h-5 w-5 shrink-0 text-brass" aria-hidden />
             <div className="min-w-0 flex-1">
               <h2 className="font-display text-[20px] font-bold leading-tight">Battle {PLACE[e.place]} {view.provinces[e.province]?.name}</h2>
               <p className="text-[15px] italic text-ink/75">{calendarDate(e.tick, view.map)} · it lasted {inTime(e.hours)}</p>
@@ -82,12 +82,12 @@ function Report({ view, e, onClose }: { view: NationView; e: ReportEvent; onClos
               return (
                 <div key={s.nation} className="rounded-sm border border-ink/20 bg-parchment-light/60 px-2.5 py-2">
                   <div className="flex items-center gap-2 text-[16px] font-bold leading-tight"><Flag nation={flags[s.nation]} own={view.nations[s.nation]?.flag} width={28} /><span className="min-w-0 truncate">{s.nation === view.me ? 'You' : name(s.nation)}</span></div>
-                  <p className="mt-0.5 text-[14px] text-ink/75">Lost <b className={lost ? 'text-[#8e2a22]' : ''}>{lost}</b> of {unitsText(brought)}</p>
+                  <p className="mt-0.5 text-[14px] text-ink/75">Lost <b className={lost ? 'text-bad' : ''}>{lost}</b> of {unitsText(brought)}</p>
                   <ul className="mt-1 text-[15px]">
                     {UNIT_TYPES.filter((t) => s.brought[t]).map((t) => (
                       <li key={t} className="flex items-center gap-1.5">
                         <Sprite name={unitSprite(t)} size={24} /><span className="min-w-0 flex-1 truncate">{cap(UNIT_NAME[t])}</span><span className="font-semibold">{s.brought[t]}</span>
-                        <span className={`w-9 text-right font-semibold ${s.lost[t] ? 'text-[#8e2a22]' : 'text-ink/50'}`}>{s.lost[t] ? `−${s.lost[t]}` : '0'}</span>
+                        <span className={`w-9 text-right font-semibold ${s.lost[t] ? 'text-bad' : 'text-ink/50'}`}>{s.lost[t] ? `−${s.lost[t]}` : '0'}</span>
                       </li>
                     ))}
                   </ul>

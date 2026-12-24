@@ -7,7 +7,7 @@ export function GoodsCost({ cost, lacking = [], size = 16 }: { cost: Partial<Sto
   return (
     <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
       {STOCK_KEYS.filter((k) => cost[k]).map((k) => (
-        <span key={k} title={STOCK_NAME[k]} className={`inline-flex items-center gap-0.5 ${lacking.includes(k) ? 'font-semibold text-[#8e2a22]' : ''}`}>
+        <span key={k} title={STOCK_NAME[k]} className={`inline-flex items-center gap-0.5 ${lacking.includes(k) ? 'font-semibold text-bad' : ''}`}>
           <Sprite name={k} size={size} />
           {cost[k]}
         </span>
@@ -20,7 +20,7 @@ export function GoodsCost({ cost, lacking = [], size = 16 }: { cost: Partial<Sto
 export function Bar({ value, tone = 'ink' }: { value: number; tone?: 'ink' | 'red' }) {
   return (
     <span className="block h-1.5 w-full overflow-hidden rounded-full bg-ink/15" aria-hidden>
-      <span className={`block h-full rounded-full ${tone === 'red' ? 'bg-[#8e2a22]' : 'bg-ink/65'}`} style={{ width: `${Math.round(Math.max(0, Math.min(1, value)) * 100)}%` }} />
+      <span className={`block h-full rounded-full ${tone === 'red' ? 'bg-bad' : 'bg-ink/65'}`} style={{ width: `${Math.round(Math.max(0, Math.min(1, value)) * 100)}%` }} />
     </span>
   );
 }
