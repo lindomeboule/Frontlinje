@@ -4,8 +4,8 @@ export const STEPS_PER_HOUR = 6;
 export const STEPS_PER_DAY = 144;
 /** hit points of one unit of each kind */
 export const UNIT_HP: Record<UnitType, number> = { infantry: 10, cavalry: 12, artillery: 8, armored: 16, engineer: 8, mountain: 10, machinegun: 8, tank: 25, storm: 12, train: 30, hero: 60, ship: 10, destroyer: 14, submarine: 10, battleship: 40 };
-/** 8, 16, 6 and 24 km/h: twice what men and horses really manage in a day, so that something has happened when the player looks in; ships at 8 and 16 */
-export const SPEED_M_PER_STEP: Record<UnitType, number> = { infantry: 1333, cavalry: 2667, artillery: 1000, armored: 4000, engineer: 1333, mountain: 1333, machinegun: 1000, tank: 1000, storm: 1333, train: 2667, hero: 2667, ship: 1333, destroyer: 2667, submarine: 1333, battleship: 1333 };
+/** land troops at 9.6, 19.2, 7.2 and 28.8 km/h: well over twice what men and horses really manage in a day, so that something has happened when the player looks in; ships at 8 and 16 */
+export const SPEED_M_PER_STEP: Record<UnitType, number> = { infantry: 1600, cavalry: 3200, artillery: 1200, armored: 4800, engineer: 1600, mountain: 1600, machinegun: 1200, tank: 1200, storm: 1600, train: 3200, hero: 3200, ship: 1333, destroyer: 2667, submarine: 1333, battleship: 1333 };
 /** hp damage per unit and combat round */
 export const ATTACK_PER_UNIT: Record<UnitType, number> = { infantry: 2, cavalry: 3, artillery: 5, armored: 6, engineer: 1, mountain: 2, machinegun: 2, tank: 9, storm: 5, train: 7, hero: 10, ship: 0, destroyer: 4, submarine: 7, battleship: 9 };
 /** the same, for units fighting in a province their own nation owns; for warships: on patrol */

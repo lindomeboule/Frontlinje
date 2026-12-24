@@ -4,15 +4,15 @@ import { applyOrder } from '../../src/sim/orders';
 import { step } from '../../src/sim/step';
 import { tiny } from './helpers';
 
-test('army covers 30 km in 23 steps and reports arrival', () => {
+test('army covers 30 km in 19 steps and reports arrival', () => {
   const g = tiny();
   applyOrder(g, { type: 'move', nation: 0, army: 0, to: 1 });
-  for (let i = 0; i < 22; i++) step(g);
+  for (let i = 0; i < 18; i++) step(g);
   expect(g.armies[0].at).toBe(0);
   step(g);
   expect(g.armies[0]).toMatchObject({ at: 1, path: [], progressM: 0 });
   expect(g.events.at(-1)).toMatchObject({ type: 'arrived', army: 0, province: 1 });
-  expect(g.tick).toBe(23);
+  expect(g.tick).toBe(19);
 });
 
 test('passing through a province gives no arrival event until the end', () => {
@@ -20,7 +20,7 @@ test('passing through a province gives no arrival event until the end', () => {
   g.provinces[2].owner = 0;
   g.armies.pop();
   applyOrder(g, { type: 'move', nation: 0, army: 0, to: 2 });
-  for (let i = 0; i < 45; i++) step(g);
+  for (let i = 0; i < 37; i++) step(g);
   expect(g.events.filter((e) => e.type === 'arrived')).toEqual([]);
   step(g);
   expect(g.events.filter((e) => e.type === 'arrived').length).toBe(1);
@@ -80,9 +80,9 @@ test('a railway doubles the pace out of your own province, but not out of anybod
     g.provinces[1].owner = 1;
     g.armies = g.armies.filter((a) => a.id === 0);
   });
-  expect(plain).toBe(23);
-  expect(rail).toBe(12);
-  expect(foreign).toBe(23);
+  expect(plain).toBe(19);
+  expect(rail).toBe(10);
+  expect(foreign).toBe(19);
 });
 
 test("a world of many nations keeps more events, so a player's own news is not pushed out by everyone else's", async () => {
