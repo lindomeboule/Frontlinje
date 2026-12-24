@@ -5,7 +5,9 @@ import { ViewThrottle } from '../../src/game/refresh';
 import { readyCount } from '../../src/game/toDo';
 import { needsYes } from '../../src/game/ui/CountryPanel';
 import { Provinces } from '../../src/game/ui/ToDo';
-import { viewFor } from '../../src/sim';
+import { countryInfo } from '../../src/game/countryInfo';
+import { createWorldGame, viewFor } from '../../src/sim';
+import { WORLD } from '../../src/world/world';
 import { tiny } from '../sim/helpers';
 
 test('in peace the list of provinces says nothing of wars, not even a nought', () => {
@@ -47,4 +49,11 @@ test('a redraw that took long is followed by a rest', () => {
   expect(t.due(1500, 0, true)).toBe(true); // an order is seen at once
   t.took(20);
   expect(t.due(1700, 1, false)).toBe(true);
+});
+
+test('another country knows what the player has to trade with, and its own books stay closed', () => {
+  const g = createWorldGame(WORLD, { seed: 1, human: 0 }), v = viewFor(g, 0);
+  const there = v.provinces.find((p) => p.owner !== 0 && !p.out)!, here = v.provinces.find((p) => p.owner === 0)!;
+  expect(countryInfo(v, there.id, true, () => {})).toMatchObject({ purse: v.stock, own: null });
+  expect(countryInfo(v, here.id, true, () => {})!.purse).toBeUndefined();
 });

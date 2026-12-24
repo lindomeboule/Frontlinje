@@ -82,6 +82,7 @@ export function countryInfo(view: NationView, province: number, canOrder: boolea
       isPlayer && view.projection
         ? { context: stateContext(view), morale: averageMorale(view), stock: view.stock, income: view.income, pay: view.pay, upkeep: view.upkeep, stores: goodsStatus(view), prices: view.market, marketStep: view.marketStep, marketDays: view.marketDays, autoFood: view.autoFood }
         : null,
+    purse: isPlayer ? undefined : view.stock,
     goods: goodsMade(view, n.id),
     regions,
     armies: theirs.length,

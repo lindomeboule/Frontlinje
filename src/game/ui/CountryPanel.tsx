@@ -103,6 +103,8 @@ export interface CountryInfo {
   place?: string;
   /** the selected province, drawn by the caller */
   province?: ReactNode;
+  /** what the player has to give in a trade with this country; missing for the player's own */
+  purse?: Stock;
   /** the whole country rather than a place in it: the way to the capital stands last, and the state of the realm first */
   home?: ReactNode;
 }
@@ -412,9 +414,9 @@ function Diplomacy({ info, onDiplomacy }: { info: CountryInfo; onDiplomacy: Coun
                     {PACT_DAYS.map((d) => <button key={d} type="button" onClick={() => { onDiplomacy('pact', info.id, undefined, d); setPromising(false); }} className="h-9 flex-1 rounded-sm seal font-display text-[14px] font-semibold text-amber-50">{d} days</button>)}
                   </div>
                 )}
-                {a.action === 'trade' && trading && a.disabled === null && info.own && (
+                {a.action === 'trade' && trading && a.disabled === null && info.purse && (
                   <TradeForm
-                    stock={info.own.stock}
+                    stock={info.purse}
                     onSend={(t) => {
                       onDiplomacy('trade', info.id, t);
                       setTrading(false);
@@ -441,6 +443,7 @@ function TradeForm({ stock, onSend }: { stock: Stock; onSend(t: Trade): void }) 
   const ok = give !== get && giveAmount > 0 && getAmount > 0 && giveAmount <= stock[give];
   return (
     <form
+      ref={showWhole} aria-label="Trade"
       className="mt-2 space-y-2 rounded-sm border border-ink/20 bg-parchment-light/60 p-3 font-body text-[15px]"
       onSubmit={(e) => {
         e.preventDefault();
