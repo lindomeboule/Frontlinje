@@ -3,7 +3,7 @@ import { resolveCombat } from './combat';
 import { resolveFlights } from './drones';
 import { resolveConquest } from './conquest';
 import { cleanProposals, dailyDiplomacy } from './diplomacy';
-import { dailyUpdate, finishWork } from './economy';
+import { dailyUpdate, finishWork, trickle } from './economy';
 import { earnSlots, tendHeroes } from './heroes';
 import { dailySpies } from './spies';
 import { settleMarket } from './market';
@@ -29,6 +29,7 @@ export function step(state: GameState): void {
   state.tick += 1;
   tendHeroes(state);
   if (state.winner === null) {
+    trickle(state);
     finishWork(state);
     raiseLevy(state);
     finishArmyWork(state);

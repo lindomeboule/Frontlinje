@@ -1,6 +1,6 @@
 import { RANK_XP } from './veterans';
 import {
-  MONEY_PER_DAY, MORALE_PER_DAY, RESOURCE_PER_DAY,
+  STEPS_PER_DAY, STEPS_PER_HOUR, MONEY_PER_DAY, MORALE_PER_DAY, RESOURCE_PER_DAY,
   HERO_PERCENT, PLANES, DESERTING_PERCENT, SHORTAGE_MORALE_FLOOR, SHORTAGE_MORALE_LOSS, UNIT_HP, UPRISING_BELOW_MORALE, UPRISING_CHANCE,
 } from './balance';
 import { feedFromMarket } from './market';
@@ -87,6 +87,51 @@ function desert(state: GameState, nation: NationId, units: number): number {
   return units - left;
 }
 
+/** What a day changes in every nation's stores as things stand: what its land gives, less what it uses and pays. */
+function dailyChange(state: GameState): Stock[] {
+  const regions = regionBonuses(state.provinces), factories = countryBonuses(state.provinces, state.nations.length);
+  const out = state.nations.map((): Stock => ({ money: 0, food: 0, wood: 0, iron: 0, coal: 0, oil: 0 }));
+  for (const p of state.provinces) {
+    const to = out[p.owner];
+    if (!to || !state.nations[p.owner].alive) continue;
+    const [amount, money] = dailyYield(p, regions[p.id], factories[p.owner], dayPercent(state.today, p));
+    to[p.resource] += amount;
+    to.money += money;
+  }
+  const needs = dailyNeeds(state), pays = dailyPay(state);
+  out.forEach((o, i) => {
+    for (const good of RESOURCES) o[good] -= needs[i][good];
+    o.money -= pays[i];
+  });
+  return out;
+}
+
+/**
+ * Every step but the last of a day: a share of the day's change goes into the stores, so that they fill (or empty) little by little.
+ * It is an advance: `dailyUpdate` reckons the whole day and takes off what has come already, so a day gives exactly what it gives.
+ */
+export function trickle(state: GameState): void {
+  const gone = state.tick % STEPS_PER_DAY;
+  if (gone === 0) return;
+  // reckoned once an hour: it is the same from step to step nearly always, and the map is large
+  const change = gone % STEPS_PER_HOUR === 1 || state.nations.some((n) => n.alive && !n.today) ? dailyChange(state) : null;
+  for (const n of state.nations) {
+    if (!n.alive) continue;
+    // a game from before this was so has had nothing yet of the day under way
+    const fresh = !n.today, day = (n.today ??= { rate: noStock(), sum: noStock(), given: noStock() });
+    if (change) day.rate = change[n.id];
+    for (const k of STOCK_KEYS) {
+      day.sum[k] += day.rate[k] * (fresh ? gone : 1);
+      // an empty store gives no more: what lacks is told when the day is settled
+      const more = Math.max(-n.stock[k], Math.trunc(day.sum[k] / STEPS_PER_DAY) - day.given[k]);
+      n.stock[k] += more;
+      day.given[k] += more;
+    }
+  }
+}
+
+const noStock = (): Stock => ({ money: 0, food: 0, wood: 0, iron: 0, coal: 0, oil: 0 });
+
 /** Once per game day: provinces produce, the nation uses up goods, and morale moves. */
 export function dailyUpdate(state: GameState): void {
   const regions = regionBonuses(state.provinces), factories = countryBonuses(state.provinces, state.nations.length);
@@ -102,7 +147,6 @@ export function dailyUpdate(state: GameState): void {
       continue;
     }
     const [amount, money] = dailyYield(p, regions[p.id], factories[p.owner], dayPercent(state.today, p));
-    owner.stock[p.resource] += amount;
     made[owner.id][p.resource] += amount;
     baseMoney[owner.id] += money;
   }
@@ -110,15 +154,20 @@ export function dailyUpdate(state: GameState): void {
   // then what the nation uses up: a good that does not last the day is gone, and is missed
   const needs = dailyNeeds(state);
   const short = new Array<number>(state.nations.length).fill(0);
+  const given = state.nations.map((n) => n.today?.given ?? noStock());
   for (const nation of state.nations) {
+    delete nation.today;
     if (!nation.alive) continue;
     const missing: Resource[] = [];
     for (const good of RESOURCES) {
-      const need = needs[nation.id][good];
-      feedFromMarket(state, nation, good, need, made[nation.id][good]);
-      if (nation.stock[good] >= need) nation.stock[good] -= need;
+      const need = needs[nation.id][good], yielded = made[nation.id][good];
+      // the whole day's yield, less what has come of the day's change already (never below nothing: land may have been lost since)
+      nation.stock[good] = Math.max(0, nation.stock[good] + yielded - given[nation.id][good]);
+      feedFromMarket(state, nation, good, need, yielded);
+      // land that makes what is used lacks nothing, though its yield is spent already
+      const lacking = Math.min(need - nation.stock[good], need - yielded);
+      if (lacking <= 0) nation.stock[good] = Math.max(0, nation.stock[good] - need);
       else {
-        const lacking = need - nation.stock[good];
         nation.stock[good] = 0;
         short[nation.id]++;
         if (good === 'food') {
@@ -138,9 +187,9 @@ export function dailyUpdate(state: GameState): void {
     let wars = 0;
     for (const other of state.nations) if (other.alive && other.id !== nation.id && areAtWar(state, nation.id, other.id)) wars++;
     const p = project({ baseMoney: baseMoney[nation.id], wars });
-    nation.stock.money += p.net;
+    nation.stock.money = Math.max(0, nation.stock.money + p.net - given[nation.id].money);
     // the armies are paid out of it; unpaid ones stay, but the whole country hears of it
-    if (nation.stock.money >= pays[nation.id]) nation.stock.money -= pays[nation.id];
+    if (nation.stock.money >= pays[nation.id] || p.net >= pays[nation.id]) nation.stock.money = Math.max(0, nation.stock.money - pays[nation.id]);
     else {
       nation.stock.money = 0;
       short[nation.id]++;

@@ -81,7 +81,7 @@ export function Help() {
       </Sheet>
       <Sheet title="Goods and morale">
         <div className="space-y-3 font-body text-[16px] leading-snug">
-          <p>Each province makes one kind of goods, and your country uses goods every day:</p>
+          <p>Each province makes one kind of goods. They come into your stores little by little all day, so you can go on building. Your country uses goods every day:</p>
           <Pictured items={RESOURCES.map((g) => ({ sprite: goodsSprite(g), name: cap(STOCK_NAME[g]), text: `${cap(USED_BY[g])}.` }))} />
           <p>For every good that runs out, morale falls by {SHORTAGE_MORALE_LOSS} a day in the whole country. Every unit is also paid each day, and when the treasury is empty morale falls as for a missing good. Without food, {DESERTING_PERCENT}% of the units you cannot feed desert each day. You can buy what you lack on the world market, or let it be bought by itself when it lasts less than {AUTO_FOOD_BELOW_DAYS} days.</p>
           <p>Every day something happens in one region: a poor or a rich harvest, an oil find or a strike. It is in the newspaper, and changes what the provinces there give that day, whoever owns them.</p>

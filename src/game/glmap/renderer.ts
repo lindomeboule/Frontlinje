@@ -74,7 +74,7 @@ const MAX_SCALE_DESKTOP = 1.7, MAX_SCALE_TOUCH = 1.1;
  * How big everything that stands on the map is (towns, flags, goods, buildings, armies) against its own size. The land is
  * laid out as if the screen had so many more px: smaller figures and more room between them, which is a bigger map.
  */
-const SMALL_DESKTOP = 0.76, SMALL_TOUCH = 0.84; // px per km
+const SMALL_DESKTOP = 1, FLAGS_DESKTOP = 0.82, SMALL_TOUCH = 0.84; // px per km
 const ROUGH: Record<Terrain, number> = { mountain: 255, forest: 105, plain: 48, coast: 62 };
 /** a still map redraws its moving sea this often */
 const IDLE_MS = 50, BATTLE_MS = 33;
@@ -685,12 +685,12 @@ export class MapRenderer {
   }
 
   /** pictures to numbers for the shader; `x`, `y` put them all at one place */
-  private pack(out: number[], items: readonly Item[], x?: number, y?: number): void {
+  private pack(out: number[], items: readonly Item[], x?: number, y?: number, f = this.small): void {
     for (const i of items) {
       const p = this.atlas.place(i.pic);
       if (!p) continue;
       // names are to be read: they shrink less than the pictures
-      const f = this.small, size = i.scale * (i.pic.kind === 'text' ? Math.sqrt(f) : f), w = p.w * size, h = p.h * size * (i.squash ?? 1);
+      const size = i.scale * (i.pic.kind === 'text' ? Math.sqrt(f) : f), w = p.w * size, h = p.h * size * (i.squash ?? 1);
       out.push(x ?? i.x, y ?? i.y, i.dx * f + (0.5 - i.ax) * w, i.dy * f + (0.5 - i.ay) * h, w, h, p.u0, p.v0, p.u1, p.v1, i.angle ? (i.angle * Math.PI) / 180 : 0, i.slide ? -i.slide.km : 0,
         (i.pic.kind === 'text' ? 1 : 0) + (i.faint ? 2 : 0) + (i.slide ? 4 + (i.slide.first ? 8 : 0) + (i.slide.last ? 16 : 0) : 0) + (i.nudge ? 32 : 0));
     }
@@ -755,7 +755,7 @@ export class MapRenderer {
       const d = this.dirty;
       if (d.towns) {
         const data: number[] = [];
-        this.pack(data, layoutTowns({ world: this.world, capitals: s.capitals, harbours: s.harbours, holderOf: (p) => ({ nation: this.layout.flags[s.owners[p]], color: s.colors[s.owners[p]], own: s.banners?.[s.owners[p]] }), occupied: this.occupied, figure: figureBox(kmPerPxOfBucket(bucket), this.small), capitalsOnly: settings().towns === 'capitals', quiet: s.mode === 'regions' }, land, this.cull));
+        this.pack(data, layoutTowns({ world: this.world, capitals: s.capitals, harbours: s.harbours, holderOf: (p) => ({ nation: this.layout.flags[s.owners[p]], color: s.colors[s.owners[p]], own: s.banners?.[s.owners[p]] }), occupied: this.occupied, figure: figureBox(kmPerPxOfBucket(bucket), this.small), capitalsOnly: settings().towns === 'capitals', quiet: s.mode === 'regions' }, land, this.cull), undefined, undefined, this.touch ? this.small : FLAGS_DESKTOP);
         this.fill(this.meshes.towns, data);
       }
       if (d.marks) {

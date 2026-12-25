@@ -22,17 +22,17 @@ export interface PlanRow {
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const and = (list: string[]): string => list.join(', ').replace(/, ([^,]+)$/, ' and $1');
 
-/** Hours until a day's change has brought what is short, counting the lines above; null when it never does. */
-export function hoursToSave(view: Pick<NationView, 'income' | 'needs' | 'tick'>, short: Partial<Stock>): number | null {
-  let days = 1;
+/** Hours until what comes in has brought what is short, counting the lines above; null when it never does. */
+export function hoursToSave(view: Pick<NationView, 'income' | 'needs'>, short: Partial<Stock>): number | null {
+  let steps = 1;
   for (const k of STOCK_KEYS) {
     if (!short[k]) continue;
     const net = view.income[k] - (k === 'money' ? 0 : view.needs[k]);
     if (net <= 0) return null;
-    days = Math.max(days, Math.ceil(short[k]! / net));
+    // stores fill step by step through the day
+    steps = Math.max(steps, Math.ceil((short[k]! * STEPS_PER_DAY) / net));
   }
-  // stores are filled at the end of each day
-  return (days * STEPS_PER_DAY - (view.tick % STEPS_PER_DAY)) / STEPS_PER_HOUR;
+  return steps / STEPS_PER_HOUR;
 }
 
 export function planRows(view: NationView): PlanRow[] {

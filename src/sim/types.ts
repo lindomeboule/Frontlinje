@@ -179,6 +179,8 @@ export interface Nation {
   isHuman: boolean;
   alive: boolean;
   stock: Stock;
+  /** what has come in so far of the day's change (see `trickle`); gone when the day is settled */
+  today?: { /** what a day changes, as it stood at the last full hour */ rate: Stock; /** the same of every step so far, added up */ sum: Stock; /** what was put in the stores, or taken out of them */ given: Stock };
   /** what runs low is bought on the market (see `feedFromMarket`) */
   autoFood?: true;
   /** its heroes that are out or away; the others are at home */

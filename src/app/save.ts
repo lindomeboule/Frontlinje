@@ -140,6 +140,7 @@ function read(json: string, versions: number[]): GameState {
     n.color = clearColor(n.color as string);
     check(isProvince(n.capital) && typeof n.isHuman === 'boolean' && typeof n.alive === 'boolean' && (n.autoFood === undefined || n.autoFood === true), 'nation state');
     check(isObj(n.stock) && STOCK.every((k) => isNat(n.stock[k])), 'stock');
+    check(n.today === undefined || (isObj(n.today) && [n.today.rate, n.today.sum, n.today.given].every((d: unknown) => isObj(d) && STOCK.every((k) => isInt(d[k])))), 'the day so far');
     check(n.heroSlots === undefined || (isNat(n.heroSlots) && n.heroSlots >= 1 && n.heroSlots <= HEROES_MOST), 'hero places');
     check(n.heroes === undefined || (Array.isArray(n.heroes) && n.heroes.every((h: unknown) => isObj(h) && h.hero !== undefined && isHero(h.hero) && isNat(h.ready) && (h.alone === undefined || h.alone === true) && (h.army === undefined || isNat(h.army)) && (h.province === undefined || isProvince(h.province)))), 'heroes');
     check(n.spies === undefined || (Array.isArray(n.spies) && n.spies.length > 0 && n.spies.every((v: unknown) => isObj(v) && isNat(v.id) && isNation(v.at) && MISSIONS.includes(v.mission) && isNat(v.ready))), 'spies');
