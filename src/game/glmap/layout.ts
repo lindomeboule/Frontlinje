@@ -191,7 +191,7 @@ export function layoutMarks(marks: readonly ProvinceMark[], bucket: number, view
     if (!vis.buildings && mode !== 'regions' && kmPerPx <= RINGS_FROM_KM_PER_PX && m.buildings.includes('fortress')) out.push(item(m.x, m.y, { kind: 'fortRing' }, 0, 0));
     if (goods === 'dot') out.push(item(m.x, m.y, { kind: 'dot', color: GOODS_DOT[m.resource] }, 0, 0, kmPerPx <= DOTS_FROM ? 1.9 : 1.3)); // in the middle of the province's marker
     const n = armies.get(m.id) ?? 1;
-    if (m.place && mode !== 'regions' && kmPerPx <= PLACES_FROM) out.push(item(m.x, m.y, { kind: 'medal', of: m.place }, 22, -10, kmPerPx <= 2.6 ? 1.25 : 1));
+    if (m.place && mode !== 'regions' && kmPerPx <= PLACES_FROM) out.push(item(m.x, m.y, { kind: 'medal', of: m.place }, MEDAL.dx, MEDAL.dy, medalScale(kmPerPx)));
     if (goods === 'sprite') {
       const g = goodsPlacement(n, goodsPx(mode), shrink, close);
       out.push(item(m.x, m.y, { kind: 'sprite', name: goodsSprite(m.resource) }, g.x, g.y, g.px, 0.5, 1));
@@ -381,7 +381,23 @@ function crowdedPlates(shown: readonly ArmyMarker[], spots: ReadonlyMap<string, 
   return out;
 }
 
-export function layoutArmies(armies: readonly ArmyMarker[], bucket: number, selected: number | null, touch = false, quiet = false, badges = false): ArmyLayout {
+/** the sign of a special place, beside its town: where its middle is, screen px, and how wide the picture is */
+const MEDAL = { dx: 22, dy: -10, w: 26 };
+const medalScale = (kmPerPx: number): number => (kmPerPx <= 2.6 ? 1.25 : 1);
+
+/** How far to the right of a town its flag or the sign of its special place reaches, screen px: what is written there begins after it. */
+export function besideTown(t: { world: World; capitals: ReadonlySet<number>; occupied: ReadonlySet<number>; marks?: readonly ProvinceMark[]; quiet: boolean }, bucket: number): Map<string, number> {
+  const kmPerPx = kmPerPxOfBucket(bucket), out = new Map<string, number>();
+  if (t.quiet) return out;
+  const reach = (x: number, y: number, px: number) => out.set(`${x},${y}`, Math.max(px, out.get(`${x},${y}`) ?? 0));
+  if (kmPerPx <= PLACES_FROM) for (const m of t.marks ?? []) if (m.place) reach(m.x, m.y, MEDAL.dx + (MEDAL.w / 2) * medalScale(kmPerPx) + 3);
+  // beside an army the flag stands to the left
+  for (const id of t.capitals) if (!t.occupied.has(id)) reach(...t.world.provinces[id].center, capitalPx(kmPerPx) + 3);
+  return out;
+}
+
+/** `beside`: what stands to the right of the towns (see `besideTown`) */
+export function layoutArmies(armies: readonly ArmyMarker[], bucket: number, selected: number | null, touch = false, quiet = false, badges = false, beside?: ReadonlyMap<string, number>): ArmyLayout {
   const kmPerPx = kmPerPxOfBucket(bucket), k = pieceScale(kmPerPx);
   const stacked = stackArmies(armies.filter((a) => a.side !== 'neutral' || a.inBattle || a.id === selected || (!quiet && kmPerPx <= NEUTRAL_FROM_KM_PER_PX)), kmPerPx, selected);
   const shown = gatherArmies(stacked, kmPerPx, selected);
@@ -394,7 +410,7 @@ export function layoutArmies(armies: readonly ArmyMarker[], bucket: number, sele
   const fixed: Item[] = [];
   const goalsOf = [...shown].sort((a, b) => Number(b.id === selected) - Number(a.id === selected) || Number(b.side === 'self') - Number(a.side === 'self'));
   for (const a of goalsOf)
-    if (a.goal && !back(a) && (kmPerPx <= TAGS_FROM || a.id === selected)) fixed.push(item(a.goal[0], a.goal[1], { kind: 'goal', text: a.eta ? `Goal · ${a.eta}` : 'Goal', color: a.color }, 0, 0, 1, 0, 1));
+    if (a.goal && !back(a) && (kmPerPx <= TAGS_FROM || a.id === selected)) fixed.push(item(a.goal[0], a.goal[1], { kind: 'goal', text: a.eta ? `Goal · ${a.eta}` : 'Goal', color: a.color }, beside?.get(`${a.goal[0]},${a.goal[1]}`) ?? 0, 0, 1.35, 0, 1));
   const laid = new Map<string, Item>(); // an arrow is laid once, however many go that way
   if (kmPerPx <= HEADINGS_FROM) for (const a of stacked) if (!back(a)) headings(fixed, a, kmPerPx, k, laid);
   const pieces = shown.map((a): Piece => {
@@ -463,7 +479,7 @@ export function layoutFlights(flights: readonly FlightMark[], bucket: number): I
 /** room for the stars of experience, between the unit and its number */
 const STARS_W = 22;
 /** arrows along the whole way of an own or allied army come in from here, so far apart on the screen */
-const HEADINGS_FROM = 9, HEADING_PX = 30;
+const HEADINGS_FROM = 9, HEADING_PX = 36, HEADING_SCALE = 1.4;
 function headings(out: Item[], a: ArmyMarker, kmPerPx: number, k: number, laid: Map<string, Item>): void {
   for (const l of a.legs ?? []) {
     const kind = l.track ? 'track' : 'road', end = l.to ?? 1, px = Math.hypot(l.b[0] - l.a[0], l.b[1] - l.a[1]) / kmPerPx;
@@ -483,7 +499,7 @@ function headings(out: Item[], a: ArmyMarker, kmPerPx: number, k: number, laid: 
       const at = legPoint(l.a, l.b, t, kind), on = legPoint(l.a, l.b, Math.max(t + 0.01, to), kind);
       // to the right of the road's middle, so that those who go the other way have the other side
       const turn = Math.atan2(on[1] - at[1], on[0] - at[0]);
-      const arrow: Item = { ...item(at[0], at[1], { kind: 'heading', side: a.side }, 0, 0, Math.max(0.8, k)), dx: 0, dy: 5 * k, angle: (turn * 180) / Math.PI, slide: { km: Math.hypot(on[0] - at[0], on[1] - at[1]), first, last } };
+      const arrow: Item = { ...item(at[0], at[1], { kind: 'heading', side: a.side }, 0, 0, Math.max(0.8, k) * HEADING_SCALE), dx: 0, dy: 5 * k, angle: (turn * 180) / Math.PI, slide: { km: Math.hypot(on[0] - at[0], on[1] - at[1]), first, last } };
       laid.set(key, arrow);
       out.push(arrow);
     }

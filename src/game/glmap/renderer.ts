@@ -25,7 +25,7 @@ import { BorderField } from './field';
 import { borderEdges, boxesOf, distanceTo, provinceAt, pushLine, sample, shoresOf, triangulate, type Edge, type P } from './geom';
 import { settings } from '../settings';
 import { VIKING_WORLD } from '../../world/eras';
-import { covered, figureBox, isFocus, layoutArmies, layoutFlights, layoutMarks, layoutSigns, layoutTowns, NAMES_FROM, pieceScale, stackArmies, type ArmyLayout, type Item } from './layout';
+import { besideTown, covered, figureBox, isFocus, layoutArmies, layoutFlights, layoutMarks, layoutSigns, layoutTowns, NAMES_FROM, pieceScale, stackArmies, type ArmyLayout, type Item } from './layout';
 import * as S from './shaders';
 
 export interface Scene {
@@ -765,7 +765,8 @@ export class MapRenderer {
         this.fill(this.meshes.marks, data);
       }
       if (d.armies) {
-        this.army = layoutArmies(s.armies, bucket, s.selectedArmy, s.touch, s.mode === 'regions', settings().armies === 'badges');
+        this.army = layoutArmies(s.armies, bucket, s.selectedArmy, s.touch, s.mode === 'regions', settings().armies === 'badges',
+          besideTown({ world: this.world, capitals: s.capitals, occupied: this.occupied, marks: s.marks, quiet: s.mode === 'regions' }, bucket));
         const data: number[] = [];
         this.pack(data, this.army.fixed);
         if (s.flights?.length) this.pack(data, layoutFlights(s.flights, bucket));

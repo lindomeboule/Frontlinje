@@ -1,7 +1,7 @@
 import { Camera } from '../../src/game/glmap/camera';
 import { BorderField, FIELD_KM } from '../../src/game/glmap/field';
 import { borderEdges, boxesOf, distanceTo, provinceAt, shoresOf, triangulate, type P } from '../../src/game/glmap/geom';
-import { barShare, covered, gatherArmies, layoutArmies, layoutMarks, layoutTowns, pieceScale, type Item } from '../../src/game/glmap/layout';
+import { barShare, besideTown, covered, gatherArmies, layoutArmies, layoutMarks, layoutTowns, pieceScale, type Item } from '../../src/game/glmap/layout';
 import { zoomBucket } from '../../src/game/map/lod';
 import type { ProvinceMark } from '../../src/game/map/marks';
 import { nationCapitals } from '../../src/game/map/towns';
@@ -271,6 +271,15 @@ describe('what stands on the map', () => {
     expect(show([go(2, 700), go(1, 100)]).fixed.filter((i) => i.slide?.first)).toHaveLength(1);
     // another goal, a battle or the chosen one: on its own
     expect(show([go(1, 100), go(2, 120, { goal: [0, 900] }), go(3, 130, { inBattle: true }), go(4, 140)], 4).pieces).toHaveLength(4);
+  });
+
+  test('theGoalIsWrittenClearOfWhatStandsBesideTheTown', () => {
+    const [x, y] = WORLD.provinces[0].center, there = { world: WORLD, capitals: new Set<number>(), occupied: new Set<number>(), quiet: false }, b = zoomBucket(2);
+    const dx = (t: Parameters<typeof besideTown>[0]) => layoutArmies([army(1, { goal: [x, y], eta: '1 h' })], b, 1, false, false, false, besideTown(t, b)).fixed.find((i) => i.pic.kind === 'goal')!.dx;
+    expect(dx(there)).toBe(0);
+    expect(dx({ ...there, marks: [{ id: 0, x, y, buildings: [], resource: 'food', place: 'harbour' } as never] })).toBeGreaterThan(38);
+    expect(dx({ ...there, capitals: new Set([0]) })).toBeGreaterThan(20);
+    expect(dx({ ...there, capitals: new Set([0]), occupied: new Set([0]) })).toBe(0); // the flag is on the other side of an army
   });
 
   test('aPieceShowsWhatIsKnownOfTheArmy', () => {

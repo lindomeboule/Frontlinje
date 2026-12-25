@@ -5,6 +5,7 @@ import { INK, PAPER } from '../art/palette';
 import type { UnitType } from '../../sim/types';
 import { PLACE_COLOR, PLACE_SIGN } from '../places';
 import { SPRITE_NAMES, type SpriteName } from '../art/sprites';
+import { mix } from '../art/palette';
 import { SIDE_COLOR } from '../map/relations';
 import { BADGE, PLATE_ROWS, plateSize, type Pic } from './layout';
 
@@ -537,9 +538,10 @@ export class Atlas {
             c.closePath();
             c.lineJoin = 'round';
             c.strokeStyle = '#3d2a10';
-            c.lineWidth = 2.6;
+            c.lineWidth = 2.4;
             c.stroke();
-            c.fillStyle = SIDE_COLOR[p.side];
+            // much lighter than the road it moves along, with a touch of whose it is
+            c.fillStyle = mix(SIDE_COLOR[p.side], '#ffffff', 0.8);
             c.fill();
           },
         };
