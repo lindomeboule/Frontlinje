@@ -123,7 +123,7 @@ export function provincesByGood(view: NationView): GoodGroup[] {
       .filter((p) => p.resource === good)
       .map((p): ProvinceRow => {
         const morale = p.morale ?? 0;
-        return { id: p.id, name: p.name, extra: goodsPercent(p), morale, towards: moraleTowards(p, morale, trend), perDay: dailyYield({ ...p, morale }, regions[p.id], view.factoryBonus, dayPercent(view.today, p))[0], work: work.filter((w) => w.id === p.id) };
+        return { id: p.id, name: p.name, extra: goodsPercent(p), morale, towards: moraleTowards(p, morale, trend), perDay: dailyYield({ ...p, morale }, regions[p.id], view.factoryBonus, dayPercent(view.today, p), view.mood)[0], work: work.filter((w) => w.id === p.id) };
       })
       .sort((a, b) => b.perDay - a.perDay || a.name.localeCompare(b.name, 'en'));
     return { good, perDay: provinces.reduce((n, p) => n + p.perDay, 0), provinces };

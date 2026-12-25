@@ -3,6 +3,7 @@ import { LEVY_START, RETREAT_LOSS_PERCENT } from '../../sim/balance';
 import {
   BUILDINGS, EDGE_PERCENT, FORTRESS_PERCENT, MAX_LEVEL, RESOURCES, SHORTAGE_MORALE_LOSS, SOLO_WIN, ALLIANCE_WIN, MISSION_POINTS, RECRUIT_TYPES, USED_BY, MISSIONS, HERO_IDS, PLANE_TYPES, regionPercent, RANK_PERCENT, type Recruit,
 } from '../../sim';
+import { DEVELOPED_PERCENT } from '../../sim/buildings';
 import { teamLine } from '../../sim/teams';
 import { PLACE_KINDS } from '../../sim/places';
 import { PLACE_NAME, PLACE_TEXT } from '../places';
@@ -83,6 +84,7 @@ export function Help() {
         <div className="space-y-3 font-body text-[16px] leading-snug">
           <p>Each province makes one kind of goods. They come into your stores little by little all day, so you can go on building. Your country uses goods every day:</p>
           <Pictured items={RESOURCES.map((g) => ({ sprite: goodsSprite(g), name: cap(STOCK_NAME[g]), text: `${cap(USED_BY[g])}.` }))} />
+          <p>What a province earns depends on its morale, on the morale of the whole country, and on what is built there: every level of every building gives {DEVELOPED_PERCENT}% more goods and money. A province that is built up always earns more than one that is not.</p>
           <p>For every good that runs out, morale falls by {SHORTAGE_MORALE_LOSS} a day in the whole country. Every unit is also paid each day, and when the treasury is empty morale falls as for a missing good. Without food, {DESERTING_PERCENT}% of the units you cannot feed desert each day. You can buy what you lack on the world market, or let it be bought by itself when it lasts less than {AUTO_FOOD_BELOW_DAYS} days.</p>
           <p>Every day something happens in one region: a poor or a rich harvest, an oil find or a strike. It is in the newspaper, and changes what the provinces there give that day, whoever owns them.</p>
           <p>Morale changes at the end of every game day. It rises by {MORALE_PER_DAY} a day up to {MORALE_CAP}%. Every war you are in keeps it from rising as high. High morale means more goods and money and stronger defenders. Below {UPRISING_BELOW_MORALE}% there may be uprisings. A province you have just taken starts at {CONQUERED_MORALE}%.</p>

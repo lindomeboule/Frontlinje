@@ -268,7 +268,7 @@ export interface ProvinceMark {
   fieldworks: boolean;
 }
 
-const gives = (view: NationView, p: ProvinceView, region: number): string => `+${rate(dailyYield({ ...p, morale: p.morale ?? 0 }, region, view.factoryBonus, dayPercent(view.today, p))[0])}${rateUnit()}`;
+const gives = (view: NationView, p: ProvinceView, region: number): string => `+${rate(dailyYield({ ...p, morale: p.morale ?? 0 }, region, view.factoryBonus, dayPercent(view.today, p), view.mood)[0])}${rateUnit()}`;
 
 /** what every province shows besides its name: its goods, and the buildings the viewer may see */
 export function provinceMarks(view: NationView): ProvinceMark[] {

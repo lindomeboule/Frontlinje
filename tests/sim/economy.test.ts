@@ -27,8 +27,8 @@ test('each day a province yields its resource and money in proportion to morale;
   g.provinces[1].resource = 'food';
   g.provinces[1].morale = 50; // -> 5 food (morale is read before it recovers)
   day(g);
-  // 5 units ate 5 food; money 8 + 5, and 5 to the soldiers
-  expect(g.nations[0].stock).toEqual({ food: 200 + 5 - 5, wood: 0, iron: 80, coal: 0, oil: 0, money: 80 });
+  // the country is not at its best (morale 65 in all) and no land is quite like another; five units eat 50 and are paid 50
+  expect(g.nations[0].stock).toEqual({ food: 197, wood: 0, iron: 76, coal: 0, oil: 0, money: 73 });
   expect(g.provinces[1].morale).toBe(55);
 });
 
@@ -49,8 +49,8 @@ test('a factory raises the yield of its province by half', () => {
   g.nations[0].stock.food = 50;
   day(g);
   // the factory burns 20 coal and needs 10 timber
-  expect(g.nations[0].stock.coal).toBe(152 - 20);
-  expect(g.nations[0].stock.wood).toBe(102 - 10);
+  expect(g.nations[0].stock.coal).toBe(167 - 20);
+  expect(g.nations[0].stock.wood).toBe(106 - 10);
 });
 
 test('a nation that cannot feed its units starves: food stays at zero and morale falls everywhere', () => {
@@ -84,7 +84,7 @@ test('a province in uproar yields nothing and its work is cancelled', () => {
     day(g);
     const rose = g.events.some((e) => e.type === 'uprising' && e.province === 1);
     if (rose) uprisings++;
-    expect(g.nations[0].stock.oil).toBe(rose ? 0 : 10);
+    expect(g.nations[0].stock.oil).toBe(rose ? 0 : 9);
     expect(g.provinces[1].construction === null).toBe(rose);
     expect(g.provinces[1].recruiting === null).toBe(rose);
   }

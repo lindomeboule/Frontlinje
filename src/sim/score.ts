@@ -1,6 +1,7 @@
 import { levelOf } from './buildings';
 import { ALLIANCE_WIN, COMPUTER_WINS_FROM_DAY, FULL_LAND_PERCENT, SCORE_ARMY_UNITS, SCORE_BUILDINGS_PER_PROVINCE, SCORE_INCOME, SCORE_PART_MAX, SOLO_WIN, STEPS_PER_DAY } from './balance';
-import { dailyYield } from './economy';
+import { countryMood, dailyYield } from './economy';
+import { dayPercent } from './today';
 import { missionPoints } from './missions';
 import { countSeats } from './places';
 import { pushEvent } from './movement';
@@ -38,20 +39,20 @@ const MAP_LAND_SHARE = 0.45;
 const part = (value: number, goal: number): number => Math.min(SCORE_PART_MAX, Math.floor((SCORE_PART_MAX * Math.max(0, value)) / goal));
 
 /** the nation's projected daily money from its provinces, and its wars (as in viewFor) */
-export function dailyProjection(state: GameState, nation: NationId): Projection | null {
+export function dailyProjection(state: GameState, nation: NationId, today = state.today): Projection | null {
   const self = state.nations[nation];
   if (!self) return null;
   let baseMoney = 0;
-  const regions = regionBonuses(state.provinces);
-  for (const p of state.provinces) if (p.owner === nation) baseMoney += dailyYield(p, regions[p.id])[1];
+  const regions = regionBonuses(state.provinces), mood = countryMood(state.provinces, nation);
+  for (const p of state.provinces) if (p.owner === nation) baseMoney += dailyYield(p, regions[p.id], 0, dayPercent(today, p), mood)[1];
   let wars = 0;
   for (const n of state.nations) if (n.alive && n.id !== nation && areAtWar(state, nation, n.id)) wars++;
   return project({ baseMoney, wars });
 }
 
-/** the nation's net money a day */
+/** the nation's net money a day, whatever happens today */
 export function dailyNet(state: GameState, nation: NationId): number {
-  return dailyProjection(state, nation)?.net ?? 0;
+  return dailyProjection({ ...state, today: undefined }, nation)?.net ?? 0;
 }
 
 export function scoreNation(state: GameState, nation: NationId, by = measure(state)): ScoreCard {

@@ -5,7 +5,7 @@ import { DAYS_HERO_AWAY, MISSION_POINTS } from '../sim/balance';
 import { HERO_NAME, MISSION_NAME } from './words';
 import { mapInfo, type MapId } from '../world/scenarios';
 import { regionName } from '../world/regions';
-import { dailyYield, regionBonuses, STEPS_PER_DAY, STOCK_KEYS, type ArmyView, type GameEvent, type NationView, type StateContext, type Stock, type Terrain } from '../sim';
+import { dailyYield, dayPercent, regionBonuses, STEPS_PER_DAY, STOCK_KEYS, type ArmyView, type GameEvent, type NationView, type StateContext, type Stock, type Terrain } from '../sim';
 import { legPoint } from './map/roads';
 import { joinNames, theNation } from '../sim/names';
 import { buildingName, STOCK_NAME, TREATY_NAME, UNIT_NAME, unitsText } from './words';
@@ -37,7 +37,7 @@ export function costText(cost: Partial<Stock>): string {
 export function stateContext(view: NationView): StateContext {
   let baseMoney = 0;
   const regions = regionBonuses(view.provinces);
-  for (const p of view.provinces) if (p.owner === view.me && p.morale !== null) baseMoney += dailyYield({ morale: p.morale, buildings: p.buildings, levels: p.levels, rich: p.rich, place: p.place, hero: p.hero }, regions[p.id])[1];
+  for (const p of view.provinces) if (p.owner === view.me && p.morale !== null) baseMoney += dailyYield({ ...p, morale: p.morale }, regions[p.id], 0, dayPercent(view.today, p), view.mood)[1];
   const wars = view.nations.filter((n) => n.alive && n.relation === 'war').length;
   return { baseMoney, wars };
 }

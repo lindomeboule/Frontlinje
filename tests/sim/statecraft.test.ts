@@ -23,8 +23,8 @@ test('a day brings the money of the provinces, less the pay', () => {
   g.relations = ['peace'];
   const before = g.nations[0].stock.money;
   dailyUpdate(g);
-  // two provinces at morale 80 yield 80 money each, and five infantry are paid 1 each
-  expect(g.nations[0].stock.money - before).toBe(110);
+  // two provinces at morale 80 yield about 80 money each, and five infantry are paid 1 each
+  expect(g.nations[0].stock.money - before).toBe(109);
 });
 
 test('a war lowers the highest morale in both countries, and brings no uprisings by itself', () => {
@@ -43,6 +43,6 @@ test('a war lowers the highest morale in both countries, and brings no uprisings
 
 test('a nation sees what its day brings; of others nothing', () => {
   const v = viewFor(tiny(), 0);
-  expect(v.projection?.net).toBe(160);
+  expect(v.projection?.net).toBe(159);
   expect(v.nations[1]).not.toHaveProperty('projection');
 });

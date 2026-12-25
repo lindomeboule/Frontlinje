@@ -42,7 +42,7 @@ test('everyCountryAPersonCanLeadStartsWithAboutTheSame, and the small ones with 
       goods += a;
       money += m;
     }
-    const [low, high] = n.provinces.length >= 8 ? [960, 1015] : [480, 510];
+    const [low, high] = n.provinces.length >= 8 ? [940, 1020] : [470, 495];
     expect([n.name, goods >= low && goods <= high, money >= low && money <= high]).toEqual([n.name, true, true]);
   }
   expect(deserialize(serialize(g)).provinces.map((p) => p.rich)).toEqual(g.provinces.map((p) => p.rich));

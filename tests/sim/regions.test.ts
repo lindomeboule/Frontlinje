@@ -56,7 +56,7 @@ describe('holding a region', () => {
     expect([12, 16, 20, 24, 36].map(regionPercent)).toEqual([15, 20, 25, 30, 30]);
     expect(dailyYield({ morale: 100, buildings: [] })).toEqual([100, 100]);
     expect(dailyYield({ morale: 100, buildings: [] }, 60)).toEqual([160, 160]);
-    expect(dailyYield({ morale: 80, buildings: ['factory'] }, 40)).toEqual([152, 112]);
+    expect(dailyYield({ morale: 80, buildings: ['factory'] }, 40)).toEqual([158, 118]);
   });
 
   test('countsOnlyWhenEveryProvinceIsTheNationsOwn', () => {

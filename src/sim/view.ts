@@ -1,7 +1,7 @@
 import { SCOUTED_KM, SAIL_SIGHT_KM, PATROL_KM, SUBMARINE_SEEN_KM, UNIT_HP } from './balance';
 import type { MapId } from '../world/scenarios';
 import { marketStep, pricesOf, type Prices } from './market';
-import { dailyYield } from './economy';
+import { countryMood, dailyYield } from './economy';
 import { heroSlots } from './heroes';
 import type { FlagDesign } from './looks';
 import { isHolding } from './march';
@@ -164,6 +164,8 @@ export interface NationView {
   needs: Needs;
   /** percent more goods its factories give the whole country */
   factoryBonus: number;
+  /** how its people feel, tenths of a percent of the usual that every province gives (see countryMood) */
+  mood: number;
   /** the viewer's own spies, and what those who read the books of other countries have found */
   spies: Spy[];
   books: Book[];
@@ -323,10 +325,10 @@ function missionView(state: GameState, mission: Mission, nation: NationId): NonN
 /** what comes in a day: goods before they are used, money after pay */
 function incomeOf(state: GameState, nation: NationId): Stock {
   const income = zeroStock();
-  const regions = regionBonuses(state.provinces), country = countryBonuses(state.provinces, state.nations.length)[nation] ?? 0;
+  const regions = regionBonuses(state.provinces), country = countryBonuses(state.provinces, state.nations.length)[nation] ?? 0, mood = countryMood(state.provinces, nation);
   for (const p of state.provinces) {
     if (p.owner !== nation) continue;
-    const [amount, money] = dailyYield(p, regions[p.id], country, dayPercent(state.today, p));
+    const [amount, money] = dailyYield(p, regions[p.id], country, dayPercent(state.today, p), mood);
     income[p.resource] += amount;
     income.money += money;
   }
@@ -405,10 +407,10 @@ export function viewFor(state: GameState, nation: NationId, readOnly = false): N
   if (self) for (const k of STOCK_KEYS) stock[k] = self.stock[k];
   const income = zeroStock();
   const needs = dailyNeeds(state, nation)[nation] ?? { food: 0, wood: 0, iron: 0, coal: 0, oil: 0 }, upkeep = needs.food;
-  const regions = regionBonuses(state.provinces), factoryBonus = countryBonuses(state.provinces, state.nations.length)[nation] ?? 0;
+  const regions = regionBonuses(state.provinces), factoryBonus = countryBonuses(state.provinces, state.nations.length)[nation] ?? 0, mood = countryMood(state.provinces, nation);
   for (const p of state.provinces)
     if (p.owner === nation) {
-      const [amount, money] = dailyYield(p, regions[p.id], factoryBonus, dayPercent(state.today, p));
+      const [amount, money] = dailyYield(p, regions[p.id], factoryBonus, dayPercent(state.today, p), mood);
       income[p.resource] += amount;
       income.money += money;
     }
@@ -432,6 +434,7 @@ export function viewFor(state: GameState, nation: NationId, readOnly = false): N
     upkeep,
     needs,
     factoryBonus,
+    mood,
     spies: (self?.spies ?? []).map((s) => ({ ...s })),
     books: [...new Set(atWork.filter((s) => s.mission === 'books').map((s) => s.at))].map((n) => bookOf(state, n)),
     ...(self?.look ? { naming: true as const } : {}),

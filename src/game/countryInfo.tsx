@@ -110,6 +110,7 @@ export function countryInfo(view: NationView, province: number, canOrder: boolea
         rules={view.rules}
         perks={isPlayer ? view.perks : undefined}
         factoryBonus={view.factoryBonus}
+        mood={view.mood}
         drones={canOrder && base ? { ready: bases.reduce((n, p) => n + p.drones!, 0), hours: flightSteps(base, pv) / STEPS_PER_HOUR } : null}
         onDrone={() => base && void order({ type: 'launchDrone', nation: view.me, province: base.id, target: pv.id })}
         hero={isPlayer && canOrder ? <HeroSpot key={`hero${pv.id}`} view={view} target={{ province: pv.id }} order={order} /> : pv.hero ? <HeroHere hero={pv.hero} /> : undefined}

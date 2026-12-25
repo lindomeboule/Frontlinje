@@ -15,6 +15,7 @@ import { useIsPhone } from '../mobile/useIsPhone';
 import { DailyKeep, StrongAgainst, UnitCard, UnitLine } from './UnitCards';
 import { PlanesHere, SendPlanes, type AirBase, type PlanePick } from './AirPanel';
 import { useJump } from './jump';
+import { MOOD_USUAL } from '../../sim/economy';
 import { WORKS_PERCENT } from '../../sim/buildings';
 import { extrasOf } from '../extras';
 import type { PlanRow } from '../plan';
@@ -45,6 +46,8 @@ export interface ProvinceSectionProps {
   onRecruit(u: Recruit, buyMissing: boolean): void;
   /** percent more goods the country's factories give */
   factoryBonus?: number;
+  /** how the whole country feels (see countryMood) */
+  mood?: number;
   /** drones that can be sent at this enemy province: how many are ready in reach, and the hours from the nearest */
   drones?: { ready: number; hours: number } | null;
   onDrone?(): void;
@@ -313,7 +316,7 @@ function Units({ list, verb, busy, free }: { /** what costs nothing to keep in t
 const Plain = ({ children }: { title: string; info?: InfoKey; children: ReactNode }) => <section className="space-y-2">{children}</section>;
 
 /** A province: what it gives and has, what is under way, and for the player's own one list at a time of what it can build or recruit. */
-export function ProvinceSection({ rules, province: p, ownerName, isCapital, stock, tick, perks, region, prices = normalPrices(), marketStep = 5, factoryBonus = 0, drones = null, airBases = [], hero, rally, plan, onUnqueue, onFly, onAirPatrol, onBuild, onRecruit, onDrone }: ProvinceSectionProps) {
+export function ProvinceSection({ rules, province: p, ownerName, isCapital, stock, tick, perks, region, prices = normalPrices(), marketStep = 5, factoryBonus = 0, mood = MOOD_USUAL, drones = null, airBases = [], hero, rally, plan, onUnqueue, onFly, onAirPatrol, onBuild, onRecruit, onDrone }: ProvinceSectionProps) {
   const buyFor = (cost: Partial<Stock>) => (stock ? purchasesFor(cost, stock, prices, marketStep) : null);
   const [shown, setShown] = useState<'build' | 'upgrade' | 'recruit'>('build');
   const mine = stock !== null;
@@ -323,8 +326,8 @@ export function ProvinceSection({ rules, province: p, ownerName, isCapital, stoc
   // a harbour is for the coast, and ships (like the harbour) only where a fleet has water to sail: not inland, not on a closed coast
   const sails = p.terrain === 'coast' && (p.sails?.length ?? 0) > 0;
   const whole = region && region.owned === region.size ? region.percent : 0, today = dayPercent(region?.today && { kind: region.today, region: region.region }, p);
-  const yieldNow = p.morale === null ? null : dailyYield({ morale: p.morale, buildings: p.buildings, levels: p.levels, rich: p.rich, hero: p.hero, place: p.place }, whole, mine ? factoryBonus : 0, today);
-  const extras = mine ? extrasOf(p, whole, factoryBonus, today) : [];
+  const yieldNow = p.morale === null ? null : dailyYield({ ...p, morale: p.morale }, whole, mine ? factoryBonus : 0, today, mine ? mood : undefined);
+  const extras = mine ? extrasOf(p, whole, factoryBonus, today, mood) : [];
   const good = cap(STOCK_NAME[p.resource]);
 
   // something is made here, or waits for it: what is ordered now goes to the end of the list, and is paid for when it starts

@@ -6,7 +6,7 @@ import { STOCK_KEYS, type Building, type GameState, type PlaneType, type UnitTyp
 export const MAX_LEVEL = 4;
 
 /** the buildings of a province, as the rules and the view both carry them */
-export type Built = Pick<Province, 'buildings' | 'levels' | 'rich' | 'hero' | 'place'>;
+export type Built = Pick<Province, 'buildings' | 'levels' | 'rich' | 'hero' | 'place'> & Partial<Pick<Province, 'id'>>;
 
 /** each by level 1–4 */
 type ByLevel = readonly [number, number, number, number];
@@ -77,8 +77,12 @@ export function countryBonuses(provinces: readonly (Built & Pick<Province, 'owne
   for (const p of provinces) if (p.owner >= 0) out[p.owner] += levelOf(p, 'factory') * FACTORY_COUNTRY_PERCENT;
   return out.map((v) => Math.min(FACTORY_COUNTRY_MOST, v));
 }
-export const goodsPercent = (p: Built): number => given(p, 'factory', FACTORY_PERCENT) + given(p, 'works', WORKS_PERCENT);
-export const moneyPercent = (p: Built): number => given(p, 'trade', TRADE_PERCENT);
+/** percent more goods and money for every level of every building: a province that is built up gives more than one that is not, whatever stands there */
+export const DEVELOPED_PERCENT = 8;
+export const developed = (p: Built): number => p.buildings.reduce((n, b) => n + levelOf(p, b), 0) * DEVELOPED_PERCENT;
+
+export const goodsPercent = (p: Built): number => developed(p) + given(p, 'factory', FACTORY_PERCENT) + given(p, 'works', WORKS_PERCENT);
+export const moneyPercent = (p: Built): number => developed(p) + given(p, 'trade', TRADE_PERCENT);
 /** a fortress and field works do not add up: the larger cut applies */
 export const defensePercent = (p: Built & Pick<Province, 'fieldworks'>): number => Math.max(given(p, 'fortress', FORTRESS_PERCENT), p.fieldworks ? FIELDWORKS_DEFENSE : 0);
 export const railPercent = (p: Built): number => given(p, 'railway', RAILWAY_PERCENT, 100);

@@ -16,9 +16,9 @@ describe('pay', () => {
     expect(dailyPay(g)).toEqual([30 + 80, 50]);
     const v = viewFor(g, 0), before = g.nations[0].stock.money;
     expect(v.pay).toBe(110);
-    expect(v.income.money).toBe(160 - 110);
+    expect(v.income.money).toBe(159 - 110);
     dailyUpdate(g);
-    expect(g.nations[0].stock.money).toBe(before + 50);
+    expect(g.nations[0].stock.money).toBe(before + 49);
     for (const t of TROOP_TYPES) expect(UNIT_PAY[t]).toBeGreaterThan(0);
   });
 

@@ -44,7 +44,7 @@ describe.each(MAPS.map((m) => m.id))('%s', (map) => {
 
   test('nobody begins near a win, a save keeps it, and the land outside stays out of the game', () => {
     const g = game(map);
-    expect(Math.max(...scoreAll(g).map((s) => s.total))).toBeLessThan(SOLO_WIN / 2);
+    expect(Math.max(...scoreAll(g).map((s) => s.total))).toBeLessThan(SOLO_WIN * 0.55);
     expect(deserialize(serialize(g))).toEqual(g);
     if (map === 'world') return;
     const outside = g.provinces.filter((p) => p.out).map((p) => p.id), before = outside.map((p) => g.provinces[p].owner);

@@ -89,7 +89,7 @@ function Stores({ stock, perDay, low, goods, onTap }: { stock: Stock; perDay?: n
           <Sprite name={key} size={ICON_PX} />
           <span className="text-left font-body font-semibold leading-none">
             <span className={`block text-[14px] leading-none min-[350px]:text-[15px] ${red ? 'text-red-400' : 'text-amber-50'}`}>{shortAmount(stock[key])}</span>
-            {change(key) !== undefined && <span className={`mt-px block text-[12px] leading-none ${changeColour(change(key)!)}`}>{shortChange(rate(change(key)!))}<span className="hidden opacity-75 min-[350px]:inline">{rateUnit()}</span></span>}
+            {change(key) !== undefined && <span className={`mt-px block text-[12px] leading-none ${changeColour(change(key)!)}`}>{shortChange(rate(change(key)!))}<span className="hidden text-[10px] opacity-75 min-[350px]:inline">{rateUnit()}</span></span>}
           </span>
           {tone(key) && <span className={`absolute inset-x-0.5 bottom-0 h-[3px] rounded-full ${TONE_BAR[tone(key)!]}`} />}
         </span>

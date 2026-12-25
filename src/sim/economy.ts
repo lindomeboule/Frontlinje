@@ -63,14 +63,31 @@ export function finishWork(state: GameState): void {
   for (const n of state.nations) if (n.plan) runPlan(state, n);
 }
 
+/** no province is quite like another: it gives this many tenths of a percent more or less by itself. Less than one level of a building in all, so that what is built always counts for more. */
+const LAND_MOST = 30;
+export function landItself(id: number | undefined, what: 'goods' | 'money'): number {
+  if (id === undefined) return 0;
+  let h = Math.imul(id + 1, 0x9e3779b1) ^ (what === 'goods' ? 0x51ed270b : 0x2545f491);
+  h = Math.imul(h ^ (h >>> 15), 0x85ebca6b);
+  return ((h ^ (h >>> 13)) >>> 0) % (2 * LAND_MOST + 1) - LAND_MOST;
+}
+
+/** How a country feels, by the morale of all its provinces together: tenths of a percent of the usual that every one of them gives. 1000 at the usual highest morale. */
+export const MOOD_USUAL = 1000;
+export function countryMood(provinces: readonly { owner: number; morale: number | null }[], nation: NationId): number {
+  let sum = 0, n = 0;
+  for (const p of provinces) if (p.owner === nation && p.morale !== null) (sum += p.morale), n++;
+  return n ? 800 + Math.floor((sum * 5) / (2 * n)) : MOOD_USUAL;
+}
+
 /** What a province yields in a day at its present morale: [of its resource, money]. `region`: percent more for a region held whole (see regions.ts); it is added to what the buildings give.
- * `country`: percent more goods for the country's factories (see countryBonuses). `day`: percent of it all that the event of the day leaves (see today.ts). */
-export function dailyYield(p: Built & { morale: number }, region = 0, country = 0, day = { goods: 100, money: 100 }): [number, number] {
+ * `country`: percent more goods for the country's factories (see countryBonuses). `day`: percent of it all that the event of the day leaves (see today.ts). `mood`: how the whole country feels (see countryMood). */
+export function dailyYield(p: Built & { morale: number }, region = 0, country = 0, day = { goods: 100, money: 100 }, mood = MOOD_USUAL): [number, number] {
   const hero = p.hero === 'finch' ? HERO_PERCENT.finch : 100, find = p.place === 'riches' ? RICHES_PERCENT : 100;
-  return [
-    Math.floor((RESOURCE_PER_DAY * p.morale * (100 + goodsPercent(p) + region + country) * (p.rich ?? 100) * hero * day.goods * find) / 1000000000000),
-    Math.floor((MONEY_PER_DAY * p.morale * (100 + moneyPercent(p) + region) * (p.rich ?? 100) * hero * day.money) / 10000000000),
-  ];
+  // in two steps: the whole product is too large to be exact
+  const of = (perDay: number, percent: number, land: number, left: number): number =>
+    Math.floor((Math.floor((perDay * p.morale * (1000 + 10 * percent + land) * (p.rich ?? 100) * hero * mood) / 1_000_000) * left) / 10_000_000_000);
+  return [of(RESOURCE_PER_DAY, goodsPercent(p) + region + country, landItself(p.id, 'goods'), day.goods * find), of(MONEY_PER_DAY, moneyPercent(p) + region, landItself(p.id, 'money'), day.money * 100)];
 }
 
 /** Units leave a nation that cannot feed them: the cheapest kinds first, oldest armies first. */
@@ -87,14 +104,21 @@ function desert(state: GameState, nation: NationId, units: number): number {
   return units - left;
 }
 
+/** every nation's (see countryMood), in one go through the map */
+function countryMoods(state: GameState): number[] {
+  const sum = state.nations.map(() => 0), n = state.nations.map(() => 0);
+  for (const p of state.provinces) if (sum[p.owner] !== undefined) (sum[p.owner] += p.morale), n[p.owner]++;
+  return sum.map((s, i) => (n[i] ? 800 + Math.floor((s * 5) / (2 * n[i])) : MOOD_USUAL));
+}
+
 /** What a day changes in every nation's stores as things stand: what its land gives, less what it uses and pays. */
 function dailyChange(state: GameState): Stock[] {
-  const regions = regionBonuses(state.provinces), factories = countryBonuses(state.provinces, state.nations.length);
+  const regions = regionBonuses(state.provinces), factories = countryBonuses(state.provinces, state.nations.length), moods = countryMoods(state);
   const out = state.nations.map((): Stock => ({ money: 0, food: 0, wood: 0, iron: 0, coal: 0, oil: 0 }));
   for (const p of state.provinces) {
     const to = out[p.owner];
     if (!to || !state.nations[p.owner].alive) continue;
-    const [amount, money] = dailyYield(p, regions[p.id], factories[p.owner], dayPercent(state.today, p));
+    const [amount, money] = dailyYield(p, regions[p.id], factories[p.owner], dayPercent(state.today, p), moods[p.owner]);
     to[p.resource] += amount;
     to.money += money;
   }
@@ -134,7 +158,7 @@ const noStock = (): Stock => ({ money: 0, food: 0, wood: 0, iron: 0, coal: 0, oi
 
 /** Once per game day: provinces produce, the nation uses up goods, and morale moves. */
 export function dailyUpdate(state: GameState): void {
-  const regions = regionBonuses(state.provinces), factories = countryBonuses(state.provinces, state.nations.length);
+  const regions = regionBonuses(state.provinces), factories = countryBonuses(state.provinces, state.nations.length), moods = countryMoods(state);
   const baseMoney = new Array<number>(state.nations.length).fill(0);
   const made = state.nations.map(() => ({ food: 0, wood: 0, iron: 0, coal: 0, oil: 0 }));
   for (const p of state.provinces) {
@@ -146,7 +170,7 @@ export function dailyUpdate(state: GameState): void {
       pushEvent(state, { tick: state.tick, type: 'uprising', nation: owner.id, province: p.id });
       continue;
     }
-    const [amount, money] = dailyYield(p, regions[p.id], factories[p.owner], dayPercent(state.today, p));
+    const [amount, money] = dailyYield(p, regions[p.id], factories[p.owner], dayPercent(state.today, p), moods[p.owner]);
     made[owner.id][p.resource] += amount;
     baseMoney[owner.id] += money;
   }
