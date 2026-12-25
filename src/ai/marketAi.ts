@@ -4,16 +4,16 @@ import { MARKET_LOT, MARKET_MAX, quote, RESOURCES, type NationView, type Order, 
 export const AI_MARKET_HUNGRY_DAYS = 2;
 export const AI_MARKET_FILL_DAYS = 5;
 /** It sells what it has more of than this, a little at a time. */
-export const AI_MARKET_PLENTY = 250;
-const AI_MARKET_SALE = 50;
+export const AI_MARKET_PLENTY = 2500;
+const AI_MARKET_SALE = 500;
 /** It does not sell below this price level, so that what everyone has too much of does not end up worthless. */
 export const AI_MARKET_SELL_FROM = 850;
 /** It buys a little of a good it lacks when it is rich and the good is not dear. */
-const AI_MARKET_LACK = 30, AI_MARKET_PURCHASE = 20, AI_MARKET_RICH = 300, AI_MARKET_BUY_TO = 1050;
+const AI_MARKET_LACK = 300, AI_MARKET_PURCHASE = 200, AI_MARKET_RICH = 3000, AI_MARKET_BUY_TO = 1050;
 /** Days of food it never sells. */
 const AI_MARKET_FOOD_DAYS = 8;
 /** Money it keeps when it buys. */
-const AI_MARKET_MONEY_FLOOR = 20;
+const AI_MARKET_MONEY_FLOOR = 200;
 
 /** Buying what the nation uses before it runs out, and selling what piles up. What is spent is taken from `budget`. */
 export function marketOrders(view: NationView, budget: Stock): Order[] {

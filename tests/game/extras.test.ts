@@ -11,8 +11,10 @@ test('every cause is named with what it adds to', () => {
     'Iron mine 50 iron', 'Factory here 50 iron', 'All your factories 4 iron', 'Whole region 27 iron and money', 'Trading house 50 money', 'Today -50 iron and money',
   ]);
 });
-test('the map says what the player\'s own provinces give a day, and nothing of others', () => {
+test('the map says what the player\'s own provinces give, and nothing of others', () => {
   const g = tiny(), v = viewFor(g, 0), marks = provinceMarks(v);
-  expect(marks[0].perDay! + marks[1].perDay!).toBe(v.income.food);
-  expect(marks[2].perDay).toBeUndefined();
+  // told by the hour, a day being four of them
+  expect(marks.slice(0, 2).map((m) => m.gives)).toEqual(['+20/h', '+20/h']);
+  expect(v.income.food).toBe(160);
+  expect(marks[2].gives).toBeUndefined();
 });

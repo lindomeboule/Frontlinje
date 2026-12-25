@@ -1,5 +1,5 @@
 // Spies in the country panel: sending one, what it does and what it has found out; at home, the guards and where the others are.
-import { inTime } from '../realTime';
+import { inTime, rate, rateWord } from '../realTime';
 import { useState } from 'react';
 import { guardsOf, isHostile, MISSIONS, SPIES_FROM_DAY, SPIES_MOST, SPY_COST, SPY_PAY, STEPS_PER_DAY, STEPS_PER_HOUR, STOCK_KEYS, type NationView, type Order, type Resource, type Spy, type SpyMission, type UnitType } from '../../sim';
 import { GUARD_RISK, SPY_RISK, SPY_TRAVEL_STEPS } from '../../sim/balance';
@@ -130,13 +130,13 @@ export function BooksReport({ view, nation }: { view: NationView; nation: number
     <>
       <Section title="From your spy: the stores">
         <table className="w-full font-body text-[15px]">
-          <thead><tr className="border-b border-ink/25 text-left text-[13px] text-ink/70"><th className="font-normal">Good</th><th className="text-right font-normal">In store</th><th className="text-right font-normal">Makes a day</th></tr></thead>
+          <thead><tr className="border-b border-ink/25 text-left text-[13px] text-ink/70"><th className="font-normal">Good</th><th className="text-right font-normal">In store</th><th className="text-right font-normal">Makes {rateWord()}</th></tr></thead>
           <tbody>
             {STOCK_KEYS.map((k) => (
               <tr key={k} className="border-b border-ink/10">
                 <td className="py-1"><Sprite name={goodsSprite(k as Resource | 'money')} size={24} /></td>
-                <td className="text-right font-bold">{b.stock[k]}</td>
-                <td className="text-right">{k === 'money' ? `${b.income.money} after pay` : b.income[k]}</td>
+                <td className="text-right font-bold">{b.stock[k].toLocaleString('en-GB')}</td>
+                <td className="text-right">{k === 'money' ? `${rate(b.income.money)} after pay` : rate(b.income[k])}</td>
               </tr>
             ))}
           </tbody>

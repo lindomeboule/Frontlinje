@@ -1,5 +1,6 @@
 // What the map draws on and around a province, as pure data: the army pieces, and where buildings and goods stand.
 // Sizes and offsets are in screen pixels (the layers keep them fixed at any zoom); only `armyMarker` and `provinceMarks` read a view.
+import { rate, rateUnit } from '../realTime';
 import { inTime } from '../realTime';
 import { HERO_NAME } from '../words';
 import { armyPower } from '../../sim/power';
@@ -259,15 +260,15 @@ export interface ProvinceMark {
   construction?: { building: Building; progress: number };
   /** percent more goods an owned province makes with its buildings */
   bonus: number;
-  /** what an own province gives of its good in a day */
-  perDay?: number;
+  /** what an own province gives of its good, as it is written: "+25/h" */
+  gives?: string;
   /** a special place, which everyone knows of */
   place?: PlaceKind;
   /** the province is dug in (the viewer sees it only where it sees the province) */
   fieldworks: boolean;
 }
 
-const perDay = (view: NationView, p: ProvinceView, region: number): number => dailyYield({ ...p, morale: p.morale ?? 0 }, region, view.factoryBonus, dayPercent(view.today, p))[0];
+const gives = (view: NationView, p: ProvinceView, region: number): string => `+${rate(dailyYield({ ...p, morale: p.morale ?? 0 }, region, view.factoryBonus, dayPercent(view.today, p))[0])}${rateUnit()}`;
 
 /** what every province shows besides its name: its goods, and the buildings the viewer may see */
 export function provinceMarks(view: NationView): ProvinceMark[] {
@@ -282,7 +283,7 @@ export function provinceMarks(view: NationView): ProvinceMark[] {
       buildings: p.buildings,
       construction: c ? { building: c.building, progress: Math.max(0, Math.min(1, 1 - (c.done - view.tick) / workSteps(p, c.building, undefined, view.perks?.faster))) } : undefined,
       bonus: p.owner === view.me ? goodsPercent(p) : 0,
-      ...(p.owner === view.me && p.morale !== null ? { perDay: perDay(view, p, regions[p.id]) } : {}),
+      ...(p.owner === view.me && p.morale !== null ? { gives: gives(view, p, regions[p.id]) } : {}),
       fieldworks: p.fieldworks === true,
       ...(p.place && !p.out ? { place: p.place } : {}),
     };
@@ -295,7 +296,7 @@ export function provinceMarksKey(view: NationView): string {
   const regions = regionBonuses(view.provinces);
   for (const p of view.provinces) {
     const c = p.construction;
-    k += `${p.owner === view.me ? 1 : 0}${p.fieldworks ? 'w' : ''}${p.buildings.join(',')}${p.owner === view.me ? `${goodsPercent(p)}/${perDay(view, p, regions[p.id])}` : ''}${c ? `+${c.building}${Math.floor((1 - (c.done - view.tick) / workSteps(p, c.building, undefined, view.perks?.faster)) * 8)}` : ''}|`;
+    k += `${p.owner === view.me ? 1 : 0}${p.fieldworks ? 'w' : ''}${p.buildings.join(',')}${p.owner === view.me ? `${goodsPercent(p)}/${gives(view, p, regions[p.id])}` : ''}${c ? `+${c.building}${Math.floor((1 - (c.done - view.tick) / workSteps(p, c.building, undefined, view.perks?.faster)) * 8)}` : ''}|`;
   }
   return k;
 }

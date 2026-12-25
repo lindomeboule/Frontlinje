@@ -54,9 +54,9 @@ describe('the regions of the world', () => {
 describe('holding a region', () => {
   test('givesMoreTheLargerItIs', () => {
     expect([12, 16, 20, 24, 36].map(regionPercent)).toEqual([15, 20, 25, 30, 30]);
-    expect(dailyYield({ morale: 100, buildings: [] })).toEqual([10, 10]);
-    expect(dailyYield({ morale: 100, buildings: [] }, 60)).toEqual([16, 16]);
-    expect(dailyYield({ morale: 80, buildings: ['factory'] }, 40)).toEqual([15, 11]);
+    expect(dailyYield({ morale: 100, buildings: [] })).toEqual([100, 100]);
+    expect(dailyYield({ morale: 100, buildings: [] }, 60)).toEqual([160, 160]);
+    expect(dailyYield({ morale: 80, buildings: ['factory'] }, 40)).toEqual([152, 112]);
   });
 
   test('countsOnlyWhenEveryProvinceIsTheNationsOwn', () => {
@@ -75,11 +75,11 @@ describe('holding a region', () => {
     give(g, FINLAND, SWEDEN);
     const v = viewFor(g, SWEDEN);
     expect(v.income.money).toBeGreaterThan(before.income.money * 3);
-    g.nations[SWEDEN].stock = { food: 1000, wood: 100, iron: 100, coal: 100, oil: 100, money: 0 };
+    g.nations[SWEDEN].stock = { food: 10000, wood: 1000, iron: 1000, coal: 1000, oil: 1000, money: 0 };
     for (const p of g.provinces) p.morale = 80;
     const { income, needs } = viewFor(g, SWEDEN);
     while (g.tick < STEPS_PER_DAY) step(g);
-    for (const good of ['wood', 'iron', 'coal', 'oil'] as const) expect(g.nations[SWEDEN].stock[good]).toBe(100 + income[good] - needs[good]);
+    for (const good of ['wood', 'iron', 'coal', 'oil'] as const) expect(g.nations[SWEDEN].stock[good]).toBe(1000 + income[good] - needs[good]);
   });
 
   test('theLastConquestIsNewsAndSoIsALoss', () => {

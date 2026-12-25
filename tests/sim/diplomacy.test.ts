@@ -170,7 +170,7 @@ describe('proposals', () => {
     ['trade of a fraction', 'peace', (g: GameState) => propose(g, 0, 1, 'trade', { give: 'food', giveAmount: 1.5, get: 'iron', getAmount: 5 })],
     ['trade of a thing for itself', 'peace', (g: GameState) => propose(g, 0, 1, 'trade', { give: 'food', giveAmount: 5, get: 'food', getAmount: 5 })],
     ['trade of an unknown good', 'peace', (g: GameState) => propose(g, 0, 1, 'trade', { give: 'gold', giveAmount: 5, get: 'food', getAmount: 5 })],
-    ['trade of more than it has', 'peace', (g: GameState) => propose(g, 0, 1, 'trade', { give: 'food', giveAmount: 1001, get: 'iron', getAmount: 5 })],
+    ['trade of more than it has', 'peace', (g: GameState) => propose(g, 0, 1, 'trade', { give: 'food', giveAmount: 10001, get: 'iron', getAmount: 5 })],
   ])('refuses %s', (_n, relation, act) => {
     const g = at(relation as Relation);
     snap(g);
@@ -224,8 +224,8 @@ describe('trade', () => {
     const g = at('peace');
     propose(g, 0, 1, 'trade', { give: 'money', giveAmount: 100, get: 'iron', getAmount: 40 });
     expect(respond(g, 1, g.proposals[0].id, true)).toEqual({ ok: true });
-    expect(g.nations[0].stock).toMatchObject({ money: 900, iron: 1040 });
-    expect(g.nations[1].stock).toMatchObject({ money: 1100, iron: 960 });
+    expect(g.nations[0].stock).toMatchObject({ money: 9900, iron: 10040 });
+    expect(g.nations[1].stock).toMatchObject({ money: 10100, iron: 9960 });
     expect(g.opinion[0][1]).toBe(5);
     expect(g.opinion[1][0]).toBe(5);
     expect(relationOf(g, 0, 1)).toBe('peace');

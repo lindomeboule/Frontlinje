@@ -51,6 +51,13 @@ export interface Ending {
 }
 type StoredResult = Omit<FinishedGame, 'medals' | 'ended' | 'code'>;
 
+/** a report from when amounts were counted in tenths of what they are now */
+function asNow(r: SavedReport): SavedReport {
+  if (r.tens) return r;
+  const all = <T extends SavedReport['stock']>(s: T): T => (s && (Object.fromEntries(Object.entries(s).map(([k, v]) => [k, v * 10])) as unknown as T));
+  return { ...r, ...(r.stock ? { stock: all(r.stock) } : {}), ...(r.income ? { income: all(r.income) } : {}), tens: true };
+}
+
 export class History {
   constructor(private readonly raw: DatabaseSync, private readonly medals: (account: number, code: string) => number) {
     raw.exec(SCHEMA);
@@ -113,7 +120,7 @@ export class History {
       if (!r) reports.set(n, (r = { day, nation: n }));
       return r;
     };
-    for (const b of view.books) Object.assign(of(b.nation), { stock: b.stock, income: b.income });
+    for (const b of view.books) Object.assign(of(b.nation), { stock: b.stock, income: b.income, tens: true });
     for (const s of spies) {
       if (s.mission !== 'watch' || of(s.at).units) continue;
       const units = noUnits();
@@ -126,7 +133,7 @@ export class History {
 
   /** the latest first */
   reports(player: number): SavedReport[] {
-    return (this.raw.prepare('SELECT json FROM spy_reports WHERE player = ? ORDER BY day DESC').all(player) as unknown as { json: string }[]).flatMap((r) => JSON.parse(r.json) as SavedReport[]);
+    return (this.raw.prepare('SELECT json FROM spy_reports WHERE player = ? ORDER BY day DESC').all(player) as unknown as { json: string }[]).flatMap((r) => (JSON.parse(r.json) as SavedReport[]).map(asNow));
   }
 
   // ---- letting go ----

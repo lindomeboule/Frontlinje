@@ -17,18 +17,18 @@ const stock = (s: Partial<Stock>): Stock => ({ food: 0, wood: 0, iron: 0, coal: 
 const noop = () => undefined;
 
 test('missingForListsShortfalls', () => {
-  expect(missingFor({ iron: 30, money: 60 }, stock({ iron: 10, money: 100 }))).toEqual([{ good: 'iron', amount: 20 }]);
-  expect(missingFor({ wood: 40, money: 60 }, stock({ wood: 0, money: 10 }))).toEqual([
-    { good: 'wood', amount: 40 },
-    { good: 'money', amount: 50 },
+  expect(missingFor({ iron: 300, money: 600 }, stock({ iron: 100, money: 1000 }))).toEqual([{ good: 'iron', amount: 200 }]);
+  expect(missingFor({ wood: 400, money: 600 }, stock({ wood: 0, money: 100 }))).toEqual([
+    { good: 'wood', amount: 400 },
+    { good: 'money', amount: 500 },
   ]);
-  expect(missingFor({ wood: 40 }, stock({ wood: 40 }))).toEqual([]);
+  expect(missingFor({ wood: 400 }, stock({ wood: 400 }))).toEqual([]);
 });
 
 test('missingTextFormat', () => {
-  expect(missingText([{ good: 'iron', amount: 20 }])).toBe('needs 20 more iron');
-  expect(missingText([{ good: 'wood', amount: 5 }])).toBe('needs 5 more timber');
-  expect(missingText([{ good: 'iron', amount: 20 }, { good: 'money', amount: 5 }])).toBe('needs 20 more iron and more');
+  expect(missingText([{ good: 'iron', amount: 200 }])).toBe('needs 200 more iron');
+  expect(missingText([{ good: 'wood', amount: 50 }])).toBe('needs 50 more timber');
+  expect(missingText([{ good: 'iron', amount: 200 }, { good: 'money', amount: 50 }])).toBe('needs 200 more iron and more');
   expect(missingText([])).toBe('');
 });
 
@@ -79,7 +79,7 @@ test('armyCardShowsFiguresWithCounts, far armies only the unknown figure', () =>
 
 test('while a building is under way others can wait their turn, until the list is full', () => {
   const g = tiny();
-  const rich = { food: 1000, wood: 1000, iron: 1000, coal: 1000, oil: 1000, money: 1000 };
+  const rich = { food: 10000, wood: 10000, iron: 10000, coal: 10000, oil: 10000, money: 10000 };
   g.provinces[0].construction = { building: 'barracks', done: 50 };
   const p = viewFor(g, 0).provinces[0];
   const html = renderToStaticMarkup(h(ProvinceSection, { province: p, ownerName: 'Noll', isCapital: true, stock: rich, tick: 0, onBuild: noop, onRecruit: noop }));
@@ -94,7 +94,7 @@ test('while a building is under way others can wait their turn, until the list i
 function section(edit: (p: ReturnType<typeof tiny>['provinces'][number]) => void) {
   const g = tiny();
   edit(g.provinces[0]);
-  const rich = { food: 1000, wood: 1000, iron: 1000, coal: 1000, oil: 1000, money: 1000 };
+  const rich = { food: 10000, wood: 10000, iron: 10000, coal: 10000, oil: 10000, money: 10000 };
   return renderToStaticMarkup(h(ProvinceSection, { province: viewFor(g, 0).provinces[0], ownerName: 'Noll', isCapital: true, stock: rich, tick: 0, onBuild: noop, onRecruit: noop }));
 }
 
@@ -117,10 +117,10 @@ test('the harbour and ship tiles are for coasts a fleet can sail from', () => {
 
 test('what cannot be afforded is folded away with what it lacks', () => {
   const g = tiny();
-  const html = renderToStaticMarkup(h(ProvinceSection, { province: viewFor(g, 0).provinces[0], ownerName: 'Noll', isCapital: true, stock: stock({ wood: 40, money: 60 }), tick: 0, onBuild: noop, onRecruit: noop }));
+  const html = renderToStaticMarkup(h(ProvinceSection, { province: viewFor(g, 0).provinces[0], ownerName: 'Noll', isCapital: true, stock: stock({ wood: 400, money: 600 }), tick: 0, onBuild: noop, onRecruit: noop }));
   expect(html).toContain('Build: Barracks');
   expect(html).not.toContain('Build: Factory');
-  expect(html).toContain('Needs 50 more iron and more');
+  expect(html).toContain('Needs 500 more iron and more');
 });
 
 test('locked tiles say what to build first', () => {

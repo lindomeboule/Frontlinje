@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { Sprite } from '../art/sprites';
 import type { GoodMade, GoodStatus, Tone } from '../goods';
 import { USED_BY } from '../../sim';
+import { rate, rateUnit, rateWord } from '../realTime';
 import { STOCK_NAME } from '../words';
 import { Delta } from './parts';
 
@@ -23,12 +24,12 @@ export function GoodsMade({ goods }: { goods: GoodMade[] }) {
       {sorted.map((g) => (
         <li
           key={g.good}
-          title={g.provinces ? `${cap(STOCK_NAME[g.good])}: ${provinces(g.provinces)}, about ${g.perDay} a day` : `${cap(STOCK_NAME[g.good])}: ${NOTHING.toLowerCase()}`}
+          title={g.provinces ? `${cap(STOCK_NAME[g.good])}: ${provinces(g.provinces)}, about ${rate(g.perDay)} ${rateWord()}` : `${cap(STOCK_NAME[g.good])}: ${NOTHING.toLowerCase()}`}
           className={`flex flex-col items-center rounded-sm border px-1 pb-1.5 pt-1 text-center ${g.provinces ? 'border-ink/25 bg-parchment-light/70' : 'border-transparent opacity-40 grayscale'}`}
         >
           <Sprite name={g.good} size={40} />
           <span className="text-[14px] font-semibold leading-tight">{cap(STOCK_NAME[g.good])}</span>
-          <span className="text-[13px] leading-tight text-ink/70">{g.provinces ? `~${g.perDay}/day` : 'none'}</span>
+          <span className="text-[13px] leading-tight text-ink/70">{g.provinces ? `~${rate(g.perDay)}${rateUnit()}` : 'none'}</span>
         </li>
       ))}
     </ul>
@@ -46,11 +47,11 @@ export function StoresTable({ goods, extra }: { goods: GoodStatus[]; extra?(g: G
             <div className="flex items-baseline gap-2 text-[16px] leading-tight">
               <span className="font-semibold">{cap(STOCK_NAME[g.good])}</span>
               <span className="text-[16px] font-bold">{g.stock.toLocaleString('en-GB')}</span>
-              <span className="text-[14px]"><Delta value={g.net} suffix="/day" /></span>
+              <span className="text-[14px]"><Delta value={rate(g.net)} suffix={rateUnit()} /></span>
             </div>
             <div className="copy text-[13px] leading-snug text-ink/75">
               {g.note}
-              <span className="text-ink/55"> · makes {g.perDay}, uses {g.used}</span>
+              <span className="text-ink/55"> · makes {rate(g.perDay)}, uses {rate(g.used)}</span>
             </div>
           </div>
           <span className={`shrink-0 rounded-full px-2 py-0.5 text-[13px] font-semibold ${TONE_CHIP[g.tone]}`}>{TONE_WORD[g.tone]}</span>

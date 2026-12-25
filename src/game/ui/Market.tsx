@@ -8,7 +8,7 @@ import { TONE_BAR } from './Goods';
 
 export type OnMarket = (good: Resource, amount: number) => void;
 
-const AMOUNTS = [10, 50, 100];
+const AMOUNTS = [100, 500, 1000];
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const HELP = 'Prices climb when nations buy and fall when they sell, and return to normal with time. Goods and money change hands at once.';
 
@@ -44,7 +44,7 @@ export function Market({ goods, stock, prices, step, days, autoFood, onMarket, o
   onMarket: OnMarket;
   onAutoFood?(on: boolean): void;
 }) {
-  const [amount, setAmount] = useState(50);
+  const [amount, setAmount] = useState(500);
   const button = 'flex min-h-9 w-[86px] shrink-0 flex-col items-center justify-center rounded-sm px-2 text-[13px] font-semibold leading-tight text-amber-50 disabled:cursor-not-allowed disabled:opacity-40';
   return (
     <div className="space-y-2 font-body">
@@ -80,11 +80,11 @@ export function Market({ goods, stock, prices, step, days, autoFood, onMarket, o
               </div>
               <button type="button" disabled={poor} title={poor ? `You need ${buy - stock.money} more money.` : undefined} onClick={() => onMarket(g.good, amount)} className={`seal-green ${button}`}>
                 Buy {amount}
-                <span className="font-normal">−{buy} money</span>
+                <span className="font-normal">−{buy.toLocaleString('en-GB')} money</span>
               </button>
               <button type="button" disabled={few} title={few ? `You have only ${g.stock}.` : undefined} onClick={() => onMarket(g.good, -amount)} className={`seal ${button}`}>
                 Sell {amount}
-                <span className="font-normal">+{sell} money</span>
+                <span className="font-normal">+{sell.toLocaleString('en-GB')} money</span>
               </button>
             </li>
           );
@@ -104,9 +104,9 @@ export function Market({ goods, stock, prices, step, days, autoFood, onMarket, o
   );
 }
 
-/** How much to buy at one press when a good is lacking: 50, or what the money is enough for. Null when it is not enough for a lot. */
+/** How much to buy at one press when a good is lacking: 500, or what the money is enough for. Null when it is not enough for a lot. */
 export function rescue(good: Resource, stock: Stock, prices: Prices, step: number): { amount: number; money: number } | null {
-  for (let amount = 50; amount >= MARKET_LOT; amount -= MARKET_LOT) {
+  for (let amount = 500; amount >= MARKET_LOT; amount -= MARKET_LOT) {
     const { money } = quote(good, amount, prices[good], step);
     if (money <= stock.money) return { amount, money };
   }

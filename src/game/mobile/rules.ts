@@ -148,17 +148,17 @@ export function preferTracksChoice(view: NationView, army: ArmyView, target: Pro
   return { hours: plannedHours(view, army, route, (i) => (tracks[i] ? 'track' : 'road')) };
 }
 
-/** "950", "8.4k", "12k", "1.2M": an amount short enough for the phone's top bar */
+/** "950", "8400", "12k", "1.2M": an amount short enough for the phone's top bar */
 export function shortAmount(n: number): string {
   const v = Math.max(0, Math.floor(n));
   const fmt = (x: number) => (x < 10 ? String(Math.round(x * 10) / 10) : String(Math.round(x)));
-  if (v < 1000) return String(v);
+  if (v < 10_000) return String(v);
   if (v < 999_500) return `${fmt(v / 1000)}k`;
   return `${fmt(v / 1_000_000)}M`;
 }
 
 /** A day's change in the top bar: '+12', '−1.2k', '±0'. */
-export const shortChange = (n: number): string => (n > 0 ? '+' : n < 0 ? '−' : '±') + shortAmount(Math.abs(n));
+export const shortChange = (n: number): string => (n > 0 ? '+' : n < 0 ? '−' : '±') + (Math.abs(n) < 10 ? Math.abs(n) : shortAmount(Math.abs(n)));
 
 /** The goods shown red in the top bar: under a day's use, or run out. */
 export function lowGoods(view: Pick<NationView, 'stock' | 'needs'>): Set<Resource> {

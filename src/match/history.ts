@@ -35,6 +35,8 @@ export interface SavedReport {
   nation: NationId;
   stock?: Stock;
   income?: Stock;
+  /** its amounts are counted as they are now; without it they are a tenth */
+  tens?: true;
   /** units of each kind in all its armies */
   units?: Partial<Record<UnitType, number>>;
 }

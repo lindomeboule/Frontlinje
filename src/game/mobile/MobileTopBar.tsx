@@ -9,6 +9,7 @@ import type { GameSpeed } from '../ui/TopBar';
 
 const gearOf = (s: GameSpeed | undefined) => GEARS.find((g) => g.gear === s) ?? GEARS[0];
 import { shortDate } from '../text';
+import { rate, rateUnit, rateWord } from '../realTime';
 import { STOCK_NAME } from '../words';
 import { shortAmount, shortChange } from './rules';
 import { SHEET, speedLabel } from './text';
@@ -75,7 +76,7 @@ function Stores({ stock, perDay, low, goods, onTap }: { stock: Stock; perDay?: n
   ];
   const tone = (key: Resource | 'money') => goods?.find((g) => g.good === key)?.tone;
   const change = (key: Resource | 'money') => (key === 'money' ? perDay : goods?.find((g) => g.good === key)?.net);
-  const spoken = (key: Resource | 'money') => (change(key) === undefined ? '' : `, ${shortChange(change(key)!)} a day`);
+  const spoken = (key: Resource | 'money') => (change(key) === undefined ? '' : `, ${shortChange(rate(change(key)!))} ${rateWord()}`);
   return (
     <button
       type="button"
@@ -87,8 +88,8 @@ function Stores({ stock, perDay, low, goods, onTap }: { stock: Stock; perDay?: n
         <span key={key} className="relative flex shrink-0 items-center gap-px pb-1" aria-label={`${key === 'money' ? SHEET.money : STOCK_NAME[key]} ${stock[key]}${spoken(key)}${red ? ', low' : ''}`} title={key === 'money' ? SHEET.money : STOCK_NAME[key]}>
           <Sprite name={key} size={ICON_PX} />
           <span className="text-left font-body font-semibold leading-none">
-            <span className={`block text-[15px] leading-none ${red ? 'text-red-400' : 'text-amber-50'}`}>{shortAmount(stock[key])}</span>
-            {change(key) !== undefined && <span className={`mt-px block text-[12px] leading-none ${changeColour(change(key)!)}`}>{shortChange(change(key)!)}</span>}
+            <span className={`block text-[14px] leading-none min-[350px]:text-[15px] ${red ? 'text-red-400' : 'text-amber-50'}`}>{shortAmount(stock[key])}</span>
+            {change(key) !== undefined && <span className={`mt-px block text-[12px] leading-none ${changeColour(change(key)!)}`}>{shortChange(rate(change(key)!))}<span className="hidden opacity-75 min-[350px]:inline">{rateUnit()}</span></span>}
           </span>
           {tone(key) && <span className={`absolute inset-x-0.5 bottom-0 h-[3px] rounded-full ${TONE_BAR[tone(key)!]}`} />}
         </span>

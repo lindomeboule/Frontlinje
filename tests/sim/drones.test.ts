@@ -11,7 +11,7 @@ import { tiny } from './helpers';
 function game(): GameState {
   const g = tiny();
   g.armies = [];
-  g.nations[0].stock = { food: 999, wood: 999, iron: 999, coal: 999, oil: 999, money: 999 };
+  g.nations[0].stock = { food: 9990, wood: 9990, iron: 9990, coal: 9990, oil: 9990, money: 9990 };
   g.provinces[0].buildings = ['barracks', 'factory'];
   g.provinces[0].levels = { factory: 4 };
   g.provinces[2].buildings = ['works'];

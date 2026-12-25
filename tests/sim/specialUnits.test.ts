@@ -21,12 +21,12 @@ test('the engineer is no longer trained', () => {
 test('recruits a mountain trooper in barracks', () => {
   const g = tiny();
   g.provinces[0].buildings = ['barracks'];
-  g.nations[0].stock = { food: 100, wood: 100, iron: 100, coal: 0, oil: 0, money: 1000 };
+  g.nations[0].stock = { food: 1000, wood: 1000, iron: 1000, coal: 0, oil: 0, money: 10000 };
   const before = { ...g.nations[0].stock };
   expect(recruit(g, 0, 'mountain')).toEqual({ ok: true });
-  expect(before.food - g.nations[0].stock.food).toBe(15);
-  expect(before.money - g.nations[0].stock.money).toBe(35);
-  expect(UNIT_COST.mountain).toEqual({ food: 15, money: 35 });
+  expect(before.food - g.nations[0].stock.food).toBe(150);
+  expect(before.money - g.nations[0].stock.money).toBe(350);
+  expect(UNIT_COST.mountain).toEqual({ food: 150, money: 350 });
   expect(UNIT_STEPS.mountain).toBe(216);
   wait(g, 216);
   expect(g.armies[0].hp.mountain).toBe(10);
@@ -38,9 +38,9 @@ test('a ship needs a harbour', () => {
   g.provinces[0].buildings = ['barracks'];
   expect(recruit(g, 0, 'ship')).toEqual({ ok: false, reason: MSG.buildingMissing });
   g.provinces[0].buildings = ['barracks', 'harbour'];
-  g.nations[0].stock = { food: 0, wood: 100, iron: 100, coal: 100, oil: 0, money: 1000 };
+  g.nations[0].stock = { food: 0, wood: 1000, iron: 1000, coal: 1000, oil: 0, money: 10000 };
   expect(recruit(g, 0, 'ship')).toEqual({ ok: true });
-  expect(g.nations[0].stock).toEqual({ food: 0, wood: 60, iron: 80, coal: 90, oil: 0, money: 920 });
+  expect(g.nations[0].stock).toEqual({ food: 0, wood: 600, iron: 800, coal: 900, oil: 0, money: 9200 });
   expect(g.provinces[0].recruiting).toEqual({ unit: 'ship', done: 288 });
   wait(g, 288);
   expect(g.armies[0].hp.ship).toBe(10);
@@ -48,7 +48,7 @@ test('a ship needs a harbour', () => {
 
 test('a harbour only by the sea', () => {
   const g = tiny();
-  g.nations[0].stock = { food: 0, wood: 100, iron: 100, coal: 0, oil: 0, money: 1000 };
+  g.nations[0].stock = { food: 0, wood: 1000, iron: 1000, coal: 0, oil: 0, money: 10000 };
   const before = JSON.stringify(g);
   const r = applyOrder(g, { type: 'build', nation: 0, province: 0, building: 'harbour' });
   expect(r).toEqual({ ok: false, reason: MSG.notCoastal });
@@ -56,8 +56,8 @@ test('a harbour only by the sea', () => {
 
   g.provinces[0].terrain = 'coast';
   expect(applyOrder(g, { type: 'build', nation: 0, province: 0, building: 'harbour' })).toEqual({ ok: true });
-  expect(BUILDING_COST.harbour).toEqual({ wood: 50, iron: 20, money: 100 });
-  expect(g.nations[0].stock).toEqual({ food: 0, wood: 50, iron: 80, coal: 0, oil: 0, money: 900 });
+  expect(BUILDING_COST.harbour).toEqual({ wood: 500, iron: 200, money: 1000 });
+  expect(g.nations[0].stock).toEqual({ food: 0, wood: 500, iron: 800, coal: 0, oil: 0, money: 9000 });
   expect(BUILDING_STEPS.harbour).toBe(288);
   wait(g, 287);
   expect(g.provinces[0].buildings).toEqual([]);

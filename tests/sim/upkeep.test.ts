@@ -3,7 +3,7 @@ import { describeEvent } from '../../src/game/text';
 import { applyOrder, dailyNeeds, dailyUpdate, noUnits, SHORTAGE_MORALE_FLOOR, SHORTAGE_MORALE_LOSS, UNIT_HP, viewFor, type GameState } from '../../src/sim';
 import { tiny } from './helpers';
 
-const plenty = () => ({ food: 100, wood: 100, iron: 100, coal: 100, oil: 100, money: 1000 });
+const plenty = () => ({ food: 1000, wood: 1000, iron: 1000, coal: 1000, oil: 1000, money: 10000 });
 /** two provinces of nation 0 that make food only, a mixed army, and buildings */
 function game(): GameState {
   const g = tiny();
@@ -18,21 +18,21 @@ function game(): GameState {
 }
 
 test('everyGoodHasItsUse', () => {
-  expect(dailyNeeds(game())[0]).toEqual({ food: 7, wood: 3, iron: 3, coal: 4, oil: 2 });
-  expect(viewFor(game(), 0).needs).toEqual({ food: 7, wood: 3, iron: 3, coal: 4, oil: 2 });
+  expect(dailyNeeds(game())[0]).toEqual({ food: 70, wood: 30, iron: 30, coal: 40, oil: 20 });
+  expect(viewFor(game(), 0).needs).toEqual({ food: 70, wood: 30, iron: 30, coal: 40, oil: 20 });
 });
 
 test('aDayUsesThemUpAndNobodyMindsWhileTheyLast', () => {
   const g = game(), before = viewFor(g, 0);
   dailyUpdate(g);
-  for (const good of ['food', 'wood', 'iron', 'coal', 'oil'] as const) expect(g.nations[0].stock[good]).toBe(100 + before.income[good] - before.needs[good]);
+  for (const good of ['food', 'wood', 'iron', 'coal', 'oil'] as const) expect(g.nations[0].stock[good]).toBe(1000 + before.income[good] - before.needs[good]);
   expect(g.provinces[0].morale).toBe(80);
   expect(g.events.some((e) => e.type === 'shortage')).toBe(false);
 });
 
 test('eachGoodThatRunsOutCostsMoraleInTheWholeCountryAndTheStoreStopsAtNothing', () => {
   const g = game();
-  g.nations[0].stock = { ...plenty(), iron: 1, coal: 0 };
+  g.nations[0].stock = { ...plenty(), iron: 10, coal: 0 };
   dailyUpdate(g);
   expect(g.nations[0].stock).toMatchObject({ iron: 0, coal: 0 });
   expect(g.provinces.filter((p) => p.owner === 0).map((p) => p.morale)).toEqual([80 - 2 * SHORTAGE_MORALE_LOSS, 80 - 2 * SHORTAGE_MORALE_LOSS]);
@@ -44,14 +44,14 @@ test('eachGoodThatRunsOutCostsMoraleInTheWholeCountryAndTheStoreStopsAtNothing',
   expect(deserialize(serialize(g)).events).toEqual(g.events);
   for (let i = 0; i < 30; i++) dailyUpdate(g);
   expect(g.provinces[0].morale).toBe(SHORTAGE_MORALE_FLOOR);
-  g.nations[0].stock = { ...plenty(), iron: 999, coal: 999, food: 999, wood: 999, oil: 999 };
+  g.nations[0].stock = { ...plenty(), iron: 9990, coal: 9990, food: 9990, wood: 9990, oil: 9990 };
   dailyUpdate(g);
   expect(g.provinces[0].morale).toBeGreaterThan(SHORTAGE_MORALE_FLOOR);
 });
 
 test('whatRunsLowIsBoughtWhenAskedFor', () => {
   const g = game();
-  g.nations[0].stock = { ...plenty(), iron: 0, coal: 2, money: 300 };
+  g.nations[0].stock = { ...plenty(), iron: 0, coal: 20, money: 3000 };
   applyOrder(g, { type: 'autoFood', nation: 0, on: true });
   dailyUpdate(g);
   expect(g.events.some((e) => e.type === 'shortage')).toBe(false);

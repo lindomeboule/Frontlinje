@@ -18,8 +18,11 @@ const OLD_MAP_NOTICE_KEY = 'frontlinje.notice.oldmap';
 /** 1 (or none): every unit had 10 hit points; 2: each kind has its own (UNIT_HP) */
 const UNIT_HP_VERSION = 2;
 
+/** goods and money were counted in tenths of what they are now before a save said so */
+const AMOUNTS_VERSION = 10;
+
 export function serialize(state: GameState): string {
-  return JSON.stringify({ ...state, unitHp: UNIT_HP_VERSION });
+  return JSON.stringify({ ...state, unitHp: UNIT_HP_VERSION, amounts: AMOUNTS_VERSION });
 }
 
 const TERRAINS = ['plain', 'forest', 'mountain', 'coast'];
@@ -67,6 +70,19 @@ export function deserializeStored(json: string): GameState {
   return read(json, [6, 7]);
 }
 
+/** Everything a game keeps an amount of, as it is counted now: the stores, the day so far and the trades on offer. */
+function enlarge(s: Record<string, any>): void {
+  const all = (o: unknown) => {
+    if (isObj(o)) for (const k of STOCK) if (isInt(o[k])) o[k] *= AMOUNTS_VERSION;
+  };
+  for (const n of s.nations as unknown[]) if (isObj(n)) {
+    all(n.stock);
+    if (isObj(n.today)) [n.today.rate, n.today.sum, n.today.given].forEach(all);
+  }
+  if (Array.isArray(s.proposals)) for (const p of s.proposals as unknown[])
+    if (isObj(p) && isObj(p.trade)) for (const k of ['giveAmount', 'getAmount']) if (isInt(p.trade[k])) p.trade[k] *= AMOUNTS_VERSION;
+}
+
 function read(json: string, versions: number[]): GameState {
   const s: unknown = JSON.parse(json);
   check(isObj(s), 'not a saved game');
@@ -79,6 +95,9 @@ function read(json: string, versions: number[]): GameState {
   if (s.unitHp === undefined) for (const a of s.armies as unknown[]) if (isObj(a) && isObj(a.hp)) for (const u of UNITS) if (isNat(a.hp[u])) a.hp[u] = Math.ceil((a.hp[u] * UNIT_HP[u as UnitType]) / 10);
   check(s.unitHp === undefined || s.unitHp === UNIT_HP_VERSION, 'hit points');
   delete s.unitHp;
+  if (s.amounts === undefined) enlarge(s);
+  check(s.amounts === undefined || s.amounts === AMOUNTS_VERSION, 'amounts');
+  delete s.amounts;
   check(s.mapVersion === undefined || isNat(s.mapVersion), 'map version');
   check(s.map === undefined || isMapId(s.map), 'map');
   const provinceCount = Array.isArray(s.provinces) ? s.provinces.length : 0;

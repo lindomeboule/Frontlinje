@@ -10,7 +10,7 @@ import { dayPercent } from './today';
 import { randInt } from './rng';
 import { areAtWar } from './relations';
 import { project } from './statecraft';
-import { dailyNeeds, dailyPay } from './upkeep';
+import { dailyNeeds, dailyPay, UNIT_EATS } from './upkeep';
 import { placeRecruit } from './rally';
 import { RICHES_PERCENT } from './places';
 import { DRONES_MAX } from './drones';
@@ -171,7 +171,7 @@ export function dailyUpdate(state: GameState): void {
         nation.stock[good] = 0;
         short[nation.id]++;
         if (good === 'food') {
-          const deserted = desert(state, nation.id, Math.max(1, Math.ceil((lacking * DESERTING_PERCENT) / 100)));
+          const deserted = desert(state, nation.id, Math.max(1, Math.ceil((lacking * DESERTING_PERCENT) / (100 * UNIT_EATS))));
           pushEvent(state, { tick: state.tick, type: 'starving', nation: nation.id, deserted });
         } else missing.push(good);
       }

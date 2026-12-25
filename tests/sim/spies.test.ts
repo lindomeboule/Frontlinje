@@ -17,7 +17,7 @@ const DAY_FOUR = SPIES_FROM_DAY * STEPS_PER_DAY;
 function game(tick = DAY_FOUR): GameState {
   const g = tiny();
   g.tick = tick;
-  g.nations[0].stock.money = 2000;
+  g.nations[0].stock.money = 20000;
   return g;
 }
 const send = (mission: SpyMission = 'watch', target = 1, spy?: number): Order => ({ type: 'spy', nation: 0, target, mission, ...(spy === undefined ? {} : { spy }) });
@@ -30,7 +30,7 @@ describe('hiring and sending', () => {
   test('costs money, takes half a day, is paid every day, and is kept in a save', () => {
     const g = game(), pay = dailyPay(g)[0];
     expect(reason(g, send())).toBe('');
-    expect(g.nations[0].stock.money).toBe(2000 - SPY_COST);
+    expect(g.nations[0].stock.money).toBe(20000 - SPY_COST);
     expect(g.nations[0].spies).toEqual([{ id: 1, at: 1, mission: 'watch', ready: g.tick + SPY_TRAVEL_STEPS }]);
     expect(dailyPay(g)[0] - pay).toBe(SPY_PAY);
     expect(deserialize(serialize(g))).toEqual(g);
@@ -87,7 +87,7 @@ describe('what they find out', () => {
     expect(b).toEqual({ nation: 1, stock: own.stock, income: own.income, heroes: g.nations[1].heroes, works: [{ province: 2, unit: 'cavalry', done: g.tick + 9 }, { province: 3, building: 'factory', done: g.tick + 50 }] });
     expect(viewFor(g, 0).armies.some((a) => a.id === 1)).toBe(false);
     const html = renderToStaticMarkup(h(BooksReport, { view: viewFor(g, 0), nation: 1 }));
-    for (const s of ['factory', 'cavalry', 'Mayor Finch in P3', '1000']) expect(html).toContain(s);
+    for (const s of ['factory', 'cavalry', 'Mayor Finch in P3', '10,000']) expect(html).toContain(s);
   });
   test('the other country knows nothing of it', () => {
     const g = game();
@@ -181,7 +181,7 @@ describe('the end of the day', () => {
 
 test('the computer keeps one spy: a guard, or with an enemy', () => {
   const g = game();
-  g.nations[1].stock.money = 5000;
+  g.nations[1].stock.money = 50000;
   const order = decideOrders(viewFor(g, 1)).find((o) => o.type === 'spy')!;
   expect(order).toEqual({ type: 'spy', nation: 1, target: 0, mission: 'watch' });
   expect(applyOrder(g, order)).toEqual({ ok: true });

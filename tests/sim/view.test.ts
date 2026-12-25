@@ -84,8 +84,8 @@ test('eliminated or unknown nation still gets a view', () => {
 // ---- stage 2 ----
 test('a nation sees its own stock and nobody else\'s', () => {
   const g = tiny();
-  g.nations[0].stock.food = 7;
-  g.nations[1].stock.food = 99;
+  g.nations[0].stock.food = 70;
+  g.nations[1].stock.food = 990;
   const v = viewFor(g, 0);
   expect(v.stock).toEqual(g.nations[0].stock);
   expect(v.stock).not.toBe(g.nations[0].stock);
@@ -114,8 +114,8 @@ test('armies show what they are made of, their speed and what the nation eats an
   g.armies[0].hp = { ...noUnits(), infantry: 25, cavalry: 0, artillery: 8, armored: 0 };
   const v = viewFor(g, 0);
   expect(v.armies.find((a) => a.id === 0)).toMatchObject({ units: 4, composition: { ...noUnits(), infantry: 3, cavalry: 0, artillery: 1, armored: 0 }, speedM: 8000 });
-  expect(v.upkeep).toBe(4);
-  expect(v.income).toEqual({ food: 16, wood: 0, iron: 0, coal: 0, oil: 0, money: 16 - (3 + 3) }); // three infantry and a gun are paid
+  expect(v.upkeep).toBe(40);
+  expect(v.income).toEqual({ food: 160, wood: 0, iron: 0, coal: 0, oil: 0, money: 160 - (30 + 30) }); // three infantry and a gun are paid
 });
 
 test('every nation sees every total, and only its own six parts', () => {

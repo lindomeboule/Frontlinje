@@ -71,8 +71,8 @@ describe('what is kept of a game', () => {
     g.nations[0].spies.push({ id: 2, at: 1, mission: 'books', ready: 0 }, { id: 3, at: 0, mission: 'watch', ready: 0 });
     history.saveReports('G', 7, 6, g, 0);
     const r = history.reports(7);
-    expect(r[1]).toEqual({ day: 5, nation: 1, units: { infantry: 5 } });
-    expect(r[0]).toEqual({ day: 6, nation: 1, units: { infantry: 5 }, stock: g.nations[1].stock, income: viewFor(g, 1).income });
+    expect(r[1]).toEqual({ day: 5, nation: 1, units: { infantry: 5 }, tens: true });
+    expect(r[0]).toEqual({ day: 6, nation: 1, units: { infantry: 5 }, stock: g.nations[1].stock, income: viewFor(g, 1).income, tens: true });
     g.nations[0].spies = [{ id: 1, at: 1, mission: 'watch', ready: g.tick + 1 }]; // still on the way
     history.saveReports('G', 7, 7, g, 0);
     expect(history.reports(7)).toHaveLength(2);

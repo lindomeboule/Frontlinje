@@ -51,7 +51,7 @@ test('routeChoices is empty when the army cannot go there', () => {
 test('shortAmountFormats', () => {
   expect(shortAmount(0)).toBe('0');
   expect(shortAmount(950)).toBe('950');
-  expect(shortAmount(8400)).toBe('8.4k');
+  expect(shortAmount(8400)).toBe('8400');
   expect(shortAmount(12000)).toBe('12k');
   expect(shortAmount(1_200_000)).toBe('1.2M');
   expect(shortAmount(999_999)).toBe('1M');
@@ -60,7 +60,8 @@ test('shortAmountFormats', () => {
 
 test('shortChange: a day up, down or level', () => {
   expect(shortChange(12)).toBe('+12');
-  expect(shortChange(-1250)).toBe('−1.3k');
+  expect(shortChange(-1250)).toBe('−1250');
+  expect(shortChange(4.2)).toBe('+4.2');
   expect(shortChange(0)).toBe('±0');
 });
 

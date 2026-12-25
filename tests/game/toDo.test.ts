@@ -87,7 +87,7 @@ test.each([
   const r = settled((g) => {
     if (first) Object.assign(g.provinces[1], { morale, buildings: [...buildings] });
     first = false;
-    for (const k of ['food', 'wood', 'iron', 'coal', 'oil', 'money'] as const) g.nations[0].stock[k] = 9000;
+    for (const k of ['food', 'wood', 'iron', 'coal', 'oil', 'money'] as const) g.nations[0].stock[k] = 90000;
   });
   expect(r.said).toBe(r.is);
   expect(r.said).not.toBe(r.from);

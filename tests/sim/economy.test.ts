@@ -12,7 +12,7 @@ const poor = () => ({ food: 0, wood: 0, iron: 0, coal: 0, oil: 0, money: 0 });
 test('a new game: start stock, a barracks in every capital, every province yields something', () => {
   const g = createGame({ seed: 3, nations: 6 });
   for (const n of g.nations) {
-    expect(n.stock).toEqual({ food: 60, wood: 60, iron: 40, coal: 30, oil: 20, money: 200 });
+    expect(n.stock).toEqual({ food: 600, wood: 600, iron: 400, coal: 300, oil: 200, money: 2000 });
     expect(g.provinces[n.capital].buildings).toEqual(['barracks']);
   }
   expect(g.provinces.filter((p) => p.buildings.length).length).toBe(6);
@@ -22,13 +22,13 @@ test('a new game: start stock, a barracks in every capital, every province yield
 
 test('each day a province yields its resource and money in proportion to morale; units eat', () => {
   const g = tiny();
-  g.nations[0].stock = { ...poor(), food: 20 };
+  g.nations[0].stock = { ...poor(), food: 200 };
   g.provinces[0].resource = 'iron'; // morale 80 -> 8 iron
   g.provinces[1].resource = 'food';
   g.provinces[1].morale = 50; // -> 5 food (morale is read before it recovers)
   day(g);
   // 5 units ate 5 food; money 8 + 5, and 5 to the soldiers
-  expect(g.nations[0].stock).toEqual({ food: 20 + 5 - 5, wood: 0, iron: 8, coal: 0, oil: 0, money: 8 });
+  expect(g.nations[0].stock).toEqual({ food: 200 + 5 - 5, wood: 0, iron: 80, coal: 0, oil: 0, money: 80 });
   expect(g.provinces[1].morale).toBe(55);
 });
 
@@ -46,11 +46,11 @@ test('a factory raises the yield of its province by half', () => {
   g.provinces[0].buildings = ['factory'];
   g.provinces[1].resource = 'wood';
   g.provinces[1].morale = 100;
-  g.nations[0].stock.food = 5;
+  g.nations[0].stock.food = 50;
   day(g);
-  // the factory burns 2 coal and needs 1 timber
-  expect(g.nations[0].stock.coal).toBe(15 - 2);
-  expect(g.nations[0].stock.wood).toBe(10 - 1);
+  // the factory burns 20 coal and needs 10 timber
+  expect(g.nations[0].stock.coal).toBe(152 - 20);
+  expect(g.nations[0].stock.wood).toBe(102 - 10);
 });
 
 test('a nation that cannot feed its units starves: food stays at zero and morale falls everywhere', () => {
@@ -76,7 +76,7 @@ test('a province in uproar yields nothing and its work is cancelled', () => {
   for (let seed = 1; seed <= 40; seed++) {
     const g = tiny();
     g.rng = seed;
-    g.nations[0].stock = { ...poor(), food: 100 };
+    g.nations[0].stock = { ...poor(), food: 1000 };
     g.provinces[1].morale = 10;
     g.provinces[1].resource = 'oil';
     g.provinces[1].construction = { building: 'fortress', done: 99999 };
@@ -84,7 +84,7 @@ test('a province in uproar yields nothing and its work is cancelled', () => {
     day(g);
     const rose = g.events.some((e) => e.type === 'uprising' && e.province === 1);
     if (rose) uprisings++;
-    expect(g.nations[0].stock.oil).toBe(rose ? 0 : 1);
+    expect(g.nations[0].stock.oil).toBe(rose ? 0 : 10);
     expect(g.provinces[1].construction === null).toBe(rose);
     expect(g.provinces[1].recruiting === null).toBe(rose);
   }
@@ -102,7 +102,7 @@ const recruit = (g: GameState, province: number, unit: string, nation = 0) =>
 test('building costs resources at once and the building stands when the time is up', () => {
   const g = tiny();
   expect(build(g, 1, 'barracks')).toEqual({ ok: true });
-  expect(g.nations[0].stock).toMatchObject({ wood: 960, money: 940, iron: 1000 });
+  expect(g.nations[0].stock).toMatchObject({ wood: 9600, money: 9400, iron: 10000 });
   expect(g.provinces[1].construction).toEqual({ building: 'barracks', done: 144 });
   for (let i = 0; i < 143; i++) step(g);
   expect(g.provinces[1].buildings).toEqual([]);
@@ -131,13 +131,13 @@ const refusals: [string, Prep, (g: GameState) => { ok: boolean }][] = [
   ['a building called constructor', none, (g) => build(g, 1, 'constructor')],
   ['a building at its highest level', (g) => ((g.provinces[1].buildings = ['barracks']), (g.provinces[1].levels = { barracks: 4 })), (g) => build(g, 1, 'barracks')],
   ['a province with a full building queue', (g) => { for (let i = 0; i < 3; i++) build(g, 1, 'barracks'); }, (g) => build(g, 1, 'factory')],
-  ['a nation that cannot pay', (g) => (g.nations[0].stock.wood = 39), (g) => build(g, 1, 'barracks')],
+  ['a nation that cannot pay', (g) => (g.nations[0].stock.wood = 390), (g) => build(g, 1, 'barracks')],
   ['a missing province field', none, (g) => applyOrder(g, { type: 'build', nation: 0, building: 'barracks' } as unknown as Order)],
   ['recruiting without the building', none, (g) => recruit(g, 1, 'infantry')],
   ['recruiting an unknown unit', (g) => (g.provinces[1].buildings = ['barracks']), (g) => recruit(g, 1, 'dragon')],
   ['recruiting a unit called null', (g) => (g.provinces[1].buildings = ['barracks']), (g) => applyOrder(g, { type: 'recruit', nation: 0, province: 1, unit: null } as unknown as Order)],
   ['recruiting tanks in a barracks', (g) => (g.provinces[1].buildings = ['barracks']), (g) => recruit(g, 1, 'armored')],
-  ['recruiting what it cannot pay', (g) => ((g.provinces[1].buildings = ['barracks']), (g.nations[0].stock.money = 19)), (g) => recruit(g, 1, 'infantry')],
+  ['recruiting what it cannot pay', (g) => ((g.provinces[1].buildings = ['barracks']), (g.nations[0].stock.money = 190)), (g) => recruit(g, 1, 'infantry')],
   ['a province with a full recruiting queue', (g) => { g.provinces[1].buildings = ['barracks']; for (let i = 0; i < 3; i++) recruit(g, 1, 'infantry'); }, (g) => recruit(g, 1, 'cavalry')],
   ['recruiting in another nation\'s province', (g) => (g.provinces[2].buildings = ['barracks']), (g) => recruit(g, 2, 'infantry')],
 ];
@@ -153,12 +153,12 @@ test.each(refusals)('refuses %s and leaves everything as it was', (_name, prep, 
 
 test('a refused order does not take any resources', () => {
   const g = tiny();
-  g.nations[0].stock.money = 59;
+  g.nations[0].stock.money = 590;
   const before = JSON.stringify(g);
   expect(build(g, 1, 'barracks').ok).toBe(false);
   expect(JSON.stringify(g)).toBe(before);
   g.provinces[1].buildings = ['barracks'];
-  g.nations[0].stock.food = 9;
+  g.nations[0].stock.food = 90;
   const before2 = JSON.stringify(g);
   expect(recruit(g, 1, 'infantry').ok).toBe(false);
   expect(JSON.stringify(g)).toBe(before2);
@@ -170,7 +170,7 @@ test('a recruited unit joins the army standing in the province', () => {
   const g = tiny();
   g.provinces[0].buildings = ['barracks'];
   expect(recruit(g, 0, 'cavalry')).toEqual({ ok: true });
-  expect(g.nations[0].stock).toMatchObject({ food: 980, money: 960 });
+  expect(g.nations[0].stock).toMatchObject({ food: 9800, money: 9600 });
   for (let i = 0; i < 216; i++) step(g);
   expect(g.armies[0].hp).toEqual({ ...noUnits(), infantry: 50, cavalry: 12, artillery: 0, armored: 0 });
   expect(g.provinces[0].recruiting).toBeNull();
@@ -184,7 +184,7 @@ test('with no army at home the recruit becomes a new army; artillery needs a fac
   g.provinces[1].levels = { factory: 2 };
   expect(recruit(g, 1, 'infantry').ok).toBe(false);
   expect(recruit(g, 1, 'armored')).toEqual({ ok: true });
-  expect(g.nations[0].stock).toMatchObject({ iron: 970, oil: 970, money: 910 });
+  expect(g.nations[0].stock).toMatchObject({ iron: 9700, oil: 9700, money: 9100 });
   for (let i = 0; i < 432; i++) step(g);
   const fresh = g.armies.find((a) => a.at === 1)!;
   expect(fresh.owner).toBe(0);

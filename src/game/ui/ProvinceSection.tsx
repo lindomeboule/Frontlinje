@@ -1,4 +1,4 @@
-import { inTime } from '../realTime';
+import { inTime, rate, rateWord } from '../realTime';
 import { X } from 'lucide-react';
 import { useRef, useState, type ReactNode } from 'react';
 import {
@@ -360,7 +360,7 @@ export function ProvinceSection({ rules, province: p, ownerName, isCapital, stoc
   return (
     <Frame title={p.name} info="province">
       <div className="flex divide-x divide-ink/15 rounded-sm border border-ink/20 bg-parchment-light/60 font-body">
-        <Fact picture={<Sprite name={goodsSprite(p.resource)} size={30} />} value={yieldNow ? `+${yieldNow[0]} ${STOCK_NAME[p.resource]}` : good} label={yieldNow ? 'a day' : 'Makes'} />
+        <Fact picture={<Sprite name={goodsSprite(p.resource)} size={30} />} value={yieldNow ? `+${rate(yieldNow[0])} ${STOCK_NAME[p.resource]}` : good} label={yieldNow ? rateWord() : 'Makes'} />
         <Fact picture={<Sprite name={isCapital ? 'capital' : 'town'} size={30} />} value={TERRAIN_NAME[p.terrain]} label={isCapital ? 'Capital' : mine ? 'Your land' : ownerName} />
         {p.morale !== null && (
           <div className="min-w-[72px] flex-1 space-y-1 px-2.5 py-1 leading-tight">

@@ -11,20 +11,20 @@ const trade = (g: GameState, good: Resource, amount: number, nation = 0) => appl
 
 describe('prices', () => {
   test('aLotCostsTheBasePriceAndTheMerchantsShare', () => {
-    expect(quote('food', 10, MARKET_NORMAL, 30)).toEqual({ money: 23, level: 1030 });
-    expect(quote('iron', -10, MARKET_NORMAL, 30)).toEqual({ money: 22, level: 970 });
+    expect(quote('food', 100, MARKET_NORMAL, 30)).toEqual({ money: 230, level: 1030 });
+    expect(quote('iron', -100, MARKET_NORMAL, 30)).toEqual({ money: 225, level: 970 });
   });
 
   test('eachLotIsDearerThanTheLast', () => {
-    const one = quote('oil', 10, MARKET_NORMAL, 30).money;
-    expect(quote('oil', 100, MARKET_NORMAL, 30).money).toBeGreaterThan(one * 10);
-    expect(quote('oil', -100, MARKET_NORMAL, 30).money).toBeLessThan(quote('oil', -10, MARKET_NORMAL, 30).money * 10);
+    const one = quote('oil', 100, MARKET_NORMAL, 30).money;
+    expect(quote('oil', 1000, MARKET_NORMAL, 30).money).toBeGreaterThan(one * 10);
+    expect(quote('oil', -1000, MARKET_NORMAL, 30).money).toBeLessThan(quote('oil', -100, MARKET_NORMAL, 30).money * 10);
   });
 
   test('buyingAndSellingAgainAlwaysLoses', () => {
     for (const s of [3, 5, 30])
       for (const level of [MARKET_LOWEST, 700, MARKET_NORMAL, 2000, MARKET_HIGHEST])
-        for (const n of [10, 100, 500])
+        for (const n of [100, 1000, 5000])
           for (const good of RESOURCES) {
             const buy = quote(good, n, level, s), back = quote(good, -n, buy.level, s);
             expect(back.money).toBeLessThan(buy.money);
@@ -39,28 +39,28 @@ describe('prices', () => {
   });
 
   test('pricesStayWithinTheirLimits', () => {
-    expect(quote('coal', 500, 2900, 30).level).toBe(MARKET_HIGHEST);
-    expect(quote('coal', -500, 420, 30).level).toBe(MARKET_LOWEST);
+    expect(quote('coal', 5000, 2900, 30).level).toBe(MARKET_HIGHEST);
+    expect(quote('coal', -5000, 420, 30).level).toBe(MARKET_LOWEST);
   });
 });
 
 describe('the order', () => {
   test('goodsAndMoneyChangeHandsAndThePriceClimbs', () => {
     const g = game(), n = g.nations[0];
-    n.stock = { food: 0, wood: 0, iron: 0, coal: 0, oil: 0, money: 100 };
-    expect(trade(g, 'food', 20).ok).toBe(true);
-    expect(n.stock.food).toBe(20);
-    expect(n.stock.money).toBe(100 - quote('food', 20, MARKET_NORMAL, 30).money);
+    n.stock = { food: 0, wood: 0, iron: 0, coal: 0, oil: 0, money: 1000 };
+    expect(trade(g, 'food', 200).ok).toBe(true);
+    expect(n.stock.food).toBe(200);
+    expect(n.stock.money).toBe(1000 - quote('food', 200, MARKET_NORMAL, 30).money);
     expect(g.market!.food).toBeGreaterThan(MARKET_NORMAL);
     expect(g.market!.iron).toBe(MARKET_NORMAL);
-    expect(trade(g, 'food', -20).ok).toBe(true);
-    expect(n.stock.money).toBeLessThan(100);
+    expect(trade(g, 'food', -200).ok).toBe(true);
+    expect(n.stock.money).toBeLessThan(1000);
   });
 
   test('aRefusedOrderChangesNothing', () => {
     const g = game();
-    g.nations[0].stock.money = 5;
-    g.nations[0].stock.oil = 9;
+    g.nations[0].stock.money = 50;
+    g.nations[0].stock.oil = 90;
     const before = JSON.stringify(g);
     for (const [good, amount] of [['food', 10], ['oil', -10], ['food', 5], ['food', 0], ['food', 510], ['food', NaN], ['food', 1.5], ['money', 10], ['gold', 10], ['toString', 10]] as [Resource, number][])
       expect(trade(g, good, amount).ok).toBe(false);
@@ -80,8 +80,8 @@ describe('the order', () => {
   test('aSavedGameKeepsItsPricesAndAnOldOneHasNormalOnes', () => {
     const g = game();
     expect(viewFor(g, 0).market).toEqual(normalPrices());
-    g.nations[0].stock.money = 500;
-    trade(g, 'coal', 50);
+    g.nations[0].stock.money = 5000;
+    trade(g, 'coal', 500);
     expect(deserialize(serialize(g)).market).toEqual(g.market);
     const broken = JSON.parse(serialize(g));
     broken.market.coal = -4;
@@ -94,22 +94,22 @@ describe('buying what is lacking along with an order', () => {
     const p = g.provinces.find((q) => q.owner === 0 && !q.buildings.length)!;
     return { p, result: applyOrder(g, { type: 'build', nation: 0, province: p.id, building: 'factory', ...(buyMissing === undefined ? {} : { buyMissing }) }) };
   };
-  const short = (money: number) => ({ food: 0, wood: 40, iron: 41, coal: 30, oil: 0, money });
+  const short = (money: number) => ({ food: 0, wood: 400, iron: 410, coal: 300, oil: 0, money });
 
   test('onlyTheLackingGoodIsBoughtAndTheBuildingStarts', () => {
-    const g = game(), n = g.nations[0], price = quote('iron', 10, MARKET_NORMAL, 30).money;
+    const g = game(), n = g.nations[0], price = quote('iron', 100, MARKET_NORMAL, 30).money;
     n.stock = short(BUILDING_COST.factory.money! + price);
     const { p, result } = build(g, true);
     expect(result.ok).toBe(true);
     expect(p.construction?.building).toBe('factory');
-    expect(n.stock).toEqual({ food: 0, wood: 0, iron: 1, coal: 0, oil: 0, money: 0 });
+    expect(n.stock).toEqual({ food: 0, wood: 0, iron: 10, coal: 0, oil: 0, money: 0 });
     expect(g.market!.iron).toBeGreaterThan(MARKET_NORMAL);
     expect(g.market!.wood).toBe(MARKET_NORMAL);
   });
 
   test('withoutTheMoneyForBothNothingHappens', () => {
     const g = game();
-    g.nations[0].stock = short(BUILDING_COST.factory.money! + quote('iron', 10, MARKET_NORMAL, 30).money - 1);
+    g.nations[0].stock = short(BUILDING_COST.factory.money! + quote('iron', 100, MARKET_NORMAL, 30).money - 1);
     const before = JSON.stringify(g);
     expect(build(g, true).result.ok).toBe(false);
     expect(build(g).result.ok).toBe(false);
@@ -125,7 +125,7 @@ describe('buying what is lacking along with an order', () => {
 });
 
 describe('food bought by itself', () => {
-  const hungry = (on: boolean, money = 500) => {
+  const hungry = (on: boolean, money = 5000) => {
     const g = game();
     for (const p of g.provinces) if (p.owner === 0) p.resource = 'iron';
     g.nations[0].stock = { food: 0, wood: 0, iron: 0, coal: 0, oil: 0, money };
@@ -160,8 +160,8 @@ test('theLastDaysPricesAreKept', () => {
   const g = game();
   for (let i = 0; i < STEPS_PER_DAY; i++) step(g);
   expect(viewFor(g, 0).marketDays).toBeNull();
-  g.nations[0].stock.money = 500;
-  trade(g, 'iron', 50);
+  g.nations[0].stock.money = 5000;
+  trade(g, 'iron', 500);
   const peak = g.market!.iron;
   for (let i = 0; i < STEPS_PER_DAY * (MARKET_DAYS + 3); i++) step(g);
   expect(g.marketDays!.iron.length).toBe(MARKET_DAYS);
@@ -172,14 +172,14 @@ test('theLastDaysPricesAreKept', () => {
 describe('the computer', () => {
   test('buysFoodBeforeItsArmyStarvesAndSellsWhatPilesUp', () => {
     const g = game(), v = viewFor(g, 1);
-    const hungry = { ...v, upkeep: 20, needs: { food: 20, wood: 0, iron: 0, coal: 0, oil: 0 }, income: { ...v.income, food: 8 }, stock: { ...v.stock, food: 10, wood: 60, coal: 60, oil: 60, iron: 320, money: 400 } };
+    const hungry = { ...v, upkeep: 200, needs: { food: 200, wood: 0, iron: 0, coal: 0, oil: 0 }, income: { ...v.income, food: 80 }, stock: { ...v.stock, food: 100, wood: 600, coal: 600, oil: 600, iron: 3200, money: 4000 } };
     const orders = marketOrders(hungry, { ...hungry.stock });
     expect(orders).toEqual([
-      { type: 'market', nation: 1, good: 'food', amount: 90 },
-      { type: 'market', nation: 1, good: 'iron', amount: -50 },
+      { type: 'market', nation: 1, good: 'food', amount: 900 },
+      { type: 'market', nation: 1, good: 'iron', amount: -500 },
     ]);
-    const poor = { ...hungry, stock: { ...hungry.stock, iron: 0, money: 45 } };
-    expect(marketOrders(poor, { ...poor.stock })).toEqual([{ type: 'market', nation: 1, good: 'food', amount: 10 }]);
+    const poor = { ...hungry, stock: { ...hungry.stock, iron: 0, money: 450 } };
+    expect(marketOrders(poor, { ...poor.stock })).toEqual([{ type: 'market', nation: 1, good: 'food', amount: 100 }]);
     // not when the price has fallen, and never out of the stores of a person who is away
     const cheap = { ...hungry, market: { ...hungry.market, iron: 800 } };
     expect(marketOrders(cheap, { ...cheap.stock }).map((o) => o.type === 'market' && o.good)).toEqual(['food']);
@@ -195,18 +195,18 @@ describe('how the player stands with each good', () => {
 
   test('foodIsJudgedByHowLongItLasts', () => {
     const at = (food: number, income: number, upkeep: number) => of('food', { needs: { ...v.needs, food: upkeep }, stock: { ...v.stock, food }, income: { ...v.income, food: income } });
-    expect(at(100, 20, 10)).toMatchObject({ tone: 'good', net: 10 });
-    expect(at(5, 20, 10)).toMatchObject({ tone: 'tight' });
-    expect(at(100, 10, 20)).toMatchObject({ tone: 'tight', note: 'Lasts 10 days' });
-    expect(at(30, 10, 20)).toMatchObject({ tone: 'short', note: 'Lasts 3 days' });
-    expect(at(5, 10, 20)).toMatchObject({ tone: 'short', note: 'Runs out within a day' });
+    expect(at(1000, 200, 100)).toMatchObject({ tone: 'good', net: 100 });
+    expect(at(50, 200, 100)).toMatchObject({ tone: 'tight' });
+    expect(at(1000, 100, 200)).toMatchObject({ tone: 'tight', note: 'Lasts 10 days' });
+    expect(at(300, 100, 200)).toMatchObject({ tone: 'short', note: 'Lasts 3 days' });
+    expect(at(50, 100, 200)).toMatchObject({ tone: 'short', note: 'Runs out within a day' });
   });
 
   test('theOthersByWhatTheyAreEnoughFor', () => {
     const iron = (stock: number, perDay: number) => of('iron', { stock: { ...v.stock, iron: stock }, income: { ...v.income, iron: perDay } });
-    expect(iron(90, 0).tone).toBe('good');
-    expect(iron(20, 8)).toMatchObject({ tone: 'tight', note: 'Enough for some orders, everything in 9 days' });
-    expect(iron(5, 0)).toMatchObject({ tone: 'short', note: 'Too little to order with, you make none' });
+    expect(iron(900, 0).tone).toBe('good');
+    expect(iron(200, 80)).toMatchObject({ tone: 'tight', note: 'Enough for some orders, everything in 9 days' });
+    expect(iron(50, 0)).toMatchObject({ tone: 'short', note: 'Too little to order with, you make none' });
   });
 
   test('everyCountrysGoodsAreKnown', () => {
@@ -215,8 +215,8 @@ describe('how the player stands with each good', () => {
   });
 
   test('theQuickPurchaseIsWhatTheMoneyIsEnoughFor', () => {
-    expect(rescue('food', { ...v.stock, money: 1000 }, normalPrices(), 5)?.amount).toBe(50);
-    expect(rescue('food', { ...v.stock, money: 50 }, normalPrices(), 5)?.amount).toBe(20);
-    expect(rescue('food', { ...v.stock, money: 5 }, normalPrices(), 5)).toBeNull();
+    expect(rescue('food', { ...v.stock, money: 10000 }, normalPrices(), 5)?.amount).toBe(500);
+    expect(rescue('food', { ...v.stock, money: 500 }, normalPrices(), 5)?.amount).toBe(200);
+    expect(rescue('food', { ...v.stock, money: 50 }, normalPrices(), 5)).toBeNull();
   });
 });

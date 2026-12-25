@@ -42,7 +42,7 @@ test('a game from before keeps its rules, and a save keeps the days', () => {
 
 test('the computer waits too, and the paper tells when a level opens', () => {
   const g = on(1, 1);
-  Object.assign(g.nations[1].stock, { money: 9000, wood: 9000, iron: 9000, coal: 9000, food: 9000 });
+  Object.assign(g.nations[1].stock, { money: 90000, wood: 90000, iron: 90000, coal: 90000, food: 90000 });
   g.provinces[3].buildings = ['barracks', 'factory', 'fortress', 'works'];
   for (const o of decideOrders(viewFor(g, 1))) if (o.type === 'build') expect(applyOrder(g, o)).toEqual({ ok: true });
   expect(makeNewspaper(on(5, 1), [], []).news).toContain('Buildings can now be raised to level 2');

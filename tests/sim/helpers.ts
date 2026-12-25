@@ -18,7 +18,7 @@ export function tiny(): GameState {
     construction: null,
     recruiting: null,
   }));
-  const stock = () => ({ food: 1000, wood: 1000, iron: 1000, coal: 1000, oil: 1000, money: 1000 });
+  const stock = () => ({ food: 10000, wood: 10000, iron: 10000, coal: 10000, oil: 10000, money: 10000 });
   return {
     version: 7,
     seed: 1,

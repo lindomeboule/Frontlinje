@@ -87,9 +87,9 @@ test('recruits infantry in its barracks when it can pay and feed it', () => {
   const g = tiny();
   g.provinces[0].buildings = ['barracks'];
   expect(econ(g)).toContainEqual({ type: 'recruit', nation: 0, province: 0, unit: 'cavalry' });
-  g.nations[0].stock.money = 30;
+  g.nations[0].stock.money = 300;
   expect(econ(g)).toContainEqual({ type: 'recruit', nation: 0, province: 0, unit: 'infantry' });
-  g.nations[0].stock.money = 10;
+  g.nations[0].stock.money = 100;
   expect(econ(g).filter((o) => o.type === 'recruit')).toEqual([]);
 });
 
@@ -98,7 +98,7 @@ test('does not recruit more mouths than it can feed', () => {
   g.provinces[0].buildings = ['barracks'];
   g.provinces[0].resource = 'wood';
   g.provinces[1].resource = 'wood';
-  g.nations[0].stock.food = 25; // 5 units, nothing coming in
+  g.nations[0].stock.food = 250; // 5 units, nothing coming in
   expect(econ(g).filter((o) => o.type === 'recruit')).toEqual([]);
 });
 
@@ -121,18 +121,18 @@ test('builds a factory in the capital first, then a barracks at the border, then
   g.provinces[1].buildings = ['barracks'];
   expect(econ(g).filter((o) => o.type === 'build')).toEqual([{ type: 'build', nation: 0, province: 0, building: 'fortress' }]);
   g.provinces[0].buildings = ['barracks', 'factory', 'fortress'];
-  g.nations[0].stock = { ...g.nations[0].stock, wood: 500, money: 2000 };
+  g.nations[0].stock = { ...g.nations[0].stock, wood: 5000, money: 20000 };
   expect(econ(g).filter((o) => o.type === 'build')).toEqual([{ type: 'build', nation: 0, province: 0, building: 'works' }]);
-  g.nations[0].stock.money = 100;
+  g.nations[0].stock.money = 1000;
   expect(econ(g).filter((o) => o.type === 'build')).toEqual([]);
 });
 
 test('does not build what it cannot pay for, or where something is already being built', () => {
   const g = tiny();
   g.provinces[0].buildings = ['barracks'];
-  g.nations[0].stock.iron = 10;
+  g.nations[0].stock.iron = 100;
   expect(econ(g).filter((o) => o.type === 'build' && o.building === 'factory')).toEqual([]);
-  g.nations[0].stock.iron = 1000;
+  g.nations[0].stock.iron = 10000;
   g.provinces[0].construction = { building: 'railway', done: 900 };
   expect(econ(g).filter((o) => o.type === 'build' && o.province === 0)).toEqual([]);
 });
@@ -140,7 +140,7 @@ test('does not build what it cannot pay for, or where something is already being
 test('keeps a food margin: recruits only while food income covers its units by a quarter more', () => {
   const g = tiny();
   g.provinces[0].buildings = ['barracks'];
-  g.nations[0].stock = { food: 40, wood: 0, iron: 0, coal: 0, oil: 0, money: 1000 };
+  g.nations[0].stock = { food: 400, wood: 0, iron: 0, coal: 0, oil: 0, money: 10000 };
   g.provinces[0].resource = 'food';
   g.provinces[1].resource = 'wood';
   g.provinces[0].morale = 70; // 7 food a day; 5 units eat 5

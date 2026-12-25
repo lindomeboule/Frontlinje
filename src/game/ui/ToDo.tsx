@@ -1,5 +1,5 @@
 // Two lists of the player's own: what waits (provinces that build nothing, the armies, what is under way), and every province with what it makes.
-import { inTime } from '../realTime';
+import { inTime, rate, rateUnit } from '../realTime';
 import { ChevronRight, ListChecks, X } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { MORALE_CAP, type ArmyId, type Building, type NationView, type Order, type ProvinceId } from '../../sim';
@@ -63,7 +63,7 @@ export function Provinces({ view, onProvince }: ListProps) {
           <h3 className="flex items-center gap-2 border-b border-ink/25 pb-1">
             <Sprite name={g.good} size={26} />
             <span className="flex-1 font-display text-[16px] font-semibold">{cap(STOCK_NAME[g.good])}</span>
-            <span className="text-[16px] font-bold">{g.perDay} a day</span>
+            <span className="text-[16px] font-bold">{rate(g.perDay)}{rateUnit()}</span>
           </h3>
           <ul className="divide-y divide-ink/15">
             {g.provinces.map((p) => (
@@ -74,7 +74,7 @@ export function Provinces({ view, onProvince }: ListProps) {
                     <span className={`block truncate text-[14px] ${p.work.length ? 'text-ink/75' : 'italic text-ink/70'}`}>{p.work.map((w) => `${workName(view, w)}, ${inTime(w.hours)}`).join(' · ') || 'Nothing under way'}</span>
                   </span>
                   <span className="shrink-0 text-right leading-tight">
-                    <span className="block font-bold">{p.extra > 0 && <span className="mr-1.5 rounded-sm bg-[#4b5a22] px-1 text-[13px] font-semibold text-amber-50">+{p.extra}%</span>}+{p.perDay}</span>
+                    <span className="block font-bold">{p.extra > 0 && <span className="mr-1.5 rounded-sm bg-[#4b5a22] px-1 text-[13px] font-semibold text-amber-50">+{p.extra}%</span>}+{rate(p.perDay)}</span>
                     <span className={`block text-[13px] ${p.morale < 35 ? 'font-semibold text-bad' : 'text-ink/70'}`}>{p.morale}% morale</span>
                     {p.towards !== p.morale && <span className={`block text-[13px] font-semibold ${p.towards > p.morale ? 'text-good' : 'text-bad'}`}>{p.towards > p.morale ? 'rises' : 'falls'} to {p.towards}%</span>}
                   </span>

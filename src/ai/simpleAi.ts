@@ -5,6 +5,7 @@ import {
   buildCost, canAfford, canRecruit, levelOf, opensOn, LAND_UNIT_TYPES, pay, SHIP_CAPACITY,
   BOMBARD_KM, unitsAtLeast, WARSHIPS, type ArmyView, type Building, type NationView, type Order, type ProvinceId, type ProvinceView, type Stock, type UnitType,
 } from '../sim';
+import { UNIT_EATS } from '../sim/upkeep';
 import { AI_SPARE_PERCENT, beaten, diplomacyOrders, isFiller } from './diplomacyAi';
 import { marketOrders } from './marketAi';
 import { within } from '../sim/sea';
@@ -22,7 +23,7 @@ export const AI_ODDS_PERCENT = 150;
 /** Days of food kept in store for every unit before another one is recruited. */
 export const AI_FOOD_RESERVE_DAYS = 3;
 /** Money left untouched by building, so recruiting can go on. */
-export const AI_BUILD_MONEY_FLOOR = 40;
+export const AI_BUILD_MONEY_FLOOR = 400;
 /** another building is put up only when the timber in store keeps those there are for this many days */
 export const AI_BUILD_WOOD_DAYS = 20;
 /** what a computer nation puts its spare money in, and to what level */
@@ -93,7 +94,7 @@ function economyOrders(view: NationView, budget: Stock): Order[] {
   const me = view.me;
   const orders: Order[] = [];
   const mine = view.provinces.filter((p) => p.owner === me);
-  let mouths = view.upkeep + mine.filter((p) => p.recruiting).length;
+  let mouths = view.upkeep + mine.filter((p) => p.recruiting).length * UNIT_EATS;
   // the armies take at most this share of what comes in, so that there is money left to build and recruit with
   const filler = isFiller(view);
   let spare = Math.floor(((view.income.money + view.pay) * (filler ? AI_FILLER_PAY_PERCENT : AI_PAY_PERCENT)) / 100) - view.pay;
@@ -119,11 +120,11 @@ function economyOrders(view: NationView, budget: Stock): Order[] {
       if (isPlane(unit) && view.income.oil <= view.needs.oil) continue;
       const left = budget.food - (cost.food ?? 0);
       const fed =
-        left >= (mouths + 1) * AI_FOOD_RESERVE_DAYS &&
-        (view.income.food * 4 >= (mouths + 1) * 5 || left >= (mouths + 1) * AI_FOOD_RESERVE_DAYS * 4);
+        left >= (mouths + UNIT_EATS) * AI_FOOD_RESERVE_DAYS &&
+        (view.income.food * 4 >= (mouths + UNIT_EATS) * 5 || left >= (mouths + UNIT_EATS) * AI_FOOD_RESERVE_DAYS * 4);
       if (!fed || (unit !== 'ship' && spare < wage)) continue; // a war overseas needs its ships
       pay(budget, cost);
-      if (!isPlane(unit)) mouths++;
+      if (!isPlane(unit)) mouths += UNIT_EATS;
       spare -= wage;
       orders.push({ type: 'recruit', nation: me, province: p.id, unit });
       break;

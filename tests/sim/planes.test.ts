@@ -54,10 +54,10 @@ describe('the airfield', () => {
     finishWork(g);
     expect(g.provinces[0].planes).toEqual({ bomber: 12 });
     expect(g.armies).toEqual([]);
-    expect([dailyNeeds(g)[0].oil, dailyNeeds(g)[0].food, dailyPay(g)[0]]).toEqual([2, 0, 7]);
-    expect(unitKeep('bomber')).toEqual({ oil: 2, money: 7 });
+    expect([dailyNeeds(g)[0].oil, dailyNeeds(g)[0].food, dailyPay(g)[0]]).toEqual([20, 0, 70]);
+    expect(unitKeep('bomber')).toEqual({ oil: 20, money: 70 });
     applyOrder(g, fly(2, { bomber: 1 }));
-    expect([dailyNeeds(g)[0].oil, dailyPay(g)[0]]).toEqual([2, 7]);
+    expect([dailyNeeds(g)[0].oil, dailyPay(g)[0]]).toEqual([20, 70]);
   });
 
   test('a full airfield takes no more, planes in the air counted', () => {
@@ -271,7 +271,7 @@ describe('on the screen', () => {
   test('cards show what a plane is good for', () => {
     const html = renderToStaticMarkup(h(UnitCard, { unit: 'fighter' }));
     expect(html).toContain('Strong against scout plane, bomber, drone');
-    expect(html).toContain('Every day: 4 money, 1 oil');
+    expect(html).toContain('Every day: 40 money, 10 oil');
   });
 });
 

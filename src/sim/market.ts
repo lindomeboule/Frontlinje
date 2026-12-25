@@ -5,9 +5,9 @@ import { RESOURCES, type GameState, type Nation, type Resource, type Stock } fro
 /** what a unit of each good normally costs, money */
 export const MARKET_BASE: Record<Resource, number> = { food: 2, wood: 2, iron: 3, coal: 3, oil: 4 };
 /** goods change hands in lots of this many */
-export const MARKET_LOT = 10;
+export const MARKET_LOT = 100;
 /** most units in one order */
-export const MARKET_MAX = 500;
+export const MARKET_MAX = 5000;
 /** the merchants' share: a buyer pays this many percent of the price, a seller gets this many */
 export const MARKET_BUY_PERCENT = 115;
 export const MARKET_SELL_PERCENT = 75;

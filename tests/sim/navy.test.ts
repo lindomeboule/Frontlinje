@@ -62,13 +62,13 @@ describe('warships', () => {
       p.levels = level === 2 ? {} : { harbour: level - 1 };
       expect(canRecruit(p, unit)).toBe(false);
     }
-    expect(UNIT_COST.battleship).toEqual({ iron: 90, coal: 50, money: 350 });
-    expect(unitKeep('destroyer')).toEqual({ food: 1, coal: 1, money: 5 });
-    expect(unitKeep('submarine')).toEqual({ food: 1, oil: 1, money: 6 });
-    expect(unitKeep('battleship')).toEqual({ food: 2, coal: 3, money: 15 });
+    expect(UNIT_COST.battleship).toEqual({ iron: 900, coal: 500, money: 3500 });
+    expect(unitKeep('destroyer')).toEqual({ food: 10, coal: 10, money: 50 });
+    expect(unitKeep('submarine')).toEqual({ food: 10, oil: 10, money: 60 });
+    expect(unitKeep('battleship')).toEqual({ food: 20, coal: 30, money: 150 });
     const g = sea(army(0, 0, 0, { battleship: 2 }));
-    expect(dailyNeeds(g)[0]).toMatchObject({ food: 4, coal: 6 });
-    expect(dailyPay(g)[0]).toBe(30);
+    expect(dailyNeeds(g)[0]).toMatchObject({ food: 40, coal: 60 });
+    expect(dailyPay(g)[0]).toBe(300);
   });
 
   test('each beats what it should', () => {
@@ -226,7 +226,7 @@ describe('the computer', () => {
     const g = sea(army(0, 1, 3, { infantry: 20 }), army(1, 1, 3, { destroyer: 1 }), army(2, 0, 0, { infantry: 3 }));
     g.nations[1].capital = 3;
     Object.assign(g.provinces[3], { buildings: ['harbour'], levels: { harbour: 4 } });
-    g.nations[1].stock = { food: 9000, wood: 9000, iron: 9000, coal: 9000, oil: 9000, money: 9000 };
+    g.nations[1].stock = { food: 90000, wood: 90000, iron: 90000, coal: 90000, oil: 90000, money: 90000 };
     for (const p of g.provinces) if (p.owner === 1) p.rich = 200;
     const orders = decideOrders(viewFor(g, 1));
     expect(orders).toContainEqual({ type: 'patrol', nation: 1, army: 1, on: true });

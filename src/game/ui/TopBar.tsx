@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { GEARS, type Gear } from '../../app/loop';
 import { Sprite } from '../art/sprites';
 import type { GoodStatus, Tone } from '../goods';
+import { rate, rateUnit, rateWord } from '../realTime';
 import { STOCK_NAME } from '../words';
 import { TONE_BAR } from './Goods';
 
@@ -13,9 +14,9 @@ const SPEED_LABEL = 'How long a day takes';
 const START_TIME = 'Start the clock (space)';
 const PAUSE = 'Pause (space)';
 const STORES = 'Your stores: open the country file';
-const goodHelp = (g: GoodStatus): string => `${STOCK_NAME[g.good][0].toUpperCase()}${STOCK_NAME[g.good].slice(1)}: ${g.stock}, ${signed(g.net)} a day. ${g.note}.`;
+const goodHelp = (g: GoodStatus): string => `${STOCK_NAME[g.good][0].toUpperCase()}${STOCK_NAME[g.good].slice(1)}: ${g.stock.toLocaleString('en-GB')}, ${signed(rate(g.net))} ${rateWord()}. ${g.note}.`;
 const signed = (n: number): string => (n > 0 ? '+' : n < 0 ? '−' : '±') + Math.abs(n).toLocaleString('en-GB');
-const moneyHelp = (perDay: number): string => `Money in the treasury, after the armies are paid. ${perDay >= 0 ? '+' : ''}${perDay} per day.`;
+const moneyHelp = (perDay: number): string => `Money in the treasury, after the armies are paid. ${signed(rate(perDay))} ${rateWord()}.`;
 
 export type GameSpeed = 0 | Gear;
 
@@ -43,7 +44,7 @@ export interface TopBarProps {
 
 /** a day's change on the dark bar: small, under the amount */
 function Change({ value }: { value: number }) {
-  return <span className={`block text-[12px] font-semibold leading-none ${value > 0 ? 'text-[#b9d27a]' : value < 0 ? 'text-[#ff9c8a]' : 'text-amber-50/45'}`}>{signed(value)}</span>;
+  return <span className={`block text-[12px] font-semibold leading-none ${value > 0 ? 'text-[#b9d27a]' : value < 0 ? 'text-[#ff9c8a]' : 'text-amber-50/45'}`}>{signed(rate(value))}<span className="opacity-75">{rateUnit()}</span></span>;
 }
 
 /** One store: its picture, the amount, a day's change under it, and a line in the colour of how it stands. */

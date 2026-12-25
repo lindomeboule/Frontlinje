@@ -26,9 +26,9 @@ test('a war and a broken treaty are asked about once more, the rest is not', () 
 
 test('the badge counts what the stores can pay for together', () => {
   const g = tiny();
-  for (const k of Object.keys(g.nations[0].stock) as (keyof typeof g.nations[0]['stock'])[]) g.nations[0].stock[k] = 9000;
+  for (const k of Object.keys(g.nations[0].stock) as (keyof typeof g.nations[0]['stock'])[]) g.nations[0].stock[k] = 90000;
   expect(readyCount(viewFor(g, 0))).toBe(2);
-  g.nations[0].stock.money = 100; // enough for one of them
+  g.nations[0].stock.money = 1000; // enough for one of them
   expect(readyCount(viewFor(g, 0))).toBe(1);
   g.nations[0].stock.money = 0;
   expect(readyCount(viewFor(g, 0))).toBe(0);

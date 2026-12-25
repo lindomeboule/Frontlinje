@@ -82,12 +82,12 @@ describe('answers', () => {
 
   test('takes a trade that gives it more than it costs, and only if it can spare the goods', () => {
     const g = peaceful();
-    applyOrder(g, { type: 'propose', nation: 0, target: 1, kind: 'trade', trade: { give: 'money', giveAmount: 60, get: 'food', getAmount: 20 } });
+    applyOrder(g, { type: 'propose', nation: 0, target: 1, kind: 'trade', trade: { give: 'money', giveAmount: 600, get: 'food', getAmount: 200 } });
     expect(answerOf(g)[0].accept).toBe(true);
-    g.nations[1].stock.food = 25; // would leave too little to feed its army
+    g.nations[1].stock.food = 250; // would leave too little to feed its army
     expect(answerOf(g)[0].accept).toBe(false);
     const cheap = peaceful();
-    applyOrder(cheap, { type: 'propose', nation: 0, target: 1, kind: 'trade', trade: { give: 'money', giveAmount: 20, get: 'food', getAmount: 20 } });
+    applyOrder(cheap, { type: 'propose', nation: 0, target: 1, kind: 'trade', trade: { give: 'money', giveAmount: 200, get: 'food', getAmount: 200 } });
     expect(ofType(ordersOf(cheap, 1), 'respond')[0].accept).toBe(false);
   });
 
@@ -117,7 +117,7 @@ describe('proposals', () => {
   test('a nation short of food offers money for it', () => {
     const g = peaceful();
     g.tick = 0; // still the peaceful days: no war in the way
-    g.nations[0].stock = { food: 4, wood: 0, iron: 0, coal: 0, oil: 0, money: 300 };
+    g.nations[0].stock = { food: 40, wood: 0, iron: 0, coal: 0, oil: 0, money: 3000 };
     g.provinces[0].resource = 'wood';
     g.provinces[1].resource = 'wood';
     const trades = ofType(ordersOf(g, 0), 'propose').filter((o) => o.kind === 'trade');
@@ -128,7 +128,7 @@ describe('proposals', () => {
   test('does not make the same proposal again while one is open or was just turned down', () => {
     const g = peaceful();
     g.tick = 0;
-    g.nations[0].stock = { food: 4, wood: 0, iron: 0, coal: 0, oil: 0, money: 300 };
+    g.nations[0].stock = { food: 40, wood: 0, iron: 0, coal: 0, oil: 0, money: 3000 };
     g.provinces[0].resource = 'wood';
     g.provinces[1].resource = 'wood';
     for (const o of ordersOf(g, 0)) expect(applyOrder(g, o).ok).toBe(true);
@@ -231,9 +231,9 @@ test('offered both alliance and passage by a friend, it answers so that the game
 test('goods coming in from a trade it accepts are not spent before they arrive', () => {
   const g = tiny();
   g.relations = ['peace'];
-  g.nations[1].stock = { food: 500, wood: 500, iron: 0, coal: 500, oil: 500, money: 2000 };
-  g.nations[0].stock.iron = 400;
-  expect(applyOrder(g, { type: 'propose', nation: 0, target: 1, kind: 'trade', trade: { give: 'iron', giveAmount: 300, get: 'food', getAmount: 10 } }).ok).toBe(true);
+  g.nations[1].stock = { food: 5000, wood: 5000, iron: 0, coal: 5000, oil: 5000, money: 20000 };
+  g.nations[0].stock.iron = 4000;
+  expect(applyOrder(g, { type: 'propose', nation: 0, target: 1, kind: 'trade', trade: { give: 'iron', giveAmount: 3000, get: 'food', getAmount: 100 } }).ok).toBe(true);
   const orders = ordersOf(g, 1);
   expect(orders).toContainEqual(expect.objectContaining({ type: 'respond', accept: true }));
   g.nations[0].stock.iron = 0; // the offer can no longer be paid

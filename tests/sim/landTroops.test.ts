@@ -6,19 +6,19 @@ import { resolveCombat } from '../../src/sim/combat';
 import { place, tiny } from './helpers';
 
 const walk = (g: GameState, steps: number) => { for (let i = 0; i < steps; i++) step(g); };
-const rich = { food: 1000, wood: 1000, iron: 1000, coal: 1000, oil: 1000 };
+const rich = { food: 10000, wood: 10000, iron: 10000, coal: 10000, oil: 10000 };
 
 describe('pay', () => {
   test('every unit is paid each day out of the treasury, and the view shows what is left', () => {
     const g = tiny();
     g.relations = ['peace'];
     g.armies[0].hp = { ...noUnits(), infantry: 30, tank: 25 };
-    expect(dailyPay(g)).toEqual([3 + 8, 5]);
+    expect(dailyPay(g)).toEqual([30 + 80, 50]);
     const v = viewFor(g, 0), before = g.nations[0].stock.money;
-    expect(v.pay).toBe(11);
-    expect(v.income.money).toBe(16 - 11);
+    expect(v.pay).toBe(110);
+    expect(v.income.money).toBe(160 - 110);
     dailyUpdate(g);
-    expect(g.nations[0].stock.money).toBe(before + 5);
+    expect(g.nations[0].stock.money).toBe(before + 50);
     for (const t of TROOP_TYPES) expect(UNIT_PAY[t]).toBeGreaterThan(0);
   });
 

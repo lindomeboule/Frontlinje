@@ -37,13 +37,13 @@ test('what runs out within three days is warned of, the first to go first', () =
     });
     return runningOut({ ...v, ...more });
   };
-  const v = view((g) => (g.armies[0].hp = { ...noUnits(), infantry: 2000 })), a = v.needs.food, loss = -need({ food: 0, money: 0 }, { income: { ...v.income, money: -10 } }).length;
+  const v = view((g) => (g.armies[0].hp = { ...noUnits(), infantry: 2000 })), a = v.needs.food, loss = -need({ food: 0, money: 0 }, { income: { ...v.income, money: -100 } }).length;
   expect(a).toBeGreaterThan(0);
   expect(loss).toBeLessThan(0);
-  expect(need({ food: a * 2, money: 5000 })).toEqual([{ good: 'food', days: 2 }]);
-  expect(need({ food: a * 4, money: 5000 })).toEqual([]);
-  expect(need({ food: a * 2, money: 0 }, { income: { food: 0, wood: 0, iron: 0, coal: 0, oil: 0, money: -10 } })[0]).toEqual({ good: 'money', days: 0 });
+  expect(need({ food: a * 2, money: 50000 })).toEqual([{ good: 'food', days: 2 }]);
+  expect(need({ food: a * 4, money: 50000 })).toEqual([]);
+  expect(need({ food: a * 2, money: 0 }, { income: { food: 0, wood: 0, iron: 0, coal: 0, oil: 0, money: -100 } })[0]).toEqual({ good: 'money', days: 0 });
   // food that is bought by itself needs no warning while there is money for it
-  expect(need({ food: 0, money: 5000 }, { autoFood: true })).toEqual([]);
+  expect(need({ food: 0, money: 50000 }, { autoFood: true })).toEqual([]);
   expect([lowText({ good: 'food', days: 2 }), lowText({ good: 'money', days: 1 }), lowText({ good: 'food', days: 0 })]).toEqual(['Food lasts 2 more days', 'Money lasts 1 more day', 'Food runs out today']);
 });

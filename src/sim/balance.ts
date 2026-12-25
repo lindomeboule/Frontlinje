@@ -32,10 +32,10 @@ export const PROVINCE_SPACING_KM = 60;
 
 // ---- economy ----
 type Cost = Partial<Stock>;
-export const START_STOCK: Stock = { food: 60, wood: 60, iron: 40, coal: 30, oil: 20, money: 200 };
+export const START_STOCK: Stock = { food: 600, wood: 600, iron: 400, coal: 300, oil: 200, money: 2000 };
 /** per province and day at 100 % morale */
-export const RESOURCE_PER_DAY = 10;
-export const MONEY_PER_DAY = 10;
+export const RESOURCE_PER_DAY = 100;
+export const MONEY_PER_DAY = 100;
 /** morale lost per day in every province of a nation, for each good that did not last the day (see upkeep.ts) */
 export const SHORTAGE_MORALE_LOSS = 5;
 /** shortages alone never push morale below this */
@@ -46,44 +46,44 @@ export const UPRISING_BELOW_MORALE = 20;
 export const UPRISING_CHANCE = 25;
 /** price and time of the first level; the higher ones follow in buildings.ts */
 export const BUILDING_COST: Record<Building, Cost> = {
-  barracks: { wood: 40, money: 60 },
-  factory: { wood: 40, iron: 50, coal: 30, money: 150 },
-  fortress: { wood: 60, iron: 40, money: 120 },
-  railway: { wood: 30, iron: 60, coal: 40, money: 150 },
-  harbour: { wood: 50, iron: 20, money: 100 },
-  works: { wood: 30, money: 80 },
-  trade: { wood: 40, money: 120 },
-  hospital: { wood: 40, iron: 10, money: 100 },
-  airdefence: { wood: 20, iron: 40, money: 120 },
-  airfield: { wood: 40, iron: 20, money: 120 },
+  barracks: { wood: 400, money: 600 },
+  factory: { wood: 400, iron: 500, coal: 300, money: 1500 },
+  fortress: { wood: 600, iron: 400, money: 1200 },
+  railway: { wood: 300, iron: 600, coal: 400, money: 1500 },
+  harbour: { wood: 500, iron: 200, money: 1000 },
+  works: { wood: 300, money: 800 },
+  trade: { wood: 400, money: 1200 },
+  hospital: { wood: 400, iron: 100, money: 1000 },
+  airdefence: { wood: 200, iron: 400, money: 1200 },
+  airfield: { wood: 400, iron: 200, money: 1200 },
 };
 export const BUILDING_STEPS: Record<Building, number> = { barracks: 144, factory: 288, fortress: 288, railway: 288, harbour: 288, works: 144, trade: 216, hospital: 216, airdefence: 216, airfield: 216 };
 export const UNIT_COST: Record<UnitType, Cost> = {
-  infantry: { food: 10, money: 20 },
-  cavalry: { food: 20, money: 40 },
-  artillery: { iron: 30, coal: 10, money: 60 },
-  armored: { iron: 30, oil: 30, money: 90 },
-  engineer: { wood: 20, iron: 10, money: 40 },
-  mountain: { food: 15, money: 35 },
-  machinegun: { iron: 20, coal: 5, money: 45 },
-  tank: { iron: 60, coal: 20, oil: 40, money: 200 },
-  storm: { food: 20, iron: 20, money: 90 },
-  train: { iron: 70, coal: 40, money: 220 },
+  infantry: { food: 100, money: 200 },
+  cavalry: { food: 200, money: 400 },
+  artillery: { iron: 300, coal: 100, money: 600 },
+  armored: { iron: 300, oil: 300, money: 900 },
+  engineer: { wood: 200, iron: 100, money: 400 },
+  mountain: { food: 150, money: 350 },
+  machinegun: { iron: 200, coal: 50, money: 450 },
+  tank: { iron: 600, coal: 200, oil: 400, money: 2000 },
+  storm: { food: 200, iron: 200, money: 900 },
+  train: { iron: 700, coal: 400, money: 2200 },
   hero: {},
-  ship: { wood: 40, iron: 20, coal: 10, money: 80 },
-  destroyer: { iron: 30, coal: 20, money: 120 },
-  submarine: { iron: 30, oil: 20, money: 140 },
-  battleship: { iron: 90, coal: 50, money: 350 },
+  ship: { wood: 400, iron: 200, coal: 100, money: 800 },
+  destroyer: { iron: 300, coal: 200, money: 1200 },
+  submarine: { iron: 300, oil: 200, money: 1400 },
+  battleship: { iron: 900, coal: 500, money: 3500 },
 };
 export const UNIT_STEPS: Record<UnitType, number> = { infantry: 144, cavalry: 216, artillery: 288, armored: 432, engineer: 216, mountain: 216, machinegun: 216, tank: 576, storm: 288, train: 576, hero: 0, ship: 288, destroyer: 288, submarine: 360, battleship: 720 };
 /** a drone, built like a unit */
-export const DRONE_COST: Cost = { wood: 20, iron: 30, oil: 30, money: 120 };
+export const DRONE_COST: Cost = { wood: 200, iron: 300, oil: 300, money: 1200 };
 export const DRONE_STEPS = 288;
 /** the planes: strength, hit points, reach, pace, price, time to build, level of the airfield, and what each takes a day */
 export const PLANES: Record<PlaneType, { attack: number; defence: number; hp: number; km: number; speedM: number; cost: Cost; steps: number; level: number; oil: number; pay: number }> = {
-  scout: { attack: 0, defence: 1, hp: 6, km: 1000, speedM: 100000, cost: { wood: 20, oil: 10, money: 60 }, steps: 144, level: 1, oil: 1, pay: 2 },
-  fighter: { attack: 5, defence: 5, hp: 10, km: 400, speedM: 120000, cost: { wood: 20, iron: 20, oil: 20, money: 110 }, steps: 216, level: 2, oil: 1, pay: 4 },
-  bomber: { attack: 8, defence: 1, hp: 12, km: 600, speedM: 80000, cost: { wood: 30, iron: 30, oil: 40, money: 180 }, steps: 288, level: 3, oil: 2, pay: 7 },
+  scout: { attack: 0, defence: 1, hp: 6, km: 1000, speedM: 100000, cost: { wood: 200, oil: 100, money: 600 }, steps: 144, level: 1, oil: 10, pay: 20 },
+  fighter: { attack: 5, defence: 5, hp: 10, km: 400, speedM: 120000, cost: { wood: 200, iron: 200, oil: 200, money: 1100 }, steps: 216, level: 2, oil: 10, pay: 40 },
+  bomber: { attack: 8, defence: 1, hp: 12, km: 600, speedM: 80000, cost: { wood: 300, iron: 300, oil: 400, money: 1800 }, steps: 288, level: 3, oil: 20, pay: 70 },
 };
 /** planes an airfield keeps for each of its levels */
 export const AIRFIELD_PLANES = 4;
@@ -105,8 +105,8 @@ export const HERO_PERCENT = { falk: 130, orlov: 140, brandt: 140, moreau: 125, l
 export const QUEUE_PLACES = 2;
 /** spies: the most a nation has, the price, the pay a day, and the first day they may be sent abroad */
 export const SPIES_MOST = 3;
-export const SPY_COST = 150;
-export const SPY_PAY = 5;
+export const SPY_COST = 1500;
+export const SPY_PAY = 50;
 export const SPIES_FROM_DAY = 3;
 export const SPY_TRAVEL_STEPS = 12 * STEPS_PER_HOUR;
 /** percent risk a day of being caught, by mission, and what each guard adds */
@@ -180,7 +180,7 @@ export const RESOURCE_ODDS: Record<Terrain, Record<Resource, number>> = {
 /** a proposal can be answered for this many days */
 export const DAYS_PROPOSAL_LASTS = 2;
 /** the most of one good a trade may move */
-export const TRADE_MAX = 10000;
+export const TRADE_MAX = 100000;
 /** changes to what a nation thinks of another */
 export const OPINION_WAR_DECLARED = -40;
 export const OPINION_TREATY_BROKEN = -30;
@@ -222,7 +222,7 @@ export const FULL_LAND_PERCENT = 10;
 export const SCORE_BUILDINGS_PER_PROVINCE = 2;
 export const SCORE_ARMY_UNITS = 400;
 /** net money a day that gives the full economy score */
-export const SCORE_INCOME = 500;
+export const SCORE_INCOME = 5000;
 /** points a nation needs to win alone, and a group of allies together */
 export const SOLO_WIN = 650;
 export const ALLIANCE_WIN = 1250;

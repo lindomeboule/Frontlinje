@@ -195,8 +195,8 @@ export function layoutMarks(marks: readonly ProvinceMark[], bucket: number, view
     if (goods === 'sprite') {
       const g = goodsPlacement(n, goodsPx(mode), shrink, close);
       out.push(item(m.x, m.y, { kind: 'sprite', name: goodsSprite(m.resource) }, g.x, g.y, g.px, 0.5, 1));
-      // an own province tells what it gives a day, in green when its buildings add to it
-      if (m.perDay !== undefined) out.push(item(m.x, m.y, { kind: 'yield', text: `+${m.perDay}${m.bonus && close > 1.2 ? ` (+${m.bonus}%)` : ''}`, extra: m.bonus > 0 }, g.x, g.y - g.px + 1, 1, 0.5, 1));
+      // an own province tells what it gives, in green when its buildings add to it
+      if (m.gives !== undefined) out.push(item(m.x, m.y, { kind: 'yield', text: `${m.gives}${m.bonus && close > 1.2 ? ` (+${m.bonus}%)` : ''}`, extra: m.bonus > 0 }, g.x, g.y - g.px + 1, 1, 0.5, 1));
     }
     if (!vis.buildings) continue;
     const s = markSlots([0, 0], m.buildings, !!m.construction, n, m.fieldworks);

@@ -77,10 +77,10 @@ export const ProvinceMarks = memo(function ProvinceMarks({
         const gp = goodsPlacement(armyCounts?.get(m.id) ?? 1, goodsPx(mode), shrink, close);
         const g = { x: m.x + (gp.x - gp.px / 2) * kmPerPx, y: m.y + (gp.y - gp.px) * kmPerPx, w: gp.px * kmPerPx };
         items.push(<image key={`g${m.id}`} href={spriteUrl(goodsSprite(m.resource), gpx, ratio)} x={g.x} y={g.y} width={g.w} height={g.w} />);
-        if (m.perDay !== undefined)
+        if (m.gives !== undefined)
           items.push(
             <text key={`f${m.id}`} x={m.x + gp.x * kmPerPx} y={g.y - 2 * kmPerPx} fontSize={9.5 * shrink * close * kmPerPx} fontWeight={700} textAnchor="middle" fill={INK} stroke={PAPER} strokeWidth={2.6 * kmPerPx} strokeLinejoin="round" paintOrder="stroke" className="font-body">
-              +{m.perDay}{m.bonus > 0 && ` (+${m.bonus}%)`}
+              {m.gives}{m.bonus > 0 && ` (+${m.bonus}%)`}
             </text>,
           );
       }

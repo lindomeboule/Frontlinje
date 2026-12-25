@@ -11,8 +11,8 @@ test('the calendar starts on 1 January 1910 and counts real months', () => {
 });
 
 test('a cost is written out in words', () => {
-  expect(costText({ wood: 40, money: 60 })).toBe('40 timber, 60 money');
-  expect(costText({ iron: 30, oil: 30, money: 90 })).toBe('30 iron, 30 oil, 90 money');
+  expect(costText({ wood: 400, money: 600 })).toBe('400 timber, 600 money');
+  expect(costText({ iron: 300, oil: 300, money: 900 })).toBe('300 iron, 300 oil, 900 money');
 });
 
 test('an army standing still is drawn on its province; a marching one part of the way along the road', () => {
@@ -27,7 +27,7 @@ test('an army standing still is drawn on its province; a marching one part of th
 
 test('what the treasury is fed by: the provinces money, and the wars being fought', () => {
   const g = tiny(); // two provinces at morale 80, at war with nation 1
-  expect(stateContext(viewFor(g, 0))).toEqual({ baseMoney: 16, wars: 1 });
+  expect(stateContext(viewFor(g, 0))).toEqual({ baseMoney: 160, wars: 1 });
   g.relations = ['peace'];
   expect(stateContext(viewFor(g, 0)).wars).toBe(0);
 });

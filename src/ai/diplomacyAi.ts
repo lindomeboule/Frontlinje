@@ -1,4 +1,5 @@
 import { STEPS_PER_DAY, type NationSummary, type NationView, type Order, type Proposal, type Stock, type Trade } from '../sim';
+import { UNIT_EATS } from '../sim/upkeep';
 import { startPeace } from '../sim/relations';
 import { layoutOf } from '../world/scenarios';
 
@@ -7,13 +8,13 @@ export const AI_PEACEFUL_DAYS = 3;
 /** Days of food a computer nation keeps for its units before it trades food away. */
 export const AI_TRADE_FOOD_DAYS = 3;
 /** Money a computer nation always keeps. */
-export const AI_TRADE_MONEY_FLOOR = 40;
+export const AI_TRADE_MONEY_FLOOR = 400;
 /** What the computer thinks each good is worth, in money. */
 export const AI_VALUE: Record<keyof Stock, number> = { food: 2, wood: 2, iron: 3, coal: 3, oil: 4, money: 1 };
 /** A trade must give the computer this many percent of what it gives away. */
 export const AI_TRADE_GAIN_PERCENT = 110;
 /** Food a hungry computer nation asks for in one trade. */
-export const AI_FOOD_ORDER = 20;
+export const AI_FOOD_ORDER = 200;
 /** No war on a nation it made peace with during this many days. */
 export const AI_PEACE_KEPT_DAYS = 10;
 /** A nation holding more than this percent of all provinces is a threat others ally against. */
@@ -44,7 +45,7 @@ const tradeValue = (good: keyof Stock, amount: number) => AI_VALUE[good] * amoun
 
 /** Goods the nation must keep. */
 function reserve(view: NationView, good: keyof Stock): number {
-  if (good === 'food') return (view.upkeep + 1) * AI_TRADE_FOOD_DAYS;
+  if (good === 'food') return (view.upkeep + UNIT_EATS) * AI_TRADE_FOOD_DAYS;
   if (good === 'money') return AI_TRADE_MONEY_FLOOR;
   return 0;
 }

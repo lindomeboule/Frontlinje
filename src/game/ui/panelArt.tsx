@@ -9,7 +9,7 @@ export function GoodsCost({ cost, lacking = [], size = 16 }: { cost: Partial<Sto
       {STOCK_KEYS.filter((k) => cost[k]).map((k) => (
         <span key={k} title={STOCK_NAME[k]} className={`inline-flex items-center gap-0.5 ${lacking.includes(k) ? 'font-semibold text-bad' : ''}`}>
           <Sprite name={k} size={size} />
-          {cost[k]}
+          {cost[k]!.toLocaleString('en-GB')}
         </span>
       ))}
     </span>

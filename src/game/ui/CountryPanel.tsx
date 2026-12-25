@@ -1,3 +1,4 @@
+import { rate, rateUnit } from '../realTime';
 import { Coins, Handshake, MapPin, Shield, Swords, X } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import {
@@ -331,11 +332,11 @@ function Economy({ info, onMarket, onAutoFood }: { info: CountryInfo; onMarket?:
   const now = project(context);
   return (
     <>
-      <Section title="Money every day" info="pay">
+      <Section title="Money coming in" info="pay">
         <dl className="space-y-1 rounded-sm border border-ink/20 bg-parchment-light/60 px-3 py-2 font-body text-[16px]">
-          <div className="flex justify-between"><dt>From your provinces</dt><dd className="font-semibold">+{now.net}</dd></div>
-          <div className="flex justify-between"><dt>Pay to armies and spies</dt><dd className="font-semibold">−{info.own.pay}</dd></div>
-          <div className="flex justify-between border-t border-ink/20 pt-1 font-bold"><dt>Left</dt><dd><Delta value={now.net - info.own.pay} suffix=" money" /></dd></div>
+          <div className="flex justify-between"><dt>From your provinces</dt><dd className="font-semibold">+{rate(now.net).toLocaleString('en-GB')}{rateUnit()}</dd></div>
+          <div className="flex justify-between"><dt>Pay to armies and spies</dt><dd className="font-semibold">−{rate(info.own.pay).toLocaleString('en-GB')}{rateUnit()}</dd></div>
+          <div className="flex justify-between border-t border-ink/20 pt-1 font-bold"><dt>Left</dt><dd><Delta value={rate(now.net - info.own.pay)} suffix={rateUnit()} /></dd></div>
         </dl>
         {now.net < info.own.pay && <p className="copy font-body text-[14px] font-semibold text-bad">{stock.money > 0 ? `The treasury lasts ${Math.max(1, Math.floor(stock.money / (info.own.pay - now.net)))} more days.` : 'The armies cannot be paid.'} Unpaid armies cost morale.</p>}
       </Section>
@@ -437,8 +438,8 @@ function Diplomacy({ info, onDiplomacy }: { info: CountryInfo; onDiplomacy: Coun
 function TradeForm({ stock, onSend }: { stock: Stock; onSend(t: Trade): void }) {
   const [give, setGive] = useState<keyof Stock>('money');
   const [get, setGet] = useState<keyof Stock>('food');
-  const [giveAmount, setGiveAmount] = useState(20);
-  const [getAmount, setGetAmount] = useState(20);
+  const [giveAmount, setGiveAmount] = useState(200);
+  const [getAmount, setGetAmount] = useState(200);
   const field = 'h-9 rounded-sm border border-ink/30 bg-parchment-light px-2 font-body text-[16px]';
   const ok = give !== get && giveAmount > 0 && getAmount > 0 && giveAmount <= stock[give];
   return (
@@ -464,7 +465,7 @@ function TradeForm({ stock, onSend }: { stock: Stock; onSend(t: Trade): void }) 
           {STOCK_KEYS.map((k) => <option key={k} value={k}>{STOCK_NAME[k]}</option>)}
         </select>
       </div>
-      {giveAmount > stock[give] && <p className="copy text-[13px] italic text-bad">You only have {stock[give]} {STOCK_NAME[give]}.</p>}
+      {giveAmount > stock[give] && <p className="copy text-[13px] italic text-bad">You only have {stock[give].toLocaleString('en-GB')} {STOCK_NAME[give]}.</p>}
       <button type="submit" disabled={!ok} className="h-9 w-full rounded-sm border border-ink/40 font-display text-[14px] font-semibold hover:bg-ink/10 disabled:opacity-50">
         Send the proposal
       </button>

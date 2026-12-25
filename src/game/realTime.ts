@@ -15,6 +15,17 @@ export function setDayLength(ms: number): void {
 /** the real time between two steps of the game, ms: how long an army is on its way from one place on the map to the next */
 export const stepLength = (): number => dayMs / STEPS_PER_DAY;
 
+const MINUTE = 60_000;
+/** what comes in is told by the hour, or by the minute when a day is over sooner than that */
+const per = (): { ms: number; short: string; word: string } => (dayMs >= HOUR ? { ms: HOUR, short: '/h', word: 'an hour' } : { ms: MINUTE, short: '/min', word: 'a minute' });
+export const rateUnit = (): string => per().short;
+export const rateWord = (): string => per().word;
+/** An amount a game day as what it is in a real hour (or minute): whole from ten on, with a decimal below. */
+export function rate(perDay: number): number {
+  const v = (perDay * per().ms) / dayMs;
+  return Math.abs(v) >= 10 ? Math.round(v) : Math.round(v * 10) / 10;
+}
+
 /** "45 s", "35 min", "1 h 40 min", and from ten hours whole hours: "16 h" */
 export function realText(ms: number): string {
   const s = Math.max(1, Math.ceil(ms / 1000 - 1e-6));
