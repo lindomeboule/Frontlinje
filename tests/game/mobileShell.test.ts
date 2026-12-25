@@ -1,7 +1,8 @@
 import { noUnits } from '../../src/sim';
 import { applyOrder, viewFor } from '../../src/sim';
 import { marchOdds } from '../../src/game/map/odds';
-import { armyButtonCount, armyPeekNeed, armyRows, armyStatus, homeProvince, mayChooseTarget, routeTap, sentBy, sentLine } from '../../src/game/mobile/shell';
+import { unitsText } from '../../src/game/words';
+import { armyButtonCount, armyLine, armyPeekNeed, armyTitle, armyRows, armyStatus, homeProvince, mayChooseTarget, routeTap, sentBy, sentLine } from '../../src/game/mobile/shell';
 import { sentText } from '../../src/game/map/sent';
 import type { TargetMode } from '../../src/game/mobile/rules';
 import { tiny } from '../sim/helpers';
@@ -135,7 +136,19 @@ test('the army card peek grows with its rows of buttons, so no order hides behin
   const one = armyPeekNeed(v, a, ['dig']);
   const two = armyPeekNeed(v, a, ['sail']);
   const three = armyPeekNeed(v, a, ['sail', 'dig', 'pave']);
-  expect(two).toBe(one); // split, sail and the hero share a row of four
-  expect(three).toBe(one + 56);
-  expect(armyPeekNeed(v, { ...a, work: { kind: 'dig', done: 99 } }, ['dig'])).toBe(one + 20);
+  expect(two).toBe(one); // split, sail and the hero share a row of five
+  expect(three).toBe(one);
+  expect(armyPeekNeed(v, a, ['sail', 'dig', 'pave', 'force'])).toBe(one + 50);
+  expect(one).toBeLessThanOrEqual(150); // the map keeps the rest
+});
+
+test('the small army card says who and where in its title row', () => {
+  const v = mine(), a = v.armies.find((x) => x.id === 0)!, at = v.provinces[a.at].name;
+  expect(armyTitle(v, a)).toBe(unitsText(a.units!));
+  expect(armyTitle(v, { ...a, name: 'Iron Guard' })).toBe('Iron Guard');
+  expect(armyTitle(v, { ...a, owner: 1 })).toBe(v.nations[1].name);
+  expect(armyLine(v, a)).toBe(at);
+  expect(armyLine(v, { ...a, dugIn: true })).toBe(at + ' · dug in');
+  expect(armyLine(v, { ...a, inBattle: true })).toBe('In battle at ' + at);
+  expect(armyLine(v, { ...a, path: [1], progressM: 1 })).toMatch(new RegExp('^To ' + v.provinces[1].name));
 });

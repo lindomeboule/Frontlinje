@@ -23,14 +23,31 @@ export interface BottomSheetProps {
   /** a small picture before the title, and a line under it */
   icon?: ReactNode;
   sub?: string;
+  /** above peek it is no higher than what is in it needs */
+  fit?: boolean;
+  /** its height, each time it settles on another */
+  onHeight?(px: number): void;
   /** a button shown in the handle row, so it stays in view at every height */
   action?: ReactNode;
 }
 
+/** the handle row, the frame and the room under the content */
+const AROUND_PX = 44 + 8 + 12 + 2, FIT_LEAST_PX = 120;
+
 interface Drag { pointerId: number; startY: number; startH: number; samples: DragSample[] }
 
 /** A card that slides up from the tab bar: drag the handle to resize, flick to move one stop. */
-export function BottomSheet({ stop, onStop, title, children, bottomOffset, topOffset = 0, minPeek, exactPeek, content, reading, icon, sub, action }: BottomSheetProps) {
+export function BottomSheet({ stop, onStop, title, children, bottomOffset, topOffset = 0, minPeek, exactPeek, content, reading, icon, sub, action, fit, onHeight }: BottomSheetProps) {
+  const inner = useRef<HTMLDivElement>(null), [need, setNeed] = useState<number | null>(null);
+  useEffect(() => {
+    const el = inner.current;
+    if (!fit || stop === 'closed' || !el) return setNeed(null);
+    const read = () => setNeed(Math.ceil(el.offsetHeight) + AROUND_PX);
+    read();
+    const o = new ResizeObserver(read);
+    o.observe(el);
+    return () => o.disconnect();
+  }, [fit, stop, content]);
   const [viewportH, setViewportH] = useState(() => window.innerHeight);
   const [dragH, setDragH] = useState<number | null>(null);
   const drag = useRef<Drag | null>(null);
@@ -57,8 +74,11 @@ export function BottomSheet({ stop, onStop, title, children, bottomOffset, topOf
 
   const base = sheetHeights(viewportH, topOffset, bottomOffset);
   const heights = { ...base, peek: exactPeek ?? peekFor(base, minPeek) };
+  const set = stop === 'full' ? heights.full : stop === 'half' ? Math.max(heights.peek, heights.half ?? heights.full) : heights.peek;
+  const settled = stop === 'closed' ? 0 : stop !== 'peek' && need !== null ? Math.min(set, Math.max(FIT_LEAST_PX, need)) : set;
+  useEffect(() => onHeight?.(settled), [settled, onHeight]);
   if (stop === 'closed') return null;
-  const height = dragH ?? (stop === 'full' ? heights.full : stop === 'half' ? Math.max(heights.peek, heights.half ?? heights.full) : heights.peek);
+  const height = dragH ?? settled;
 
   const down = (e: PointerEvent<HTMLDivElement>) => {
     if (drag.current || !e.isPrimary) return;
@@ -119,7 +139,7 @@ export function BottomSheet({ stop, onStop, title, children, bottomOffset, topOf
             <X size={20} aria-hidden />
           </button>
         </div>
-        <div key={content} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-3 font-body text-[15px] sheet-body">{children}</div>
+        <div key={content} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-3 font-body text-[15px] sheet-body"><div ref={inner} className={fit ? 'flow-root' : 'contents'}>{children}</div></div>
       </div>
     </div>
   );

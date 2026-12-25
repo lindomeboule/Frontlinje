@@ -37,7 +37,7 @@ import { MobileTopBar, topBarHeight, type MobileTopBarProps } from './MobileTopB
 import { hasTrack, lowGoods, preferTracksChoice, routeChoices, targetStep, type TargetMode } from './rules';
 import { CHOOSING_PEEK_H, peekFor, PROVINCE_PEEK_H, sheetHeights, TARGET_PEEK_H, type SheetStop } from './sheet';
 import { useBackCloses } from './useBackCloses';
-import { armiesHere, armyPeekNeed, homeProvince, mayChooseTarget, routeTap, sentBy, sentLine, type MapTap, type Sent } from './shell';
+import { armiesHere, armyLine, armyPeekNeed, armyTitle, homeProvince, mayChooseTarget, routeTap, sentBy, sentLine, type MapTap, type Sent } from './shell';
 import { TAB_BAR_H, TabBar, type MobileTab } from './TabBar';
 import { SHEET, TAB_LABEL } from './text';
 
@@ -132,6 +132,7 @@ export function MobileShell(p: MobileShellProps) {
   // a part of a card that was opened takes the whole height, and gives it back
   const before = useRef<SheetStop | null>(null);
   const room = useCallback((more: boolean) => {
+    setRoomy(more);
     if (more) setStop((s) => (s === 'full' ? s : ((before.current = s), 'full')));
     else if (before.current) {
       const back = before.current;
@@ -139,6 +140,8 @@ export function MobileShell(p: MobileShellProps) {
       setStop((s) => (s === 'full' ? back : s));
     }
   }, []);
+  const [roomy, setRoomy] = useState(false);
+  const [sheetPx, setSheetPx] = useState(0);
   const many = p.grouped.length > 1;
   const [searching, setSearching] = useState(false);
   const { w: viewportW, h: viewportH } = useViewport();
@@ -300,7 +303,8 @@ export function MobileShell(p: MobileShellProps) {
   let title = '';
   let body: ReactNode = null;
   let action: ReactNode = null;
-  let armyNeed: number | undefined; // the peek height the army card's buttons need
+  let armyNeed: number | undefined; // the height of the small army card
+  let armyHead: { color?: string; line: string } | null = null;
   const btn = 'flex h-11 flex-1 items-center justify-center rounded-sm font-display text-[15px] font-semibold';
   const choosing = target.kind === 'confirm' ? view.armies.find((a) => a.id === target.army) : undefined;
   const choices = target.kind === 'confirm' && choosing && !target.action ? routeChoices(view, choosing, target.to) : [];
@@ -420,7 +424,10 @@ export function MobileShell(p: MobileShellProps) {
   } else if (selectedArmy) {
     const actions = canOrder ? armyActions(view, selectedArmy) : [];
     armyNeed = armyPeekNeed(view, selectedArmy, actions);
-    title = SHEET.army; // short: 'Move' sits beside it in a 375 px handle row
+    // at a glance only the figures and the orders; drawn up, all there is to know
+    const small = stop === 'peek';
+    title = small ? armyTitle(view, selectedArmy) : SHEET.army; // short: 'Move' sits beside it in a 375 px handle row
+    if (small) armyHead = { color: view.nations[selectedArmy.owner]?.color, line: armyLine(view, selectedArmy) };
     // 'Move' sits in the handle row, so it is in view even at a low peek (a phone on its side)
     if (mayChooseTarget(view, selectedArmy, canOrder)) {
       action = (
@@ -443,18 +450,20 @@ export function MobileShell(p: MobileShellProps) {
       {here.length > 1 && (
         <div role="group" aria-label={SHEET.here} className="mb-1.5 flex gap-1.5 overflow-x-auto">
           {here.map((a) => (
-            <button key={a.id} type="button" aria-pressed={a.id === selectedArmy.id} onClick={() => onSelection({ army: a.id, province: null })} className={`h-11 shrink-0 rounded-sm border px-3 text-[15px] font-semibold ${a.id === selectedArmy.id ? 'border-[#c98f2b] bg-wood text-amber-50' : 'border-ink/35 hover:bg-ink/10'}`}>{a.name ?? unitsText(a.units ?? 0)}</button>
+            <button key={a.id} type="button" aria-pressed={a.id === selectedArmy.id} onClick={() => onSelection({ army: a.id, province: null })} className={`h-9 shrink-0 rounded-sm border px-3 text-[14px] font-semibold ${a.id === selectedArmy.id ? 'border-[#c98f2b] bg-wood text-amber-50' : 'border-ink/35 hover:bg-ink/10'}`}>{a.name ?? unitsText(a.units ?? 0)}</button>
           ))}
         </div>
       )}
-      {mayChooseTarget(view, selectedArmy, canOrder) && <p className="pb-1 text-[14px] text-ink/75">{SHEET.tapToMove}</p>}
-      <div className="rounded-sm bg-wood p-2 font-body text-amber-50">
+      {!small && !roomy && mayChooseTarget(view, selectedArmy, canOrder) && <p className="pb-1 text-[14px] text-ink/75">{SHEET.tapToMove}</p>}
+      <div className={`font-body text-amber-50 ${small || roomy ? '' : 'rounded-sm bg-wood p-2'}`}>
         <ArmyCardBody
           view={view}
           army={selectedArmy}
           hint={selectedArmy.inBattle ? undefined : null}
           order={canOrder ? order : undefined}
           actions={actions}
+          focus={roomy}
+          onMore={small ? () => setStop('half') : undefined}
           onAction={(a) => onAction(selectedArmy, a)}
           onHalt={() => order({ type: 'halt', nation: view.me, army: selectedArmy.id })}
           onSplit={(units) => order({ type: 'split', nation: view.me, army: selectedArmy.id, units })}
@@ -479,11 +488,11 @@ export function MobileShell(p: MobileShellProps) {
 
   // the target being confirmed is drawn as the selected province
   const mapSel = target.kind === 'confirm' ? target.to : p.mapProps.selectedProvince;
-  const minPeek = target.kind !== 'off' ? TARGET_PEEK_H : armyNeed ?? (tab === 'map' && provinceInfo ? Math.min(PROVINCE_PEEK_H, Math.floor((viewportH - TOP_BAR_H - tabH) * 0.45)) : undefined);
-  const exactPeek = target.kind === 'choosing' ? CHOOSING_PEEK_H : undefined;
+  const minPeek = target.kind !== 'off' ? TARGET_PEEK_H : (tab === 'map' && provinceInfo ? Math.min(PROVINCE_PEEK_H, Math.floor((viewportH - TOP_BAR_H - tabH) * 0.45)) : undefined);
+  const exactPeek = target.kind === 'choosing' ? CHOOSING_PEEK_H : target.kind === 'off' ? armyNeed : undefined;
   const peekH = exactPeek ?? peekFor(heights, minPeek);
   /** how far up the round buttons over the map must stand */
-  const sheetH = shown === 'closed' ? 0 : shown === 'half' ? Math.max(peekH, heights.half ?? heights.full) : peekH;
+  const sheetH = shown === 'closed' ? 0 : shown === 'half' ? sheetPx || Math.max(peekH, heights.half ?? heights.full) : peekH;
 
   return (
     // touch-action: no double-tap zoom anywhere in the shell
@@ -519,9 +528,10 @@ export function MobileShell(p: MobileShellProps) {
       <BottomSheet
         content={tab} reading={tab === 'paper' || tab === 'post'}
         stop={shown === 'half' && target.kind !== 'off' ? 'peek' : shown} onStop={onStop} title={title} exactPeek={exactPeek}
-        icon={head && <span className="flex shrink-0 items-center gap-1"><Flag nation={head.flag} own={head.banner} width={30} /><span className="h-5 w-1 rounded-full border border-ink/50" style={{ background: head.color }} aria-hidden /></span>}
-        sub={head ? [head.place === title ? head.name : '', countrySubtitle({ ...head, place: undefined })].filter(Boolean).join(' · ') : undefined}
-        bottomOffset={tabH} topOffset={TOP_BAR_H} minPeek={minPeek} action={action}>
+        icon={head && <span className="flex shrink-0 items-center gap-1"><Flag nation={head.flag} own={head.banner} width={30} /><span className="h-5 w-1 rounded-full border border-ink/50" style={{ background: head.color }} aria-hidden /></span> || armyHead && <span className="h-7 w-1.5 shrink-0 rounded-full border border-ink/50" style={{ background: armyHead.color }} aria-hidden />}
+        sub={armyHead ? armyHead.line : head ? [head.place === title ? head.name : '', countrySubtitle({ ...head, place: undefined })].filter(Boolean).join(' · ') : undefined}
+        bottomOffset={tabH} topOffset={TOP_BAR_H} minPeek={minPeek} action={action} onHeight={setSheetPx}
+        fit={target.kind === 'off' && (tab === 'post' || tab === 'paper' || tab === 'map' && selectedArmy !== null)}>
         <RoomContext.Provider value={room}>{body}</RoomContext.Provider>
       </BottomSheet>
       {gameMenu && (

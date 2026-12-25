@@ -46,7 +46,7 @@ export function HeroHere({ hero }: { hero: HeroId }) {
 }
 
 /** The hero with one of the player's armies or provinces, or the choice of one to send. */
-export function HeroSpot({ view, target, order, onOpen, dark = false, tile = false }: { /** the list of heroes is opened */ onOpen?(): void; view: NationView; target: { army: number } | { province: number }; order(o: Order): unknown; dark?: boolean; /** a small square among the army's other buttons, on a phone; opened, or with a hero, it takes the whole row */ tile?: boolean }) {
+export function HeroSpot({ view, target, order, onOpen, dark = false, tile = false, small: low = false }: { /** a lower tile */ small?: boolean; /** the list of heroes is opened */ onOpen?(): void; view: NationView; target: { army: number } | { province: number }; order(o: Order): unknown; dark?: boolean; /** a small square among the army's other buttons, on a phone; opened, or with a hero, it takes the whole row */ tile?: boolean }) {
   const [open, setOpen] = useState(false), box = useRef<HTMLDivElement>(null);
   useRoom(open, box);
   if (!hasHeroes(eraOf(view.map))) return null;
@@ -74,7 +74,7 @@ export function HeroSpot({ view, target, order, onOpen, dark = false, tile = fal
   const free = heroesOut(posts) < slots;
   if (!open)
     return (
-      <button type="button" className={tile ? 'flex h-[50px] flex-col items-center justify-center gap-1 rounded-sm border border-amber-500/40 font-body text-[13px] font-semibold leading-none text-amber-50 hover:bg-wood-light' : `${btn} w-full`} onClick={() => { onOpen?.(); setOpen(true); }}>
+      <button type="button" className={tile ? `flex ${low ? 'h-11 gap-0.5 text-[12px]' : 'h-[50px] gap-1 text-[13px]'} flex-col items-center justify-center rounded-sm border border-amber-500/40 font-body font-semibold leading-none text-amber-50 hover:bg-wood-light` : `${btn} w-full`} onClick={() => { onOpen?.(); setOpen(true); }}>
         <UserRound className="h-4 w-4" aria-hidden /> {tile ? 'Hero' : 'Send a hero'}
       </button>
     );

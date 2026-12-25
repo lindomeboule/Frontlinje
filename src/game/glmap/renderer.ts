@@ -78,6 +78,8 @@ const SMALL_DESKTOP = 0.76, SMALL_TOUCH = 0.84; // px per km
 const ROUGH: Record<Terrain, number> = { mountain: 255, forest: 105, plain: 48, coast: 62 };
 /** a still map redraws its moving sea this often */
 const IDLE_MS = 50, BATTLE_MS = 33;
+/** an arrow on a road is where the next one was after so long, and is drawn anew this often */
+const ARROW_MS = 1500, FLOW_MS = 40;
 /** how long the new colour takes to spread over a province that changed hands, seconds */
 const WAVE_SECONDS = 1.6;
 /** more changes than this at once are not a conquest but another moment of the game: no waves */
@@ -138,6 +140,15 @@ export class MapRenderer {
   private get lively(): boolean {
     const { graphics } = settings();
     return !this.calm && graphics !== 'light' && (!this.touch || graphics === 'high');
+  }
+  /** the arrows of those on the march move, on a phone too: they tell the way. Not when little movement is wanted, or nobody marches in sight */
+  private get flowing(): boolean {
+    if (this.calm || settings().graphics === 'light') return false;
+    const { vw, vh } = this.camera, seen = (x: number, y: number) => {
+      const [px, py] = this.camera.toPx(x, y);
+      return px > -60 && py > -60 && px < vw + 60 && py < vh + 60;
+    };
+    return this.army.fixed.some((i) => i.slide && seen(i.x, i.y)) || this.army.pieces.some((p) => p.items.some((i) => i.nudge) && seen(p.army.x, p.army.y));
   }
   private get small(): number {
     return this.touch ? SMALL_TOUCH : SMALL_DESKTOP;
@@ -680,7 +691,8 @@ export class MapRenderer {
       if (!p) continue;
       // names are to be read: they shrink less than the pictures
       const f = this.small, size = i.scale * (i.pic.kind === 'text' ? Math.sqrt(f) : f), w = p.w * size, h = p.h * size * (i.squash ?? 1);
-      out.push(x ?? i.x, y ?? i.y, i.dx * f + (0.5 - i.ax) * w, i.dy * f + (0.5 - i.ay) * h, w, h, p.u0, p.v0, p.u1, p.v1, i.angle ? (i.angle * Math.PI) / 180 : 0, 0, (i.pic.kind === 'text' ? 1 : 0) + (i.faint ? 2 : 0));
+      out.push(x ?? i.x, y ?? i.y, i.dx * f + (0.5 - i.ax) * w, i.dy * f + (0.5 - i.ay) * h, w, h, p.u0, p.v0, p.u1, p.v1, i.angle ? (i.angle * Math.PI) / 180 : 0, i.slide ? -i.slide.km : 0,
+        (i.pic.kind === 'text' ? 1 : 0) + (i.faint ? 2 : 0) + (i.slide ? 4 + (i.slide.first ? 8 : 0) + (i.slide.last ? 16 : 0) : 0) + (i.nudge ? 32 : 0));
     }
   }
 
@@ -817,7 +829,8 @@ export class MapRenderer {
     if (this.scene) this.draw();
     // slow slides need no more pictures than the eye can tell apart
     if (moving || (this.gliding && this.glidePx > 25) || this.waves.size) this.wake();
-    else if (this.gliding) this.timer = window.setTimeout(() => this.wake(), this.glidePx > 3 ? 40 : 100);
+    else if (this.gliding) this.timer = window.setTimeout(() => this.wake(), this.glidePx > 3 || this.flowing ? FLOW_MS : 100);
+    else if (this.flowing) this.timer = window.setTimeout(() => this.wake(), FLOW_MS);
     else if (this.lively || this.battles) this.timer = window.setTimeout(() => this.wake(), (this.battles ? BATTLE_MS : IDLE_MS) * (settings().graphics === 'high' ? 0.5 : settings().graphics === 'light' ? 3 : 1));
     else this.last = 0;
   }
@@ -931,6 +944,8 @@ export class MapRenderer {
       begin(programs.quad);
       gl.uniform1i(programs.quad.u('atlas'), 4);
       gl.uniform1f(programs.quad.u('dpr'), this.dpr);
+      // standing still they are half way, where all of them show
+      gl.uniform1f(programs.quad.u('drift'), this.flowing ? (performance.now() % ARROW_MS) / ARROW_MS : 0.5);
       for (const mesh of meshes) if (mesh.count) this.instances(mesh);
     };
     begin(programs.name);

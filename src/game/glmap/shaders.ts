@@ -120,15 +120,20 @@ void main() {
   color = vec4(ink.rgb, 1) * ink.a * a;
 }`;
 
-/** pictures from the atlas: `at` km, `box` the middle's offset in px and its size (in km when negative), `more` angle, the px per km it comes in at, 1 to snap to px and 2 more to stand back */
+/** pictures from the atlas: `at` km, `box` the middle's offset in px and its size (in km when negative), `more` angle, the px per km it comes in at, 1 to snap to px, 2 more to stand back, 4 to slide (as many km as the zoom says, below 0), 8 the first and 16 the last of those, 32 to push forward; `drift` 0-1 is how far they have come */
 export const QUAD_VS = `${HEAD} layout(location=0) in vec2 at; layout(location=1) in vec4 box; layout(location=2) in vec4 rect; layout(location=3) in vec3 more;
-uniform float dpr; out vec2 uv; flat out float alpha;
+uniform float dpr, drift; out vec2 uv; flat out float alpha;
 void main() {
+  int how = int(more.z + 0.5);
   vec2 c = vec2(gl_VertexID & 1, gl_VertexID >> 1); float k = box.z < 0.0 ? cam.z : 1.0; vec2 size = abs(box.zw) * k, mid = box.xy * k;
   float ca = cos(more.x), sa = sin(more.x); vec2 p = mid + (c - 0.5) * size; p = mat2(ca, sa, -sa, ca) * p;
   uv = mix(rect.xy, rect.zw, c); alpha = more.y > 0.0 ? smoothstep(more.y, more.y * 1.35, cam.z) : 1.0;
-  if (more.z > 1.5) alpha *= 0.34;
-  if (mod(more.z, 2.0) > 0.5) { vec2 o = (at - cam.xy) * cam.z + view * 0.5 + mid - size * 0.5; p += (floor(o * dpr + 0.5) / dpr) - o; }
+  if ((how & 2) != 0) alpha *= 0.34;
+  if ((how & 4) != 0) p += vec2(ca, sa) * -more.y * cam.z * drift;
+  if ((how & 8) != 0) alpha *= smoothstep(0.0, 0.45, drift);
+  if ((how & 16) != 0) alpha *= 1.0 - smoothstep(0.55, 1.0, drift);
+  if ((how & 32) != 0) { p += vec2(ca, sa) * (drift * 12.0 - 4.0); alpha *= 0.35 + 0.65 * smoothstep(0.0, 0.25, drift) * (1.0 - smoothstep(0.75, 1.0, drift)); }
+  if ((how & 1) != 0) { vec2 o = (at - cam.xy) * cam.z + view * 0.5 + mid - size * 0.5; p += (floor(o * dpr + 0.5) / dpr) - o; }
   gl_Position = alpha <= 0.0 ? vec4(2, 2, 2, 1) : project(at, p);
 }`;
 /** nation names: strips bent along an arc, sized in km; they fade as they grow past reading size, and before `leave` px per km (0: never). `size`: km, and the zoom its capital leaves room from (0: always, below 0: only once the flags are in) */

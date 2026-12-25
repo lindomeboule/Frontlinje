@@ -1,6 +1,6 @@
 import { eraNow } from '../era';
 import { inTime } from '../realTime';
-import { Anchor, Pencil, Ban, Radar, Bomb, ChevronsRight, Footprints, Shield, Construction, Crosshair, Merge, Shovel, Split, Star, Undo2, Square, X, type LucideIcon } from 'lucide-react';
+import { Anchor, Pencil, Ban, Radar, Bomb, ChevronsRight, ChevronUp, Footprints, Shield, Construction, Crosshair, Merge, Shovel, Split, Star, Undo2, Square, X, type LucideIcon } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { isHolding, RANK_PERCENT, RETREAT_LOSS_PERCENT, rankOf, winsToNext, STEPS_PER_HOUR, UNIT_TYPES, unitsAtLeast, type ArmyView, type NationView, type Order } from '../../sim';
 import { ENTRENCH_PERCENT, FORCED_LOSS_PERCENT, PATROL_KM } from '../../sim/balance';
@@ -13,6 +13,8 @@ import { PREFER_TRACKS, sizeText, UNKNOWN_NATION } from '../screenText';
 import { heroSprite, Sprite, unitSprite } from '../art/sprites';
 import { HeroHere, HeroSpot } from './Heroes';
 import { ARMY_NAME_MAX } from '../../sim/looks';
+import { hasHeroes } from '../../world/eras';
+import { eraOf } from '../../world/scenarios';
 import { useIsPhone } from '../mobile/useIsPhone';
 import { SplitPicker, type UnitPick } from './SplitPicker';
 import { HERO_NAME, unitNamed, unitsText } from '../words';
@@ -24,6 +26,9 @@ const HINT_ORDERS = 'Right-click a place to march there, or drag it along a road
 const CHOOSE_TARGET = 'Choose target';
 const HALT = 'Halt at next province';
 const SPLIT = 'Split';
+const MORE = 'More';
+/** the most buttons in a row of the small card */
+export const SMALL_ROW = 5;
 const DESELECT = 'Deselect army';
 const SELECTED_ARMY = 'Selected army';
 
@@ -73,6 +78,10 @@ export interface ArmyCardBodyProps extends Omit<ArmyCardProps, 'onClose'> {
   trailing?: ReactNode;
   /** Replaces the mouse hint under the composition; null hides it. Left out, the desktop wording shows. */
   hint?: string | null;
+  /** The small card at the foot of a phone: the figures and the orders only (its title row says who and where); this opens the rest. */
+  onMore?(): void;
+  /** Something of it was opened on a phone (the choice of units or of a hero): only that shows. */
+  focus?: boolean;
 }
 
 /** what the stars of a kind of unit are worth, and how far it is to the next */
@@ -112,7 +121,8 @@ function ArmyName({ view, army, order }: { view: NationView; army: ArmyView; ord
 }
 
 /** The army's content without a frame or close button: owner, status, composition and orders. */
-export function ArmyCardBody({ view, army, onHalt, onSplit, onMerge, onChooseTarget, preferTracks, onPreferTracks, trailing, hint, actions, onAction, picking, order }: ArmyCardBodyProps) {
+export function ArmyCardBody({ view, army, onHalt, onSplit, onMerge, onChooseTarget, preferTracks, onPreferTracks, trailing, hint, actions, onAction, picking, order, onMore, focus = false }: ArmyCardBodyProps) {
+  const small = onMore !== undefined;
   const mine = army.owner === view.me, fleet = isFleet(army);
   // which army is being split: choosing another closes the picker
   const [splitting, setSplitting] = useState<number | null>(null);
@@ -126,11 +136,17 @@ export function ArmyCardBody({ view, army, onHalt, onSplit, onMerge, onChooseTar
     ? view.armies.filter((a) => a.owner === view.me && a.id !== army.id && a.at === army.at && !a.path.length && !a.inBattle)
     : [];
   const phone = useIsPhone();
-  const btn = `flex items-center justify-center rounded-sm border border-amber-500/40 font-semibold text-amber-50 hover:bg-wood-light disabled:cursor-not-allowed disabled:opacity-50 ${phone ? 'h-[50px] flex-col gap-1 px-0.5 text-center font-body text-[13px] leading-none' : 'h-11 gap-1.5 px-3 font-display text-[13px] tracking-wide'}`;
-  const hero = order && <HeroSpot key={`${army.id}${splitting === army.id ? ' split' : ''}`} onOpen={() => setSplitting(null)} view={view} target={{ army: army.id }} order={order} dark tile={phone} />;
+  const btn = `flex items-center justify-center rounded-sm border border-amber-500/40 font-semibold text-amber-50 hover:bg-wood-light disabled:cursor-not-allowed disabled:opacity-50 ${phone ? `${small ? 'h-11 gap-0.5 text-[12px]' : 'h-[50px] gap-1 text-[13px]'} flex-col px-0.5 text-center font-body leading-none` : 'h-11 gap-1.5 px-3 font-display text-[13px] tracking-wide'}`;
+  const hero = order && <HeroSpot key={`${army.id}${splitting === army.id ? ' split' : ''}`} onOpen={() => setSplitting(null)} view={view} target={{ army: army.id }} order={order} dark tile={phone} small={small} />;
+  const buttons = (onChooseTarget && !army.inBattle ? 1 : 0) + (actions?.length ?? 0) + (army.path.length > 1 ? 1 : 0) + (canSplit ? 1 : 0) + partners.length + (order && !army.hero && hasHeroes(eraOf(view.map)) ? 1 : 0);
+  const more = small && (
+    <button type="button" onClick={onMore} className="ml-auto flex h-8 shrink-0 items-center gap-0.5 pl-2 text-[14px] text-amber-50/85">
+      {MORE} <ChevronUp className="h-4 w-4" aria-hidden />
+    </button>
+  );
   return (
     <>
-      <header className="mb-2 flex items-start gap-2">
+      {!small && !focus && <header className="mb-2 flex items-start gap-2">
         <span className="mt-1 h-4 w-5 shrink-0 border border-black/60" style={{ background: owner?.color }} aria-hidden />
         <div className="min-w-0 flex-1">
           <h3 className="font-display break-words text-[16px] font-semibold leading-tight text-amber-200">
@@ -150,10 +166,22 @@ export function ArmyCardBody({ view, army, onHalt, onSplit, onMerge, onChooseTar
           {army.bombard !== undefined && <p className="copy text-[14px] text-amber-50/80">{bombarding(view.provinces[army.bombard]?.name ?? '')}</p>}
         </div>
         {trailing}
-      </header>
-      {mine && view.naming && order && <ArmyName key={army.id} view={view} army={army} order={order} />}
-      {army.units === undefined && <p className="copy mb-2 text-[14px] text-amber-50/85">{sizeText(army.size ?? 'small')}</p>}
-      {composition ? (
+      </header>}
+      {!small && !focus && mine && view.naming && order && <ArmyName key={army.id} view={view} army={army} order={order} />}
+      {!small && army.units === undefined && <p className="copy mb-2 text-[14px] text-amber-50/85">{sizeText(army.size ?? 'small')}</p>}
+      {focus ? null : small ? (
+        <div className="mb-1.5 flex h-8 items-center gap-2">
+          <ul className="flex min-w-0 items-center gap-2.5 overflow-x-auto">
+            {composition ? UNIT_TYPES.filter((t) => composition[t] > 0).map((t) => (
+              <li key={t} title={unitNamed(t, composition[t])} aria-label={unitNamed(t, composition[t])} className="flex shrink-0 items-center font-display text-[15px] font-semibold text-amber-200">
+                <Sprite name={t === 'hero' && army.hero ? heroSprite(army.hero) : unitSprite(t)} size={30} />×{composition[t]}
+                {rankOf(army.xp?.[t]) > 0 && <span className="ml-1"><Stars xp={army.xp?.[t]} /></span>}
+              </li>
+            )) : <li className="flex shrink-0 items-center gap-1.5 text-[15px]"><Sprite name={unitSprite('unknown')} size={30} />{army.units === undefined ? sizeText(army.size ?? 'small') : unitsText(army.units)}</li>}
+          </ul>
+          {more}
+        </div>
+      ) : composition ? (
         <ul className="mb-2 flex flex-wrap gap-2" aria-label={UNIT_TYPES.filter((t) => composition[t] > 0).map((t) => unitNamed(t, composition[t])).join(', ')}>
           {UNIT_TYPES.filter((t) => composition[t] > 0).map((t) => (
             <li key={t} className="rounded-sm bg-black/25 px-1.5 pt-0.5" title={`${unitNamed(t, composition[t])}: ${starsText(army.xp?.[t])}`}>
@@ -174,7 +202,7 @@ export function ArmyCardBody({ view, army, onHalt, onSplit, onMerge, onChooseTar
           </span>
         </div>
       )}
-      {!mine && army.hero && <div className="mb-2"><HeroHere hero={army.hero} /></div>}
+      {!small && !mine && army.hero && <div className="mb-2"><HeroHere hero={army.hero} /></div>}
       {mine && (
         <>
           {army.inBattle && order && view.rules.retreat && (army.retreat !== undefined ? (
@@ -183,7 +211,7 @@ export function ArmyCardBody({ view, army, onHalt, onSplit, onMerge, onChooseTar
               <span><span className="block text-[16px] font-semibold">Retreat to {view.provinces[army.retreat].name}</span><span className="block text-[14px] opacity-90">Costs {RETREAT_LOSS_PERCENT}% of its strength</span></span>
             </button>
           ) : <p className="copy mb-2 text-[14px] text-amber-50/80">There is no friendly land beside it to retreat to.</p>)}
-          {hint !== null && !army.retreating && army.retreat === undefined && (
+          {hint !== null && !(small && view.rules.retreat) && !army.retreating && army.retreat === undefined && (
             <p className="copy mb-2 text-[13px] italic text-amber-50/65">
               {hint ?? (picking ? PICK_HINT[picking].click : army.inBattle ? HINT_BATTLE : fleet ? HINT_FLEET : HINT_ORDERS)}
             </p>
@@ -206,9 +234,9 @@ export function ArmyCardBody({ view, army, onHalt, onSplit, onMerge, onChooseTar
               />
             </div>
           )}
-          {!!actions?.length && <p className="mb-1 text-[14px] text-amber-50/80">Orders<InfoDot about="armyOrders" dark /></p>}
-          <div className={phone ? 'grid grid-cols-4 gap-1.5' : 'flex flex-wrap gap-2'}>
-            {onChooseTarget && !army.inBattle && (
+          {!small && !focus && !!actions?.length && <p className="mb-1 text-[14px] text-amber-50/80">Orders<InfoDot about="armyOrders" dark /></p>}
+          {!(focus && splitting === army.id) && <div className={phone ? `grid gap-1.5 ${small ? '' : 'grid-cols-4'}` : 'flex flex-wrap gap-2'} style={small ? { gridTemplateColumns: `repeat(${Math.min(SMALL_ROW, Math.max(3, buttons))}, minmax(0, 1fr))` } : undefined}>
+            {!focus && <>{onChooseTarget && !army.inBattle && (
               <button type="button" className={btn} onClick={onChooseTarget}>
                 <Crosshair className="h-4 w-4" aria-hidden /> {CHOOSE_TARGET}
               </button>
@@ -235,9 +263,9 @@ export function ArmyCardBody({ view, army, onHalt, onSplit, onMerge, onChooseTar
               <button key={p.id} type="button" title={mergeWith(unitsAtLeast(p))} className={btn} onClick={() => onMerge(p.id)}>
                 <Merge className="h-4 w-4" aria-hidden /> {(phone ? mergeShort : mergeWith)(unitsAtLeast(p))}
               </button>
-            ))}
-            {phone && hero}
-          </div>
+            ))}</>}
+            {phone && !(small && army.hero) && hero}
+          </div>}
           {order && !phone && <div className="mt-2">{hero}</div>}
         </>
       )}

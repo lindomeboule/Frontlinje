@@ -60,6 +60,10 @@ export interface Item {
   angle?: number;
   /** it stands back, for something else is looked at */
   faint?: true;
+  /** it moves the way it points, so many km and then from the start again; the first on a road comes up and the last fades away */
+  slide?: { km: number; first: boolean; last: boolean };
+  /** it pushes forward on the spot, the way it points */
+  nudge?: true;
 }
 
 /** the army that is looked at, or one of several chosen at once */
@@ -391,7 +395,7 @@ export function layoutArmies(armies: readonly ArmyMarker[], bucket: number, sele
   const goalsOf = [...shown].sort((a, b) => Number(b.id === selected) - Number(a.id === selected) || Number(b.side === 'self') - Number(a.side === 'self'));
   for (const a of goalsOf)
     if (a.goal && !back(a) && (kmPerPx <= TAGS_FROM || a.id === selected)) fixed.push(item(a.goal[0], a.goal[1], { kind: 'goal', text: a.eta ? `Goal · ${a.eta}` : 'Goal', color: a.color }, 0, 0, 1, 0, 1));
-  const laid = new Set<string>(); // an arrow is laid once, however many go that way
+  const laid = new Map<string, Item>(); // an arrow is laid once, however many go that way
   if (kmPerPx <= HEADINGS_FROM) for (const a of stacked) if (!back(a)) headings(fixed, a, kmPerPx, k, laid);
   const pieces = shown.map((a): Piece => {
     if (a.pontoon) fixed.push(item(a.pontoon[0], a.pontoon[1], { kind: 'pontoon' }, 0, 0));
@@ -415,7 +419,7 @@ export function layoutArmies(armies: readonly ArmyMarker[], bucket: number, sele
     if (a.id === selected || a.chosen) add({ kind: 'ring' }, x, -S * 0.04, S * 1.35, 0.5, 0.5, { squash: 0.46 });
     add({ kind: 'shadow' }, x + 2, -S * 0.04, S * 0.95, 0.5, 0.5, { squash: 0.36 });
     // one's own have arrows along the whole way; of the others only the next step is known
-    if (a.marching && !a.legs?.length) add({ kind: 'arrow' }, x, 0, k, 0, 0.5, { angle: (Math.atan2(a.marching[1] - a.y, a.marching[0] - a.x) * 180) / Math.PI });
+    if (a.marching && !a.legs?.length) add({ kind: 'arrow' }, x, 0, k, 0, 0.5, { angle: (Math.atan2(a.marching[1] - a.y, a.marching[0] - a.x) * 180) / Math.PI, nudge: true });
     // a boat at sea whoever it is (a distant army too); otherwise the figure, or the unknown one for a distant army
     add({ kind: 'sprite', name: a.lead === 'hero' && a.hero && !a.boat ? heroSprite(a.hero) : unitSprite(a.boat ? boatOf(a.lead) : a.far ? 'unknown' : a.lead) }, x, S * 0.02, S, 0.5, 1);
     if (a.hero && a.lead !== 'hero') add({ kind: 'sprite', name: heroSprite(a.hero) }, x + S * 0.52, S * 0.06, S * 0.62, 0.5, 1);
@@ -459,20 +463,29 @@ export function layoutFlights(flights: readonly FlightMark[], bucket: number): I
 /** room for the stars of experience, between the unit and its number */
 const STARS_W = 22;
 /** arrows along the whole way of an own or allied army come in from here, so far apart on the screen */
-const HEADINGS_FROM = 9, HEADING_PX = 44;
-function headings(out: Item[], a: ArmyMarker, kmPerPx: number, k: number, laid: Set<string>): void {
+const HEADINGS_FROM = 9, HEADING_PX = 30;
+function headings(out: Item[], a: ArmyMarker, kmPerPx: number, k: number, laid: Map<string, Item>): void {
   for (const l of a.legs ?? []) {
     const kind = l.track ? 'track' : 'road', end = l.to ?? 1, px = Math.hypot(l.b[0] - l.a[0], l.b[1] - l.a[1]) / kmPerPx;
     // at the same places of the road whoever marches there, clear of the towns at its ends and of the figure
-    const n = Math.max(1, Math.floor((px - 30) / HEADING_PX));
-    for (let i = 0; i < n; i++) {
-      const t = (i + 0.6) / n, key = `${a.side}|${kind}|${l.a}|${l.b}|${i}`;
-      if (t > end || (t - l.from) * px < 16 || px < 30 || laid.has(key)) continue;
-      laid.add(key);
-      const at = legPoint(l.a, l.b, t, kind), on = legPoint(l.a, l.b, Math.min(1, t + 0.02), kind);
+    const n = Math.max(1, Math.round((px - 16) / HEADING_PX));
+    const slots: number[] = [];
+    for (let i = 0; i < n; i++) if ((i + 0.6) / n <= end && ((i + 0.6) / n - l.from) * px >= 16 && px >= 30) slots.push(i);
+    for (const i of slots) {
+      // each goes from its own place to the next one's, where that one set out: together they flow along the road
+      const t = (i + 0.1) / n, to = Math.min((i + 1.1) / n, end, 1 - 8 / px), first = i === slots[0], last = i === slots[slots.length - 1], key = `${a.side}|${kind}|${l.a}|${l.b}|${i}`;
+      const there = laid.get(key);
+      if (there?.slide) {
+        there.slide.first &&= first;
+        there.slide.last &&= last;
+        continue;
+      }
+      const at = legPoint(l.a, l.b, t, kind), on = legPoint(l.a, l.b, Math.max(t + 0.01, to), kind);
       // to the right of the road's middle, so that those who go the other way have the other side
       const turn = Math.atan2(on[1] - at[1], on[0] - at[0]);
-      out.push({ ...item(at[0], at[1], { kind: 'heading', side: a.side }, 0, 0, Math.max(0.8, k)), dx: 0, dy: 5 * k, angle: (turn * 180) / Math.PI });
+      const arrow: Item = { ...item(at[0], at[1], { kind: 'heading', side: a.side }, 0, 0, Math.max(0.8, k)), dx: 0, dy: 5 * k, angle: (turn * 180) / Math.PI, slide: { km: Math.hypot(on[0] - at[0], on[1] - at[1]), first, last } };
+      laid.set(key, arrow);
+      out.push(arrow);
     }
   }
 }

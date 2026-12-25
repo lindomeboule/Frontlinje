@@ -262,6 +262,13 @@ describe('what stands on the map', () => {
     const arrows = kinds(one.fixed, 'heading').length;
     expect(arrows).toBeGreaterThan(5);
     expect(kinds(show([go(1, 100), go(2, 700)]).fixed, 'heading').length).toBe(arrows);
+    // they move: each to where the next one set out, the first comes up and the last fades away
+    const road = show([go(1, 100)]).fixed.filter((i) => i.pic.kind === 'heading');
+    expect(road.map((i) => i.slide!.first)).toEqual(road.map((_, n) => n === 0));
+    expect(road.map((i) => i.slide!.last)).toEqual(road.map((_, n) => n === road.length - 1));
+    for (let n = 1; n < road.length; n++) expect(road[n - 1].slide!.km).toBeCloseTo(Math.hypot(road[n].x - road[n - 1].x, road[n].y - road[n - 1].y));
+    // of two on one road the one ahead does not break the row
+    expect(show([go(2, 700), go(1, 100)]).fixed.filter((i) => i.slide?.first)).toHaveLength(1);
     // another goal, a battle or the chosen one: on its own
     expect(show([go(1, 100), go(2, 120, { goal: [0, 900] }), go(3, 130, { inBattle: true }), go(4, 140)], 4).pieces).toHaveLength(4);
   });
@@ -271,7 +278,7 @@ describe('what stands on the map', () => {
     expect(sprites(show({ far: true, units: undefined, size: 'large' }))).toEqual(['unknown']);
     expect(sprites(show({ far: true, boat: true }))).toEqual(['ship']);
     expect(sprites(show({ inBattle: true }))).toEqual(['soldier', 'battle']);
-    expect(kinds(show({ marching: [100, 100] }), 'arrow')[0].angle).toBeCloseTo(45);
+    expect(kinds(show({ marching: [100, 100] }), 'arrow')[0]).toMatchObject({ angle: expect.closeTo(45), nudge: true });
     expect(kinds(show({ eta: '5 h' }), 'eta').length).toBe(1);
     expect(kinds(show({ digging: 0.5 }), 'bar').length).toBe(1);
   });
