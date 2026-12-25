@@ -3,6 +3,7 @@ import { TriangleAlert, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { NationView } from '../../sim';
 import { Sprite } from '../art/sprites';
+import { inTime } from '../realTime';
 import { runningOut, type RunningOut } from '../goods';
 import { STOCK_NAME } from '../words';
 import { rescue, type OnMarket } from './Market';
@@ -16,7 +17,7 @@ const keyOf = (r: RunningOut): string => `${r.good}${r.days ? '' : '!'}`;
 
 export function lowText(r: RunningOut): string {
   const name = cap(STOCK_NAME[r.good]);
-  return r.days ? `${name} lasts ${r.days} more ${r.days === 1 ? 'day' : 'days'}` : `${name} runs out today`;
+  return r.hours > 0 ? `${name} runs out in ${inTime(r.hours)}` : `${name} has run out`;
 }
 
 export function LowStores({ view, onMarket, onStores }: { view: NationView; onMarket: OnMarket; onStores(): void }) {

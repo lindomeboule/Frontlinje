@@ -1,5 +1,5 @@
-import { BUILDINGS, MAX_LEVEL, viewFor } from '../../src/sim';
-import { idleArmies, idleProvinces, moraleTrend, provincesByGood, readyCount, underWay } from '../../src/game/toDo';
+import { applyOrder, BUILDINGS, MAX_LEVEL, viewFor } from '../../src/sim';
+import { ALL_MOST, allNext, idleArmies, idleProvinces, moraleTrend, provincesByGood, readyCount, underWay } from '../../src/game/toDo';
 import { dailyUpdate } from '../../src/sim/economy';
 import { tiny } from '../sim/helpers';
 
@@ -103,4 +103,14 @@ test('a good that is missing drives morale down to the floor, and says so', () =
   expect(moraleTrend(viewFor(g, 0)).lost).toBe(5);
   const r = settled(change);
   expect([r.said, r.is]).toEqual([40, 40]);
+});
+
+test('one press puts the next building of every idle province on the list, and no more than a match takes at once', () => {
+  const g = tiny(), v = viewFor(g, 0), all = allNext(v);
+  expect(all.map((n) => n.province).sort()).toEqual(idleProvinces(v).map((p) => p.id).sort());
+  for (const n of all) expect(applyOrder(g, { type: 'plan', nation: 0, ...n })).toEqual({ ok: true });
+  expect(allNext(viewFor(g, 0))).toEqual([]);
+  const many = { ...v, provinces: Array.from({ length: 40 }, () => v.provinces[0]) };
+  expect(allNext(many)).toHaveLength(ALL_MOST);
+  expect(allNext({ ...many, plan: Array.from({ length: 48 }, (_, i) => ({ id: i, province: 1, building: 'works' as const })) }).length).toBeLessThanOrEqual(2);
 });

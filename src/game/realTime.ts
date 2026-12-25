@@ -16,11 +16,12 @@ export function setDayLength(ms: number): void {
 export const stepLength = (): number => dayMs / STEPS_PER_DAY;
 
 const MINUTE = 60_000;
-/** what comes in is told by the hour, or by the minute when a day is over sooner than that */
-const per = (): { ms: number; short: string; word: string } => (dayMs >= HOUR ? { ms: HOUR, short: '/h', word: 'an hour' } : { ms: MINUTE, short: '/min', word: 'a minute' });
+/** what comes in is told by the hour, or by the minute or the second when a day is over sooner than that */
+const per = (): { ms: number; short: string; word: string } =>
+  dayMs >= HOUR ? { ms: HOUR, short: '/h', word: 'an hour' } : dayMs >= 2 * MINUTE ? { ms: MINUTE, short: '/min', word: 'a minute' } : { ms: 1000, short: '/s', word: 'a second' };
 export const rateUnit = (): string => per().short;
 export const rateWord = (): string => per().word;
-/** An amount a game day as what it is in a real hour (or minute): whole from ten on, with a decimal below. */
+/** An amount a game day as what it is in a real hour (or minute, or second): whole from ten on, with a decimal below. */
 export function rate(perDay: number): number {
   const v = (perDay * per().ms) / dayMs;
   return Math.abs(v) >= 10 ? Math.round(v) : Math.round(v * 10) / 10;

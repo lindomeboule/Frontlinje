@@ -60,7 +60,7 @@ test('shortAmountFormats', () => {
 
 test('shortChange: a day up, down or level', () => {
   expect(shortChange(12)).toBe('+12');
-  expect(shortChange(-1250)).toBe('−1250');
+  expect(shortChange(-1250)).toBe('−1.3k');
   expect(shortChange(4.2)).toBe('+4.2');
   expect(shortChange(0)).toBe('±0');
 });

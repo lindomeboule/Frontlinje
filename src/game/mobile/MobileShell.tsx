@@ -291,9 +291,9 @@ export function MobileShell(p: MobileShellProps) {
     [p.countryInfo, tab, view, canOrder, order], // eslint-disable-line react-hooks/exhaustive-deps
   );
 
-  const panel = (info: CountryInfo | null, extra?: ExtraTab[], page?: { tab: string; onTab(t: string): void }) => (
+  const panel = (info: CountryInfo | null, extra?: ExtraTab[], page?: { tab: string; onTab(t: string): void }, glance = false) => (
     <div className="-mx-3 flex flex-col font-body">
-      <CountryPanelBody info={info} onMarket={p.onMarket} onAutoFood={p.onAutoFood} onDiplomacy={p.onDiplomacy} jump={p.jump} compact extra={extra} tab={page?.tab} onTab={page?.onTab} />
+      <CountryPanelBody info={info} onMarket={p.onMarket} onAutoFood={p.onAutoFood} onDiplomacy={p.onDiplomacy} jump={p.jump} compact glance={glance} extra={extra} tab={page?.tab} onTab={page?.onTab} />
     </div>
   );
 
@@ -478,7 +478,8 @@ export function MobileShell(p: MobileShellProps) {
   } else if (provinceInfo) {
     head = provinceInfo;
     title = provinceInfo.place ?? provinceInfo.name; // in view however far down the list is
-    body = panel(provinceInfo);
+    // at a glance an own province shows what can be ordered there; the country's pages come when it is drawn up
+    body = panel(provinceInfo, undefined, undefined, stop === 'peek' && provinceInfo.isPlayer);
   }
   const sentText = sent && sentLine(view, sent);
   const heights = sheetHeights(viewportH, TOP_BAR_H, tabH);

@@ -1,11 +1,13 @@
 // Two lists of the player's own: what waits (provinces that build nothing, the armies, what is under way), and every province with what it makes.
 import { inTime, rate, rateUnit } from '../realTime';
-import { ChevronRight, ListChecks, X } from 'lucide-react';
+import { ChevronRight, ListChecks, ListPlus, X } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
-import { MORALE_CAP, type ArmyId, type Building, type NationView, type Order, type ProvinceId } from '../../sim';
+import { buildCost, MORALE_CAP, type ArmyId, type Building, type NationView, type Order, type ProvinceId } from '../../sim';
 import { buildingSprite, Sprite, unitSprite } from '../art/sprites';
 import { ArmyList } from '../mobile/ArmyList';
-import { idleArmies, idleProvinces, moraleTrend, provincesByGood, readyCount, underWay, type Work } from '../toDo';
+import { missingFor } from '../costText';
+import { GoodsCost } from './panelArt';
+import { allNext, idleArmies, idleProvinces, moraleTrend, provincesByGood, readyCount, underWay, type Work } from '../toDo';
 import { buildingName, STOCK_NAME, UNIT_NAME } from '../words';
 import { InfoDot } from './InfoDot';
 import { Section } from './parts';
@@ -100,11 +102,22 @@ function Next({ view, order, province, building, level }: { view: NationView; or
   );
 }
 
+/** what the building beside it costs; what the stores are short of is red */
+function PriceOf({ view, building, level }: { view: NationView; building: Building; level: number }) {
+  const cost = buildCost(building, level);
+  return <span className="block text-[14px] text-ink/80"><GoodsCost cost={cost} lacking={missingFor(cost, view.stock).map((m) => m.good)} size={15} /></span>;
+}
+
 function Waiting({ view, order, onProvince, onArmy }: ListProps) {
-  const idle = idleProvinces(view), still = idleArmies(view).length, work = underWay(view);
+  const idle = idleProvinces(view), still = idleArmies(view).length, work = underWay(view), all = allNext(view);
   return (
     <div className="space-y-3.5">
       <Section title={idle.length ? `Building nothing (${idle.length})` : 'Provinces'} info="toDo">
+        {all.length > 1 && (
+          <button type="button" onClick={() => all.forEach((n) => order({ type: 'plan', nation: view.me, ...n }))} className="seal-green mb-1 flex min-h-10 w-full items-center justify-center gap-2 rounded-sm px-3 font-body text-[15px] font-semibold text-amber-50">
+            <ListPlus className="h-4 w-4" aria-hidden /> Put {all.length === idle.length ? `all ${all.length}` : `the first ${all.length}`} on the production list
+          </button>
+        )}
         {idle.length ? (
           <Rows>
             {idle.map((p) => (
@@ -112,7 +125,7 @@ function Waiting({ view, order, onProvince, onArmy }: ListProps) {
                 <button type="button" onClick={() => onProvince(p.id, 'build')} className={row}>
                   <span className="min-w-0 flex-1 leading-tight">
                     <span className="block truncate font-semibold">{p.name}</span>
-                    <span className={`block text-[14px] ${p.ready ? 'font-semibold text-good' : 'italic text-ink/70'}`}>{p.ready ? 'Can build now' : 'Too little in store'}</span>
+                    {p.next && <PriceOf view={view} {...p.next} />}
                   </span>
                   <ChevronRight className="h-4 w-4 shrink-0 text-ink/60" aria-hidden />
                 </button>
@@ -120,9 +133,9 @@ function Waiting({ view, order, onProvince, onArmy }: ListProps) {
               </li>
             ))}
           </Rows>
-        ) : <p className={none}>All your provinces are at work or fully built for now.</p>}
+        ) : <p className={none}>Every province of yours is at work, on the production list or fully built.</p>}
       </Section>
-      <Section title={still ? `Armies (${still} waiting for orders)` : 'Armies'}>
+      <Section title={still ? `Armies (${still} standing still)` : 'Armies'}>
         <ArmyList view={view} onPick={onArmy} />
       </Section>
       {work.length > 0 && (

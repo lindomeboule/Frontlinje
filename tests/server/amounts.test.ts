@@ -35,5 +35,7 @@ test('what comes in is told by the hour, and by the minute when the day is short
   expect([rate(980), rateUnit()]).toEqual([245, '/h']);
   setDayLength(6 * 60_000);
   expect([rate(980), rateUnit()]).toEqual([163, '/min']);
+  setDayLength(24_000);
+  expect([rate(9950), rateUnit()]).toEqual([415, '/s']);
   setDayLength(0);
 });

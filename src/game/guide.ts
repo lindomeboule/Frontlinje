@@ -4,7 +4,7 @@ import type { Selection } from './input';
 import type { Step } from './ui/FirstSteps';
 
 /** a spot on the map to point at */
-export interface MapGuide { army?: number; province?: number; /** the land itself is to be pressed, beside the army that stands in the town */ land?: true; text: string }
+export interface MapGuide { army?: number; province?: number; /** the town itself is meant, not the army that stands in it: a press on that opens the town */ land?: true; text: string }
 /** a button to point at: the first of these that can be seen */
 export interface RingGuide { targets: readonly string[]; text: string }
 export interface Guide { map?: MapGuide; ring?: RingGuide }

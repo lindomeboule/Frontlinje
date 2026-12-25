@@ -1,4 +1,4 @@
-import { inTime, rate, rateWord } from '../realTime';
+import { inTime, rate, rateUnit, rateWord } from '../realTime';
 import { X } from 'lucide-react';
 import { useRef, useState, type ReactNode } from 'react';
 import {
@@ -362,7 +362,14 @@ export function ProvinceSection({ rules, province: p, ownerName, isCapital, stoc
 
   return (
     <Frame title={p.name} info="province">
-      <div className="flex divide-x divide-ink/15 rounded-sm border border-ink/20 bg-parchment-light/60 font-body">
+      {phone ? (
+        <div className="flex min-h-8 items-center gap-2 font-body text-[15px] leading-none">
+          <Sprite name={goodsSprite(p.resource)} size={26} />
+          <span className="shrink-0 font-bold">{yieldNow ? `+${rate(yieldNow[0])}${rateUnit()} ${STOCK_NAME[p.resource]}` : good}</span>
+          <span className="min-w-0 flex-1 truncate leading-tight text-ink/70">{TERRAIN_NAME[p.terrain]}{isCapital ? ', capital' : ''}</span>
+          {p.morale !== null && <span className={`shrink-0 font-semibold ${p.morale < 35 ? 'text-bad' : ''}`}>{p.morale}% <span className="font-normal text-ink/70">morale</span></span>}
+        </div>
+      ) : <div className="flex divide-x divide-ink/15 rounded-sm border border-ink/20 bg-parchment-light/60 font-body">
         <Fact picture={<Sprite name={goodsSprite(p.resource)} size={30} />} value={yieldNow ? `+${rate(yieldNow[0])} ${STOCK_NAME[p.resource]}` : good} label={yieldNow ? rateWord() : 'Makes'} />
         <Fact picture={<Sprite name={isCapital ? 'capital' : 'town'} size={30} />} value={TERRAIN_NAME[p.terrain]} label={isCapital ? 'Capital' : mine ? 'Your land' : ownerName} />
         {p.morale !== null && (
@@ -372,7 +379,7 @@ export function ProvinceSection({ rules, province: p, ownerName, isCapital, stoc
             <div className="text-[13px] text-ink/65">Morale</div>
           </div>
         )}
-      </div>
+      </div>}
 
       {p.place && <PlaceRow kind={p.place} />}
       {/* what can be done here comes before what there is to know */}

@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { GEARS, type Gear } from '../../app/loop';
 import { Sprite } from '../art/sprites';
 import type { GoodStatus, Tone } from '../goods';
+import { shortAmount, shortChange } from '../mobile/rules';
 import { rate, rateUnit, rateWord } from '../realTime';
 import { STOCK_NAME } from '../words';
 import { TONE_BAR } from './Goods';
@@ -42,19 +43,22 @@ export interface TopBarProps {
   right?: ReactNode;
 }
 
+/** "88.7k": where the bar has no room for all of it; the title has the whole number */
+const thousands = (n: number): string => (n < 100_000 ? `${(Math.floor(n / 100) / 10).toFixed(1)}k` : shortAmount(n));
+
 /** a day's change on the dark bar: small, under the amount */
-function Change({ value }: { value: number }) {
-  return <span className={`block text-[12px] font-semibold leading-none ${value > 0 ? 'text-[#b9d27a]' : value < 0 ? 'text-[#ff9c8a]' : 'text-amber-50/45'}`}>{signed(rate(value))}<span className="opacity-75">{rateUnit()}</span></span>;
+function Change({ value, unit }: { value: number; unit?: boolean }) {
+  return <span className={`block text-[12px] font-semibold leading-none ${value > 0 ? 'text-[#b9d27a]' : value < 0 ? 'text-[#ff9c8a]' : 'text-amber-50/45'}`}>{shortChange(rate(value))}<span className={`opacity-75 ${unit ? '' : 'hidden min-[1800px]:inline'}`}>{rateUnit()}</span></span>;
 }
 
 /** One store: its picture, the amount, a day's change under it, and a line in the colour of how it stands. */
 function Store(props: { icon: ReactNode; value: number; delta: number; tone?: Tone; title: string }) {
   return (
-    <span className="relative flex items-center gap-1 px-1 pb-1 min-[1500px]:px-1.5" title={props.title} aria-label={props.title}>
+    <span className="relative flex items-center gap-1 px-1 pb-1 min-[1600px]:px-1.5" title={props.title} aria-label={props.title}>
       {props.icon}
       <span className="min-w-[1.9rem] text-left font-body">
-        <span className="block text-[17px] font-bold leading-[1.1] text-amber-50">{props.value.toLocaleString('en-GB')}</span>
-        <Change value={props.delta} />
+        <span className="block text-[17px] font-bold leading-[1.1] text-amber-50">{props.value < 10_000 ? props.value.toLocaleString('en-GB') : <><span className="min-[1800px]:hidden">{thousands(props.value)}</span><span className="hidden min-[1800px]:inline">{props.value < 1_000_000 ? props.value.toLocaleString('en-GB') : shortAmount(props.value)}</span></>}</span>
+        <Change value={props.delta} unit={!props.tone} />
       </span>
       {props.tone && <span className={`absolute inset-x-1 bottom-0 h-[3px] rounded-full ${TONE_BAR[props.tone]}`} />}
     </span>
@@ -63,7 +67,7 @@ function Store(props: { icon: ReactNode; value: number; delta: number; tone?: To
 
 export function TopBar(p: TopBarProps) {
   return (
-    <header className="wood-bar relative z-30 flex min-h-[56px] flex-wrap items-center gap-x-2 min-[1360px]:gap-x-3 gap-y-1 border-b border-amber-500/40 px-3 py-1.5 text-amber-50 shadow-[0_4px_16px_rgba(0,0,0,0.5)] sm:px-4">
+    <header className="wood-bar relative z-30 flex min-h-[56px] flex-wrap items-center gap-x-2 min-[1460px]:gap-x-3 gap-y-1 border-b border-amber-500/40 px-3 py-1.5 text-amber-50 shadow-[0_4px_16px_rgba(0,0,0,0.5)] sm:px-4">
       <div className="pointer-events-none absolute inset-x-0 bottom-[3px] h-px bg-amber-500/25" />
       <button
         type="button"
@@ -73,8 +77,8 @@ export function TopBar(p: TopBarProps) {
       >
         <Crown className="h-6 w-6 text-amber-400" aria-hidden />
         <span className="text-left leading-tight">
-          <span className={`font-display text-[17px] font-bold tracking-[0.12em] text-amber-100 ${p.nationName ? 'hidden min-[1500px]:block' : 'block'}`}>FRONTLINJE</span>
-          {p.nationName && <span className="block max-w-[7rem] truncate font-body text-[15px] italic text-amber-100/85 min-[1500px]:max-w-[14rem] min-[1500px]:text-[13px] min-[1500px]:text-amber-100/70" title={p.nationName}>{p.nationName}</span>}
+          <span className={`font-display text-[17px] font-bold tracking-[0.12em] text-amber-100 ${p.nationName ? 'hidden min-[1600px]:block' : 'block'}`}>FRONTLINJE</span>
+          {p.nationName && <span className="max-w-[7rem] truncate max-[1299px]:hidden min-[1300px]:block font-body text-[15px] italic text-amber-100/85 min-[1600px]:max-w-[14rem] min-[1600px]:text-[13px] min-[1600px]:text-amber-100/70" title={p.nationName}>{p.nationName}</span>}
         </span>
       </button>
 
@@ -88,9 +92,9 @@ export function TopBar(p: TopBarProps) {
         {p.goods?.map((g) => <Store key={g.good} icon={<Sprite name={g.good} size={26} />} value={g.stock} delta={g.net} tone={g.tone} title={goodHelp(g)} />)}
       </button>
 
-      <div className="ml-auto flex items-center gap-2 min-[1360px]:gap-3">
+      <div className="ml-auto flex items-center gap-2 min-[1460px]:gap-3">
         <div className="text-right leading-tight">
-          <div className="font-display text-[15px] font-semibold tracking-wide text-amber-100" data-date><span className="min-[1360px]:hidden">{shortDate(p.date)}</span><span className="hidden min-[1360px]:inline">{p.date}</span>{p.countdown && <span className="font-body"> · {p.countdown}</span>}</div>
+          <div className="font-display text-[15px] font-semibold tracking-wide text-amber-100" data-date><span className="min-[1460px]:hidden">{shortDate(p.date)}</span><span className="hidden min-[1460px]:inline">{p.date}</span>{p.countdown && <span className="font-body"> · {p.countdown}</span>}</div>
           <div className="mt-1 h-0.5 w-28 overflow-hidden rounded bg-amber-100/15">
             <div className="h-full bg-amber-400/80" style={{ width: `${Math.round(p.dayProgress * 100)}%` }} />
           </div>
@@ -131,7 +135,7 @@ export function TopBar(p: TopBarProps) {
             ))}
           </div>
         )}
-        {p.right && <div className="named -ml-1 flex items-center max-[1359px]:-ml-2 max-[1359px]:[&>*]:w-10 min-[1500px]:gap-1">{p.right}</div>}
+        {p.right && <div className="named -ml-1 flex items-center max-[1459px]:-ml-2 max-[1459px]:[&>*]:w-10 min-[1600px]:gap-1">{p.right}</div>}
       </div>
     </header>
   );

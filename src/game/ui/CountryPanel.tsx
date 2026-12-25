@@ -1,4 +1,4 @@
-import { rate, rateUnit } from '../realTime';
+import { inTime, rate, rateUnit } from '../realTime';
 import { Coins, Handshake, MapPin, Shield, Swords, X } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import {
@@ -166,16 +166,18 @@ const ACTION_ICON: Record<DiplomacyAction, ReactNode> = {
 };
 
 /** The panel's content without a frame: the three tabs and what each shows. */
-export function CountryPanelBody({ info, onDiplomacy, onMarket, onAutoFood, jump = null, tab: controlled, onTab, compact = false, extra = [] }: Omit<CountryPanelProps, 'onClose'> & {
+export function CountryPanelBody({ info, onDiplomacy, onMarket, onAutoFood, jump = null, tab: controlled, onTab, compact = false, glance = false, extra = [] }: Omit<CountryPanelProps, 'onClose'> & {
   /** Pass both to keep the chosen tab outside the body (the desktop frame does); otherwise the body keeps it. */
   tab?: string;
   onTab?(tab: string): void;
   /** the phone: tabs without pictures, and no headline that repeats the title */
   compact?: boolean;
+  /** the first page only, without the row of tabs */
+  glance?: boolean;
   extra?: ExtraTab[];
 }) {
   const [own, setOwn] = useState<string>('overview');
-  const tab: string = controlled ?? own;
+  const tab: string = glance ? 'overview' : controlled ?? own;
   const setTab = (t: string) => (onTab ? onTab(t) : setOwn(t));
   const tabs: { id: string; label: string; sprite?: SpriteName }[] = [...TABS, ...extra];
   useEffect(() => {
@@ -185,7 +187,7 @@ export function CountryPanelBody({ info, onDiplomacy, onMarket, onAutoFood, jump
   return (
     <JumpContext.Provider value={jump}>
       {/* the nation's colour is a soft band behind the little pictures */}
-      <nav className="flex border-b border-ink/25 px-2" role="tablist" aria-label={TAB_LABEL} style={{ background: `linear-gradient(${bandColour(info.color)}, transparent)` }}>
+      <nav hidden={glance} className={`border-b border-ink/25 px-2 ${glance ? 'hidden' : 'flex'}`} role="tablist" aria-label={TAB_LABEL} style={{ background: `linear-gradient(${bandColour(info.color)}, transparent)` }}>
         {tabs.map((t) => (
           <button
             key={t.id}
@@ -338,7 +340,7 @@ function Economy({ info, onMarket, onAutoFood }: { info: CountryInfo; onMarket?:
           <div className="flex justify-between"><dt>Pay to armies and spies</dt><dd className="font-semibold">−{rate(info.own.pay).toLocaleString('en-GB')}{rateUnit()}</dd></div>
           <div className="flex justify-between border-t border-ink/20 pt-1 font-bold"><dt>Left</dt><dd><Delta value={rate(now.net - info.own.pay)} suffix={rateUnit()} /></dd></div>
         </dl>
-        {now.net < info.own.pay && <p className="copy font-body text-[14px] font-semibold text-bad">{stock.money > 0 ? `The treasury lasts ${Math.max(1, Math.floor(stock.money / (info.own.pay - now.net)))} more days.` : 'The armies cannot be paid.'} Unpaid armies cost morale.</p>}
+        {now.net < info.own.pay && <p className="copy font-body text-[14px] font-semibold text-bad">{stock.money > 0 ? `The treasury is empty in ${inTime((24 * stock.money) / (info.own.pay - now.net))}.` : 'The armies cannot be paid.'} Unpaid armies cost morale.</p>}
       </Section>
 
       <div id={STORES_ID}><Section title="Stores" info="stores">

@@ -68,7 +68,7 @@ export function MapPointer({ guide, place }: { guide: MapGuide; place(): readonl
   return (
     <div ref={box} role="note" className="pointer-events-none absolute left-0 top-0 z-10" style={{ visibility: 'hidden' }}>
       <span aria-hidden className="guide-ring absolute -left-7 -top-7 h-14 w-14 rounded-full" />
-      <span className={`absolute left-0 top-9 -translate-x-1/2 ${LABEL}`}>{guide.text}</span>
+      <span className={`absolute left-0 top-[46px] -translate-x-1/2 ${LABEL}`}>{guide.text}</span>
     </div>
   );
 }

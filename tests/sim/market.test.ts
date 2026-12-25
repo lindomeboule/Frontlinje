@@ -197,16 +197,16 @@ describe('how the player stands with each good', () => {
     const at = (food: number, income: number, upkeep: number) => of('food', { needs: { ...v.needs, food: upkeep }, stock: { ...v.stock, food }, income: { ...v.income, food: income } });
     expect(at(1000, 200, 100)).toMatchObject({ tone: 'good', net: 100 });
     expect(at(50, 200, 100)).toMatchObject({ tone: 'tight' });
-    expect(at(1000, 100, 200)).toMatchObject({ tone: 'tight', note: 'Lasts 10 days' });
-    expect(at(300, 100, 200)).toMatchObject({ tone: 'short', note: 'Lasts 3 days' });
-    expect(at(50, 100, 200)).toMatchObject({ tone: 'short', note: 'Runs out within a day' });
+    expect(at(1000, 100, 200)).toMatchObject({ tone: 'tight', note: 'Runs out in 40 h' });
+    expect(at(300, 100, 200)).toMatchObject({ tone: 'short', note: 'Runs out in 12 h' });
+    expect(at(50, 100, 200)).toMatchObject({ tone: 'short', note: 'Runs out in 2 h' });
   });
 
   test('theOthersByWhatTheyAreEnoughFor', () => {
     const iron = (stock: number, perDay: number) => of('iron', { stock: { ...v.stock, iron: stock }, income: { ...v.income, iron: perDay } });
     expect(iron(900, 0).tone).toBe('good');
-    expect(iron(200, 80)).toMatchObject({ tone: 'tight', note: 'Enough for some orders, everything in 9 days' });
-    expect(iron(50, 0)).toMatchObject({ tone: 'short', note: 'Too little to order with, you make none' });
+    expect(iron(200, 80)).toMatchObject({ tone: 'tight', note: 'Enough for any order in 35 h' });
+    expect(iron(50, 0)).toMatchObject({ tone: 'short', note: 'You make none' });
   });
 
   test('everyCountrysGoodsAreKnown', () => {

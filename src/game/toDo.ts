@@ -5,6 +5,7 @@ import {
   BUILDINGS, buildCost, canAfford, dailyYield, dayPercent, goodsPercent, levelOf, MAX_LEVEL, moraleCap, opensOn, plannedLevel, project, regionBonuses, RESOURCES, SHORTAGE_MORALE_FLOOR, SHORTAGE_MORALE_LOSS, STEPS_PER_HOUR, STOCK_KEYS, waitingIn,
   type ArmyId, type Building, type NationView, type ProvinceId, type ProvinceView, type Recruit, type Resource,
 } from '../sim';
+import { PLAN_MOST } from '../sim/plan';
 import { stateContext } from './text';
 
 export interface IdleProvince {
@@ -51,6 +52,14 @@ export function idleProvinces(view: NationView): IdleProvince[] {
     if (list.length) rows.push({ id: p.id, name: p.name, ready: list.some(({ b, level }) => canAfford(view.stock, buildCost(b, level))), next: suggest(view, p) });
   }
   return rows.sort((a, b) => Number(b.ready) - Number(a.ready) || Number(b.id === capital) - Number(a.id === capital) || a.name.localeCompare(b.name, 'en'));
+}
+
+/** so many go on the production list at one press: a match takes no more orders than that at once */
+export const ALL_MOST = 15;
+/** What one press puts on the production list: the next building of every province that builds nothing, as far as the list has room. */
+export function allNext(view: NationView): { province: ProvinceId; building: Building }[] {
+  const room = Math.max(0, Math.min(ALL_MOST, PLAN_MOST - (view.plan?.length ?? 0)));
+  return idleProvinces(view).flatMap((p) => (p.next ? [{ province: p.id, building: p.next.building }] : [])).slice(0, room);
 }
 
 /** The number on the button: how many of them the stores can pay for together, each building what is suggested there. */

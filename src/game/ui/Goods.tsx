@@ -51,7 +51,7 @@ export function StoresTable({ goods, extra }: { goods: GoodStatus[]; extra?(g: G
             </div>
             <div className="copy text-[13px] leading-snug text-ink/75">
               {g.note}
-              <span className="text-ink/55"> · makes {rate(g.perDay)}, uses {rate(g.used)}</span>
+              {g.used > 0 && <span className="text-ink/55"> · uses {rate(g.used)}{rateUnit()}</span>}
             </div>
           </div>
           <span className={`shrink-0 rounded-full px-2 py-0.5 text-[13px] font-semibold ${TONE_CHIP[g.tone]}`}>{TONE_WORD[g.tone]}</span>
