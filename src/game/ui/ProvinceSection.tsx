@@ -341,7 +341,7 @@ export function ProvinceSection({ rules, province: p, ownerName, isCapital, stoc
   const work = (b: Building): Choice => {
     const level = levelAhead(p, plan?.items, b) + 1, opens = rules ? opensOn({ tick, rules }, level) : null, cost = buildCost(b, level), lack = missingFor(cost, stock!);
     return queued({
-      key: b, sprite: buildingSprite(b, false), name: cap(buildingName(b, p.resource)), level: level > 1 ? level : undefined, help: buildingHelp(b, level), cost, first: opens === null ? undefined : `Opens on day ${opens}`, hours: hoursFor(workSteps(p, b, level, perks?.faster)),
+      key: b, sprite: buildingSprite(b, false, p.resource), name: cap(buildingName(b, p.resource)), level: level > 1 ? level : undefined, help: buildingHelp(b, level), cost, first: opens === null ? undefined : `Opens on day ${opens}`, hours: hoursFor(workSteps(p, b, level, perks?.faster)),
       lack, buy: buyFor(cost), order: () => onBuild(b, lack.length > 0),
     }, 'build', { building: b });
   };
@@ -356,7 +356,7 @@ export function ProvinceSection({ rules, province: p, ownerName, isCapital, stoc
 
   const listed = (kind: 'build' | 'recruit') => {
     const rows = plan?.rows.filter((r) => (r.building !== undefined) === (kind === 'build')) ?? [];
-    return rows.length > 0 && <Waiting off="Take off the production list" list={rows.map((r) => ({ sprite: r.building ? buildingSprite(r.building, false) : unitSprite(r.unit!), name: r.name, note: r.note }))} onOff={(i) => plan!.strike(rows[i].id)} />;
+    return rows.length > 0 && <Waiting off="Take off the production list" list={rows.map((r) => ({ sprite: r.building ? buildingSprite(r.building, false, p.resource) : unitSprite(r.unit!), name: r.name, note: r.note }))} onOff={(i) => plan!.strike(rows[i].id)} />;
   };
   const phone = useIsPhone(), Frame = phone ? Plain : Section;
 
@@ -384,9 +384,9 @@ export function ProvinceSection({ rules, province: p, ownerName, isCapital, stoc
       {p.place && <PlaceRow kind={p.place} />}
       {/* what can be done here comes before what there is to know */}
       {mine && p.construction && (
-        <UnderWay sprite={buildingSprite(p.construction.building, true)} name={`${buildingName(p.construction.building, p.resource)}${levelOf(p, p.construction.building) ? `, level ${levelOf(p, p.construction.building) + 1}` : ''}`} hours={hours(p.construction.done)} share={1 - (p.construction.done - tick) / workSteps(p, p.construction.building, undefined, perks?.faster)} />
+        <UnderWay sprite={buildingSprite(p.construction.building, true, p.resource)} name={`${buildingName(p.construction.building, p.resource)}${levelOf(p, p.construction.building) ? `, level ${levelOf(p, p.construction.building) + 1}` : ''}`} hours={hours(p.construction.done)} share={1 - (p.construction.done - tick) / workSteps(p, p.construction.building, undefined, perks?.faster)} />
       )}
-      {mine && p.buildQueue && <Waiting list={p.buildQueue.map((q) => ({ sprite: buildingSprite(q.building, false), name: `${buildingName(q.building, p.resource)}${q.level > 1 ? `, level ${q.level}` : ''}` }))} onOff={onUnqueue && ((i) => onUnqueue('build', i))} />}
+      {mine && p.buildQueue && <Waiting list={p.buildQueue.map((q) => ({ sprite: buildingSprite(q.building, false, p.resource), name: `${buildingName(q.building, p.resource)}${q.level > 1 ? `, level ${q.level}` : ''}` }))} onOff={onUnqueue && ((i) => onUnqueue('build', i))} />}
       {mine && listed('build')}
       {mine && p.recruiting && (
         <UnderWay sprite={unitSprite(p.recruiting.unit)} name={UNIT_NAME[p.recruiting.unit]} hours={hours(p.recruiting.done)} share={1 - (p.recruiting.done - tick) / recruitSteps(p, p.recruiting.unit)} />
@@ -447,7 +447,7 @@ export function ProvinceSection({ rules, province: p, ownerName, isCapital, stoc
         <ul className="flex flex-wrap gap-x-3 gap-y-1 font-body text-[14px]">
           {p.buildings.map((b) => (
             <li key={b} title={buildingHelp(b, levelOf(p, b))} className="flex items-center gap-1.5">
-              <Sprite name={buildingSprite(b, false)} size={30} /> {cap(buildingName(b, p.resource))} <Level level={levelOf(p, b)} />
+              <Sprite name={buildingSprite(b, false, p.resource)} size={30} /> {cap(buildingName(b, p.resource))} <Level level={levelOf(p, b)} />
             </li>
           ))}
         </ul>

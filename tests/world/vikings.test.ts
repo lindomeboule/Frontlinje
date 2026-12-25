@@ -86,5 +86,6 @@ test('words and pictures are those of the time, and every picture is there', () 
   expect([UNIT_NAME.storm, BUILDING_NAME.barracks, STOCK_NAME.oil, STOCK_NAME.food]).toEqual(['berserker', 'longhouse', 'furs', 'food']);
   expect(strengthText('destroyer')).not.toMatch(/submarine/);
   for (const n of SPRITE_NAMES) for (const size of [128, 256]) expect(existsSync(`public/art/${size}/${fileOf(n)}.png`), n).toBe(true);
+  expect(['farm', 'sawmill', 'mine', 'oilwell', 'mine_build'].map((n) => fileOf(n as never))).toEqual(['v_works', 'v_works', 'v_works', 'v_works', 'v_build']);
   expect(missionText({ kind: 'build', building: 'fortress', count: 5 }, () => '', 'viking')).toBe('Have 5 ring forts');
 });

@@ -15,6 +15,7 @@ export const SPRITE_NAMES = [
   'machinegun', 'tank', 'stormtrooper', 'train', 'drone', 'airdefence', 'airdefence_build',
   'destroyer', 'submarine', 'battleship',
   'scout', 'fighter', 'bomber', 'airfield', 'airfield_build',
+  'farm', 'sawmill', 'mine', 'oilwell', 'farm_build', 'sawmill_build', 'mine_build', 'oilwell_build',
   'spy', 'hero_falk', 'hero_orlov', 'hero_brandt', 'hero_moreau', 'hero_lindqvist', 'hero_hale', 'hero_stahl', 'hero_clara', 'hero_shadow', 'hero_varga', 'hero_finch', 'hero_okoye', 'hero_ruiz', 'hero_vega',
 ] as const;
 
@@ -50,8 +51,12 @@ export function unitSprite(t: Recruit | 'unknown'): SpriteName {
 
 export const heroSprite = (h: HeroId): SpriteName => `hero_${h}`;
 
-export function buildingSprite(b: Building, building: boolean): SpriteName {
-  return (building ? `${b}_build` : b) as SpriteName;
+const WORKS_SPRITE: Record<Resource, SpriteName> = { food: 'farm', wood: 'sawmill', iron: 'mine', coal: 'mine', oil: 'oilwell' };
+
+/** the picture of a building, or of one being built; `land` is what the province gives, and tells a farm from a mine */
+export function buildingSprite(b: Building, building: boolean, land?: Resource): SpriteName {
+  const own = b === 'works' && land ? WORKS_SPRITE[land] : b;
+  return (building ? `${own}_build` : own) as SpriteName;
 }
 
 export function goodsSprite(g: Resource | 'money'): SpriteName {
@@ -65,10 +70,12 @@ function baseUrl(): string {
 
 /** the pictures there are of the Viking age (public/art/…/v_*.png); what is being built has one picture for all */
 const OF_VIKINGS: ReadonlySet<string> = new Set(['soldier', 'stormtrooper', 'destroyer', 'cavalry', 'mountain', 'machinegun', 'cannon', 'armored', 'tank', 'ship', 'battleship', 'spy', 'barracks', 'factory', 'fortress', 'railway', 'harbour', 'works', 'trade', 'hospital', 'capital', 'coal', 'oil', 'unknown']);
+const WORKS_SPRITES: ReadonlySet<string> = new Set(Object.values(WORKS_SPRITE));
 /** the file a picture is in, in the era that is played */
 export function fileOf(name: SpriteName, era: Era = eraNow()): string {
   if (era !== 'viking') return name;
   if (name === 'town') return 'v_barracks';
+  if (WORKS_SPRITES.has(name)) return 'v_works';
   return name.endsWith('_build') ? 'v_build' : OF_VIKINGS.has(name) ? `v_${name}` : name;
 }
 

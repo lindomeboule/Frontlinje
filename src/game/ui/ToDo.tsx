@@ -97,7 +97,7 @@ function Next({ view, order, province, building, level }: { view: NationView; or
   const p = view.provinces[province], name = `${cap(buildingName(building, p.resource))}${level > 1 ? ` ${level}` : ''}`;
   return (
     <button type="button" onClick={() => order({ type: 'plan', nation: view.me, province, building })} aria-label={`Put on the production list: ${name}, ${p.name}`} title="Put it on the production list" className="seal-green flex min-h-8 w-[112px] shrink-0 items-center gap-1.5 rounded-sm px-2 text-left font-body text-[13px] font-semibold leading-tight text-amber-50">
-      <Sprite name={buildingSprite(building, false)} size={22} /> <span>+ {name}</span>
+      <Sprite name={buildingSprite(building, false, p.resource)} size={22} /> <span>+ {name}</span>
     </button>
   );
 }
@@ -144,7 +144,7 @@ function Waiting({ view, order, onProvince, onArmy }: ListProps) {
             {work.map((w) => (
               <li key={`${w.kind}${w.id}`}>
                 <button type="button" onClick={() => onProvince(w.id, w.kind)} className={row}>
-                  <Sprite name={w.building ? buildingSprite(w.building, true) : unitSprite(w.unit!)} size={30} />
+                  <Sprite name={w.building ? buildingSprite(w.building, true, view.provinces[w.id].resource) : unitSprite(w.unit!)} size={30} />
                   <span className="min-w-0 flex-1 leading-tight">
                     <span className="block truncate font-semibold">{workName(view, w)}</span>
                     <span className="block truncate text-[14px] text-ink/75">{w.name}</span>

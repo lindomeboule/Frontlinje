@@ -91,7 +91,7 @@ export function Production({ view, order, onProvince }: Props) {
                 <GripVertical className="h-5 w-5" aria-hidden />
               </button>
               <button type="button" onClick={() => onProvince(r.province, r.building ? 'build' : 'recruit')} className="flex min-h-[44px] min-w-0 flex-1 items-center gap-2 py-1 text-left">
-                <Sprite name={r.building ? buildingSprite(r.building, false) : unitSprite(r.unit!)} size={28} />
+                <Sprite name={r.building ? buildingSprite(r.building, false, view.provinces[r.province].resource) : unitSprite(r.unit!)} size={28} />
                 <span className="min-w-0 flex-1 leading-tight">
                   <span className="block text-[16px] font-semibold">{r.name}<span className="font-normal text-ink/70"> · {r.place}</span></span>
                   <span className={`block text-[14px] ${r.lacks ? 'text-bad' : 'text-ink/75'}`}>{r.again && 'Over and over · '}{r.note}</span>

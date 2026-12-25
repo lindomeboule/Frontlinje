@@ -10,9 +10,9 @@ const ROOT = join(__dirname, '..', '..', 'public', 'art');
 const names = new Set<string>(SPRITE_NAMES);
 
 describe('sprites', () => {
-  it('has 69 unique names', () => {
-    expect(SPRITE_NAMES.length).toBe(69);
-    expect(names.size).toBe(69);
+  it('has 77 unique names', () => {
+    expect(SPRITE_NAMES.length).toBe(77);
+    expect(names.size).toBe(77);
   });
 
   it('sprite set 2 is listed', () => {
@@ -43,6 +43,14 @@ describe('sprites', () => {
       expect(names.has(buildingSprite(b, true))).toBe(true);
       expect(buildingSprite(b, true)).toBe(`${b}_build`);
     }
+  });
+
+  it('what works the land has the picture of the land it stands on', () => {
+    const lands: Resource[] = ['food', 'wood', 'iron', 'coal', 'oil'];
+    expect(lands.map((r) => buildingSprite('works', false, r))).toEqual(['farm', 'sawmill', 'mine', 'mine', 'oilwell']);
+    expect(lands.map((r) => buildingSprite('works', true, r))).toEqual(['farm_build', 'sawmill_build', 'mine_build', 'mine_build', 'oilwell_build']);
+    expect(buildingSprite('works', false)).toBe('works'); // where no land is named, as in the help
+    expect(buildingSprite('barracks', false, 'oil')).toBe('barracks');
   });
 
   it('goodsSpriteCoversAll', () => {

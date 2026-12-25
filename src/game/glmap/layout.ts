@@ -204,7 +204,7 @@ export function layoutMarks(marks: readonly ProvinceMark[], bucket: number, view
     rowBuildings(m.buildings).slice(0, 4).forEach((b, i) => stand(s.buildings[i], buildingSprite(b, false)));
     if (m.fieldworks && s.fieldworks) stand(s.fieldworks, 'fieldworks');
     if (m.construction && s.construction) {
-      stand(s.construction, buildingSprite(m.construction.building, true));
+      stand(s.construction, buildingSprite(m.construction.building, true, m.resource));
       out.push(item(m.x, m.y, { kind: 'bar', width: 20, share: barShare(m.construction.progress) }, s.construction[0] * close, s.construction[1] * close + 3, close));
     }
   }

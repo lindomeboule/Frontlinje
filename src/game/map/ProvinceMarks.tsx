@@ -98,7 +98,7 @@ export const ProvinceMarks = memo(function ProvinceMarks({
         const bw = 20 * close * kmPerPx, bh = 3.4 * kmPerPx, bx = p.x + (p.w - bw) / 2, by = p.y + p.w - 7 * close * kmPerPx;
         items.push(
           <g key={`c${m.id}`}>
-            <image href={spriteUrl(buildingSprite(m.construction.building, true), bpx, ratio)} x={p.x} y={p.y} width={p.w} height={p.w} />
+            <image href={spriteUrl(buildingSprite(m.construction.building, true, m.resource), bpx, ratio)} x={p.x} y={p.y} width={p.w} height={p.w} />
             <rect x={bx} y={by} width={bw} height={bh} rx={bh / 2} fill="#fff" fillOpacity={0.85} stroke="#4a4742" strokeWidth={0.7} vectorEffect="non-scaling-stroke" />
             <rect x={bx} y={by} width={Math.max(bh, bw * m.construction.progress)} height={bh} rx={bh / 2} fill="#e2b04f" />
           </g>,
